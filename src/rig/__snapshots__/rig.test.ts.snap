@@ -1,0 +1,16 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`stickman: bone-length flags are only the documented drawing stretches 1`] = `
+[
+  "s_stickman_punch#4 chest→nearElbow",
+  "s_stickman_punch#5 chest→nearElbow",
+  "s_stickman_punch#5 farElbow→farHand",
+  "s_stickman_punch#6 chest→nearElbow",
+  "s_stickman_punch#8 nearElbow→nearHand",
+  "s_stickman_headup#4 chest→nearElbow",
+  "s_stickman_headup#5 nearElbow→nearHand",
+  "s_stickman_headup#5 farElbow→farHand",
+  "s_stickman_headup#6 nearElbow→nearHand",
+  "s_stickman_headup#6 farElbow→farHand",
+]
+`;

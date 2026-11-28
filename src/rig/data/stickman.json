@@ -1,0 +1,230 @@
+{
+  "character": "stickman",
+  "skeleton": "humanoid",
+  "animations": {
+    "s_stickman_stand": [
+      { "head": [108.6, 48.5], "neck": [103.3, 63.6], "chest": [101, 70], "spine": [101, 100.5], "pelvis": [101, 131], "nearElbow": [77, 95], "nearHand": [85, 111], "farElbow": [117, 97], "farHand": [118, 108], "nearKnee": [95, 164], "nearFoot": [93, 197], "farKnee": [104, 164], "farFoot": [107, 197] }
+    ],
+    "s_stickman_run": [
+      { "head": [105.4, 64.6], "neck": [101.7, 80.2], "chest": [100, 87], "spine": [99, 116.5], "pelvis": [98, 146], "nearElbow": [76, 100], "nearHand": [88, 108], "farElbow": [110, 102], "farHand": [125, 104], "nearKnee": [105, 164], "nearFoot": [98, 183], "farKnee": [92, 172], "farFoot": [85, 198] },
+      { "head": [107.8, 59.3], "neck": [103, 74.6], "chest": [100, 84], "spine": [98, 109], "pelvis": [96, 134], "nearElbow": [76, 99], "nearHand": [90, 107], "farElbow": [114, 100], "farHand": [125, 106], "nearKnee": [127, 154], "nearFoot": [136, 180], "farKnee": [70, 162], "farFoot": [37, 153] },
+      { "head": [112.7, 58.6], "neck": [105.8, 73], "chest": [103, 79], "spine": [99.5, 103], "pelvis": [96, 127], "nearElbow": [75, 95], "nearHand": [91, 106], "farElbow": [117, 98], "farHand": [125, 108], "nearKnee": [128, 142], "nearFoot": [157, 168], "farKnee": [66, 153], "farFoot": [42, 136] },
+      { "head": [115, 60.6], "neck": [108, 75], "chest": [105, 81], "spine": [100.5, 104.5], "pelvis": [96, 128], "nearElbow": [78, 95], "nearHand": [90, 107], "farElbow": [113, 100], "farHand": [125, 107], "nearKnee": [132, 148], "nearFoot": [151, 171], "farKnee": [68, 150], "farFoot": [42, 135] }
+    ],
+    "s_stickman_punch": [
+      { "head": [108.6, 48.5], "neck": [103.3, 63.6], "chest": [101, 70], "spine": [101, 100.5], "pelvis": [101, 131], "nearElbow": [77, 95], "nearHand": [85, 111], "farElbow": [117, 97], "farHand": [118, 108], "nearKnee": [95, 164], "nearFoot": [93, 197], "farKnee": [104, 164], "farFoot": [107, 197] },
+      { "head": [99.5, 48.8], "neck": [97, 64.6], "chest": [96, 71], "spine": [98.5, 104.5], "pelvis": [101, 138], "nearElbow": [70, 89], "nearHand": [84, 104], "farElbow": [111, 88], "farHand": [123, 100], "nearKnee": [96, 168], "nearFoot": [92, 197], "farKnee": [105, 168], "farFoot": [108, 197] },
+      { "head": [59.9, 56.1], "neck": [71.7, 66.9], "chest": [75, 70], "spine": [85, 103], "pelvis": [96, 137], "nearElbow": [48, 84], "nearHand": [38, 91], "farElbow": [100, 76], "farHand": [117, 81], "nearKnee": [97, 169], "nearFoot": [90, 197], "farKnee": [103, 169], "farFoot": [107, 197] },
+      { "head": [53.4, 60.3], "neck": [65.8, 70.4], "chest": [69, 73], "spine": [82, 104], "pelvis": [95, 136], "nearElbow": [37, 94], "nearHand": [38, 81], "farElbow": [95, 71], "farHand": [117, 69], "nearKnee": [97, 170], "nearFoot": [88, 198], "farKnee": [105, 166], "farFoot": [108, 197] },
+      { "head": [52.9, 62.3], "neck": [65.1, 72.6], "chest": [68, 75], "spine": [81, 105], "pelvis": [95, 137], "nearElbow": [35, 99], "nearHand": [34, 82], "farElbow": [93, 70], "farHand": [116, 65], "nearKnee": [97, 172], "nearFoot": [88, 198], "farKnee": [106, 166], "farFoot": [110, 199] },
+      { "head": [129.1, 48.7], "neck": [119.8, 61.7], "chest": [116, 67], "spine": [107, 103], "pelvis": [104, 144], "nearElbow": [159, 63], "nearHand": [185, 61], "farElbow": [99, 78], "farHand": [102, 84], "nearKnee": [97, 172], "nearFoot": [91, 197], "farKnee": [106, 172], "farFoot": [106, 197] },
+      { "head": [136.7, 51.4], "neck": [127.2, 64.3], "chest": [126, 66], "spine": [112, 100], "pelvis": [107, 137], "nearElbow": [167, 64], "nearHand": [192, 63], "farElbow": [95, 72], "farHand": [98, 85], "nearKnee": [99, 168], "nearFoot": [92, 197], "farKnee": [109, 166], "farFoot": [107, 196] },
+      { "head": [139.7, 51.3], "neck": [128.4, 62.6], "chest": [126, 65], "spine": [116, 97], "pelvis": [109, 129], "nearElbow": [166, 61], "nearHand": [190, 64], "farElbow": [95, 69], "farHand": [96, 83], "nearKnee": [100, 163], "nearFoot": [92, 197], "farKnee": [111, 165], "farFoot": [107, 197] },
+      { "head": [122.5, 51], "neck": [116.8, 65.1], "chest": [116, 67], "spine": [110, 97], "pelvis": [104, 127], "nearElbow": [136, 81], "nearHand": [172, 76], "farElbow": [99, 75], "farHand": [108, 87], "nearKnee": [99, 162], "nearFoot": [93, 197], "farKnee": [108, 162], "farFoot": [107, 197] },
+      { "head": [112.3, 49.7], "neck": [106.5, 64.6], "chest": [104, 71], "spine": [104, 103], "pelvis": [102, 136], "nearElbow": [84, 94], "nearHand": [95, 102], "farElbow": [107, 92], "farHand": [114, 104], "nearKnee": [97, 166], "nearFoot": [92, 197], "farKnee": [105, 166], "farFoot": [107, 197] }
+    ],
+    "s_stickman_kick": [
+      { "head": [108.6, 48.5], "neck": [103.3, 63.6], "chest": [101, 70], "spine": [101, 100.5], "pelvis": [101, 131], "nearElbow": [77, 95], "nearHand": [85, 111], "farElbow": [117, 97], "farHand": [118, 108], "nearKnee": [95, 164], "nearFoot": [93, 197], "farKnee": [104, 164], "farFoot": [107, 197] },
+      { "head": [116.4, 54.7], "neck": [108.2, 68.4], "chest": [106, 72], "spine": [100, 97.5], "pelvis": [94, 123], "nearElbow": [76, 87], "nearHand": [85, 106], "farElbow": [124, 92], "farHand": [119, 108], "nearKnee": [88, 152], "nearFoot": [54, 163], "farKnee": [100, 160], "farFoot": [107, 197] },
+      { "head": [120.7, 61.1], "neck": [110.3, 73.2], "chest": [107, 77], "spine": [99.5, 99.5], "pelvis": [92, 122], "nearElbow": [76, 80], "nearHand": [84, 100], "farElbow": [128, 91], "farHand": [125, 105], "nearKnee": [75, 147], "nearFoot": [50, 134], "farKnee": [100, 160], "farFoot": [108, 198] },
+      { "head": [121.1, 63.5], "neck": [111.4, 76.2], "chest": [110, 78], "spine": [99, 98.5], "pelvis": [88, 119], "nearElbow": [81, 81], "nearHand": [86, 97], "farElbow": [129, 89], "farHand": [128, 103], "nearKnee": [71, 143], "nearFoot": [52, 125], "farKnee": [99, 159], "farFoot": [108, 198] },
+      { "head": [110.9, 62.5], "neck": [104.8, 77.2], "chest": [104, 79], "spine": [100, 102], "pelvis": [105, 124], "nearElbow": [82, 92], "nearHand": [105, 103], "farElbow": [127, 91], "farHand": [129, 103], "nearKnee": [143, 139], "nearFoot": [171, 166], "farKnee": [112, 160], "farFoot": [108, 198] },
+      { "head": [109.8, 62.3], "neck": [104.7, 77.1], "chest": [104, 79], "spine": [104, 104], "pelvis": [112, 128], "nearElbow": [80, 98], "nearHand": [97, 106], "farElbow": [124, 91], "farHand": [126, 103], "nearKnee": [145, 135], "nearFoot": [179, 158], "farKnee": [114, 163], "farFoot": [107, 198] },
+      { "head": [109.4, 54.9], "neck": [102.3, 69.3], "chest": [100, 74], "spine": [100, 101], "pelvis": [105, 127], "nearElbow": [78, 96], "nearHand": [87, 108], "farElbow": [114, 88], "farHand": [122, 105], "nearKnee": [125, 155], "nearFoot": [116, 185], "farKnee": [106, 162], "farFoot": [107, 198] },
+      { "head": [109.4, 54.9], "neck": [102.3, 69.3], "chest": [100, 74], "spine": [100, 101], "pelvis": [105, 127], "nearElbow": [78, 96], "nearHand": [87, 108], "farElbow": [114, 88], "farHand": [122, 105], "nearKnee": [125, 155], "nearFoot": [116, 185], "farKnee": [106, 162], "farFoot": [107, 198] }
+    ],
+    "s_stickman_headup": [
+      { "head": [108.6, 48.5], "neck": [103.3, 63.6], "chest": [101, 70], "spine": [101, 100.5], "pelvis": [101, 131], "nearElbow": [77, 95], "nearHand": [85, 111], "farElbow": [117, 97], "farHand": [118, 108], "nearKnee": [95, 164], "nearFoot": [93, 197], "farKnee": [104, 164], "farFoot": [107, 197] },
+      { "head": [99.5, 48.8], "neck": [97, 64.6], "chest": [96, 71], "spine": [98.5, 104.5], "pelvis": [101, 138], "nearElbow": [70, 89], "nearHand": [84, 104], "farElbow": [111, 88], "farHand": [123, 100], "nearKnee": [96, 168], "nearFoot": [92, 197], "farKnee": [105, 168], "farFoot": [108, 197] },
+      { "head": [59.9, 56.1], "neck": [71.7, 66.9], "chest": [75, 70], "spine": [85, 103], "pelvis": [96, 137], "nearElbow": [48, 84], "nearHand": [38, 91], "farElbow": [100, 76], "farHand": [117, 81], "nearKnee": [97, 169], "nearFoot": [90, 197], "farKnee": [103, 169], "farFoot": [107, 197] },
+      { "head": [53.4, 60.3], "neck": [65.8, 70.4], "chest": [69, 73], "spine": [82, 104], "pelvis": [95, 136], "nearElbow": [37, 94], "nearHand": [38, 81], "farElbow": [95, 71], "farHand": [117, 69], "nearKnee": [97, 170], "nearFoot": [88, 198], "farKnee": [105, 166], "farFoot": [108, 197] },
+      { "head": [52.9, 62.3], "neck": [65.1, 72.6], "chest": [68, 75], "spine": [81, 105], "pelvis": [95, 137], "nearElbow": [35, 99], "nearHand": [34, 82], "farElbow": [93, 70], "farHand": [116, 65], "nearKnee": [97, 172], "nearFoot": [88, 198], "farKnee": [106, 166], "farFoot": [110, 199] },
+      { "head": [85.1, 51.9], "neck": [102.9, 60.5], "chest": [106, 62], "spine": [118, 96], "pelvis": [118, 131], "nearElbow": [89, 89], "nearHand": [56, 89], "farElbow": [118, 59], "farHand": [123, 53], "nearKnee": [106, 165], "nearFoot": [88, 197], "farKnee": [119, 160], "farFoot": [107, 198] },
+      { "head": [166.7, 108.2], "neck": [153.2, 101.5], "chest": [148, 99], "spine": [119, 106], "pelvis": [110, 135], "nearElbow": [144, 111], "nearHand": [140, 116], "farElbow": [150, 113], "farHand": [197, 114], "nearKnee": [99, 166], "nearFoot": [88, 198], "farKnee": [112, 166], "farFoot": [109, 197] },
+      { "head": [147.6, 79.1], "neck": [133, 79], "chest": [131, 79], "spine": [111, 100], "pelvis": [106, 131], "nearElbow": [127, 101], "nearHand": [149, 115], "farElbow": [146, 95], "farHand": [169, 105], "nearKnee": [96, 162], "nearFoot": [91, 197], "farKnee": [110, 160], "farFoot": [108, 198] },
+      { "head": [118.1, 50.2], "neck": [114.5, 65.8], "chest": [113, 72], "spine": [109, 101], "pelvis": [106, 129], "nearElbow": [95, 90], "nearHand": [110, 101], "farElbow": [119, 92], "farHand": [127, 94], "nearKnee": [98, 162], "nearFoot": [91, 198], "farKnee": [107, 162], "farFoot": [107, 196] },
+      { "head": [112.3, 49.7], "neck": [106.5, 64.6], "chest": [104, 71], "spine": [104, 103], "pelvis": [102, 136], "nearElbow": [84, 94], "nearHand": [95, 102], "farElbow": [107, 92], "farHand": [114, 104], "nearKnee": [97, 166], "nearFoot": [92, 197], "farKnee": [105, 166], "farFoot": [107, 197] }
+    ],
+    "s_stickman_die": [
+      { "head": [63.6, 46.5], "neck": [58.3, 61.6], "chest": [56, 68], "spine": [56, 98.5], "pelvis": [56, 129], "nearElbow": [32, 93], "nearHand": [40, 109], "farElbow": [72, 95], "farHand": [73, 106], "nearKnee": [50, 162], "nearFoot": [48, 195], "farKnee": [59, 162], "farFoot": [62, 195] },
+      { "head": [63.4, 45.9], "neck": [59.8, 61.5], "chest": [58, 69], "spine": [58, 102], "pelvis": [57, 135], "nearElbow": [34, 91], "nearHand": [41, 106], "farElbow": [70, 94], "farHand": [67, 103], "nearKnee": [50, 166], "nearFoot": [47, 196], "farKnee": [60, 165], "farFoot": [62, 194] },
+      { "head": [67.8, 51.6], "neck": [63.2, 66.9], "chest": [62, 71], "spine": [61, 106], "pelvis": [60, 141], "nearElbow": [43, 90], "nearHand": [52, 108], "farElbow": [68, 92], "farHand": [62, 106], "nearKnee": [55, 168], "nearFoot": [49, 196], "farKnee": [63, 168], "farFoot": [63, 195] },
+      { "head": [82.7, 60.9], "neck": [76.4, 75.6], "chest": [75, 79], "spine": [67, 114], "pelvis": [64, 150], "nearElbow": [51, 89], "nearHand": [65, 112], "farElbow": [79, 96], "farHand": [70, 112], "nearKnee": [61, 174], "nearFoot": [51, 196], "farKnee": [69, 170], "farFoot": [63, 195] },
+      { "head": [91.2, 66.2], "neck": [82.2, 79.4], "chest": [79, 84], "spine": [70, 120], "pelvis": [65, 159], "nearElbow": [52, 89], "nearHand": [66, 112], "farElbow": [78, 98], "farHand": [70, 110], "nearKnee": [62, 176], "nearFoot": [49, 197], "farKnee": [69, 172], "farFoot": [63, 195] },
+      { "head": [94, 70], "neck": [82.7, 81.3], "chest": [80, 84], "spine": [70, 120], "pelvis": [65, 156], "nearElbow": [54, 89], "nearHand": [67, 111], "farElbow": [78, 100], "farHand": [70, 110], "nearKnee": [63, 172], "nearFoot": [51, 196], "farKnee": [68, 173], "farFoot": [63, 196] },
+      { "head": [98.2, 74.4], "neck": [85.9, 84.6], "chest": [83, 87], "spine": [70, 120], "pelvis": [69, 150], "nearElbow": [61, 93], "nearHand": [70, 113], "farElbow": [64, 95], "farHand": [72, 114], "nearKnee": [66, 174], "nearFoot": [51, 197], "farKnee": [73, 177], "farFoot": [63, 196] },
+      { "head": [104.7, 86.8], "neck": [91, 95.1], "chest": [88, 97], "spine": [75, 122], "pelvis": [74, 148], "nearElbow": [66, 94], "nearHand": [75, 115], "farElbow": [69, 96], "farHand": [77, 116], "nearKnee": [70, 175], "nearFoot": [50, 198], "farKnee": [77, 179], "farFoot": [62, 197] },
+      { "head": [111.6, 95.7], "neck": [96.7, 101.5], "chest": [93, 103], "spine": [78, 135], "pelvis": [76, 159], "nearElbow": [72, 99], "nearHand": [80, 121], "farElbow": [75, 101], "farHand": [82, 122], "nearKnee": [84, 183], "nearFoot": [52, 197], "farKnee": [76, 182], "farFoot": [58, 196] },
+      { "head": [116.6, 111.4], "neck": [101.5, 116.8], "chest": [98, 118], "spine": [83, 145], "pelvis": [81, 168], "nearElbow": [79, 114], "nearHand": [84, 134], "farElbow": [82, 116], "farHand": [86, 135], "nearKnee": [79, 196], "nearFoot": [51, 199], "farKnee": [87, 195], "farFoot": [56, 198] },
+      { "head": [122.8, 120.2], "neck": [107.1, 123.4], "chest": [104, 124], "spine": [89, 152], "pelvis": [86, 174], "nearElbow": [84, 119], "nearHand": [91, 137], "farElbow": [87, 121], "farHand": [93, 138], "nearKnee": [82, 197], "nearFoot": [54, 199], "farKnee": [90, 197], "farFoot": [59, 198] },
+      { "head": [124.7, 123], "neck": [109, 126.2], "chest": [105, 127], "spine": [89, 155], "pelvis": [87, 176], "nearElbow": [83, 120], "nearHand": [92, 139], "farElbow": [86, 122], "farHand": [94, 140], "nearKnee": [82, 196], "nearFoot": [54, 198], "farKnee": [90, 196], "farFoot": [59, 198] },
+      { "head": [124.7, 126.1], "neck": [108.9, 128.4], "chest": [105, 129], "spine": [88, 160], "pelvis": [86, 177], "nearElbow": [87, 123], "nearHand": [92, 142], "farElbow": [90, 125], "farHand": [94, 143], "nearKnee": [82, 197], "nearFoot": [53, 199], "farKnee": [90, 197], "farFoot": [58, 198] },
+      { "head": [128.3, 132.7], "neck": [112.3, 133.8], "chest": [109, 134], "spine": [91, 162], "pelvis": [88, 177], "nearElbow": [90, 123], "nearHand": [95, 146], "farElbow": [93, 125], "farHand": [97, 147], "nearKnee": [82, 197], "nearFoot": [56, 198], "farKnee": [90, 197], "farFoot": [61, 198] },
+      { "head": [138, 139.5], "neck": [122, 140.7], "chest": [118, 141], "spine": [100, 157], "pelvis": [93, 175], "nearElbow": [97, 133], "nearHand": [101, 154], "farElbow": [100, 135], "farHand": [103, 155], "nearKnee": [82, 197], "nearFoot": [56, 198], "farKnee": [89, 196], "farFoot": [60, 198] },
+      { "head": [145, 146.5], "neck": [129.2, 148.7], "chest": [127, 149], "spine": [106, 164], "pelvis": [95, 180], "nearElbow": [106, 137], "nearHand": [109, 158], "farElbow": [109, 139], "farHand": [111, 159], "nearKnee": [84, 197], "nearFoot": [56, 198], "farKnee": [90, 196], "farFoot": [60, 198] },
+      { "head": [162, 165.5], "neck": [146, 165.9], "chest": [143, 166], "spine": [118, 175], "pelvis": [100, 184], "nearElbow": [127, 151], "nearHand": [122, 173], "farElbow": [130, 153], "farHand": [124, 174], "nearKnee": [86, 197], "nearFoot": [56, 198], "farKnee": [90, 196], "farFoot": [60, 198] },
+      { "head": [171.8, 180.1], "neck": [155.9, 181.6], "chest": [152, 182], "spine": [118, 187], "pelvis": [100, 193], "nearElbow": [140, 170], "nearHand": [133, 183], "farElbow": [143, 172], "farHand": [135, 184], "nearKnee": [78, 197], "nearFoot": [56, 198], "farKnee": [81, 197], "farFoot": [59, 198] },
+      { "head": [177.1, 191.2], "neck": [161.3, 194], "chest": [150, 196], "spine": [125, 197], "pelvis": [100, 197], "nearElbow": [133, 196], "nearHand": [116, 197], "farElbow": [135, 197], "farHand": [118, 197], "nearKnee": [78, 197], "nearFoot": [56, 198], "farKnee": [80, 197], "farFoot": [58, 198] },
+      { "head": [176.4, 184.9], "neck": [161.7, 191.1], "chest": [150, 196], "spine": [125, 197], "pelvis": [100, 197], "nearElbow": [133, 196], "nearHand": [116, 197], "farElbow": [135, 197], "farHand": [118, 197], "nearKnee": [78, 197], "nearFoot": [56, 198], "farKnee": [80, 197], "farFoot": [58, 198] },
+      { "head": [174.5, 182.9], "neck": [160.4, 190.4], "chest": [150, 196], "spine": [125, 197], "pelvis": [100, 197], "nearElbow": [133, 196], "nearHand": [116, 197], "farElbow": [135, 197], "farHand": [118, 197], "nearKnee": [78, 197], "nearFoot": [56, 198], "farKnee": [80, 197], "farFoot": [58, 198] },
+      { "head": [174, 182.9], "neck": [160, 190.6], "chest": [150, 196], "spine": [125, 197], "pelvis": [100, 197], "nearElbow": [133, 196], "nearHand": [116, 197], "farElbow": [135, 197], "farHand": [118, 197], "nearKnee": [78, 197], "nearFoot": [56, 198], "farKnee": [80, 197], "farFoot": [58, 198] },
+      { "head": [173.5, 182.7], "neck": [159.6, 190.6], "chest": [150, 196], "spine": [125, 197], "pelvis": [100, 197], "nearElbow": [133, 196], "nearHand": [116, 197], "farElbow": [135, 197], "farHand": [118, 197], "nearKnee": [78, 197], "nearFoot": [56, 198], "farKnee": [80, 197], "farFoot": [58, 198] },
+      { "head": [174.9, 184.2], "neck": [160.4, 191.1], "chest": [150, 196], "spine": [125, 197], "pelvis": [100, 197], "nearElbow": [133, 196], "nearHand": [116, 197], "farElbow": [135, 197], "farHand": [118, 197], "nearKnee": [78, 197], "nearFoot": [56, 198], "farKnee": [80, 197], "farFoot": [58, 198] },
+      { "head": [177, 187.3], "neck": [161.8, 192.2], "chest": [150, 196], "spine": [125, 197], "pelvis": [100, 197], "nearElbow": [133, 196], "nearHand": [116, 197], "farElbow": [135, 197], "farHand": [118, 197], "nearKnee": [78, 197], "nearFoot": [56, 198], "farKnee": [80, 197], "farFoot": [58, 198] },
+      { "head": [175.1, 185.6], "neck": [160.3, 191.7], "chest": [150, 196], "spine": [125, 197], "pelvis": [100, 197], "nearElbow": [133, 196], "nearHand": [116, 197], "farElbow": [135, 197], "farHand": [118, 197], "nearKnee": [78, 197], "nearFoot": [56, 198], "farKnee": [80, 197], "farFoot": [58, 198] },
+      { "head": [175.7, 185.3], "neck": [160.9, 191.4], "chest": [150, 196], "spine": [125, 197], "pelvis": [100, 197], "nearElbow": [133, 196], "nearHand": [116, 197], "farElbow": [135, 197], "farHand": [118, 197], "nearKnee": [78, 197], "nearFoot": [56, 198], "farKnee": [80, 197], "farFoot": [58, 198] },
+      { "head": [175.3, 185.8], "neck": [160.5, 191.8], "chest": [150, 196], "spine": [125, 197], "pelvis": [100, 197], "nearElbow": [133, 196], "nearHand": [116, 197], "farElbow": [135, 197], "farHand": [118, 197], "nearKnee": [78, 197], "nearFoot": [56, 198], "farKnee": [80, 197], "farFoot": [58, 198] },
+      { "head": [177.8, 187.8], "neck": [162.5, 192.3], "chest": [150, 196], "spine": [125, 197], "pelvis": [100, 197], "nearElbow": [133, 196], "nearHand": [116, 197], "farElbow": [135, 197], "farHand": [118, 197], "nearKnee": [78, 197], "nearFoot": [56, 198], "farKnee": [80, 197], "farFoot": [58, 198] }
+    ]
+  },
+  "frameMeta": {
+    "s_stickman_headup": {
+      "5": {
+        "scale": { "head": [1.35, 0.95] }
+      },
+      "6": {
+        "scale": { "head": [1.05, 0.7] }
+      }
+    },
+    "s_stickman_die": {
+      "6": {
+        "inferred": ["farElbow", "farHand"]
+      },
+      "7": {
+        "inferred": ["farElbow", "farHand"]
+      },
+      "8": {
+        "inferred": ["farElbow", "farHand"]
+      },
+      "9": {
+        "inferred": ["farElbow", "farHand"]
+      },
+      "10": {
+        "inferred": ["farElbow", "farHand"]
+      },
+      "11": {
+        "inferred": ["farElbow", "farHand"]
+      },
+      "12": {
+        "inferred": ["farElbow", "farHand"]
+      },
+      "13": {
+        "inferred": ["farElbow", "farHand"]
+      },
+      "14": {
+        "inferred": ["farElbow", "farHand"]
+      },
+      "15": {
+        "inferred": ["farElbow", "farHand"]
+      },
+      "16": {
+        "inferred": ["farElbow", "farHand"]
+      },
+      "17": {
+        "inferred": ["farElbow", "farHand"]
+      },
+      "18": {
+        "inferred": [
+          "nearElbow",
+          "nearHand",
+          "farElbow",
+          "farHand"
+        ]
+      },
+      "19": {
+        "inferred": [
+          "nearElbow",
+          "nearHand",
+          "farElbow",
+          "farHand"
+        ]
+      },
+      "20": {
+        "inferred": [
+          "nearElbow",
+          "nearHand",
+          "farElbow",
+          "farHand"
+        ]
+      },
+      "21": {
+        "inferred": [
+          "nearElbow",
+          "nearHand",
+          "farElbow",
+          "farHand"
+        ]
+      },
+      "22": {
+        "inferred": [
+          "nearElbow",
+          "nearHand",
+          "farElbow",
+          "farHand"
+        ]
+      },
+      "23": {
+        "inferred": [
+          "nearElbow",
+          "nearHand",
+          "farElbow",
+          "farHand"
+        ]
+      },
+      "24": {
+        "inferred": [
+          "nearElbow",
+          "nearHand",
+          "farElbow",
+          "farHand"
+        ]
+      },
+      "25": {
+        "inferred": [
+          "nearElbow",
+          "nearHand",
+          "farElbow",
+          "farHand"
+        ]
+      },
+      "26": {
+        "inferred": [
+          "nearElbow",
+          "nearHand",
+          "farElbow",
+          "farHand"
+        ]
+      },
+      "27": {
+        "inferred": [
+          "nearElbow",
+          "nearHand",
+          "farElbow",
+          "farHand"
+        ]
+      },
+      "28": {
+        "inferred": [
+          "nearElbow",
+          "nearHand",
+          "farElbow",
+          "farHand"
+        ]
+      }
+    }
+  },
+  "alternate": {
+    "s_stickman_run": [
+      ["nearKnee", "farKnee"],
+      ["nearFoot", "farFoot"]
+    ]
+  },
+  "notes": {
+    "s_stickman_stand": "Reference pose. Near = character's right side (toward the camera when facing right). The near arm hangs behind the body and is the punching arm; the near leg is the kicking leg.",
+    "s_stickman_run": "The 4 frames are half a stride: both legs are drawn the same way, so the front leg must become the back leg on the next loop. Playback swaps the legs on every second loop (see \"alternate\"). Arms are held still in the drawing and do not swap. Frame 0 is the passing pose.",
+    "s_stickman_punch": "Frames 2–4 wind up: the near arm cocks behind the head while the far arm points forward. Frames 5–7: the near arm reaches 66–68 px from the chest, against about 52 px elsewhere. The drawing stretches the arm, so the bone-length check flags it on purpose. The punch hit spawns on frame 6.",
+    "s_stickman_kick": "The near leg swings back (1–3), kicks (4–5) and recovers (6–7). The kick hit spawns on frame 4. Frames 6 and 7 are the same drawing.",
+    "s_stickman_headup": "A headbutt, played instead of the punch when a resting crate is in front. Frames 0–4 match the punch. The head is squashed in frames 5–6 (see frameMeta scale). In frame 6 the far arm reaches along the flat underside of the squashed head and is stretched.",
+    "s_stickman_die": "The sprite origin is (56,200), not (100,200). Frame 0 is the stand pose shifted by (-45,-2). From frame 3 the near arm folds into a triangle with the hand on the belly. The far arm is hidden from frame 6 (inferred). Kneeling from frame 9, flat on the ground from frame 18, with both arms hidden. The neck is placed where the chest-to-head line crosses the head circle (r=16)."
+  }
+}

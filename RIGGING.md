@@ -1,0 +1,76 @@
+# Rigging: 2D animations → skeletons
+
+Before any 3D modelling, every animated sprite gets one skeleton pose per original frame. A human
+reviews those poses over the original art. Gameplay is untouched: frame counts, frame timing, origins,
+masks and hit frames stay exactly as in the original. The 3D models will play these poses frame for
+frame.
+
+## Review
+
+```sh
+bun run rig        # opens http://localhost:5173/rig.html
+```
+
+The page plays each animation at true game speed (30 steps/s × the original `image_speed`) with the
+skeleton drawn over the sprite.
+
+- **Colours.** Red = near side (the character's right, toward the camera when facing right), blue =
+  far side (behind the body), yellow = centre line. Hollow joints and dashed bones are **inferred**:
+  they are hidden in the drawing, so their position is a guess.
+- **Gameplay boxes.** The collision mask is shown, plus each hitbox, drawn bright on the frame where it
+  spawns. Use these to check that a fist or foot reaches its hitbox.
+- **Bone flags.** A real limb can't stretch, so a bone drawn much longer than its usual length gets
+  flagged. A flag is either a misplaced point or a stretch in the original drawing; the notes say which.
+- **Onion skin (O)** shows the previous (purple) and next (green) poses. **Interpolate (I)** previews
+  the smooth in-between motion that the 3D version will show. The sprite itself always steps.
+- **Facing left (M)** mirrors the view the way the game does (`image_xscale = -1`).
+- **Clicking the stage** copies a reference such as
+  `stickman s_stickman_punch frame 6: nearHand (now at 192, 63)` for feedback.
+
+The page is review only. Report problems in words, for example "punch frame 5: the near elbow should
+be on the bend, around (150, 62)", and an agent applies them to the data.
+
+## Data
+
+`src/rig/data/<character>.json` (schema: `RigFile` in `src/rig/skeletons.ts`):
+
+- `animations[sprite][frame]` holds one pose per original frame, in the same order. A pose maps joint
+  id → `[x, y]` in **original sprite pixels**: `(0, 0)` is the top-left of the sprite frame, +Y is
+  down, and pixel `x` covers `[x, x+1)`. Every sprite is authored facing right.
+- Paired limbs keep their identity across frames: `near*` is always the same physical arm or leg.
+- `frameMeta[sprite][frame].inferred` lists hidden joints, and `.scale` records squash and stretch
+  of a drawn circle (for example the head on impact).
+- `alternate[sprite]` lists joint pairs that swap on every second loop. It's used for animations drawn
+  as half a cycle, such as the 4-frame run, which is one step.
+- `notes[sprite]` records known quirks of the original art.
+- Playback timing and gameplay events (hit frames, hitboxes, sounds) live in `src/rig/timing.ts`,
+  copied from `src/game/engine.ts`.
+
+## Fixing points (for agents)
+
+1. Each pose is one line in the JSON. Frame `N` is the `N`-th line of that animation, counting from 0.
+2. Read exact centreline coordinates off the drawing:
+   `bun scripts/rig-trace.ts s_stickman_punch --frames 5-5`. It prints head-loop centres, stroke ends
+   (hands, feet), junctions (neck, hips) and bends (elbows, knees).
+3. Check the edit visually before reporting it done:
+   `bun scripts/rig-sheet.ts s_stickman_punch --rig src/rig/data/stickman.json --frames 4-6 --scale 4`
+   writes `.cache/rig/s_stickman_punch.png` with a 10 px grid (thick lines every 50 px).
+4. Run `bun test`. The bone-flag snapshot fails when a flag appears or disappears. Update it with
+   `bun test -u` only when the change is intended, and keep the animation's note in step.
+
+Conventions: `neck` sits where the chest-to-head line crosses the head circle (r = 16). On a straight
+limb the elbow or knee goes where the bend would be (about 0.65 of the way down for arms, 0.5 for
+legs). Inferred joints follow the visible limb on the same side of the body.
+
+## Status
+
+| Character          | Sprites                                             | State                                |
+| ------------------ | --------------------------------------------------- | ------------------------------------ |
+| Stickman (player)  | stand, run, punch, kick, headup, die (62 frames)    | Skeleton placed; **awaiting review** |
+| Warrior (skeleton) | stand, run, attack, die (49 frames)                 | To do: humanoid + sword and shield   |
+| Octopus            | stand, create, run, attack, die (113 frames)        | To do: body + tentacle chain         |
+| Sheep              | run, jump, dead (16 frames)                         | To do: quadruped                     |
+| Bean               | stand, run, bite, die, mud (55 frames)              | To do: blob + mouth/legs             |
+| Crates             | box1, box2, box3, box_roll1, box_roll2 (105 frames) | To do: pieces as rigid parts         |
+
+UI, HUD and menus stay 2D and are out of scope.
