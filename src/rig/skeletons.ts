@@ -45,7 +45,10 @@ export interface FrameMeta {
 
 export interface RigFile {
   character: string;
+  /** Default skeleton id (a key of the character's `skeletons`). */
   skeleton: string;
+  /** Sprite name → skeleton id, for animations that use a different topology. */
+  skeletonFor?: Record<string, string>;
   /** Sprite name → one pose per original frame (same count and order). */
   animations: Record<string, Pose[]>;
   /** Sprite name → frame index → extra per-frame information. */
@@ -116,8 +119,6 @@ export const humanoid: SkeletonDef = {
   ],
 };
 
-export const skeletons: Record<string, SkeletonDef> = { humanoid };
-
 export const sideColor: Record<Side, string> = {
   center: '#ffd23f',
   near: '#ff4f5e',
@@ -162,12 +163,13 @@ export function boneLength(pose: Pose, [a, b]: [string, string]) {
   return p && q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : undefined;
 }
 
-/** Bone lengths across every animation of a rig. */
-export function boneStats(rig: RigFile, skeleton: SkeletonDef): BoneStat[] {
+/** Bone lengths across the rig's animations (or only those listed in `only`). */
+export function boneStats(rig: RigFile, skeleton: SkeletonDef, only?: string[]): BoneStat[] {
   const pooled = new Map<string, number[]>();
+  const anims = Object.entries(rig.animations).filter(([name]) => !only || only.includes(name));
   for (const bone of skeleton.bones) {
     const list = pooled.get(limbKey(bone)) ?? [];
-    for (const poses of Object.values(rig.animations))
+    for (const [, poses] of anims)
       for (const pose of poses) {
         const l = boneLength(pose, bone);
         if (l !== undefined) list.push(l);
@@ -187,12 +189,12 @@ export function boneStats(rig: RigFile, skeleton: SkeletonDef): BoneStat[] {
 export function boneIssues(
   rig: RigFile,
   skeleton: SkeletonDef,
-  { stretch = 1.2, shrink = 0.35 } = {},
+  { stretch = 1.2, shrink = 0.35, only }: { stretch?: number; shrink?: number; only?: string[] } = {},
 ): BoneIssue[] {
   const flexible = new Set((skeleton.flexible ?? []).map(boneKey));
-  const stats = boneStats(rig, skeleton).filter((s) => !flexible.has(boneKey(s.bone)));
+  const stats = boneStats(rig, skeleton, only).filter((s) => !flexible.has(boneKey(s.bone)));
   const issues: BoneIssue[] = [];
-  for (const [animation, poses] of Object.entries(rig.animations))
+  for (const [animation, poses] of Object.entries(rig.animations).filter(([n]) => !only || only.includes(n)))
     poses.forEach((pose, frame) => {
       for (const { bone, rest } of stats) {
         const length = boneLength(pose, bone);

@@ -1,25 +1,23 @@
 // Skeleton review page: plays every rigged animation over the original
 // sprite at true game speed, with automatic bone-length checks. Review only:
-// fixes are made in src/rig/data/*.json (see RIGGING.md); Vite reloads them.
+// fixes are made in src/rig/data/<id>.json (see RIGGING.md); Vite reloads them.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { assets, assetUrl } from '../game/assets';
 import type { Sprite } from '../game/types';
 import { drawBox, drawGrid, drawOrigin, drawSkeleton, drawSprite, toSprite, type View } from './draw';
-import { rigs } from './rigs';
+import { characterIssues, characterStats, frameCount, skeletonOf } from './character';
+import { rigged } from './characters';
 import {
-  boneIssues,
   boneKey,
   boneLength,
-  boneStats,
   lerpPose,
   poseOnLoop,
   sideColor,
-  skeletons,
   type BoneIssue,
   type Pose,
   type RigFile,
 } from './skeletons';
-import { STEP_HZ, timing, type AnimTiming } from './timing';
+import { STEP_HZ, type AnimTiming } from './timing';
 
 const SPEEDS = [1, 0.5, 0.25, 0.1];
 const BACKGROUNDS = { grey: '#6b6e73', dark: '#1d2026', light: '#d9d6cf' } as const;
@@ -82,15 +80,18 @@ function extents(rig: RigFile) {
 
 export default function App() {
   const pages = usePages();
-  const [rigIndex, setRigIndex] = useState(0);
-  const rig = rigs[rigIndex]!;
-  const skeleton = skeletons[rig.skeleton]!;
+  const characters = useMemo(rigged, []);
+  const [charIndex, setCharIndex] = useState(0);
+  const character = characters[charIndex]!;
+  const rig = character.rig;
   const names = Object.keys(rig.animations);
-  const [anim, setAnim] = useState(names[0]!);
+  const [animChoice, setAnim] = useState(names[0]!);
+  // a stale choice from another character falls back to its first animation
+  const anim = names.includes(animChoice) ? animChoice : names[0]!;
+  const skeleton = skeletonOf(character, anim)!;
   const sprite: Sprite = assets.sprites[anim]!;
-  const poses = rig.animations[anim] ?? [];
   const count = sprite.frames.length;
-  const t = timing[anim] ?? fallbackTiming;
+  const t = character.timing[anim] ?? fallbackTiming;
 
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(1);
@@ -116,8 +117,8 @@ export default function App() {
   const [hover, setHover] = useState<{ x: number; y: number; joint: string | null } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const stats = useMemo(() => boneStats(rig, skeleton), [rig, skeleton]);
-  const issues = useMemo(() => boneIssues(rig, skeleton), [rig, skeleton]);
+  const stats = useMemo(() => characterStats(character, anim), [character, anim]);
+  const issues = useMemo(() => characterIssues(character), [character]);
   const issuesByAnim = useMemo(() => {
     const m = new Map<string, BoneIssue[]>();
     for (const i of issues) m.set(i.animation, [...(m.get(i.animation) ?? []), i]);
@@ -367,31 +368,34 @@ export default function App() {
     return () => clearTimeout(id);
   }, [toast]);
 
-  const total = Object.values(rig.animations).reduce((s, a) => s + a.length, 0);
+  const selectCharacter = (i: number) => {
+    setCharIndex(i);
+    setAnim(Object.keys(characters[i]!.rig.animations)[0]!);
+    pos.current = 0;
+    loop.current = 0;
+    setFrame(0);
+    setLoopShown(0);
+  };
 
   return (
     <div className="rig">
       <aside className="side">
         <header>
           <h1>Rig review</h1>
-          <p>
-            {rig.character} · {skeleton.label} · {total} frames
-          </p>
-          {rigs.length > 1 && (
-            <select value={rigIndex} onChange={(e) => setRigIndex(+e.target.value)}>
-              {rigs.map((r, i) => (
-                <option key={r.character} value={i}>
-                  {r.character}
-                </option>
-              ))}
-            </select>
-          )}
+          <select value={charIndex} onChange={(e) => selectCharacter(+e.target.value)}>
+            {characters.map((c, i) => (
+              <option key={c.id} value={i}>
+                {c.label} · {frameCount(c)} frames
+              </option>
+            ))}
+          </select>
+          <p>{skeleton.label}</p>
         </header>
         <nav>
           {names.map((name) => {
             const s = assets.sprites[name]!;
             const n = issuesByAnim.get(name)?.length ?? 0;
-            const tt = timing[name] ?? fallbackTiming;
+            const tt = character.timing[name] ?? fallbackTiming;
             return (
               <button key={name} className={name === anim ? 'on' : ''} onClick={() => selectAnim(name)}>
                 <span className="name">{short(name)}</span>

@@ -32,7 +32,19 @@ be on the bend, around (150, 62)", and an agent applies them to the data.
 
 ## Data
 
-`src/rig/data/<character>.json` (schema: `RigFile` in `src/rig/skeletons.ts`):
+Each character owns four files, and nothing else needs to change to rig it:
+
+| File                                       | Holds                                                   |
+| ------------------------------------------ | ------------------------------------------------------- |
+| `src/rig/characters/<id>.ts`               | `Character`: label, skeleton topologies, game timing    |
+| `src/rig/data/<id>.json`                   | `RigFile`: the poses (schema in `src/rig/skeletons.ts`) |
+| `src/rig/characters/<id>.test.ts`          | runs the shared checks in `src/rig/rig-suite.ts`        |
+| `src/rig/characters/__snapshots__/<id>...` | the expected bone-length flags                          |
+
+Every character is already registered in `src/rig/characters/index.ts`. The review page lists a
+character once its JSON has at least one animation.
+
+In the pose file:
 
 - `animations[sprite][frame]` holds one pose per original frame, in the same order. A pose maps joint
   id → `[x, y]` in **original sprite pixels**: `(0, 0)` is the top-left of the sprite frame, +Y is
@@ -43,8 +55,29 @@ be on the bend, around (150, 62)", and an agent applies them to the data.
 - `alternate[sprite]` lists joint pairs that swap on every second loop. It's used for animations drawn
   as half a cycle, such as the 4-frame run, which is one step.
 - `notes[sprite]` records known quirks of the original art.
-- Playback timing and gameplay events (hit frames, hitboxes, sounds) live in `src/rig/timing.ts`,
-  copied from `src/game/engine.ts`.
+- `skeleton` names the default topology, and `skeletonFor[sprite]` overrides it for animations that
+  need a different one (for example each crate type).
+
+Playback timing and gameplay events (`image_speed`, loop/once/hold, hit frames and hitboxes, mask
+switches, sounds) go in the character's `timing`, copied from `src/game/engine.ts`. The helpers are
+in `src/rig/timing.ts`: `hitBox(dx, dy)` for `m_hit` and `spriteMask(name)` for a sprite's collision
+box.
+
+## Rigging a new character (for agents)
+
+1. Read `src/game/engine.ts` for how the game uses each sprite: speed, which frames matter, masks,
+   what the animation does in play. Look at every frame with `bun scripts/rig-sheet.ts <sprite>
+--bare --scale 3` and with `bun scripts/rig-trace.ts <sprite>`. The tracer is built for line art;
+   filled shapes need your own measurements.
+2. Design the skeleton so a 3D model can be driven from it: the joints a modeller would rig, near
+   and far limbs kept separate, rigid props (weapons, crate pieces) as two or more points so their
+   rotation is known. Joint ids are camelCase; sides use the `near`/`far` prefix convention.
+3. Place every joint on every frame, reading coordinates off the art, not guessing. Mark hidden joints
+   as `inferred`. Put the art's quirks (stretches, smears, half cycles, offsets) in `notes`.
+4. Check the overlays with `bun scripts/rig-sheet.ts <sprite> --scale 3` and fix what's off. Run
+   `bun test` and explain every bone-length flag in the notes (or fix the point).
+5. Look at it in the review page (`bun run rig`); make sure it plays at game speed and the gameplay
+   boxes land where the game uses them.
 
 ## Fixing points (for agents)
 
@@ -53,8 +86,9 @@ be on the bend, around (150, 62)", and an agent applies them to the data.
    `bun scripts/rig-trace.ts s_stickman_punch --frames 5-5`. It prints head-loop centres, stroke ends
    (hands, feet), junctions (neck, hips) and bends (elbows, knees).
 3. Check the edit visually before reporting it done:
-   `bun scripts/rig-sheet.ts s_stickman_punch --rig src/rig/data/stickman.json --frames 4-6 --scale 4`
-   writes `.cache/rig/s_stickman_punch.png` with a 10 px grid (thick lines every 50 px).
+   `bun scripts/rig-sheet.ts s_stickman_punch --frames 4-6 --scale 4` writes
+   `.cache/rig/s_stickman_punch.png` with the skeleton over the frames and a 10 px grid (thick lines
+   every 50 px). Add `--bare` to see the art alone.
 4. Run `bun test`. The bone-flag snapshot fails when a flag appears or disappears. Update it with
    `bun test -u` only when the change is intended, and keep the animation's note in step.
 

@@ -2,14 +2,16 @@
 // optionally, the rig skeleton drawn on top. Made for agents authoring or
 // fixing rig points: open the PNG, read coordinates off the grid.
 //
-//   bun scripts/rig-sheet.ts <sprite> [--rig src/rig/data/stickman.json]
+//   bun scripts/rig-sheet.ts <sprite> [--bare]
 //        [--frames 0-5] [--scale 3] [--cols 4] [--crop x,y,w,h] [--out file.png]
 //
 // Grid: thin lines every 10 sprite px, thick every 50. Frame index is drawn
 // as white ticks above each cell (one per frame number; a long tick = 5).
 import { PNG } from 'pngjs';
 import { resolve } from 'node:path';
-import { skeletons, sideColor, type RigFile } from '../src/rig/skeletons';
+import { skeletonOf } from '../src/rig/character';
+import { characters } from '../src/rig/characters';
+import { sideColor } from '../src/rig/skeletons';
 
 const root = resolve(import.meta.dir, '..');
 const args = process.argv.slice(2);
@@ -20,7 +22,7 @@ const opt = (name: string) => {
 };
 if (!sprite || sprite.startsWith('--')) {
   console.error(
-    'usage: bun scripts/rig-sheet.ts <sprite> [--rig file] [--frames a-b] [--scale n] [--cols n] [--crop x,y,w,h] [--out file]',
+    'usage: bun scripts/rig-sheet.ts <sprite> [--bare] [--frames a-b] [--scale n] [--cols n] [--crop x,y,w,h] [--out file]',
   );
   process.exit(1);
 }
@@ -32,10 +34,10 @@ const pages: PNG[] = [];
 for (const p of original.pages as string[])
   pages.push(PNG.sync.read(Buffer.from(await Bun.file(`${root}/public/${p}`).arrayBuffer())));
 
-const rigPath = opt('rig');
-const rig: RigFile | undefined = rigPath ? await Bun.file(resolve(rigPath)).json() : undefined;
-const skeleton = rig ? skeletons[rig.skeleton] : undefined;
-const poses = rig?.animations[sprite];
+// The skeleton comes from whichever character rigs this sprite (unless --bare).
+const owner = args.includes('--bare') ? undefined : characters.find((c) => c.rig.animations[sprite]);
+const skeleton = owner ? skeletonOf(owner, sprite) : undefined;
+const poses = owner?.rig.animations[sprite];
 
 const total = meta.frames.length as number;
 const [f0, f1] = (opt('frames') ?? `0-${total - 1}`).split('-').map(Number) as [number, number];
