@@ -1,7 +1,8 @@
 // Dev-only: draws each actor's rig over the running game, so the skeletons
 // can be checked in real gameplay (facing, spin, tilt, fades, timing).
 // Loaded by App.tsx only when import.meta.env.DEV; production never includes it.
-// Toggle with R (remembered in localStorage).
+// Toggle with R (remembered in localStorage). While it is on, the game is
+// drawn without its UI (HUD, immortal glow, floating scores, prompts).
 import type { Actor, Game } from '../game/engine';
 import { skeletonOf, type Character } from './character';
 import { characters } from './characters';
@@ -12,6 +13,8 @@ import { assets } from '../game/assets';
 const STORAGE_KEY = 'stickarcade.rigOverlay';
 
 export interface RigOverlay {
+  /** On: draw rigs and hide the game UI. */
+  readonly enabled: boolean;
   draw(game: Game): void;
   dispose(): void;
 }
@@ -113,6 +116,9 @@ export function createRigOverlay(stage: HTMLElement): RigOverlay {
   }
 
   return {
+    get enabled() {
+      return enabled;
+    },
     draw,
     dispose() {
       window.removeEventListener('keydown', onKey);

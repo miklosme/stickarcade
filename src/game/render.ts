@@ -257,7 +257,7 @@ function drawActor(b: Batch, e: Actor, g: Game) {
   if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y);
   b.sprite(e.sprite, e.frame, (e.x | 0) - g.viewX, e.y, e.sx, e.sy, e.angle, e.color, e.alpha);
 }
-export function drawWorld(b: Batch, g: Game) {
+export function drawWorld(b: Batch, g: Game, hideUI = false) {
   b.begin();
   for (let i = 0; i < g.width; i += 400) b.background('bg_sky', i);
   b.sprite('s_sun', 0, Math.floor(g.width / 2) + 169, 0);
@@ -286,7 +286,7 @@ export function drawWorld(b: Batch, g: Game) {
     );
   }
   for (const e of [...g.actors].sort((a, b) => b.depth - a.depth || a.id - b.id))
-    if (e.kind !== 'skull' && e.kind !== 'mud') drawActor(b, e, g);
+    if (e.kind !== 'skull' && e.kind !== 'mud' && !(hideUI && e.kind === 'float')) drawActor(b, e, g);
   b.end();
 }
 export function drawGround(b: Batch, g: Game) {
@@ -294,10 +294,9 @@ export function drawGround(b: Batch, g: Game) {
   b.background('bg_ground', -8 - g.viewX);
   b.end();
 }
-export function drawUI(b: Batch, g: Game) {
-  b.begin();
-  const half = Math.floor(g.width / 2);
-  for (const e of g.actors) if (e.kind === 'mud') drawActor(b, e, g);
+// In-game HUD and prompts: score, lives, shield/bonus timers, the immortal
+// glow, flashes, the logo and the tutorial. The dev rig overlay hides them.
+function drawHud(b: Batch, g: Game, half: number) {
   if (!g.shield) {
     b.sprite('s_hud_score', 0, 0, g.guiShift);
     b.sprite('s_hud_monsters', 0, g.width, g.guiShift);
@@ -346,6 +345,13 @@ export function drawUI(b: Batch, g: Game) {
       b.sprite('s_hand_tap', 0, g.width - 200, kick ? 345 : 245, 1, 1, 0, 0xffffff, Math.min(0.9, t.alpha));
     }
   }
+}
+/** hideUI: dev rig overlay is on; leave out everything but the menus needed to navigate. */
+export function drawUI(b: Batch, g: Game, hideUI = false) {
+  b.begin();
+  const half = Math.floor(g.width / 2);
+  for (const e of g.actors) if (e.kind === 'mud') drawActor(b, e, g);
+  if (!hideUI) drawHud(b, g, half);
   if (g.paused) {
     b.sprite('s_pause_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, g.pauseOpaque);
     b.sprite('s_text_paused', 0, half, 110);
@@ -390,17 +396,18 @@ export function drawUI(b: Batch, g: Game) {
     b.sprite('s_text_sharescore', 0, half, 450);
   }
   for (const button of buttons(g))
-    b.sprite(
-      button.sprite,
-      button.frame || 0,
-      button.x,
-      button.y,
-      button.scale || 1,
-      button.scale || 1,
-      0,
-      0xffffff,
-      button.id === 'pause' ? g.pauseAlpha : button.id === 'continue' ? g.pauseOpaque + 0.3 : 1,
-    );
+    if (!hideUI || button.id !== 'pause')
+      b.sprite(
+        button.sprite,
+        button.frame || 0,
+        button.x,
+        button.y,
+        button.scale || 1,
+        button.scale || 1,
+        0,
+        0xffffff,
+        button.id === 'pause' ? g.pauseAlpha : button.id === 'continue' ? g.pauseOpaque + 0.3 : 1,
+      );
   b.end();
 }
 
@@ -416,6 +423,8 @@ function screenMaterial(fragment: string, uniforms: Record<string, THREE.IUnifor
   });
 }
 export class GameRenderer {
+  /** Dev rig overlay: draw the game without its UI (render-only; gameplay is unaffected). */
+  hideUI = false;
   world = new THREE.Scene();
   surface = new THREE.Scene();
   screen = new THREE.Scene();
@@ -476,9 +485,9 @@ export class GameRenderer {
       this.worldTarget.setSize(drawSize.x, drawSize.y);
       this.surfaceTarget.setSize(drawSize.x, drawSize.y);
     }
-    drawWorld(this.worldBatch, g);
+    drawWorld(this.worldBatch, g, this.hideUI);
     drawGround(this.groundBatch, g);
-    drawUI(this.uiBatch, g);
+    drawUI(this.uiBatch, g, this.hideUI);
     this.waterMaterial.uniforms.time!.value = (g.tickCount / 30) * 5;
     this.displayMaterial.uniforms.rate!.value = g.grayscale;
     gl.setClearColor(0x000000, 1);

@@ -14,6 +14,7 @@ function Scene({
   update,
   requestName,
   afterRender,
+  hideUI,
 }: {
   game: Game;
   textures: THREE.Texture[];
@@ -22,6 +23,8 @@ function Scene({
   requestName: () => Promise<string | null>;
   /** Called right after each WebGL frame, with the state just drawn (dev rig overlay). */
   afterRender?: (game: Game) => void;
+  /** Draw the game without its UI this frame (dev rig overlay). */
+  hideUI?: () => boolean;
 }) {
   const renderer = useMemo(() => new GameRenderer(textures), [textures]);
   const fingerprint = useRef('');
@@ -30,6 +33,7 @@ function Scene({
   useFrame(({ gl }, delta) => {
     if (!document.hidden && !asking.current) game.advance(delta);
     audio.play(game.sounds.splice(0));
+    renderer.hideUI = hideUI?.() ?? false;
     renderer.render(gl, game);
     afterRender?.(game);
     const next = [
@@ -78,7 +82,9 @@ export default function App() {
   const stage = useRef<HTMLDivElement>(null);
   // Dev builds draw every actor's rig over the game (toggle with R). Vite drops
   // this branch, and the rig data with it, from production builds.
-  const rigOverlay = useRef<{ draw(game: Game): void; dispose(): void } | null>(null);
+  const rigOverlay = useRef<{ readonly enabled: boolean; draw(game: Game): void; dispose(): void } | null>(
+    null,
+  );
   useEffect(() => {
     if (import.meta.env.DEV) {
       let live = true;
@@ -313,6 +319,7 @@ export default function App() {
               update={update}
               requestName={requestName}
               afterRender={(g) => rigOverlay.current?.draw(g)}
+              hideUI={() => rigOverlay.current?.enabled ?? false}
             />
           </Canvas>
         )}
