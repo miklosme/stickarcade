@@ -46,8 +46,8 @@ The current phase is in the Status section of `RIGGING.md`.
 - **Facing left is a mirror image** of the model, the same as the sprite flip (`image_xscale = -1`).
   The warrior's sword switches hands; silhouettes and hitboxes keep matching.
 - **Target look:** the polished 3D look of a top-earning mobile game. The details are worked out
-  with the user in the session, not in this file. Concept renders may be in the gitignored
-  `concept-art/` directory.
+  with the user in the session, not in this file. Concept renders of every object are in
+  `concept-art/`; read its README before modelling.
 
 ## Where to read more
 

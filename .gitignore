@@ -34,5 +34,10 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # Finder (MacOS) folder config
 .DS_Store
 
-# concept art (generated references and renders)
-concept-art/
+# concept art: the renders are checked in as WebP with their prompts and tools.
+# Ignored: what the tools rebuild from the atlases, the review notes, and the
+# PNG originals (also covers contact sheets and the comparison folders).
+concept-art/sprites/
+concept-art/inputs/
+concept-art/council/
+concept-art/renders/**/*.png

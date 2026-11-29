@@ -1,0 +1,5 @@
+The reference image shows six subjects from a side-scrolling brawler, left to right: a small black bean creature with tiny arms and legs; a fluffy white sheep with a black face and thin black legs; the hero, a tall black stickman with a round head and deadpan half-closed eyes; a skeleton stick-warrior with a white skull head, a grey broadsword and a tall grey kite shield; a blue dome-shaped octopus blob with two small white eyes, rising out of the ground; a wooden crate with diagonal planks.
+
+Render all six as 3D models in the style described above. Keep every subject's silhouette, proportions, pose, facing direction and size relative to the others exactly as in the reference: the game's hitboxes depend on them. The stick figures stay stick figures: limbs are thin round rods, no clothes, no muscles, no added props. Give them volume through material and lighting only.
+
+Camera: straight side-on, orthographic, like a 2D side-scroller built in 3D. All six stand on one ground line. No text, no labels, no UI, no watermark.
