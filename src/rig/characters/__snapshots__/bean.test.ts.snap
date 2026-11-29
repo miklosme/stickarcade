@@ -1,0 +1,8 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`bean: bone-length flags are only the documented drawing stretches 1`] = `
+[
+  "s_bean_run#6 nearElbow→nearHand",
+  "s_bean_run#12 nearElbow→nearHand",
+]
+`;
