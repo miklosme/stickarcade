@@ -295,7 +295,7 @@ export function drawGround(b: Batch, g: Game) {
   b.end();
 }
 // In-game HUD and prompts: score, lives, shield/bonus timers, the immortal
-// glow, flashes, the logo and the tutorial. The dev rig overlay hides them.
+// glow, flashes, the logo and the tutorial. Dev clean mode (R) hides them.
 function drawHud(b: Batch, g: Game, half: number) {
   if (!g.shield) {
     b.sprite('s_hud_score', 0, 0, g.guiShift);
@@ -346,7 +346,7 @@ function drawHud(b: Batch, g: Game, half: number) {
     }
   }
 }
-/** hideUI: dev rig overlay is on; leave out everything but the menus needed to navigate. */
+/** hideUI: dev clean mode (R) for recording; leave out everything but the menus needed to navigate. */
 export function drawUI(b: Batch, g: Game, hideUI = false) {
   b.begin();
   const half = Math.floor(g.width / 2);
@@ -423,7 +423,7 @@ function screenMaterial(fragment: string, uniforms: Record<string, THREE.IUnifor
   });
 }
 export class GameRenderer {
-  /** Dev rig overlay: draw the game without its UI (render-only; gameplay is unaffected). */
+  /** Dev clean mode (R): draw the game without its UI (render-only; gameplay is unaffected). */
   hideUI = false;
   world = new THREE.Scene();
   surface = new THREE.Scene();

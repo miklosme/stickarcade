@@ -1,8 +1,8 @@
 // Dev-only: draws each actor's rig over the running game, so the skeletons
 // can be checked in real gameplay (facing, spin, tilt, fades, timing).
 // Loaded by App.tsx only when import.meta.env.DEV; production never includes it.
-// Toggle with R (remembered in localStorage). While it is on, the game is
-// drawn without its UI (HUD, immortal glow, floating scores, prompts).
+// R toggles clean mode for recording footage: no rigs and no game UI (HUD,
+// immortal glow, floating scores, prompts). Every load starts with rigs on.
 import type { Actor, Game } from '../game/engine';
 import { skeletonOf, type Character } from './character';
 import { characters } from './characters';
@@ -10,11 +10,9 @@ import { drawSkeleton, type Projector } from './draw';
 import { poseOnLoop } from './skeletons';
 import { assets } from '../game/assets';
 
-const STORAGE_KEY = 'stickarcade.rigOverlay';
-
 export interface RigOverlay {
-  /** On: draw rigs and hide the game UI. */
-  readonly enabled: boolean;
+  /** Clean mode (R): draw no rigs and hide the game UI, for recording footage. */
+  readonly clean: boolean;
   draw(game: Game): void;
   dispose(): void;
 }
@@ -35,13 +33,12 @@ export function createRigOverlay(stage: HTMLElement): RigOverlay {
   stage.appendChild(canvas);
   const ctx = canvas.getContext('2d')!;
 
-  let enabled = localStorage.getItem(STORAGE_KEY) !== 'off';
+  let clean = false;
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== 'r' && e.key !== 'R') return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof Element && e.target.closest('dialog, input, textarea')) return;
-    enabled = !enabled;
-    localStorage.setItem(STORAGE_KEY, enabled ? 'on' : 'off');
+    clean = !clean;
   };
   window.addEventListener('keydown', onKey);
 
@@ -69,7 +66,7 @@ export function createRigOverlay(stage: HTMLElement): RigOverlay {
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (!enabled) return;
+    if (clean) return;
 
     // logical game units → canvas pixels (the WebGL camera spans game.width × HEIGHT)
     const scale = (w / game.width) * dpr;
@@ -116,8 +113,8 @@ export function createRigOverlay(stage: HTMLElement): RigOverlay {
   }
 
   return {
-    get enabled() {
-      return enabled;
+    get clean() {
+      return clean;
     },
     draw,
     dispose() {

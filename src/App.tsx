@@ -82,7 +82,7 @@ export default function App() {
   const stage = useRef<HTMLDivElement>(null);
   // Dev builds draw every actor's rig over the game (toggle with R). Vite drops
   // this branch, and the rig data with it, from production builds.
-  const rigOverlay = useRef<{ readonly enabled: boolean; draw(game: Game): void; dispose(): void } | null>(
+  const rigOverlay = useRef<{ readonly clean: boolean; draw(game: Game): void; dispose(): void } | null>(
     null,
   );
   useEffect(() => {
@@ -319,7 +319,7 @@ export default function App() {
               update={update}
               requestName={requestName}
               afterRender={(g) => rigOverlay.current?.draw(g)}
-              hideUI={() => rigOverlay.current?.enabled ?? false}
+              hideUI={() => rigOverlay.current?.clean ?? false}
             />
           </Canvas>
         )}

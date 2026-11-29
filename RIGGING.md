@@ -29,7 +29,10 @@ skeleton drawn over the sprite.
 
 **In gameplay:** `bun run dev` draws every actor's rig over the running game (dev builds only;
 production never includes it). It uses the same transform as each sprite (position, facing,
-scale, rotation and fade), so you can see the skeletons in real play. While it is on, the game UI is hidden (HUD, lives, the immortal glow, flashes, floating scores, tutorial prompts); menus and the pause screen stay. Press **R** to toggle it; the choice is remembered.
+scale, rotation and fade), so you can see the skeletons in real play. The rigs are on at every
+load. Press **R** for clean mode, to record footage: no rigs and no game UI (HUD, lives, the immortal
+glow, flashes, floating scores, tutorial prompts); menus and the pause screen stay. Press **R** again
+to bring both back.
 
 The page is review only. Report problems in words, for example "punch frame 5: the near elbow should
 be on the bend, around (150, 62)", and an agent applies them to the data.
