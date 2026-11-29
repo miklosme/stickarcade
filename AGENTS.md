@@ -55,6 +55,8 @@ The current phase is in the Status section of `RIGGING.md`.
   sprite. It holds the data format, the tools and the conventions.
 - `PORTING.md`: read it before touching `src/game/`, or when you need an original value or its GML
   source path.
+- `MODELS.md`: read it before touching `src/models/`, or making or changing a 3D model. It holds the
+  conventions, the preview page (`bun run models`) and the screenshot script.
 
 ## Tooling
 
@@ -98,12 +100,13 @@ runtime, package manager, test runner and script runner, so Vite runs through Bu
 ```sh
 bun run dev      # Vite dev server (game at /, rig review at /rig.html)
 bun run rig      # Vite dev server, opening the rig review page
+bun run models   # Vite dev server, opening the 3D model preview (/models.html)
 bun run build    # tsc --noEmit && vite build
 bun run preview
 ```
 
-- Pages are HTML entry points in the project root (`index.html`, `rig.html`) that load
-  `src/**/main.tsx`. `rig.html` is a dev-only tool and is not part of `vite build`.
+- Pages are HTML entry points in the project root (`index.html`, `rig.html`, `models.html`) that load
+  `src/**/main.tsx`. `rig.html` and `models.html` are dev-only tools and are not part of `vite build`.
 - Static files (texture atlases, audio) live in `public/` and are referenced with `assetUrl()` from
   `src/game/assets.ts`.
 - Don't replace Vite with `Bun.serve()` HTML imports.

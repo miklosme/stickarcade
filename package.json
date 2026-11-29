@@ -29,6 +29,8 @@
     "import:original": "bun scripts/import-original.ts",
     "rig": "vite --open /rig.html",
     "rig:sheet": "bun scripts/rig-sheet.ts",
-    "rig:trace": "bun scripts/rig-trace.ts"
+    "rig:trace": "bun scripts/rig-trace.ts",
+    "models": "vite --open /models.html",
+    "models:shot": "bun scripts/model-shot.ts"
   }
 }
