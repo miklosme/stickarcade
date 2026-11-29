@@ -208,7 +208,7 @@ export default function App() {
     if (toggles.sprite) drawSprite(ctx, pages, sprite, f, v, toggles.skeleton ? 0.9 : 1);
 
     if (toggles.boxes) {
-      if (t.mask) drawBox(ctx, t.mask, v, 'rgba(120,220,255,0.75)', 'rgba(120,220,255,0.06)', 'player mask');
+      if (t.mask) drawBox(ctx, t.mask, v, 'rgba(120,220,255,0.75)', 'rgba(120,220,255,0.06)', 'collision mask');
       for (const e of t.events ?? [])
         if (e.box) {
           const on = f === e.frame;
