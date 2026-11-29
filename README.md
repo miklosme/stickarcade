@@ -19,9 +19,7 @@ It stays the same 2D game. Only the graphics change.
   balanced around them. The menus, HUD and other UI also stay as the original 2D artwork.
 - **Becomes 3D:** the characters (stickman, warrior, octopus, sheep, bean) and the props, drawn with
   WebGL. They play the original animations pose for pose.
-- **Target look:** the miniature, gritty style of [Cinderwatch](https://github.com/kevintngo/cinderwatch):
-  a scene drawn at about half resolution with an ordered dither, tilt-shift blur, vignette and film
-  grain, lit by fire with moving shadows.
+- **Target look:** the polished 3D look of a top-earning mobile game.
 
 ## Roadmap
 

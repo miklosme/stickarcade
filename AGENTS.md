@@ -23,7 +23,6 @@ and ask the user.
   rolling crates.
 - **3D, without skeletons:** planks, smoke, power-ups and the windmill, as rigid objects or effects.
 - **Stays 2D:** menus, HUD, buttons, prompts and fonts.
-- **Undecided:** the parallax background layers. Ask the user before making them 3D.
 
 ## Order of work
 
@@ -46,11 +45,9 @@ The current phase is in the Status section of `RIGGING.md`.
   is visual only.
 - **Facing left is a mirror image** of the model, the same as the sprite flip (`image_xscale = -1`).
   The warrior's sword switches hands; silhouettes and hitboxes keep matching.
-- **Target look:** the miniature, gritty style of
-  [Cinderwatch](https://github.com/kevintngo/cinderwatch) (a checkout may be at
-  `~/github/cinderwatch`): the scene at about half resolution, ordered dither, depth-aware tilt-shift
-  blur, vignette, film grain, firelight with moving shadows. Study its post-processing and model code
-  before starting any modelling or rendering work.
+- **Target look:** the polished 3D look of a top-earning mobile game. The details are worked out
+  with the user in the session, not in this file. Concept renders may be in the gitignored
+  `concept-art/` directory.
 
 ## Where to read more
 
