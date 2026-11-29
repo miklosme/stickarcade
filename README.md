@@ -1,26 +1,54 @@
-# StickArcade
+# StickArcade 3D
 
-I made this game in highschool (2009).
+The 3D graphics version of [StickArcade](https://github.com/miklosme/stickarcade), an arcade game I
+made in highschool (2009).
 
-Ported to web using `GPT-6 Astra`.
+The original was a GameMaker project. [`miklosme/stickarcade`](https://github.com/miklosme/stickarcade)
+is its faithful browser port, built with `GPT-6 Astra`; play it at <https://stickarcade.miklos.dev>.
+This repo started as a copy of that port and gives it 3D graphics.
 
-Play it at <https://stickarcade.miklos.dev>
+**Work in progress.** Today it still plays and looks like the 2D port. The 3D graphics are not built
+yet; see [Roadmap](#roadmap).
 
----
+## The idea
 
-A browser port of the GameMaker project in `vendor/StickArcade.gmz`, built with
-Vite, React, and React Three Fiber. All artwork, animation frames, sound effects,
-bitmap fonts, menus, and HUD graphics come from the original archive.
+It stays the same 2D game. Only the graphics change.
+
+- **Stays exactly as it is:** the gameplay. The simulation, coordinate system, collision masks,
+  hitboxes, hit frames, timers and animation frame counts are the original's, because the game is
+  balanced around them. The menus, HUD and other UI also stay as the original 2D artwork.
+- **Becomes 3D:** the characters (stickman, warrior, octopus, sheep, bean) and the props, drawn with
+  WebGL. They play the original animations pose for pose.
+- **Target look:** the miniature, gritty style of [Cinderwatch](https://github.com/kevintngo/cinderwatch):
+  a scene drawn at about half resolution with an ordered dither, tilt-shift blur, vignette and film
+  grain, lit by fire with moving shadows.
+
+## Roadmap
+
+Turning 2D drawings straight into 3D animation tends to come out unfaithful, so the animations go
+through skeletons that a human checks first.
+
+1. **Skeletons: done.** Every animated sprite (400 frames across the five characters and the crates)
+   has one skeleton pose per original frame.
+2. **Review: in progress.** I check each pose over the original art in the rig review page and report
+   problems in words; an AI agent fixes the data. See [RIGGING.md](RIGGING.md).
+3. **3D models and rendering: not started.** It starts once the skeletons are approved. The models
+   will be driven by the reviewed poses, one per original frame, so gameplay timing can't drift.
 
 ## Run
 
 ```sh
 bun install
-bun run dev
+bun run dev      # the game
+bun run rig      # the rig review page (/rig.html)
 ```
 
 Open the local URL printed by Vite. To play on a phone on the same Wi-Fi, open
 the Network URL printed by Vite. The server listens on all interfaces for this.
+
+In dev builds the game draws every character's skeleton over its sprite. Press **R** to hide the
+skeletons and the game UI (for recording footage), and **R** again to bring them back. Production
+builds never include the skeletons.
 
 ```sh
 bun test
@@ -29,9 +57,6 @@ bun run preview
 ```
 
 `dist/` is the static production build. There is no server-side game state.
-
-The 3D remake starts from reviewed skeletons: `bun run rig` opens the rig review page (see
-[RIGGING.md](RIGGING.md)).
 
 ## Controls
 
@@ -55,6 +80,10 @@ is unavailable, the current session remains playable with an in-memory board.
 
 ## Fidelity and source mapping
 
+The original GameMaker project is archived in `vendor/StickArcade.gmz`. All artwork, animation
+frames, sound effects, bitmap fonts, menus, and HUD graphics come from it. The game is built with
+Vite, React, and React Three Fiber.
+
 See [PORTING.md](PORTING.md) for numerical contracts, original source paths,
 browser adaptations, and limits on comparing against the old runner.
 
@@ -69,6 +98,7 @@ without GameMaker. It regenerates the lossless texture atlases in `public/assets
 and the sprite/font metadata in `src/game/original.json`. These generated assets
 are included, so ordinary install/build/play does not require extraction.
 
-The simulation is separate from the renderer in `src/game/engine.ts`. Vite dev
+The simulation in `src/game/engine.ts` is separate from the renderer, which is why the graphics can
+be replaced without touching gameplay. Vite dev
 builds expose a read-only `window.stickarcadeSnapshot()` for coordinate inspection;
 the production build omits it.

@@ -1,3 +1,65 @@
+# StickArcade 3D
+
+This repo is the **3D graphics version** of
+[`miklosme/stickarcade`](https://github.com/miklosme/stickarcade), the faithful browser port of a
+2009 GameMaker arcade game. It started as a copy of that port. The goal is the same 2D game, drawn
+with 3D models in place of the character and prop sprites.
+
+## Gameplay is frozen
+
+The game is balanced around its original numbers, so only the graphics change. `src/game/engine.ts`
+is identical to the 2D port's and stays that way: coordinates, collision masks, hitboxes, hit frames,
+timers, animation speeds and frame counts. `PORTING.md` lists each number and its source in the
+original.
+
+3D work is rendering only: it reads the `Game` state the engine produces and draws it. The sprites
+are drawn today by `drawActor` in `src/game/render.ts` (a Three.js sprite batch under an orthographic
+camera); that is the part 3D replaces. When a graphics change seems to need a gameplay change, stop
+and ask the user.
+
+## Scope
+
+- **3D, driven by skeletons:** stickman (player), warrior, octopus, sheep, bean, and the falling and
+  rolling crates.
+- **3D, without skeletons:** planks, smoke, power-ups and the windmill, as rigid objects or effects.
+- **Stays 2D:** menus, HUD, buttons, prompts and fonts.
+- **Undecided:** the parallax background layers. Ask the user before making them 3D.
+
+## Order of work
+
+Agents produce unfaithful 3D animation when they work straight from 2D art, so every animation goes
+through a skeleton that the user validates first.
+
+1. **Skeletons.** Each animated sprite gets one skeleton pose per original frame, stored in
+   `src/rig/`.
+2. **Review.** The user checks the poses in the rig review page (`bun run rig`) and over live
+   gameplay (`bun run dev`), then reports problems in words. An agent applies them to the pose JSON.
+   The review tools are read-only by the user's choice; fixes go into the data.
+3. **3D models and rendering.** This starts when the user says the skeletons are approved.
+
+The current phase is in the Status section of `RIGGING.md`.
+
+## Decisions already made
+
+- **One pose per original frame.** The 3D model plays the reviewed poses frame for frame, so hit
+  frames stay on their original frame numbers. Blending between poses is allowed for smoothness and
+  is visual only.
+- **Facing left is a mirror image** of the model, the same as the sprite flip (`image_xscale = -1`).
+  The warrior's sword switches hands; silhouettes and hitboxes keep matching.
+- **Target look:** the miniature, gritty style of
+  [Cinderwatch](https://github.com/kevintngo/cinderwatch) (a checkout may be at
+  `~/github/cinderwatch`): the scene at about half resolution, ordered dither, depth-aware tilt-shift
+  blur, vignette, film grain, firelight with moving shadows. Study its post-processing and model code
+  before starting any modelling or rendering work.
+
+## Where to read more
+
+- `RIGGING.md`: read it before touching `src/rig/`, fixing a pose from review feedback, or rigging a
+  sprite. It holds the data format, the tools and the conventions.
+- `PORTING.md`: read it before touching `src/game/`, or when you need an original value or its GML
+  source path.
+
+## Tooling
 
 Default to using Bun instead of Node.js.
 
@@ -48,9 +110,3 @@ bun run preview
 - Static files (texture atlases, audio) live in `public/` and are referenced with `assetUrl()` from
   `src/game/assets.ts`.
 - Don't replace Vite with `Bun.serve()` HTML imports.
-
-## 2D → 3D rigging
-
-The game stays 2D and faithful to the original: coordinates, masks, hit frames and timers in
-`src/game/engine.ts` must not change. Only the graphics move to 3D. Before any 3D modelling, every
-animation is converted to a per-frame skeleton and reviewed by a human. See `RIGGING.md`.
