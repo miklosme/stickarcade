@@ -4,7 +4,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { assets, assetUrl } from '../game/assets';
 import type { Sprite } from '../game/types';
-import { drawBox, drawGrid, drawOrigin, drawSkeleton, drawSprite, toSprite, type View } from './draw';
+import {
+  drawBox,
+  drawGrid,
+  drawOrigin,
+  drawSkeleton,
+  drawSprite,
+  toSprite,
+  viewProjector,
+  type View,
+} from './draw';
 import { characterIssues, characterStats, frameCount, skeletonOf } from './character';
 import { rigged } from './characters';
 import {
@@ -240,9 +249,17 @@ export default function App() {
               ? poseOnLoop(rig, anim, 0, l + 1)
               : undefined;
         if (prev)
-          drawSkeleton(ctx, skeleton, prev, sprite, v, { alpha: 0.4, tint: '#c58cff', joints: false });
+          drawSkeleton(ctx, skeleton, prev, viewProjector(v, sprite), {
+            alpha: 0.4,
+            tint: '#c58cff',
+            joints: false,
+          });
         if (next)
-          drawSkeleton(ctx, skeleton, next, sprite, v, { alpha: 0.4, tint: '#5ef0c0', joints: false });
+          drawSkeleton(ctx, skeleton, next, viewProjector(v, sprite), {
+            alpha: 0.4,
+            tint: '#5ef0c0',
+            joints: false,
+          });
       }
       let pose: Pose | undefined = poseOnLoop(rig, anim, f, l);
       if (pose && frac > 0) {
@@ -255,7 +272,7 @@ export default function App() {
         if (next) pose = lerpPose(pose, next, frac);
       }
       if (pose)
-        drawSkeleton(ctx, skeleton, pose, sprite, v, {
+        drawSkeleton(ctx, skeleton, pose, viewProjector(v, sprite), {
           labels: toggles.labels,
           meta: frac > 0 ? undefined : meta?.[f],
           highlight: hover?.joint ?? null,

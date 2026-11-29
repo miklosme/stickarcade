@@ -27,6 +27,11 @@ skeleton drawn over the sprite.
 - **Clicking the stage** copies a reference such as
   `stickman s_stickman_punch frame 6: nearHand (now at 192, 63)` for feedback.
 
+**In gameplay:** `bun run dev` draws every actor's rig over the running game (dev builds only;
+production never includes it). It uses the same transform as each sprite (position, facing,
+scale, rotation and fade), so you can see the skeletons in real play. Press **R** to toggle it; the
+choice is remembered.
+
 The page is review only. Report problems in words, for example "punch frame 5: the near elbow should
 be on the bend, around (150, 62)", and an agent applies them to the data.
 

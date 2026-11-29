@@ -13,12 +13,15 @@ function Scene({
   audio,
   update,
   requestName,
+  afterRender,
 }: {
   game: Game;
   textures: THREE.Texture[];
   audio: GameAudio;
   update: () => void;
   requestName: () => Promise<string | null>;
+  /** Called right after each WebGL frame, with the state just drawn (dev rig overlay). */
+  afterRender?: (game: Game) => void;
 }) {
   const renderer = useMemo(() => new GameRenderer(textures), [textures]);
   const fingerprint = useRef('');
@@ -28,6 +31,7 @@ function Scene({
     if (!document.hidden && !asking.current) game.advance(delta);
     audio.play(game.sounds.splice(0));
     renderer.render(gl, game);
+    afterRender?.(game);
     const next = [
       game.mode,
       game.started,
@@ -72,6 +76,22 @@ export default function App() {
   const [, refresh] = useState(0);
   const update = () => refresh((n) => n + 1);
   const stage = useRef<HTMLDivElement>(null);
+  // Dev builds draw every actor's rig over the game (toggle with R). Vite drops
+  // this branch, and the rig data with it, from production builds.
+  const rigOverlay = useRef<{ draw(game: Game): void; dispose(): void } | null>(null);
+  useEffect(() => {
+    if (import.meta.env.DEV) {
+      let live = true;
+      void import('./rig/game-overlay').then(({ createRigOverlay }) => {
+        if (live && stage.current) rigOverlay.current = createRigOverlay(stage.current);
+      });
+      return () => {
+        live = false;
+        rigOverlay.current?.dispose();
+        rigOverlay.current = null;
+      };
+    }
+  }, []);
   const gestures = useRef(new Map<number, { anchor: number; movement: boolean }>());
   const [dialog, setDialog] = useState<'name' | 'leave' | null>(null);
   const answer = useRef<(value: string | null) => void>(() => {});
@@ -286,7 +306,14 @@ export default function App() {
               toneMapping: THREE.NoToneMapping,
             }}
           >
-            <Scene game={game} textures={textures} audio={audio} update={update} requestName={requestName} />
+            <Scene
+              game={game}
+              textures={textures}
+              audio={audio}
+              update={update}
+              requestName={requestName}
+              afterRender={(g) => rigOverlay.current?.draw(g)}
+            />
           </Canvas>
         )}
         {textures &&
