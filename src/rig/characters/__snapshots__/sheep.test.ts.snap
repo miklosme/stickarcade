@@ -1,0 +1,9 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`sheep: bone-length flags are only the documented drawing stretches 1`] = `
+[
+  "s_sheep_run#1 head→snout",
+  "s_sheep_run#4 head→snout",
+  "s_sheep_jump#1 neck→head",
+]
+`;
