@@ -1,1 +1,58 @@
-{ "character": "sheep", "skeleton": "", "animations": {} }
+{
+  "character": "sheep",
+  "skeleton": "quadruped",
+  "skeletonFor": { "s_sheep_dead": "fleeceBall" },
+  "animations": {
+    "s_sheep_run": [
+      { "body": [71, 106], "hips": [54, 120], "shoulders": [89.5, 123], "neck": [100.5, 112], "head": [105, 114], "snout": [111, 114], "jaw": [110, 120.5], "nearBackKnee": [52.5, 134], "nearBackHoof": [46.5, 146.5], "nearFrontKnee": [90, 135], "nearFrontHoof": [91.5, 146.5], "farBackKnee": [44, 133], "farBackHoof": [37.5, 142.5], "farFrontKnee": [98, 133], "farFrontHoof": [98.5, 146.5] },
+      { "body": [61, 106], "hips": [44, 120], "shoulders": [79.5, 123], "neck": [90, 114], "head": [94, 115.5], "snout": [98.5, 115], "jaw": [97, 121.5], "nearBackKnee": [48, 133], "nearBackHoof": [48.5, 146.5], "nearFrontKnee": [78, 134.5], "nearFrontHoof": [77.5, 146.5], "farBackKnee": [41, 133], "farBackHoof": [40.5, 146.5], "farFrontKnee": [85.5, 134], "farFrontHoof": [85.5, 146.5] },
+      { "body": [56, 106], "hips": [39, 120], "shoulders": [74.5, 123], "neck": [85, 114.5], "head": [89.5, 115.5], "snout": [94.5, 113], "jaw": [93.5, 121], "nearBackKnee": [40, 133.5], "nearBackHoof": [38.5, 146.5], "nearFrontKnee": [70.5, 134.5], "nearFrontHoof": [69.5, 146.5], "farBackKnee": [32, 132.5], "farBackHoof": [29, 146.5], "farFrontKnee": [80, 135.5], "farFrontHoof": [79, 146.5] },
+      { "body": [58, 101.5], "hips": [42, 116.5], "shoulders": [77.5, 117.5], "neck": [86, 113], "head": [90.5, 114.5], "snout": [95.5, 114], "jaw": [95.5, 119.5], "nearBackKnee": [40.5, 132.5], "nearBackHoof": [33, 146.5], "nearFrontKnee": [78, 133], "nearFrontHoof": [74.5, 138], "farBackKnee": [32, 131.5], "farBackHoof": [23.5, 146.5], "farFrontKnee": [85, 129], "farFrontHoof": [83.5, 138.5] },
+      { "body": [70, 94.5], "hips": [55.5, 111], "shoulders": [91, 108.5], "neck": [99.5, 103], "head": [103.5, 104], "snout": [107.5, 102], "jaw": [108.5, 110.5], "nearBackKnee": [44.5, 126.5], "nearBackHoof": [29.5, 137], "nearFrontKnee": [96.5, 119], "nearFrontHoof": [102.5, 129.5], "farBackKnee": [37.5, 124], "farBackHoof": [23.5, 132.5], "farFrontKnee": [102, 116.5], "farFrontHoof": [107, 128.5] },
+      { "body": [74, 93], "hips": [58.5, 108], "shoulders": [94, 108.5], "neck": [104, 94], "head": [108.5, 95], "snout": [114.5, 94], "jaw": [113.5, 99.5], "nearBackKnee": [47, 121], "nearBackHoof": [31.5, 128], "nearFrontKnee": [106, 117], "nearFrontHoof": [113.5, 123.5], "farBackKnee": [42.5, 114], "farBackHoof": [27.5, 120.5], "farFrontKnee": [108, 110.5], "farFrontHoof": [118.5, 119.5] },
+      { "body": [78, 93], "hips": [61, 107], "shoulders": [96.5, 109.5], "neck": [108.5, 92.5], "head": [114, 89], "snout": [122, 88.5], "jaw": [119, 101.5], "nearBackKnee": [49, 117.5], "nearBackHoof": [32.5, 120.5], "nearFrontKnee": [107, 116], "nearFrontHoof": [115.5, 124.5], "farBackKnee": [44.5, 107], "farBackHoof": [29.5, 111], "farFrontKnee": [110.5, 109], "farFrontHoof": [120.5, 119.5] },
+      { "body": [81, 94], "hips": [63.5, 107.5], "shoulders": [99, 112], "neck": [110, 102], "head": [118, 94.5], "snout": [126, 95], "jaw": [116, 113], "nearBackKnee": [48, 110.5], "nearBackHoof": [32.5, 109.5], "nearFrontKnee": [106.5, 120.5], "nearFrontHoof": [113, 129.5], "farBackKnee": [48.5, 101.5], "farBackHoof": [32.5, 102], "farFrontKnee": [111, 116], "farFrontHoof": [119, 124.5] },
+      { "body": [86.5, 96], "hips": [67, 106.5], "shoulders": [101.5, 116.5], "neck": [113.5, 110], "head": [118, 113], "snout": [124.5, 118.5], "jaw": [118.5, 122.5], "nearBackKnee": [52, 107.5], "nearBackHoof": [37.5, 105.5], "nearFrontKnee": [103.5, 130], "nearFrontHoof": [108, 142.5], "farBackKnee": [50, 100.5], "farBackHoof": [39.5, 96], "farFrontKnee": [109, 126.5], "farFrontHoof": [114, 137.5] },
+      { "body": [95, 102.5], "hips": [74, 110], "shoulders": [106.5, 124.5], "neck": [117.5, 121.5], "head": [121, 125], "snout": [125, 129], "jaw": [123, 131], "nearBackKnee": [58, 109], "nearBackHoof": [43.5, 102], "nearFrontKnee": [108.5, 139], "nearFrontHoof": [107, 146.5], "farBackKnee": [60.5, 102], "farBackHoof": [46.5, 95.5], "farFrontKnee": [116.5, 139], "farFrontHoof": [115, 146.5] },
+      { "body": [91, 105], "hips": [71, 114.5], "shoulders": [104.5, 126], "neck": [115, 122], "head": [118, 126.5], "snout": [121.5, 131], "jaw": [117, 134], "nearBackKnee": [59.5, 120], "nearBackHoof": [46.5, 121], "nearFrontKnee": [101.5, 136], "nearFrontHoof": [99.5, 146.5], "farBackKnee": [56, 112], "farBackHoof": [41.5, 111], "farFrontKnee": [110.5, 140], "farFrontHoof": [109.5, 146.5] },
+      { "body": [84, 106.5], "hips": [67, 120.5], "shoulders": [102.5, 124], "neck": [111, 120], "head": [115, 123], "snout": [120, 125.5], "jaw": [116, 129.5], "nearBackKnee": [60.5, 131], "nearBackHoof": [50.5, 137.5], "nearFrontKnee": [96.5, 135], "nearFrontHoof": [97, 146.5], "farBackKnee": [50.5, 130], "farBackHoof": [40.5, 133.5], "farFrontKnee": [105.5, 135], "farFrontHoof": [106.5, 146.5] },
+      { "body": [84, 106.5], "hips": [67, 120.5], "shoulders": [102.5, 124], "neck": [111, 120], "head": [115, 123], "snout": [120, 125.5], "jaw": [116, 129.5], "nearBackKnee": [60.5, 131], "nearBackHoof": [50.5, 137.5], "nearFrontKnee": [96.5, 135], "nearFrontHoof": [97, 146.5], "farBackKnee": [50.5, 130], "farBackHoof": [40.5, 133.5], "farFrontKnee": [105.5, 135], "farFrontHoof": [106.5, 146.5] }
+    ],
+    "s_sheep_jump": [
+      { "body": [73, 105], "hips": [56, 119], "shoulders": [91.5, 122], "neck": [102.5, 103.5], "head": [112.5, 103.5], "snout": [126.5, 101.5], "jaw": [122, 111], "nearBackKnee": [41, 120.5], "nearBackHoof": [26.5, 124], "nearFrontKnee": [103.5, 123], "nearFrontHoof": [113, 130.5], "farBackKnee": [41, 108.5], "farBackHoof": [22.5, 112.5], "farFrontKnee": [106.5, 120], "farFrontHoof": [120.5, 122] },
+      { "body": [74, 105], "hips": [57, 119], "shoulders": [92.5, 122], "neck": [103.5, 103.5], "head": [113, 94], "snout": [126, 90.5], "jaw": [117.5, 115.5], "nearBackKnee": [42, 120.5], "nearBackHoof": [27.5, 124], "nearFrontKnee": [104.5, 123], "nearFrontHoof": [114, 130.5], "farBackKnee": [42, 108.5], "farBackHoof": [23.5, 112.5], "farFrontKnee": [107.5, 120], "farFrontHoof": [121.5, 122] }
+    ],
+    "s_sheep_dead": [
+      { "body": [49, 52], "hips": [32, 66], "shoulders": [67.5, 69] }
+    ]
+  },
+  "frameMeta": {
+    "s_sheep_run": {
+      "0": { "inferred": ["hips", "shoulders"] },
+      "1": { "inferred": ["hips", "shoulders"] },
+      "2": { "inferred": ["hips", "shoulders"] },
+      "3": { "inferred": ["hips", "shoulders"] },
+      "4": { "inferred": ["hips", "shoulders"] },
+      "5": { "inferred": ["hips", "shoulders"] },
+      "6": { "inferred": ["hips", "shoulders"] },
+      "7": { "inferred": ["hips", "shoulders", "farFrontKnee"], "scale": { "head": [1.45, 0.8] } },
+      "8": { "inferred": ["hips", "shoulders"] },
+      "9": { "inferred": ["hips", "shoulders"] },
+      "10": { "inferred": ["hips", "shoulders"] },
+      "11": { "inferred": ["hips", "shoulders"] },
+      "12": { "inferred": ["hips", "shoulders"] }
+    },
+    "s_sheep_jump": {
+      "0": { "inferred": ["hips", "shoulders"], "scale": { "head": [1.8, 1.6] } },
+      "1": { "inferred": ["hips", "shoulders"], "scale": { "head": [1.6, 1.1] } }
+    },
+    "s_sheep_dead": {
+      "0": { "inferred": ["hips", "shoulders"] }
+    }
+  },
+  "notes": {
+    "s_sheep_run": "One full bounding stride in 13 frames (not a half cycle, so no alternate); it loops cleanly 12 → 0. 0–2: front hooves planted and sliding back ~7 px a frame, back hooves landing (0: far back hoof still flicked back). 3: back legs push off, front legs tuck. 4: take-off, fleece tilted 8.5° nose-up. 5–7: flight, back legs stretched straight behind, front legs reaching forward. 6–8: mouth open (bleat): 6 the lower jaw is a lobe under the nose, 7 it hangs straight down under the skull (the dark block above the front legs), 8 the head tips down with the mouth still open. 8–10: front hooves land, fleece tilts nose-down (11°, 19.5°, 14.5°). 11: back legs swing under. Frame 12 is an exact copy of 11 (that pose holds for two frames). The legs of a pair move together, drawn side by side and never overlapping, so near/far is a convention: near = the leg whose root is lower on the fleece, nearer the belly (when standing, the inner leg of each pair: the front-most back leg and the rear-most front leg); far = the outer one. Kept across every frame. The fleece is one drawing: frames 0–2 (and s_sheep_dead) are the same pixels, the others are redraws that match it to ~98% once turned; its turn (template fit, ±0.5°) sets hips and shoulders, which are fixed fleece-local leg pivots and always inferred. Knees sit halfway from the pivot to the hoof along the drawn leg, snapped to the drawn bend when one is within 5 px; a bend right at the tip (hoof flick: 0 far back, 4 far front, 5, 6 and 11 near back) stays inside the lower bone, and the drawn bend of the near back leg in 4 is 6 px below its knee. On a standing leg the knee lands where the leg leaves the fleece. The back legs are drawn longer while stretched behind (pivot → hoof 36–39 px in 3–4, about 32 in 5–9, 27 standing); the knee rule spreads that over both bones, so it raises no flag. Flags: #1 and #4 head→snout are not misplaced: the reference length is pooled with s_sheep_jump, whose head is drawn about twice as large; the run head is small (snout 4.5–8.5 px from its centre).",
+    "s_sheep_jump": "Not played: image_speed 0 and enemyEnd() picks the frame by height (1 above GROUND − 70, else 0), so 0 shows just after take-off and before landing, 1 at the top of the leap. The engine also tilts the whole sprite: angle = vy × 3 × −sign(xscale), about +30° (nose up) at take-off down to about −30° when falling; the poses are drawn upright, without that tilt. Both frames share one body and leg drawing (frame 1 is shifted 1 px right); only the head changes: 0 closed, 1 mouth wide open (upper jaw raised to the snout at (126, 90), lower jaw dropped). The head is drawn about twice the run head (frameMeta scale). Back legs stretched straight back, front legs reaching forward-down; the far front leg starts under the head (its upper part is hidden, knee inferred) and in frame 1 the lower jaw tip runs into it. Flag: #1 neck→head is the bigger, open-mouthed head: the head point is the skull (upper jaw) centre.",
+    "s_sheep_dead": "The sheepball: exactly the standing fleece drawing (same pixels as run 0–2), no head or legs; origin (50, 50) is the fleece centre. The engine spins it: while moving after a kick the angle changes by −10° × sign(vx) per step, xscale becomes the player's facing on the kick, and it fades out after hitting an enemy. hips and shoulders are not drawn; they mark the fleece's orientation (at rest, as in the run) so the 3D ball can show the spin."
+  }
+}
