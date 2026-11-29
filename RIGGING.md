@@ -98,13 +98,19 @@ legs). Inferred joints follow the visible limb on the same side of the body.
 
 ## Status
 
-| Character          | Sprites                                             | State                                |
-| ------------------ | --------------------------------------------------- | ------------------------------------ |
-| Stickman (player)  | stand, run, punch, kick, headup, die (62 frames)    | Skeleton placed; **awaiting review** |
-| Warrior (skeleton) | stand, run, attack, die (49 frames)                 | To do: humanoid + sword and shield   |
-| Octopus            | stand, create, run, attack, die (113 frames)        | To do: body + tentacle chain         |
-| Sheep              | run, jump, dead (16 frames)                         | To do: quadruped                     |
-| Bean               | stand, run, bite, die, mud (55 frames)              | To do: blob + mouth/legs             |
-| Crates             | box1, box2, box3, box_roll1, box_roll2 (105 frames) | To do: pieces as rigid parts         |
+Every animated character and prop is rigged and **awaiting review**.
+
+| Character         | Sprites (frames)                               | Skeleton                                                          |
+| ----------------- | ---------------------------------------------- | ----------------------------------------------------------------- |
+| Stickman (player) | stand, run, punch, kick, headup, die (62)      | humanoid                                                          |
+| Warrior           | `s_skeleton_` stand, run, attack, die (49)     | humanoid + sword and shield; the death uses loose debris pieces   |
+| Octopus           | `s_oct_` stand, create, run, attack, die (113) | soft dome body with two eyes; 7-point tentacle in the attack      |
+| Sheep             | `s_sheep_` run, jump, dead (16)                | quadruped; the dead sheep is a spinning fleece ball               |
+| Bean              | `s_bean_` stand, run, bite, die, mud (55)      | body, jaw and limbs; the death is two halves; the mud is a splat  |
+| Crates            | `s_box1`–`3`, `s_box_roll1`–`2` (105)          | one rigid crate (four corners and the brace); planks are separate |
+
+Each character's `notes` (shown in the review page) list the judgment calls to check. Measuring
+scripts that rebuild a character's poses from the pixels live in `scripts/rig-<id>-*.ts`; the
+warrior's were not kept, so its JSON is the source.
 
 UI, HUD and menus stay 2D and are out of scope.
