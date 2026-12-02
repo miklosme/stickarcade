@@ -28,8 +28,8 @@ through skeletons that a human checks first.
 
 1. **Skeletons: done.** Every animated sprite (400 frames across the five characters and the crates)
    has one skeleton pose per original frame.
-2. **Review: in progress.** I check each pose over the original art in the rig review page and report
-   problems in words; an AI agent fixes the data. See [RIGGING.md](RIGGING.md).
+2. **Review: done.** I checked each pose over the original art in the rig review page and reported
+   problems in words; an AI agent fixed the data. See [RIGGING.md](RIGGING.md).
 3. **3D models and rendering: not started.** It starts once the skeletons are approved. The models
    will be driven by the reviewed poses, one per original frame, so gameplay timing can't drift.
 

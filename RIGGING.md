@@ -105,7 +105,8 @@ legs). Inferred joints follow the visible limb on the same side of the body.
 
 ## Status
 
-Every animated character and prop is rigged and **awaiting review**.
+Every animated character and prop is rigged and **approved** by the user on 2026-11-29. The 3D
+models and rendering phase is open.
 
 | Character         | Sprites (frames)                               | Skeleton                                                          |
 | ----------------- | ---------------------------------------------- | ----------------------------------------------------------------- |
