@@ -1,14 +1,21 @@
 # StickArcade 3D
 
-The 3D graphics version of [StickArcade](https://github.com/miklosme/stickarcade), an arcade game I
-made in highschool (2009).
+A 2009 stick-figure arcade game, rebuilt with 3D graphics. The gameplay stays frame-for-frame the
+original's; only the characters and props are redrawn as 3D models.
 
-The original was a GameMaker project. [`miklosme/stickarcade`](https://github.com/miklosme/stickarcade)
+![The cast as 3D concept art: bean, sheep, stickman (the player), warrior, octopus and crate](concept-art/renders/02-cast/cast--hero-ring-head.webp)
+
+*The target look: concept renders of the cast at their true relative sizes, made by an image model
+from the original sprites. Left to right: bean, sheep, stickman (the player), warrior, octopus,
+crate. More in [`concept-art/`](concept-art/README.md).*
+
+[StickArcade](https://github.com/miklosme/stickarcade) is an arcade game I made in highschool. The
+original was a GameMaker project. [`miklosme/stickarcade`](https://github.com/miklosme/stickarcade)
 is its faithful browser port, built with `GPT-6 Astra`; play it at <https://stickarcade.miklos.dev>.
 This repo started as a copy of that port and gives it 3D graphics.
 
-**Work in progress.** Today it still plays and looks like the 2D port. The 3D graphics are not built
-yet; see [Roadmap](#roadmap).
+**Work in progress.** Today the game still plays and looks like the 2D port. The 3D models exist
+but are not in the game yet; see [Roadmap](#roadmap).
 
 ## The idea
 
@@ -30,8 +37,12 @@ through skeletons that a human checks first.
    has one skeleton pose per original frame.
 2. **Review: done.** I checked each pose over the original art in the rig review page and reported
    problems in words; an AI agent fixed the data. See [RIGGING.md](RIGGING.md).
-3. **3D models and rendering: not started.** It starts once the skeletons are approved. The models
-   will be driven by the reviewed poses, one per original frame, so gameplay timing can't drift.
+3. **Concept art: done.** Image-model renders of every object set the look. See
+   [concept-art/](concept-art/README.md).
+4. **Static 3D models: in progress.** The stickman, warrior, octopus and bean are modelled and
+   awaiting review in the model preview page (`bun run models`). See [MODELS.md](MODELS.md).
+5. **Rigged 3D in the game: not started.** The models will be driven by the reviewed poses, one per
+   original frame, so gameplay timing can't drift.
 
 ## Run
 
@@ -39,6 +50,7 @@ through skeletons that a human checks first.
 bun install
 bun run dev      # the game
 bun run rig      # the rig review page (/rig.html)
+bun run models   # the 3D model preview page (/models.html)
 ```
 
 Open the local URL printed by Vite. To play on a phone on the same Wi-Fi, open
