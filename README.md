@@ -14,6 +14,12 @@ original was a GameMaker project. [`miklosme/stickarcade`](https://github.com/mi
 is its faithful browser port, built with `GPT-6 Astra`; play it at <https://stickarcade.miklos.dev>.
 This repo started as a copy of that port and gives it 3D graphics.
 
+**Why:** I use this project to learn how to make state-of-the-art 3D graphics with coding agents.
+AI agents write the code, the models and the animation data; I direct and review. The game is a
+good test case because it is small, its art and gameplay are fixed, and the 3D result can be
+checked against the original frame by frame. The workflow docs ([RIGGING.md](RIGGING.md),
+[MODELS.md](MODELS.md), [AGENTS.md](AGENTS.md)) record what has worked so far.
+
 **Work in progress.** Today the game still plays and looks like the 2D port. The 3D models exist
 but are not in the game yet; see [Roadmap](#roadmap).
 
