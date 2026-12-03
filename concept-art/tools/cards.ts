@@ -3,7 +3,7 @@
 // renders). Every card keeps the sprites at one common scale.
 //   bun concept-art/tools/cards.ts
 import { PNG } from 'pngjs';
-import { blit, canvas, out, pages, save, sprite, type RGB } from './lib';
+import { blit, canvas, original, out, pages, save, sprite, type RGB } from './lib';
 
 type Item = [name: string, frame: number, opts?: { tint?: RGB; flip?: boolean }];
 const BG: RGB = [176, 186, 196];
@@ -155,3 +155,35 @@ await card(
   4,
   60,
 );
+
+// Background layers (the greenery): a background is one wide strip, not a sprite. Cut the strip to
+// its opaque pixels (or to the columns x0..x1), enlarge it and pad it to the render's aspect ratio,
+// with its ground line near the bottom as in the game.
+async function bgCard(file: string, name: string, scale: number, aspect: number, x0?: number, x1?: number) {
+  const r = original.backgrounds[name] as { page: number; x: number; y: number; w: number; h: number },
+    src = pages[r.page]!;
+  let l = r.w,
+    t = r.h,
+    rt = -1,
+    b = -1;
+  for (let y = 0; y < r.h; y++)
+    for (let x = x0 ?? 0; x < (x1 ?? r.w); x++)
+      if (src.data[((r.y + y) * src.width + r.x + x) * 4 + 3]! > 8) {
+        if (x < l) l = x;
+        if (x > rt) rt = x;
+        if (y < t) t = y;
+        if (y > b) b = y;
+      }
+  const w = Math.round((rt - l + 1) * scale),
+    h = Math.round((b - t + 1) * scale),
+    gap = 40;
+  const W = Math.max(w + 2 * gap, Math.ceil((h + 2 * gap) * aspect)),
+    H = Math.max(h + 2 * gap, Math.ceil(W / aspect));
+  const img = canvas(W, H, BG);
+  blit(img, { page: r.page, x: r.x + l, y: r.y + t, w: rt - l + 1, h: b - t + 1 }, (W - w) / 2, H - gap - h, scale);
+  await save(img, `${out}/inputs/${file}.png`);
+  console.log(file, `${W}x${H}`);
+}
+await bgCard('obj-cypresses', 'bg_thujas', 2, 21 / 9);
+await bgCard('obj-hedges', 'bg_bigbushes', 3, 21 / 9, 300, 925);
+await bgCard('obj-trees', 'bg_trees', 1.5, 21 / 9);

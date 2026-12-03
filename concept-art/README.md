@@ -9,7 +9,11 @@ are the visual reference for the 3D modelling step.
   reference passed to every later render. `_overlay-sprites-on-cast.webp` draws the sprites in red
   over it as a silhouette check. `cast--hero-dark-head.webp` is the rejected alternative for the
   hero's head.
-- `renders/03-objects/`: one render per game object, in the game's side-on view.
+- `renders/03-objects/`: one render per game object, in the game's side-on view. `cypresses`,
+  `hedges` and `trees` are the greenery of the stage, one render per background layer (`bg_thujas`,
+  a stretch of `bg_bigbushes`, `bg_trees`), made from the layer as the game draws it with the
+  approved `scene-environment` frame for the look (`prompts/jobs-greenery.ts`). They are shown at
+  full colour, without the haze of the scene. The near bushes (`bg_smallbushes`) have no render yet.
 - `renders/04-scenes/`: three gameplay frames re-rendered.
 - `renders/05-sheets/`: turnarounds for the skeleton-driven characters and the crate, the ground
   cross-section, the material board.
@@ -60,6 +64,10 @@ These came out of the reviews and are not fixed in the images:
 - The bean sprite has no eyes; the renders give it two small glints.
 - The cast sheet predates two fixes (octopus eyes with pupils, thinner bean limbs). Where it and an
   object render disagree, the object render is right.
+- Greenery: the `trees` render spaces its five trees evenly and draws them larger than the layer,
+  where the layer has two pairs close together on the right; its crowns are more orange than the
+  layer's olive-gold. The `hedges` render stops with a straight cut at its right edge; the hedge is a
+  continuous band. Take each plant's outline and place from the layer, the look from the renders.
 - Character sheet of the warrior: the shield's face has a soft ridge down its middle and the sword
   ends in a symmetric point. The approved render has neither (smooth face, slanted blunt tip). The
   limbs are thicker in the gear panel than in the T-pose panel; the T-pose panel is right.
@@ -147,6 +155,7 @@ bun concept-art/tools/scene.ts     # staged gameplay frames drawn by the game's 
 bun concept-art/tools/crop.ts concept-art/renders/02-cast/cast--hero-ring-head.png \
   concept-art/inputs/ref-cast-bean.png 12 448 150 150 6   # the bean's reference, cut from the cast sheet
 bun concept-art/tools/gen.ts concept-art/prompts/jobs-objects.ts [name ...] [--force]
+bun concept-art/tools/gen.ts concept-art/prompts/jobs-greenery.ts   # after the scenes: reads scene-environment
 ```
 
 The character sheet takes three more steps after the sheets, and ImageMagick (`magick`):
