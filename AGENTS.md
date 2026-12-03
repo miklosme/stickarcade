@@ -94,6 +94,10 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
 - `docs/3D_PIPELINE.md` is a proposal that is not being followed yet. Ignore it when making
   decisions; use it for inspiration only.
 
+## Git
+
+When asked to commit, commit on `master`. Make a branch only when the user asks for a pull request.
+
 ## Tooling
 
 Default to using Bun instead of Node.js.
