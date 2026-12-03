@@ -33,6 +33,7 @@
     "viewer": "vite --open /viewer.html",
     "viewer:widget": "bun scripts/viewer-widget.ts",
     "anim:widget": "bun scripts/anim-widget.ts",
-    "music:widget": "bun scripts/music-widget.ts"
+    "music:widget": "bun scripts/music-widget.ts",
+    "music:stems": "bun scripts/music-stems.ts"
   }
 }

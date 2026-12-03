@@ -1,0 +1,77 @@
+desc: StickArcade 808 Cowbell
+//tags: instrument synthesizer 808 cowbell
+//author: StickArcade
+// The TR-808 cowbell, made playable across the keyboard: two band-limited square waves a ratio
+// of 800/540 apart (the 808's two oscillators), through a band-pass, with the 808's two-stage
+// decay (a sharp click-like drop, then a ringing tail). Six voices; velocity sets the level.
+
+slider1:2.2<1,5,0.01>Band-pass centre (x pitch)
+slider2:1.4<0.5,4,0.01>Band-pass Q
+slider3:0.012<0.003,0.05,0.001>Attack drop (s)
+slider4:0.11<0.03,0.5,0.01>Tail decay (s)
+slider5:0.3<0,1,0.01>Tail level
+slider6:0<-30,12,0.1>Output (dB)
+
+in_pin:none
+out_pin:left
+out_pin:right
+
+@init
+NV = 6;
+ev = 0; evmax = 512;
+v_on = 1000; v_t = 1010; v_f = 1020; v_v = 1030; v_p1 = 1040; v_p2 = 1050;
+v_ic1 = 1060; v_ic2 = 1070;
+nextv = 0;
+
+function blep(t, dt) (
+  t < dt ? ( t /= dt; 2 * t - t * t - 1; ) : t > 1 - dt ? ( t = (t - 1) / dt; t * t + 2 * t + 1; ) : 0;
+);
+function sq(ph, dt) local(p2) (
+  p2 = ph + 0.5; p2 -= floor(p2);
+  (ph < 0.5 ? 1 : -1) + blep(ph, dt) - blep(p2, dt);
+);
+
+function trigger(note, vel) (
+  v_on[nextv] = 1; v_t[nextv] = 0; v_f[nextv] = 440 * 2 ^ ((note - 69) / 12); v_v[nextv] = vel;
+  v_p1[nextv] = 0; v_p2[nextv] = 0; v_ic1[nextv] = 0; v_ic2[nextv] = 0;
+  nextv = (nextv + 1) % NV;
+);
+
+@slider
+outgain = 10 ^ (slider6 / 20);
+
+@block
+evn = 0;
+while (midirecv(offs, m1, m2, m3)) (
+  (m1 & 0xF0) == 0x90 && m3 > 0 && evn < evmax ? (
+    ev[evn * 3] = offs; ev[evn * 3 + 1] = m2; ev[evn * 3 + 2] = m3 / 127; evn += 1;
+  );
+);
+evi = 0; pos = 0;
+
+@sample
+while (evi < evn && ev[evi * 3] <= pos) ( trigger(ev[evi * 3 + 1], ev[evi * 3 + 2]); evi += 1; );
+pos += 1;
+dt = 1 / srate;
+out = 0;
+i = 0;
+loop(NV,
+  v_on[i] ? (
+    f = v_f[i]; t = v_t[i];
+    d1 = f * dt; d2 = f * 1.4815 * dt;
+    v_p1[i] += d1; v_p1[i] -= floor(v_p1[i]);
+    v_p2[i] += d2; v_p2[i] -= floor(v_p2[i]);
+    x = 0.5 * (sq(v_p1[i], d1) + sq(v_p2[i], d2));
+    // band-pass (TPT SVF), coefficients per voice
+    g = tan($pi * min(f * slider1, srate * 0.45) / srate); k = 1 / slider2;
+    a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2;
+    v3 = x - v_ic2[i]; v1 = a1 * v_ic1[i] + a2 * v3; v2 = v_ic2[i] + a2 * v_ic1[i] + a3 * v3;
+    v_ic1[i] = 2 * v1 - v_ic1[i]; v_ic2[i] = 2 * v2 - v_ic2[i];
+    env = min(1, t / 0.0015) * ((1 - slider5) * exp(-t / slider3) + slider5 * exp(-t / slider4));
+    out += v1 * k * env * v_v[i];
+    v_t[i] = t + dt;
+    t > slider4 * 8 + 0.1 ? v_on[i] = 0;
+  );
+  i += 1;
+);
+spl0 = spl1 = out * outgain;

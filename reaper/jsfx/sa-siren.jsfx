@@ -1,0 +1,62 @@
+desc: StickArcade Siren
+//tags: instrument synthesizer siren riser
+//author: StickArcade
+// A rising siren for baile funk builds: a band-limited saw with a 6 Hz vibrato that glides up
+// from the played note while it swells. The rise in semitones is the note's velocity minus 100
+// (velocity 107 = up a fifth, 112 = up an octave), over the rise time. Releases at note-off.
+
+slider1:3.69<0.2,10,0.01>Rise time (s)
+slider2:6<0,12,0.1>Vibrato rate (Hz)
+slider3:14<0,60,0.5>Vibrato depth (Hz)
+slider4:5000<500,15000,10>Low-pass (Hz)
+slider5:0<-30,12,0.1>Output (dB)
+
+in_pin:none
+out_pin:left
+out_pin:right
+
+@init
+ev = 0; evmax = 512;
+on = 0;
+function blep(t, dt) (
+  t < dt ? ( t /= dt; 2 * t - t * t - 1; ) : t > 1 - dt ? ( t = (t - 1) / dt; t * t + 2 * t + 1; ) : 0;
+);
+
+@slider
+outgain = 10 ^ (slider5 / 20);
+lpc = 1 - exp(-2 * $pi * slider4 / srate);
+
+@block
+evn = 0;
+while (midirecv(offs, m1, m2, m3)) (
+  st = m1 & 0xF0;
+  (st == 0x90 || st == 0x80) && evn < evmax ? (
+    ev[evn * 3] = offs; ev[evn * 3 + 1] = m2; ev[evn * 3 + 2] = st == 0x90 ? m3 : 0; evn += 1;
+  );
+);
+evi = 0; pos = 0;
+
+@sample
+while (evi < evn && ev[evi * 3] <= pos) (
+  n = ev[evi * 3 + 1]; v = ev[evi * 3 + 2];
+  v > 0 ? ( on = 1; note = n; t = 0; rise = max(0, min(24, v - 100)); relenv = 1; rel = 0; )
+        : ( n == note ? rel = 1; );
+  evi += 1;
+);
+pos += 1;
+dt = 1 / srate;
+out = 0;
+on ? (
+  p = min(1, t / slider1);
+  f = 440 * 2 ^ ((note + rise * p - 69) / 12) + slider3 * sin(2 * $pi * slider2 * t);
+  d = f * dt;
+  ph += d; ph -= floor(ph);
+  saw = 2 * ph - 1 - blep(ph, d);
+  swell = 0.05 + 0.95 * p * p;
+  rel ? ( relenv *= exp(-dt / 0.015); relenv < 0.0005 ? on = 0; );
+  out = saw * swell * relenv;
+  t += dt;
+);
+lp += lpc * (out - lp);
+lp2 += lpc * (lp - lp2);
+spl0 = spl1 = lp2 * outgain * 0.6;

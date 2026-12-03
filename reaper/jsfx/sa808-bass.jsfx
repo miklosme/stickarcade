@@ -1,0 +1,59 @@
+desc: StickArcade 808 Bass
+//tags: instrument synthesizer 808 bass
+//author: StickArcade
+// A distorted 808 bass: a sine that starts a few times above its pitch and drops onto it (the
+// "punch"), a long decay that stops at note-off, then a soft clipper and a low-pass. Monophonic:
+// a new note retriggers.
+
+slider1:2.5<1,5,0.01>Punch (start pitch x)
+slider2:0.045<0.005,0.2,0.001>Punch time (s)
+slider3:0.6<0.05,3,0.01>Decay (s)
+slider4:5<1,20,0.1>Drive
+slider5:1400<200,12000,10>Low-pass (Hz)
+slider6:0<-30,12,0.1>Output (dB)
+
+in_pin:none
+out_pin:left
+out_pin:right
+
+@init
+ev = 0; evmax = 512;
+on = 0; rel = 0; lp = 0;
+function tanh(x) local(e) ( x = min(max(x, -15), 15); e = exp(2 * x); (e - 1) / (e + 1); );
+
+@slider
+outgain = 10 ^ (slider6 / 20);
+lpc = 1 - exp(-2 * $pi * slider5 / srate);
+dnorm = tanh(slider4);
+
+@block
+evn = 0;
+while (midirecv(offs, m1, m2, m3)) (
+  st = m1 & 0xF0;
+  (st == 0x90 || st == 0x80) && evn < evmax ? (
+    ev[evn * 3] = offs; ev[evn * 3 + 1] = m2; ev[evn * 3 + 2] = st == 0x90 ? m3 / 127 : 0; evn += 1;
+  );
+);
+evi = 0; pos = 0;
+
+@sample
+while (evi < evn && ev[evi * 3] <= pos) (
+  n = ev[evi * 3 + 1]; v = ev[evi * 3 + 2];
+  v > 0 ? ( on = 1; rel = 0; note = n; f0 = 440 * 2 ^ ((n - 69) / 12); t = 0; vel = v; relenv = 1; )
+        : ( n == note && on ? rel = 1; );
+  evi += 1;
+);
+pos += 1;
+dt = 1 / srate;
+out = 0;
+on ? (
+  f = f0 * (1 + (slider1 - 1) * exp(-t / (slider2 / 3)));
+  ph += f * dt; ph -= floor(ph);
+  env = min(1, t / 0.004) * exp(-t / slider3);
+  rel ? ( relenv *= exp(-dt / 0.012); relenv < 0.0005 ? on = 0; );
+  x = sin(2 * $pi * ph) * env * relenv * vel;
+  out = tanh(slider4 * x) / dnorm;
+  t += dt;
+);
+lp += lpc * (out - lp);
+spl0 = spl1 = lp * outgain;

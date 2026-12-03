@@ -1,0 +1,42 @@
+desc: StickArcade Sidechain Duck
+//tags: dynamics sidechain ducker pump
+//author: StickArcade
+// Ducks channels 1/2 on each hit in the sidechain on channels 3/4 (the kick, sent pre-fader):
+// the "pump" of phonk and baile funk. It triggers on onsets (a fast envelope jumping above a slow
+// one), not on level, so a long kick tail doesn't hold the duck down: every hit ducks by the full
+// depth, then the gain recovers over the release.
+
+slider1:-8<-30,0,0.1>Depth (dB)
+slider2:-36<-60,-6,0.1>Threshold (dB)
+slider3:0.003<0.0005,0.02,0.0005>Attack (s)
+slider4:0.09<0.01,0.5,0.005>Release (s)
+
+in_pin:left
+in_pin:right
+in_pin:sidechain left
+in_pin:sidechain right
+out_pin:left
+out_pin:right
+
+@init
+duck = 0; fast = 0; slow = 0; cool = 0; attacking = 0;
+
+@slider
+thr = 10 ^ (slider2 / 20);
+floorgain = 10 ^ (slider1 / 20);
+astep = 1 / max(1, slider3 * srate);
+rc = exp(-1 / (slider4 * srate));
+fa = exp(-1 / (0.0002 * srate)); fr = exp(-1 / (0.005 * srate));
+sa = exp(-1 / (0.02 * srate));   sr = exp(-1 / (0.2 * srate));
+coolsamples = 0.05 * srate;
+
+@sample
+sc = max(abs(spl2), abs(spl3));
+fast = sc > fast ? sc + (fast - sc) * fa : sc + (fast - sc) * fr;
+slow = sc > slow ? sc + (slow - sc) * sa : sc + (slow - sc) * sr;
+cool > 0 ? cool -= 1;
+cool <= 0 && fast > thr && fast > 2 * slow + thr * 0.5 ? ( attacking = 1; cool = coolsamples; );
+attacking ? ( duck += astep; duck >= 1 ? ( duck = 1; attacking = 0; ); ) : duck *= rc;
+g = 1 - (1 - floorgain) * duck;
+spl0 *= g;
+spl1 *= g;

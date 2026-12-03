@@ -1,0 +1,154 @@
+desc: StickArcade 808 Kit
+//tags: instrument drums synthesizer 808
+//author: StickArcade
+// A TR-808 style drum voice set, played by MIDI notes. Each voice follows the 808 circuit idea:
+// kick = pitched sine with a fast pitch drop, snare = two tuned sines plus noise, clap = three
+// noise bursts and a tail through a band-pass, hats = six square oscillators at the 808's metal
+// frequencies through band-pass and high-pass filters, toms = sine with a short pitch drop,
+// shaker = high-passed noise with a soft attack.
+//
+// Notes: 36 kick, 38 snare, 39 clap, 42 closed hat, 46 open hat (a closed hat chokes it),
+// 43 low tom (147 Hz), 47 high tom (196 Hz), 70 shaker. Velocity sets each hit's level.
+
+slider1:49<30,90,0.5>Kick tune (Hz)
+slider2:0.32<0.05,1.5,0.01>Kick decay (s)
+slider3:3<1,12,0.1>Kick drive
+slider4:0.35<0,1,0.01>Kick click
+slider5:1<0.2,3,0.01>Hat decay (x)
+slider6:1200<600,3000,10>Clap tone (Hz)
+slider7:0<-30,12,0.1>Output (dB)
+
+in_pin:none
+out_pin:left
+out_pin:right
+
+@init
+ev = 0;          // event buffer: [offset, note, velocity] triples
+evmax = 512;
+k_on = 0; s_on = 0; c_on = 0; ch_on = 0; oh_on = 0; tl_on = 0; th_on = 0; sh_on = 0;
+hph1 = 0; hph2 = 0; hph3 = 0; hph4 = 0; hph5 = 0; hph6 = 0;
+
+function tanh(x) local(e) ( x = min(max(x, -15), 15); e = exp(2 * x); (e - 1) / (e + 1); );
+function noise() ( rand(2) - 1; );
+
+// Zavalishin TPT state-variable filter; one instance per filter.
+function svf_set(f, q) instance(g, k, a1, a2, a3) (
+  g = tan($pi * min(f, srate * 0.45) / srate); k = 1 / q;
+  a1 = 1 / (1 + g * (g + k)); a2 = g * a1; a3 = g * a2;
+);
+function svf(x) instance(ic1, ic2, bp, lp, hp, g, k, a1, a2, a3) local(v1, v2, v3) (
+  v3 = x - ic2; v1 = a1 * ic1 + a2 * v3; v2 = ic2 + a2 * ic1 + a3 * v3;
+  ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
+  bp = v1 * k; lp = v2; hp = x - k * v1 - v2;
+);
+
+snare_hp.svf_set(1800, 0.7);
+clap_bp.svf_set(1200, 1.6);
+hat_bp.svf_set(10000, 0.9);
+hat_hp.svf_set(7000, 0.7);
+shk_hp.svf_set(7000, 0.7);
+tom_n.svf_set(3000, 0.7);
+
+function trigger(note, vel) (
+  note == 36 ? ( k_on = 1; k_t = 0; k_ph = 0.25; k_v = vel; );
+  note == 38 ? ( s_on = 1; s_t = 0; s_p1 = 0; s_p2 = 0; s_v = vel; );
+  note == 39 ? ( c_on = 1; c_t = 0; c_v = vel; );
+  note == 42 ? ( ch_on = 1; ch_t = 0; ch_v = vel; oh_on = 0; );
+  note == 46 ? ( oh_on = 1; oh_t = 0; oh_v = vel; );
+  note == 43 ? ( tl_on = 1; tl_t = 0; tl_ph = 0; tl_v = vel; );
+  note == 47 ? ( th_on = 1; th_t = 0; th_ph = 0; th_v = vel; );
+  note == 70 ? ( sh_on = 1; sh_t = 0; sh_v = vel; );
+);
+
+@slider
+clap_bp.svf_set(slider6, 1.6);
+outgain = 10 ^ (slider7 / 20);
+kdrive_norm = tanh(slider3);
+
+@block
+evn = 0;
+while (midirecv(offs, m1, m2, m3)) (
+  (m1 & 0xF0) == 0x90 && m3 > 0 && evn < evmax ? (
+    ev[evn * 3] = offs; ev[evn * 3 + 1] = m2; ev[evn * 3 + 2] = m3 / 127; evn += 1;
+  );
+);
+evi = 0; pos = 0;
+
+@sample
+while (evi < evn && ev[evi * 3] <= pos) ( trigger(ev[evi * 3 + 1], ev[evi * 3 + 2]); evi += 1; );
+pos += 1;
+dt = 1 / srate;
+out = 0;
+
+// --- kick
+k_on ? (
+  f = slider1 * (1 + 2.2 * exp(-k_t / 0.011));
+  k_ph += f * dt; k_ph -= floor(k_ph);
+  env = exp(-k_t / slider2);
+  att = min(1, k_t / 0.0007);
+  click = k_t < 0.004 ? noise() * (1 - k_t / 0.004) * slider4 : 0;
+  ks = (sin(2 * $pi * k_ph) * env * att + click) * k_v;
+  out += tanh(slider3 * ks) / kdrive_norm;
+  k_t += dt; k_t > slider2 * 8 ? k_on = 0;
+);
+
+// --- snare
+s_on ? (
+  s_p1 += 185 * dt; s_p1 -= floor(s_p1);
+  s_p2 += 330 * dt; s_p2 -= floor(s_p2);
+  tone = 0.55 * sin(2 * $pi * s_p1) * exp(-s_t / 0.05) + 0.35 * sin(2 * $pi * s_p2) * exp(-s_t / 0.035);
+  snare_hp.svf(noise());
+  out += (tone + 0.6 * snare_hp.hp * exp(-s_t / 0.09)) * s_v * 0.8;
+  s_t += dt; s_t > 0.6 ? s_on = 0;
+);
+
+// --- clap: three 10 ms bursts, then a longer tail
+c_on ? (
+  b = c_t < 0.03 ? exp(-(c_t - floor(c_t / 0.0105) * 0.0105) / 0.004) : 0;
+  tail = c_t >= 0.028 ? exp(-(c_t - 0.028) / 0.075) * 0.8 : 0;
+  clap_bp.svf(noise());
+  out += clap_bp.bp * (b + tail) * c_v * 1.6;
+  c_t += dt; c_t > 0.6 ? c_on = 0;
+);
+
+// --- hats: the 808's six square oscillators
+(ch_on || oh_on) ? (
+  hph1 += 205.3 * dt; hph1 -= floor(hph1);
+  hph2 += 304.4 * dt; hph2 -= floor(hph2);
+  hph3 += 369.6 * dt; hph3 -= floor(hph3);
+  hph4 += 522.7 * dt; hph4 -= floor(hph4);
+  hph5 += 540.0 * dt; hph5 -= floor(hph5);
+  hph6 += 800.0 * dt; hph6 -= floor(hph6);
+  metal = ((hph1 < 0.5) + (hph2 < 0.5) + (hph3 < 0.5) + (hph4 < 0.5) + (hph5 < 0.5) + (hph6 < 0.5)) / 3 - 1;
+  hat_bp.svf(metal + 0.15 * noise());
+  hat_hp.svf(hat_bp.bp);
+  henv = 0;
+  ch_on ? ( henv += ch_v * exp(-ch_t / (0.022 * slider5)); ch_t += dt; ch_t > 0.4 ? ch_on = 0; );
+  oh_on ? ( henv += oh_v * exp(-oh_t / (0.16 * slider5)); oh_t += dt; oh_t > 2 ? oh_on = 0; );
+  out += hat_hp.hp * henv * 1.4;
+);
+
+// --- toms
+tl_on ? (
+  f = 147 * (1 + 0.5 * exp(-tl_t / 0.012));
+  tl_ph += f * dt; tl_ph -= floor(tl_ph);
+  out += sin(2 * $pi * tl_ph) * exp(-tl_t / 0.11) * tl_v * 0.7;
+  tl_t += dt; tl_t > 0.8 ? tl_on = 0;
+);
+th_on ? (
+  f = 196 * (1 + 0.5 * exp(-th_t / 0.012));
+  th_ph += f * dt; th_ph -= floor(th_ph);
+  out += sin(2 * $pi * th_ph) * exp(-th_t / 0.1) * th_v * 0.7;
+  th_t += dt; th_t > 0.8 ? th_on = 0;
+);
+(tl_on || th_on) ? ( tom_n.svf(noise()); out += tom_n.bp * 0.05 * ((tl_on ? exp(-tl_t / 0.02) : 0) + (th_on ? exp(-th_t / 0.02) : 0)); );
+
+// --- shaker
+sh_on ? (
+  shk_hp.svf(noise());
+  env = min(1, sh_t / 0.004) * exp(-max(0, sh_t - 0.004) / 0.028);
+  out += shk_hp.hp * env * sh_v * 0.7;
+  sh_t += dt; sh_t > 0.3 ? sh_on = 0;
+);
+
+spl0 = spl1 = out * outgain;

@@ -1,0 +1,4 @@
+# REAPER writes projects with CRLF line endings; keep them byte for byte so a save in REAPER
+# is not a whole-file change in git.
+*.RPP -text
+*.rpp -text

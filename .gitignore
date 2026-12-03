@@ -41,3 +41,8 @@ concept-art/sprites/
 concept-art/inputs/
 concept-art/council/
 concept-art/renders/**/*.png
+
+# REAPER: automatic project backups and its default recording folder, next to each project
+reaper/**/Backups/
+reaper/**/Media/
+*.rpp-bak

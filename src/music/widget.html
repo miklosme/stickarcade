@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
-<!-- The music widget: plays one track from src/music/tracks/ with a fader per stem. Built by
-     scripts/music-widget.ts, which puts the track's code into the script below. MUSIC.md has the
-     steps and the track contract. -->
+<!-- The music widget: plays one track's rendered stems in sync, with a fader per stem. Built by
+     scripts/music-widget.ts, which puts the track's code and its stem audio (public/music/<track>/)
+     into the scripts below. MUSIC.md has the steps and the track contract. -->
 <style>
   :root { color-scheme: light dark; }
   body { margin: 0; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); font-size: 14px; }
@@ -73,18 +73,11 @@
     <div class="hint">Moving this sets the stem levels below, the way the game would. You can still move each stem by hand afterwards.</div>
   </div>
 
-  <div id="controls"></div>
-
   <div class="box stems" id="stems">
     <div class="head"><strong>Stems</strong><span class="sub" id="stemsNote"></span></div>
   </div>
 
   <div class="box">
-    <div class="row">
-      <label for="tempo">Tempo</label>
-      <input id="tempo" type="range" step="1">
-      <span class="num" id="tempoNum"></span>
-    </div>
     <div class="row">
       <label for="volume">Volume</label>
       <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8">
@@ -99,28 +92,31 @@ const track = (() => {
 __TRACK__
 return track;
 })();
+// Each stem's Ogg file from public/music/<track>/, base64.
+const STEM_AUDIO = __STEM_AUDIO__;
 </script>
 <script>
 // ---------------------------------------------------------------------------
-// Player. Everything track-specific comes from `track` (see MUSIC.md).
+// Player. Everything track-specific comes from `track` and STEM_AUDIO (see MUSIC.md).
 // ---------------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
 const SPB = track.stepsPerBar, TOTAL = SPB * track.bars;
+const STEP = 60 / track.bpm / 4, LOOP = TOTAL * STEP;
 const STEM_IDS = track.stems.map((s) => s.id);
 const levels = {};                 // fader positions
 let solo = null;                   // id of the soloed stem, or null
-let graph = null, meters = {}, timer = null, nextTime = 0, nextStep = 0, queue = [];
+let ctx = null, out = null, gains = {}, meters = {}, sources = [], t0 = 0;
+const buffers = {};                // decoded once, reused by every AudioContext
 
-const stepLength = () => 60 / Number($('tempo').value) / 4;
 // What each stem actually plays at: its fader, or 0 when another stem is soloed. A soloed stem
 // whose fader is down plays at full level, so soloing always makes it heard.
 const audible = () =>
   Object.fromEntries(STEM_IDS.map((id) => [id, !solo ? levels[id] : solo === id ? levels[id] || 1 : 0]));
 
 function applyLevels() {
-  if (!graph) return;
-  const now = graph.ctx.currentTime, a = audible();
-  for (const id of STEM_IDS) graph.stems[id].gain.setTargetAtTime(a[id], now, 0.05);
+  if (!ctx) return;
+  const a = audible();
+  for (const id of STEM_IDS) gains[id].gain.setTargetAtTime(a[id], ctx.currentTime, 0.05);
 }
 
 function setStem(id, value) {
@@ -149,39 +145,44 @@ function setIntensity(i) {
   for (const id of STEM_IDS) setStem(id, Math.round(target[id] * 100) / 100);
 }
 
-function tick() {
-  while (nextTime < graph.ctx.currentTime + 0.15) {
-    track.scheduleStep(graph, nextStep, nextTime, stepLength(), audible());
-    queue.push({ step: nextStep, time: nextTime });
-    nextTime += stepLength();
-    nextStep = (nextStep + 1) % TOTAL;
-  }
+function bytes(b64) {
+  const bin = atob(b64), a = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+  return a.buffer;
 }
 
-function start() {
-  const ctx = new AudioContext();
-  graph = track.buildGraph(ctx);
-  graph.out.gain.value = Number($('volume').value);
-  for (const c of track.controls) c.apply(graph, Number($('c-' + c.id).value));
+async function start() {
+  ctx = new AudioContext();
+  $('play').textContent = 'Loading…';
+  for (const id of STEM_IDS) buffers[id] ??= await ctx.decodeAudioData(bytes(STEM_AUDIO[id]));
+  out = ctx.createGain();
+  out.gain.value = Number($('volume').value);
+  out.connect(ctx.destination);
   const a = audible();
-  meters = {};
+  t0 = ctx.currentTime + 0.1;
+  sources = [];
   for (const id of STEM_IDS) {
-    graph.stems[id].gain.value = a[id];
+    gains[id] = ctx.createGain();
+    gains[id].gain.value = a[id];
     meters[id] = ctx.createAnalyser();
     meters[id].fftSize = 256;
-    graph.stems[id].connect(meters[id]);
+    const src = ctx.createBufferSource();
+    src.buffer = buffers[id];
+    src.loop = true;
+    src.loopStart = 0;
+    src.loopEnd = LOOP;            // the exact loop length; every stem wraps at the same point
+    src.connect(gains[id]).connect(out);
+    gains[id].connect(meters[id]);
+    src.start(t0);
+    sources.push(src);
   }
-  nextTime = ctx.currentTime + 0.08; nextStep = 0; queue = [];
-  tick();
-  timer = setInterval(tick, 25);
   $('play').textContent = 'Stop';
   requestAnimationFrame(draw);
 }
 
 function stop() {
-  clearInterval(timer);
-  graph.ctx.close();
-  graph = null;
+  ctx.close();
+  ctx = null;
   $('play').textContent = 'Play';
   for (const dot of $('steps').children) dot.classList.remove('on');
   for (const id of STEM_IDS) $('m-' + id).style.width = '0';
@@ -189,15 +190,14 @@ function stop() {
 
 const scratch = new Float32Array(256);
 function draw() {
-  if (!graph) return;
-  let current = null;
-  while (queue.length && queue[0].time <= graph.ctx.currentTime) current = queue.shift();
-  if (current) showPosition(current.step);
+  if (!ctx) return;
+  const t = ctx.currentTime - t0;
+  if (t >= 0) showPosition(Math.floor((t % LOOP) / STEP) % TOTAL);
   for (const id of STEM_IDS) {
     meters[id].getFloatTimeDomainData(scratch);
     let peak = 0;
     for (const v of scratch) peak = Math.max(peak, Math.abs(v));
-    $('m-' + id).style.width = Math.min(100, peak * 110) + '%';
+    $('m-' + id).style.width = Math.min(100, peak * 160) + '%';
   }
   requestAnimationFrame(draw);
 }
@@ -205,7 +205,7 @@ function draw() {
 function showPosition(step) {
   const bar = Math.floor(step / SPB), s = step % SPB;
   $('pos').textContent = `Bar ${bar + 1}/${track.bars} · ${track.chords[bar]}`;
-  [...$('steps').children].forEach((dot, i) => dot.classList.toggle('on', i === s && graph !== null));
+  [...$('steps').children].forEach((dot, i) => dot.classList.toggle('on', i === s && ctx !== null));
 }
 
 // --- build the page ---------------------------------------------------------
@@ -218,30 +218,6 @@ for (let i = 0; i < SPB; i++) {
   $('steps').append(dot);
 }
 showPosition(0);
-
-for (const c of track.controls) {
-  const box = document.createElement('div');
-  box.className = 'box';
-  box.innerHTML = `
-    <div class="head"><strong>${c.label}</strong><span class="sub" id="d-${c.id}"></span></div>
-    <div class="row">
-      <label for="c-${c.id}">${c.label}</label>
-      <input id="c-${c.id}" type="range" min="0" max="1" step="0.01" value="${c.value}">
-      <span class="num" id="cn-${c.id}"></span>
-    </div>
-    <div class="hint">${c.hint}</div>`;
-  $('controls').append(box);
-  const show = () => {
-    const v = Number($('c-' + c.id).value);
-    $('cn-' + c.id).textContent = Math.round(v * 100);
-    $('d-' + c.id).textContent = c.describe(v);
-    if (graph) c.apply(graph, v, 0.05);
-  };
-  $('c-' + c.id).addEventListener('input', show);
-  show();
-}
-$('controls').style.display = track.controls.length ? 'grid' : 'none';
-$('controls').style.gap = '14px';
 
 track.stems.forEach(({ id, label, hint }, i) => {
   const color = `var(--chart-${(i % 6) + 1}, hsl(${i * 70 + 250} 70% 60%))`;
@@ -262,17 +238,14 @@ track.stems.forEach(({ id, label, hint }, i) => {
 });
 $('stemsNote').textContent = 'click a name to solo it';
 
-$('tempo').min = track.tempo.min; $('tempo').max = track.tempo.max; $('tempo').value = track.tempo.value;
 $('intensity').value = track.intensity.value;
-$('play').addEventListener('click', () => (graph ? stop() : start()));
+$('play').addEventListener('click', () => (ctx ? stop() : start()));
 $('intensity').addEventListener('input', (e) => setIntensity(Number(e.target.value)));
-$('tempo').addEventListener('input', () => { $('tempoNum').textContent = $('tempo').value; });
 $('volume').addEventListener('input', () => {
   const v = Number($('volume').value);
   $('volumeNum').textContent = Math.round(v * 100);
-  if (graph) graph.out.gain.setTargetAtTime(v, graph.ctx.currentTime, 0.03);
+  if (ctx) out.gain.setTargetAtTime(v, ctx.currentTime, 0.03);
 });
-$('tempoNum').textContent = $('tempo').value;
 $('volumeNum').textContent = Math.round(Number($('volume').value) * 100);
 setIntensity(track.intensity.value);
 </script>
