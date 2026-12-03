@@ -57,6 +57,22 @@ folder under `blender/` that holds GLBs, such as `experiments/sheep-mcp`).
 - Don't show the user a PNG (`preview.png`, a `look` image), the full viewer in a preview tab, or a
   widget written from scratch; the user turned all of these down.
 
+### The props in the game's stage
+
+```sh
+bun run scene:widget     # writes .cache/viewer/scene-environment.html
+```
+
+Shows the barn, windmill and ground in the game's own empty stage, the frame of
+`concept-art/renders/04-scenes/scene-environment`: the game's `drawWorld` and `drawGround` run on a
+fresh `Game` into a batch that records each call, every sprite and background becomes a flat plane,
+and the props take the place of `s_barn`, `s_windmill`, `s_windmill_wheel` and `bg_ground`. The
+camera is the game's: orthographic, side-on, one unit per screen pixel. Buttons switch to the original
+2D frame and to the concept render, turn the haze (a fog that pales the far props) on and off, and
+stop the wheel. The page is `src/viewer/scene-widget.html`; show it with `html_preview` and
+`html_render` like the model widget. The lighting and haze are a first guess for review, not the
+game's renderer.
+
 ## The viewer
 
 For the user's own longer review sessions there is a full page:
@@ -107,6 +123,10 @@ model in Blender and exports it again.
 | Stickman | `blender/models/stickman/` | T-pose, from the character sheet                     | awaiting review |
 | Octopus  | `blender/models/octopus/`  | at rest, tentacle straight, from the character sheet | awaiting review |
 | Sheep    | `blender/models/sheep/`    | standing square, from the character sheet            | awaiting review |
+| Crate    | `blender/models/crate/`    | rigid, upright                                       | awaiting review |
+| Barn     | `blender/models/barn/`     | rigid                                                | awaiting review |
+| Windmill | `blender/models/windmill/` | rigid; the wheel turns on `socket_wheel`             | awaiting review |
+| Ground   | `blender/models/ground/`   | one seamless tile, 504 wide                          | awaiting review |
 
 The warrior follows `concept-art/renders/06-charsheets/charsheet-warrior-skeleton.webp`: a body of
 bones and a symmetric shield.
@@ -119,7 +139,8 @@ The octopus follows `concept-art/renders/06-charsheets/charsheet-octopus.webp`.
 
 The sheep follows `concept-art/renders/06-charsheets/charsheet-sheep.webp`.
 
-The crates, planks, power-ups and windmill are not modelled in
+The crate, barn, windmill and ground follow their renders in `concept-art/renders/03-objects/` and
+`05-sheets/` (`turnaround-crate`, `ground-section`). The planks and power-ups are not modelled in
 Blender yet. `blender/experiments/sheep-mcp/` is an early test of the MCP server, not a model.
 
 ### Warrior
@@ -327,6 +348,59 @@ not a T-pose: it stands square, as in `s_sheep_run` frame 1.
   as described above. And `s_sheep_jump` draws a head twice as large with a mouth open 70 degrees;
   turning `head` and `jaw` by the rig's `snout` and `jaw` points from their standing directions opens
   the mouth only 30 degrees, on a smaller head.
+
+### Props: crate, barn, windmill, ground
+
+These four are built by scripts, not by hand: `blender/scripts/<model>.py` builds the model from
+scratch and `blender/scripts/export.py` saves the `.blend` and exports the GLBs. Change a model by
+changing its script and running it again; the `.blend` is an output. Run them through the MCP
+server, the build and the export in two calls (the exporter needs a context that `read_homefile`
+leaves empty):
+
+```python
+exec(open('<repo>/blender/scripts/barn.py').read())                     # call 1
+MODEL = 'barn'; exec(open('<repo>/blender/scripts/export.py').read())   # call 2
+```
+
+`lib.py` holds the shared pieces (bevelled boards and prisms, clipping, materials, preview renders).
+All four use one material per model whose base colour is the `Color` vertex colours: each board,
+beam and tuft has its own shade. No textures yet; the concept's broad painted grain is not modelled.
+
+- **Crate.** One rigid mesh, 86 units on a side (the rig's corners), origin at its centre, so it sits
+  43 above the ground at rest. Every face has the same design: a frame of 12 rounded beams 11 wide,
+  three upright boards and an X brace, with the board from bottom left to top right in front
+  (`crates.json`: the brace always runs bottomLeft → topRight). The rig's four corners drive it.
+  6,276 triangles.
+- **Barn.** Origin is the sprite origin (151, 245) on the ground, centred in depth (130 deep): x =
+  px − 151, z = 245 − py. The sprite is drawn in perspective, which the game's orthographic camera
+  cannot show, so the model reads it as a **saltbox barn** facing the camera: an uneven gable roof,
+  steep on the left over the bay with the hay window and shallow on the right over the X door, with
+  the ridge running away from the camera. Seen from the game view its outline is the sprite's (roof
+  line, walls, lean-to). The red band the sprite draws under the right-hand roof is red board infill
+  above the white trim, on both bays. White corner and middle posts, trims and X brace; a lean-to
+  shed on the right stands in front of the X door; hay under the window and at the foot of the door.
+  The window is a gap in the boards over a near-black core. 19,276 triangles.
+- **Windmill.** Origin is the tower sprite's origin (50, 246), on the ground, centred in depth. The
+  tower is an eight-sided frustum, apothem 48 at the ground and 38.5 at 194, of vertical boards, with
+  two ledges, two arched windows, a planked cap and a low crown; from the game view it is the sprite's
+  outline. `socket_wheel` sits on the axle at 170 above the ground (the game draws the wheel at
+  `GROUND − 170`), 19 units in front of the tower face. The wheel is its own GLB, origin on the hub,
+  facing the camera. **It is the sprite mirrored**, because the game draws `s_windmill_wheel` with
+  `xscale −1`: the spars stand at 57.5° + k·90° and each sail is on the spar's clockwise side, as seen
+  in the game. The renderer only turns it about its axle by `g.windmill`, without mirroring it again.
+  Spars taper from 13 to 29 wide over 141; the sails are two or three pieces of pink cloth with patches
+  and rope lashings. Tower 7,060 triangles, wheel 5,784.
+- **Ground.** One tile of `bg_ground`, 504 wide (four tiles make the 2016 px strip; the game draws it
+  at x = −8). Origin is the tile's left end, on the ground line (`GROUND` = 380), on the front cut face:
+  z = 380 − py, so the screen bottom is z = −100; the soil goes to −112. The cut face faces the camera
+  and the top runs 200 back. Three soil layers with wavy boundaries, dark angular rocks in the lowest
+  one and a few pebbles and clods, as in the sprite; no pools of water (`concept-art/README.md`). The
+  boundaries repeat with the tile, and the tile ends are not bevelled, so tiles join without a seam.
+  The grass is a lobed lip over the cut face and rows of rounded blade clumps. **The front row is at
+  most 5.5 tall, so it never hides the fighters' feet**; the rows behind are up to 18, the sprite's
+  grass height, so the grass line still reads from the game view. Where the fighters stand in depth
+  (in front of or behind the cut face) is the renderer's choice. 47,528 triangles, which is a lot for
+  four tiles; the clumps are the place to cut if needed.
 
 ### Exporting
 
