@@ -1,96 +1,5 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>StickArcade phonk stems</title>
-<style>
-  :root { color-scheme: light dark; }
-  body { margin: 0; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); font-size: 14px; }
-  .wrap { display: grid; gap: 14px; }
-  .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  button#play {
-    font: inherit; font-weight: 600; min-width: 92px; padding: 9px 16px; cursor: pointer;
-    border: 0; border-radius: var(--radius, 8px);
-    background: var(--primary, #6d5cf5); color: var(--primary-foreground, #fff);
-  }
-  .title { font-weight: 600; }
-  .sub, .hint { color: var(--muted-foreground, color-mix(in srgb, CanvasText 60%, transparent)); font-size: 12px; }
-  .pos { margin-left: auto; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
-  .steps { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; }
-  .steps i { height: 6px; border-radius: 3px; background: var(--border, color-mix(in srgb, CanvasText 18%, transparent)); }
-  .steps i.beat { height: 10px; margin-top: -2px; }
-  .steps i.on { background: var(--primary, #6d5cf5); }
-  .box { border: 1px solid var(--border, color-mix(in srgb, CanvasText 18%, transparent)); border-radius: var(--radius, 8px); padding: 14px 16px; display: grid; gap: 10px; }
-  .row { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 12px; }
-  .row label { display: flex; align-items: center; gap: 8px; font-weight: 500; }
-  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-  .num { text-align: right; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
-  input[type=range] { width: 100%; margin: 0; accent-color: var(--primary, #6d5cf5); }
-  .stem { display: grid; gap: 3px; }
-  .stem .hint { padding-left: 108px; }
-  .meter { margin-left: 108px; margin-right: 56px; height: 3px; border-radius: 2px; background: var(--border, color-mix(in srgb, CanvasText 12%, transparent)); overflow: hidden; }
-  .meter b { display: block; height: 100%; width: 0; border-radius: 2px; }
-  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-  @media (max-width: 480px) {
-    .row { grid-template-columns: 78px 1fr 36px; gap: 8px; }
-    .stem .hint { padding-left: 0; }
-    .meter { margin-left: 0; margin-right: 0; }
-    .pos { margin-left: 0; width: 100%; }
-  }
-</style>
-</head>
-<body>
-<div class="wrap">
-  <div class="top">
-    <button id="play">Play</button>
-    <div>
-      <div class="title">Brazilian phonk loop</div>
-      <div class="sub">G minor, 8 bars, synthesized live in the browser</div>
-    </div>
-    <div class="pos" id="pos">Bar 1/8 · Gm</div>
-  </div>
-  <div class="steps" id="steps"></div>
-
-  <div class="box">
-    <div class="head"><strong>Game intensity</strong><span class="sub" id="ilabel"></span></div>
-    <div class="row">
-      <label for="intensity">Intensity</label>
-      <input id="intensity" type="range" min="0" max="1" step="0.01" value="0.65">
-      <span class="num" id="intensityNum"></span>
-    </div>
-    <div class="hint">Moving this sets the five stem levels below, the way the game would. You can still move each stem by hand afterwards.</div>
-  </div>
-
-  <div class="box">
-    <div class="head"><strong>Hardness</strong><span class="sub" id="hlabel"></span></div>
-    <div class="row">
-      <label for="hard">Hardness</label>
-      <input id="hard" type="range" min="0" max="1" step="0.01" value="0.6">
-      <span class="num" id="hardNum"></span>
-    </div>
-    <div class="hint">0 is the first version. Higher drives the kick, 808, cowbell and the whole mix into harder clipping, and gives the kick a longer distorted tail.</div>
-  </div>
-
-  <div class="box" id="stems">
-    <div class="head"><strong>Stems</strong><span class="sub">all share one clock, key and tempo</span></div>
-  </div>
-
-  <div class="box">
-    <div class="row">
-      <label for="tempo">Tempo</label>
-      <input id="tempo" type="range" min="110" max="150" step="1" value="130">
-      <span class="num" id="tempoNum"></span>
-    </div>
-    <div class="row">
-      <label for="volume">Volume</label>
-      <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8">
-      <span class="num" id="volumeNum"></span>
-    </div>
-  </div>
-</div>
-
-<script>
+// Brazilian phonk: the first StickArcade music track. Loaded by src/music/widget.html through
+// scripts/music-widget.ts; MUSIC.md has the contract a track fills in (the `track` object at the end).
 // ---------------------------------------------------------------------------
 // Score. 16 steps per bar, 8 bars, G minor: Gm Gm Gm Gm | Eb Eb F D.
 // ---------------------------------------------------------------------------
@@ -146,7 +55,7 @@ function filter(ctx, type, freq, q = 0.7) {
 }
 
 function buildGraph(ctx) {
-  const g = { ctx, stems: {}, in: {}, duck: {}, meters: {} };
+  const g = { ctx, stems: {}, in: {}, duck: {} };
 
   const mix = ctx.createGain(); mix.gain.value = 0.55;
   g.mix = mix; g.hard = 0;
@@ -162,9 +71,6 @@ function buildGraph(ctx) {
     g.stems[name] = s;
     g.in[name] = ctx.createGain();
     if (name !== 'drums' && name !== 'bass') g.duck[name] = ctx.createGain();
-    if (ctx.createAnalyser && !(ctx instanceof OfflineAudioContext)) {
-      const a = ctx.createAnalyser(); a.fftSize = 256; s.connect(a); g.meters[name] = a;
-    }
   }
 
   const drumTrim = ctx.createGain(); drumTrim.gain.value = 1.3;
@@ -304,9 +210,11 @@ function siren(g, t, dur, from, to) {
 }
 
 // --- one 16th step ----------------------------------------------------------
-// `sd` is the step length in seconds, `drumLevel` scales the side-chain pump so
-// the pad does not pump when the drums are faded out.
-function scheduleStep(g, n, t, sd, drumLevel) {
+// `sd` is the step length in seconds. `levels` holds each stem's audible level;
+// the drums' level scales the side-chain pump, so nothing pumps without drums.
+function scheduleStep(g, n, t, sd, levels) {
+  const drumLevel = levels.drums;
+  g.delay.delayTime.setValueAtTime(3 * sd, t);
   const bar = Math.floor(n / SPB), s = n % SPB, odd = bar % 2 === 1, fill = bar % 4 === 3;
   const root = ROOTS[bar];
 
@@ -349,153 +257,38 @@ function scheduleStep(g, n, t, sd, drumLevel) {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Player and controls.
-// ---------------------------------------------------------------------------
-const $ = (id) => document.getElementById(id);
-const levels = {};
-let graph = null, timer = null, nextTime = 0, nextStep = 0, queue = [];
-
-const stepLength = () => 60 / Number($('tempo').value) / 4;
 const smooth = (a, b, x) => { const v = Math.min(1, Math.max(0, (x - a) / (b - a))); return v * v * (3 - 2 * v); };
 
-function intensityLevels(i) {
-  return {
-    pad: 1 - 0.35 * i,
-    drums: smooth(0.05, 0.25, i),
-    bass: smooth(0.2, 0.4, i),
-    cowbell: smooth(0.4, 0.6, i),
-    tension: smooth(0.7, 0.95, i),
-  };
-}
-
-function setStem(name, value) {
-  levels[name] = value;
-  $('s-' + name).value = value;
-  $('n-' + name).textContent = Math.round(value * 100);
-  if (graph) graph.stems[name].gain.setTargetAtTime(value, graph.ctx.currentTime, 0.15);
-}
-
-function setIntensity(i) {
-  $('intensityNum').textContent = Math.round(i * 100);
-  $('ilabel').textContent = i < 0.1 ? 'pad only' : i < 0.3 ? 'drums come in' : i < 0.5 ? 'bass comes in' : i < 0.7 ? 'cowbell riff' : 'tension layer';
-  const target = intensityLevels(i);
-  for (const name of STEMS) setStem(name, Math.round(target[name] * 100) / 100);
-}
-
-function tick() {
-  while (nextTime < graph.ctx.currentTime + 0.15) {
-    const sd = stepLength();
-    graph.delay.delayTime.setValueAtTime(3 * sd, nextTime);
-    scheduleStep(graph, nextStep, nextTime, sd, levels.drums);
-    queue.push({ step: nextStep, time: nextTime });
-    nextTime += sd;
-    nextStep = (nextStep + 1) % TOTAL;
-  }
-}
-
-function start() {
-  const ctx = new AudioContext();
-  graph = buildGraph(ctx);
-  graph.out.gain.value = Number($('volume').value);
-  setHardness(graph, Number($('hard').value));
-  for (const name of STEMS) graph.stems[name].gain.value = levels[name];
-  nextTime = ctx.currentTime + 0.08; nextStep = 0; queue = [];
-  tick();
-  timer = setInterval(tick, 25);
-  $('play').textContent = 'Stop';
-  requestAnimationFrame(draw);
-}
-
-function stop() {
-  clearInterval(timer);
-  graph.ctx.close();
-  graph = null;
-  $('play').textContent = 'Play';
-  for (const dot of $('steps').children) dot.classList.remove('on');
-  for (const name of STEMS) $('m-' + name).style.width = '0';
-}
-
-const scratch = new Float32Array(256);
-function draw() {
-  if (!graph) return;
-  let current = null;
-  while (queue.length && queue[0].time <= graph.ctx.currentTime) current = queue.shift();
-  if (current) {
-    const bar = Math.floor(current.step / SPB), s = current.step % SPB;
-    $('pos').textContent = `Bar ${bar + 1}/${BARS} · ${CHORDS[bar]}`;
-    [...$('steps').children].forEach((dot, i) => dot.classList.toggle('on', i === s));
-  }
-  for (const name of STEMS) {
-    graph.meters[name].getFloatTimeDomainData(scratch);
-    let peak = 0;
-    for (const v of scratch) peak = Math.max(peak, Math.abs(v));
-    $('m-' + name).style.width = Math.min(100, peak * 110) + '%';
-  }
-  requestAnimationFrame(draw);
-}
-
-// --- build the page ---------------------------------------------------------
-for (let i = 0; i < SPB; i++) {
-  const dot = document.createElement('i');
-  if (i % 4 === 0) dot.className = 'beat';
-  $('steps').append(dot);
-}
-STEMS.forEach((name, i) => {
-  const [label, hint] = STEM_INFO[name];
-  const color = `var(--chart-${i + 1}, hsl(${i * 70 + 250} 70% 60%))`;
-  const el = document.createElement('div');
-  el.className = 'stem';
-  el.innerHTML = `
-    <div class="row">
-      <label for="s-${name}"><span class="dot" style="background:${color}"></span>${label}</label>
-      <input id="s-${name}" type="range" min="0" max="1" step="0.01">
-      <span class="num" id="n-${name}"></span>
-    </div>
-    <div class="meter"><b id="m-${name}" style="background:${color}"></b></div>
-    <div class="hint">${hint}</div>`;
-  $('stems').append(el);
-  $('s-' + name).addEventListener('input', (e) => setStem(name, Number(e.target.value)));
-});
-
-$('play').addEventListener('click', () => (graph ? stop() : start()));
-$('intensity').addEventListener('input', (e) => setIntensity(Number(e.target.value)));
-function showHardness() {
-  const h = Number($('hard').value);
-  $('hardNum').textContent = Math.round(h * 100);
-  $('hlabel').textContent = h < 0.2 ? 'clean' : h < 0.5 ? 'gritty' : h < 0.8 ? 'clipped' : 'crushed';
-  if (graph) setHardness(graph, h, 0.05);
-}
-$('hard').addEventListener('input', showHardness);
-showHardness();
-$('tempo').addEventListener('input', () => { $('tempoNum').textContent = $('tempo').value; });
-$('volume').addEventListener('input', () => {
-  const v = Number($('volume').value);
-  $('volumeNum').textContent = Math.round(v * 100);
-  if (graph) graph.out.gain.setTargetAtTime(v, graph.ctx.currentTime, 0.03);
-});
-$('tempoNum').textContent = $('tempo').value;
-$('volumeNum').textContent = 80;
-setIntensity(Number($('intensity').value));
-
-// --- self test: render the loop offline and print each stem's level ---------
-async function selfTest() {
-  const sd = 60 / 130 / 4, seconds = TOTAL * sd + 0.6;
-  for (const [solo, hard] of [...STEMS.map((n) => [n, 0.6]), ['all', 0], ['all', 0.6], ['all', 1]]) {
-    const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 44100), 44100);
-    const g = buildGraph(ctx);
-    setHardness(g, hard);
-    for (const name of STEMS) g.stems[name].gain.value = solo === 'all' || solo === name ? 0.8 : 0;
-    g.delay.delayTime.value = 3 * sd;
-    for (let n = 0; n < TOTAL; n++) scheduleStep(g, n, 0.05 + n * sd, sd, 0.8);
-    const data = (await ctx.startRendering()).getChannelData(0);
-    let peak = 0, sum = 0, bad = 0;
-    for (const v of data) { if (!Number.isFinite(v)) bad++; peak = Math.max(peak, Math.abs(v)); sum += v * v; }
-    console.log(`selftest ${solo} hard ${hard}: peak ${peak.toFixed(3)} rms ${Math.sqrt(sum / data.length).toFixed(3)} bad ${bad}`);
-  }
-  console.log('selftest done');
-}
-if (window.SELFTEST) selfTest();
-</script>
-</body>
-</html>
+const track = {
+  title: 'Brazilian phonk loop',
+  subtitle: 'G minor, 8 bars, synthesized live in the browser',
+  stepsPerBar: SPB,
+  bars: BARS,
+  chords: CHORDS,
+  tempo: { min: 110, max: 150, value: 130 },
+  stems: STEMS.map((id) => ({ id, label: STEM_INFO[id][0], hint: STEM_INFO[id][1] })),
+  // Game intensity 0..1 to stem levels: pad alone, then drums, bass, cowbell, tension.
+  intensity: {
+    value: 0.65,
+    levels: (i) => ({
+      pad: 1 - 0.35 * i,
+      drums: smooth(0.05, 0.25, i),
+      bass: smooth(0.2, 0.4, i),
+      cowbell: smooth(0.4, 0.6, i),
+      tension: smooth(0.7, 0.95, i),
+    }),
+    label: (i) => (i < 0.1 ? 'pad only' : i < 0.3 ? 'drums come in' : i < 0.5 ? 'bass comes in' : i < 0.7 ? 'cowbell riff' : 'tension layer'),
+  },
+  controls: [
+    {
+      id: 'hard',
+      label: 'Hardness',
+      value: 0.6,
+      hint: '0 is the first version. Higher drives the kick, 808, cowbell and the whole mix into harder clipping, and gives the kick a longer distorted tail.',
+      describe: (h) => (h < 0.2 ? 'clean' : h < 0.5 ? 'gritty' : h < 0.8 ? 'clipped' : 'crushed'),
+      apply: setHardness,
+    },
+  ],
+  buildGraph,
+  scheduleStep,
+};

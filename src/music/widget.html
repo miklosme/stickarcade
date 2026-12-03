@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<!-- The music widget: plays one track from src/music/tracks/ with a fader per stem. Built by
+     scripts/music-widget.ts, which puts the track's code into the script below. MUSIC.md has the
+     steps and the track contract. -->
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); font-size: 14px; }
+  .wrap { display: grid; gap: 14px; }
+  .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  button#play {
+    font: inherit; font-weight: 600; min-width: 92px; padding: 9px 16px; cursor: pointer;
+    border: 0; border-radius: var(--radius, 8px);
+    background: var(--primary, #6d5cf5); color: var(--primary-foreground, #fff);
+  }
+  .title { font-weight: 600; }
+  .sub, .hint { color: var(--muted-foreground, color-mix(in srgb, CanvasText 60%, transparent)); font-size: 12px; }
+  .pos { margin-left: auto; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+  .steps { display: grid; grid-template-columns: repeat(var(--spb, 16), 1fr); gap: 3px; }
+  .steps i { height: 6px; border-radius: 3px; background: var(--border, color-mix(in srgb, CanvasText 18%, transparent)); }
+  .steps i.beat { height: 10px; margin-top: -2px; }
+  .steps i.on { background: var(--primary, #6d5cf5); }
+  .box { border: 1px solid var(--border, color-mix(in srgb, CanvasText 18%, transparent)); border-radius: var(--radius, 8px); padding: 14px 16px; display: grid; gap: 10px; }
+  .row { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 12px; }
+  .row > label { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+  .num { text-align: right; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
+  input[type=range] { width: 100%; margin: 0; accent-color: var(--primary, #6d5cf5); }
+  .stem { display: grid; gap: 3px; transition: opacity 0.15s; }
+  .stem .hint { padding-left: 108px; }
+  .stems.soloing .stem:not(.solo) { opacity: 0.4; }
+  button.name {
+    font: inherit; font-weight: 500; color: inherit; background: none; cursor: pointer;
+    display: flex; align-items: center; gap: 8px; padding: 3px 6px; margin: -3px -6px;
+    border: 1px solid transparent; border-radius: calc(var(--radius, 8px) - 2px); text-align: left;
+  }
+  button.name:hover { border-color: var(--border, color-mix(in srgb, CanvasText 18%, transparent)); }
+  .stem.solo button.name { border-color: var(--primary, #6d5cf5); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .meter { margin-left: 108px; margin-right: 56px; height: 3px; border-radius: 2px; background: var(--border, color-mix(in srgb, CanvasText 12%, transparent)); overflow: hidden; }
+  .meter b { display: block; height: 100%; width: 0; border-radius: 2px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  @media (max-width: 480px) {
+    .row { grid-template-columns: 78px 1fr 36px; gap: 8px; }
+    .stem .hint { padding-left: 0; }
+    .meter { margin-left: 0; margin-right: 0; }
+    .pos { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <button id="play">Play</button>
+    <div>
+      <div class="title" id="title"></div>
+      <div class="sub" id="subtitle"></div>
+    </div>
+    <div class="pos" id="pos"></div>
+  </div>
+  <div class="steps" id="steps"></div>
+
+  <div class="box">
+    <div class="head"><strong>Game intensity</strong><span class="sub" id="ilabel"></span></div>
+    <div class="row">
+      <label for="intensity">Intensity</label>
+      <input id="intensity" type="range" min="0" max="1" step="0.01">
+      <span class="num" id="intensityNum"></span>
+    </div>
+    <div class="hint">Moving this sets the stem levels below, the way the game would. You can still move each stem by hand afterwards.</div>
+  </div>
+
+  <div id="controls"></div>
+
+  <div class="box stems" id="stems">
+    <div class="head"><strong>Stems</strong><span class="sub" id="stemsNote"></span></div>
+  </div>
+
+  <div class="box">
+    <div class="row">
+      <label for="tempo">Tempo</label>
+      <input id="tempo" type="range" step="1">
+      <span class="num" id="tempoNum"></span>
+    </div>
+    <div class="row">
+      <label for="volume">Volume</label>
+      <input id="volume" type="range" min="0" max="1" step="0.01" value="0.8">
+      <span class="num" id="volumeNum"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+// The track's code runs in its own scope; only its `track` object comes out.
+const track = (() => {
+__TRACK__
+return track;
+})();
+</script>
+<script>
+// ---------------------------------------------------------------------------
+// Player. Everything track-specific comes from `track` (see MUSIC.md).
+// ---------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+const SPB = track.stepsPerBar, TOTAL = SPB * track.bars;
+const STEM_IDS = track.stems.map((s) => s.id);
+const levels = {};                 // fader positions
+let solo = null;                   // id of the soloed stem, or null
+let graph = null, meters = {}, timer = null, nextTime = 0, nextStep = 0, queue = [];
+
+const stepLength = () => 60 / Number($('tempo').value) / 4;
+// What each stem actually plays at: its fader, or 0 when another stem is soloed. A soloed stem
+// whose fader is down plays at full level, so soloing always makes it heard.
+const audible = () =>
+  Object.fromEntries(STEM_IDS.map((id) => [id, !solo ? levels[id] : solo === id ? levels[id] || 1 : 0]));
+
+function applyLevels() {
+  if (!graph) return;
+  const now = graph.ctx.currentTime, a = audible();
+  for (const id of STEM_IDS) graph.stems[id].gain.setTargetAtTime(a[id], now, 0.05);
+}
+
+function setStem(id, value) {
+  levels[id] = value;
+  $('s-' + id).value = value;
+  $('n-' + id).textContent = Math.round(value * 100);
+  applyLevels();
+}
+
+// Click a stem's name to hear it alone; click it again to bring the others back.
+function toggleSolo(id) {
+  solo = solo === id ? null : id;
+  $('stems').classList.toggle('soloing', solo !== null);
+  for (const s of STEM_IDS) {
+    $('row-' + s).classList.toggle('solo', s === solo);
+    $('b-' + s).setAttribute('aria-pressed', String(s === solo));
+  }
+  $('stemsNote').textContent = solo ? `solo: ${track.stems.find((s) => s.id === solo).label} · click it again for all` : 'click a name to solo it';
+  applyLevels();
+}
+
+function setIntensity(i) {
+  $('intensityNum').textContent = Math.round(i * 100);
+  $('ilabel').textContent = track.intensity.label(i);
+  const target = track.intensity.levels(i);
+  for (const id of STEM_IDS) setStem(id, Math.round(target[id] * 100) / 100);
+}
+
+function tick() {
+  while (nextTime < graph.ctx.currentTime + 0.15) {
+    track.scheduleStep(graph, nextStep, nextTime, stepLength(), audible());
+    queue.push({ step: nextStep, time: nextTime });
+    nextTime += stepLength();
+    nextStep = (nextStep + 1) % TOTAL;
+  }
+}
+
+function start() {
+  const ctx = new AudioContext();
+  graph = track.buildGraph(ctx);
+  graph.out.gain.value = Number($('volume').value);
+  for (const c of track.controls) c.apply(graph, Number($('c-' + c.id).value));
+  const a = audible();
+  meters = {};
+  for (const id of STEM_IDS) {
+    graph.stems[id].gain.value = a[id];
+    meters[id] = ctx.createAnalyser();
+    meters[id].fftSize = 256;
+    graph.stems[id].connect(meters[id]);
+  }
+  nextTime = ctx.currentTime + 0.08; nextStep = 0; queue = [];
+  tick();
+  timer = setInterval(tick, 25);
+  $('play').textContent = 'Stop';
+  requestAnimationFrame(draw);
+}
+
+function stop() {
+  clearInterval(timer);
+  graph.ctx.close();
+  graph = null;
+  $('play').textContent = 'Play';
+  for (const dot of $('steps').children) dot.classList.remove('on');
+  for (const id of STEM_IDS) $('m-' + id).style.width = '0';
+}
+
+const scratch = new Float32Array(256);
+function draw() {
+  if (!graph) return;
+  let current = null;
+  while (queue.length && queue[0].time <= graph.ctx.currentTime) current = queue.shift();
+  if (current) showPosition(current.step);
+  for (const id of STEM_IDS) {
+    meters[id].getFloatTimeDomainData(scratch);
+    let peak = 0;
+    for (const v of scratch) peak = Math.max(peak, Math.abs(v));
+    $('m-' + id).style.width = Math.min(100, peak * 110) + '%';
+  }
+  requestAnimationFrame(draw);
+}
+
+function showPosition(step) {
+  const bar = Math.floor(step / SPB), s = step % SPB;
+  $('pos').textContent = `Bar ${bar + 1}/${track.bars} · ${track.chords[bar]}`;
+  [...$('steps').children].forEach((dot, i) => dot.classList.toggle('on', i === s && graph !== null));
+}
+
+// --- build the page ---------------------------------------------------------
+$('title').textContent = track.title;
+$('subtitle').textContent = track.subtitle;
+$('steps').style.setProperty('--spb', SPB);
+for (let i = 0; i < SPB; i++) {
+  const dot = document.createElement('i');
+  if (i % 4 === 0) dot.className = 'beat';
+  $('steps').append(dot);
+}
+showPosition(0);
+
+for (const c of track.controls) {
+  const box = document.createElement('div');
+  box.className = 'box';
+  box.innerHTML = `
+    <div class="head"><strong>${c.label}</strong><span class="sub" id="d-${c.id}"></span></div>
+    <div class="row">
+      <label for="c-${c.id}">${c.label}</label>
+      <input id="c-${c.id}" type="range" min="0" max="1" step="0.01" value="${c.value}">
+      <span class="num" id="cn-${c.id}"></span>
+    </div>
+    <div class="hint">${c.hint}</div>`;
+  $('controls').append(box);
+  const show = () => {
+    const v = Number($('c-' + c.id).value);
+    $('cn-' + c.id).textContent = Math.round(v * 100);
+    $('d-' + c.id).textContent = c.describe(v);
+    if (graph) c.apply(graph, v, 0.05);
+  };
+  $('c-' + c.id).addEventListener('input', show);
+  show();
+}
+$('controls').style.display = track.controls.length ? 'grid' : 'none';
+$('controls').style.gap = '14px';
+
+track.stems.forEach(({ id, label, hint }, i) => {
+  const color = `var(--chart-${(i % 6) + 1}, hsl(${i * 70 + 250} 70% 60%))`;
+  const el = document.createElement('div');
+  el.className = 'stem';
+  el.id = 'row-' + id;
+  el.innerHTML = `
+    <div class="row">
+      <button class="name" id="b-${id}" aria-pressed="false" title="Solo ${label}"><span class="dot" style="background:${color}"></span>${label}</button>
+      <input id="s-${id}" type="range" min="0" max="1" step="0.01" aria-label="${label} level">
+      <span class="num" id="n-${id}"></span>
+    </div>
+    <div class="meter"><b id="m-${id}" style="background:${color}"></b></div>
+    <div class="hint">${hint}</div>`;
+  $('stems').append(el);
+  $('s-' + id).addEventListener('input', (e) => setStem(id, Number(e.target.value)));
+  $('b-' + id).addEventListener('click', () => toggleSolo(id));
+});
+$('stemsNote').textContent = 'click a name to solo it';
+
+$('tempo').min = track.tempo.min; $('tempo').max = track.tempo.max; $('tempo').value = track.tempo.value;
+$('intensity').value = track.intensity.value;
+$('play').addEventListener('click', () => (graph ? stop() : start()));
+$('intensity').addEventListener('input', (e) => setIntensity(Number(e.target.value)));
+$('tempo').addEventListener('input', () => { $('tempoNum').textContent = $('tempo').value; });
+$('volume').addEventListener('input', () => {
+  const v = Number($('volume').value);
+  $('volumeNum').textContent = Math.round(v * 100);
+  if (graph) graph.out.gain.setTargetAtTime(v, graph.ctx.currentTime, 0.03);
+});
+$('tempoNum').textContent = $('tempo').value;
+$('volumeNum').textContent = Math.round(Number($('volume').value) * 100);
+setIntensity(track.intensity.value);
+</script>
+</body>
+</html>

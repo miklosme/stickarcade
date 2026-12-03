@@ -32,6 +32,7 @@
     "rig:trace": "bun scripts/rig-trace.ts",
     "viewer": "vite --open /viewer.html",
     "viewer:widget": "bun scripts/viewer-widget.ts",
-    "anim:widget": "bun scripts/anim-widget.ts"
+    "anim:widget": "bun scripts/anim-widget.ts",
+    "music:widget": "bun scripts/music-widget.ts"
   }
 }
