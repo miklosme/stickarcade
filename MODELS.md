@@ -81,8 +81,55 @@ A model's id is its rig character id. Its file default-exports a `ModelSource` (
 | Model             | Sprite frame         | Status          |
 | ----------------- | -------------------- | --------------- |
 | Stickman (player) | `s_stickman_stand` 0 | awaiting review |
-| Warrior           | `s_skeleton_stand` 0 | awaiting review |
 | Octopus           | `s_oct_stand` 0      | awaiting review |
 | Bean              | `s_bean_stand` 0     | awaiting review |
 
 The sheep has no idle sprite; it and the crates, planks, power-ups and windmill are not modelled yet.
+
+The warrior is not a code model. It is modelled in Blender; see the next section.
+
+## Blender models
+
+Models made in Blender through the Blender MCP server live in `blender/models/<id>/`. They are not
+shown on the models page; they have their own viewer:
+
+```sh
+bun run viewer     # opens http://localhost:5173/viewer.html
+```
+
+The viewer lists every folder under `blender/` that holds a `.glb` and shows one folder as one model,
+with its gear on its sockets, under the lighting of the models page. Views, projection, turntable,
+wireframe, ground grid and socket axes are in the bar; the panel hides and shows each file and mesh
+and lists triangle counts, sockets and materials. The page reloads when a GLB is exported again and
+keeps the camera. Its code is in `src/viewer/`; `catalog.ts` holds the file naming rule:
+
+- A file's part name is its file name without the folder's name: `warrior/warrior-sword.glb` is
+  `sword`.
+- The part named `body`, or the only file, is the base. Every other part is attached to the base's
+  node `socket_<part name>`, or placed at the origin when the base has no such node.
+
+| Model   | Files                     | Pose                             | Status          |
+| ------- | ------------------------- | -------------------------------- | --------------- |
+| Warrior | `blender/models/warrior/` | T-pose, from the character sheet | awaiting review |
+
+`warrior.blend` is the source. `warrior-body.glb`, `warrior-sword.glb` and `warrior-shield.glb` are
+exported from it, and `preview.png` shows the result (top: with gear; bottom: body alone).
+
+- **Units and axes** are the same as the code models: 1 unit = 1 sprite pixel, the origin is on the
+  ground between the feet, and in the GLB +X is the facing direction, +Y is up and +Z points at the
+  game camera. In Blender that is +X facing, +Z up, −Y toward the camera. The sword hand is the near
+  (right) hand.
+- **Proportions** come from the rig's stand frame, the same limb lengths `concept-art/tools/tpose.ts`
+  uses: limbs 4 px thick, the skull inside the sprite's 39 px head disc.
+- **Body and gear are separate models.** The body GLB holds `body`, `skull` and two empty nodes,
+  `socket_sword` on the right hand and `socket_shield` on the left hand. Add a gear model as a child
+  of its socket, with no transform of its own, to hold it in the T-pose.
+- **A gear model's origin is its grip point.** On its own the sword stands blade up with its flat
+  toward the camera, and the shield stands upright with its face toward the camera. The shield's
+  horns are on the side away from the body.
+- **In the .blend** the gear objects are children of the sockets. `body` keeps its Skin and
+  Subdivision modifiers; move its joint vertices to change the pose. The skull's sockets and nose are
+  darkened by the `Color` vertex colours, which the `bone` material multiplies in.
+- **Exporting.** glTF binary, selection only, modifiers applied, +Y up, active vertex colour. Export
+  the body with `body`, `skull` and both sockets selected. Export each gear object alone, with its
+  parent cleared and its transform reset, then put it back.

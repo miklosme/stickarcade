@@ -45,8 +45,10 @@ through skeletons that a human checks first.
    problems in words; an AI agent fixed the data. See [RIGGING.md](RIGGING.md).
 3. **Concept art: done.** Image-model renders of every object set the look. See
    [concept-art/](concept-art/README.md).
-4. **Static 3D models: in progress.** The stickman, warrior, octopus and bean are modelled and
-   awaiting review in the model preview page (`bun run models`). See [MODELS.md](MODELS.md).
+4. **Static 3D models: in progress.** The stickman, octopus and bean are modelled in code and
+   awaiting review in the model preview page (`bun run models`). The warrior is modelled in Blender,
+   in a T-pose with its sword and shield as separate models (`blender/models/warrior/`). See
+   [MODELS.md](MODELS.md).
 5. **Rigged 3D in the game: not started.** The models will be driven by the reviewed poses, one per
    original frame, so gameplay timing can't drift.
 
@@ -57,6 +59,7 @@ bun install
 bun run dev      # the game
 bun run rig      # the rig review page (/rig.html)
 bun run models   # the 3D model preview page (/models.html)
+bun run viewer   # the viewer for the models made in Blender (/viewer.html)
 ```
 
 Open the local URL printed by Vite. To play on a phone on the same Wi-Fi, open

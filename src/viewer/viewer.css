@@ -1,0 +1,74 @@
+/* Blender model viewer. Layout and palette come from the model preview (src/models/models.css). */
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nav-group + .nav-group {
+  margin-top: 10px;
+}
+
+/* One block per GLB file; its meshes are listed under it. */
+.glb-parts,
+.glb-parts ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.glb-part + .glb-part {
+  margin-top: 6px;
+}
+.glb-parts button {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 7px;
+  text-align: left;
+  white-space: nowrap;
+}
+.glb-parts button:hover:not(:disabled) {
+  background: var(--raised);
+}
+.glb-parts button:disabled {
+  cursor: default;
+}
+.glb-parts button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.glb-parts code {
+  margin-left: auto;
+  color: var(--dim);
+}
+.glb-part-head {
+  background: #1c2027;
+}
+.glb-parts ul {
+  margin: 2px 0 0 11px;
+  padding-left: 4px;
+  border-left: 1px solid var(--line);
+}
+.glb-parts ul button {
+  padding: 3px 8px;
+  font-size: 12px;
+}
+.glb-part[data-off='true'] ul,
+.glb-parts button[aria-pressed='false'] > :not(.glb-dot) {
+  opacity: 0.4;
+}
+/* Shown: a filled dot. Hidden: a ring. */
+.glb-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+[aria-pressed='false'] > .glb-dot {
+  background: none;
+  box-shadow: 0 0 0 1px var(--dim);
+}
