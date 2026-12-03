@@ -5,9 +5,12 @@ This repo is the **3D graphics version** of
 2009 GameMaker arcade game. It started as a copy of that port. The goal is the same 2D game, drawn
 with 3D models in place of the character and prop sprites.
 
+"Faithful" means the gameplay: it stays exactly as in the original. Everything else is open to
+improvement, such as the graphics and the music.
+
 ## Gameplay is frozen
 
-The game is balanced around its original numbers, so only the graphics change. `src/game/engine.ts`
+The game is balanced around its original numbers, so its rules never change. `src/game/engine.ts`
 is identical to the 2D port's and stays that way: coordinates, collision masks, hitboxes, hit frames,
 timers, animation speeds and frame counts. `PORTING.md` lists each number and its source in the
 original.
@@ -48,6 +51,9 @@ The current phase is in the Status section of `RIGGING.md`.
   animation, show the widget inline in the thread (`bun run anim:widget <model>`, then `html_preview`
   and `html_render`). It plays the 3D animation and can switch to the 2D sprite for comparison.
   `ANIMATION.md` has the steps.
+- **Music is worked on in the music widget.** When the user wants to work on the music, show the
+  widget inline in the thread (`bun run music:widget <track>`, then `html_preview` and
+  `html_render`) after every change they should hear. `MUSIC.md` has the steps.
 - **One pose per original frame.** The 3D model plays the reviewed poses frame for frame, so hit
   frames stay on their original frame numbers. Blending between poses is allowed for smoothness and
   is visual only.
@@ -74,6 +80,8 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   sprite. It holds the data format, the tools and the conventions.
 - `PORTING.md`: read it before touching `src/game/`, or when you need an original value or its GML
   source path.
+- `MUSIC.md`: read it before touching `src/music/` or showing music to the user. It holds the track
+  format and the widget that plays a track inline in a T3 Code thread.
 - `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,
   or showing a model to the user. It holds the conventions, the viewer (`bun run viewer`) and the
   widget that shows a model inline in a T3 Code thread.
