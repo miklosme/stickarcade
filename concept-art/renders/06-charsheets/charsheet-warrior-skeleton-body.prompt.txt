@@ -1,0 +1,14 @@
+STYLE: a character model sheet for a 3D modeller, rendered as a stylized real-time game model in the polished look of a top-grossing casual mobile action game. Chunky, clean, confident shapes with bold bevels. Big readable forms only: no scratches, fibres, tiny rivets or fine grain. Materials: matte ivory bone for the skull and the whole skeleton body, semi-gloss cool steel with a bright bevelled edge for the sword and the shield. This is a technical reference, not a beauty shot: orthographic camera with no perspective at all, flat even neutral studio lighting with a faint rim light so the thin bones read clearly against the backdrop, no dramatic shadows, only a faint contact shadow on the ground. Plain flat light-grey backdrop. Every view on the sheet shows the same single character, with identical design, proportions, colours and materials. No ink outlines. No text, no labels, no numbers, no arrows, no guide lines, no UI, no watermark.
+
+Image 1 is the approved T-pose model sheet of the skeleton warrior, a character from a side-scrolling brawler: four views in one row (front, three-quarter, side, back). Its skulls, its pose and its layout are correct, but its body is a black stick figure, and it must become a skeleton. Image 2 shows the approved skull from three angles, for the bone material.
+
+Edit image 1. The body becomes a cartoon skeleton made of the same matte ivory bone as the skull, in the same chunky, smooth, toy-like style: no cracks, no anatomical detail. Every limb keeps exactly the position, length and angle of the black rod it replaces, so the figure stays as tall, slim and straight-limbed as before:
+- The spine becomes a column of small rounded vertebrae from the base of the skull down to the hips.
+- A small simple rib cage of three or four curved ribs on each side hangs from the top of the spine, no wider than a third of the distance between the shoulders.
+- A small rounded pelvis sits where the legs meet the spine.
+- Each arm is an upper-arm bone and a forearm bone, meeting at a small round elbow knob halfway along the arm, and ends in a small bony hand of three stubby fingers.
+- Each leg is a thigh bone and a shin bone, meeting at a small round knee knob halfway down the leg, and ends in a small flat bony foot.
+- Each bone is a slim straight shaft, a little thicker than the black rod it replaces, that swells into rounded knobs at both ends, like a cartoon dog bone.
+No black rods remain anywhere. In the side view the rib cage is seen in profile and the arms point straight at the camera, hidden behind the body as they are now. In the back view the ribs are seen from behind. Keep the four skulls exactly as they are, in the same place and size, each now sitting on the top vertebra. Change nothing else: the backdrop, the lighting, the spacing and the layout stay as they are.
+
+refs: renders/06-charsheets/charsheet-warrior-body.png, inputs/ref-warrior-skulls.png

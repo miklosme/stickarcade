@@ -1,12 +1,17 @@
 // Lay the four model-sheet renders of a character out as one labelled
 // character sheet. The renders carry no text (labels leak between renders
 // when they are used as references), so the names of the views are added here.
-//   bun concept-art/tools/charsheet.ts     -> renders/06-charsheets/charsheet-warrior.png (+ .webp)
+//   bun concept-art/tools/charsheet.ts            -> renders/06-charsheets/charsheet-warrior.png (+ .webp)
+//   bun concept-art/tools/charsheet.ts skeleton   -> charsheet-warrior-skeleton.png, from the
+//                                                    panels of jobs-charsheets-skeleton.ts
 // Needs ImageMagick (`magick`).
 import { out } from './lib';
 import { webp } from './webp';
 
 const dir = `${out}/renders/06-charsheets`;
+const variant = process.argv[2]; // 'skeleton' or nothing
+/** The panels of a variant are named `charsheet-warrior-<variant>-<panel>`. */
+const body = (panel: string) => `charsheet-warrior-${variant ? `${variant}-` : ''}${panel}`;
 /** Size of one render, as laid out. Every label's x is in these pixels. */
 const PW = 1584,
   PH = 672;
@@ -22,7 +27,7 @@ interface Panel {
 }
 const panels: Panel[] = [
   {
-    file: 'charsheet-warrior-body',
+    file: body('body'),
     title: 'Body, T-pose, no gear',
     labels: [
       [262, 'front'],
@@ -32,8 +37,11 @@ const panels: Panel[] = [
     ],
   },
   {
-    file: 'charsheet-warrior-armed',
-    title: 'With gear: sword in the right hand, shield on the left forearm',
+    file: body('armed-shield'),
+    title:
+      variant === 'skeleton'
+        ? 'With gear: sword in the right hand, shield held by its handle in the left hand'
+        : 'With gear: sword in the right hand, shield on the left forearm',
     labels: [
       [330, 'front'],
       [800, 'side (game view)'],
@@ -41,7 +49,7 @@ const panels: Panel[] = [
     ],
   },
   {
-    file: 'charsheet-warrior-head',
+    file: body('head'),
     title: 'Skull',
     labels: [
       [185, 'front'],
@@ -52,7 +60,7 @@ const panels: Panel[] = [
     ],
   },
   {
-    file: 'charsheet-warrior-gear',
+    file: body('gear'),
     title: 'Sword and shield',
     labels: [
       [160, 'sword, flat'],
@@ -91,7 +99,9 @@ text(
   'NorthWest',
   MARGIN,
   82,
-  'The design of renders/03-objects/warrior in neutral poses. Image-model renders: the sprite wins for shape and proportions.',
+  variant === 'skeleton'
+    ? 'The design of renders/03-objects/warrior with a skeleton body, in neutral poses. Image-model renders: the sprite wins for shape and proportions.'
+    : 'The design of renders/03-objects/warrior in neutral poses. Image-model renders: the sprite wins for shape and proportions.',
 );
 panels.forEach((p, i) => {
   const x = MARGIN + (i % 2) * (PW + MARGIN),
@@ -104,7 +114,7 @@ panels.forEach((p, i) => {
     text('Helvetica', 24, '#3a3a40', 'North', x + lx - W / 2, y + TITLE + PH + 10, label);
 });
 
-const target = `${dir}/charsheet-warrior.png`;
+const target = `${dir}/${body('').replace(/-$/, '')}.png`;
 const proc = Bun.spawn(['magick', ...args, target], { stderr: 'pipe' });
 if ((await proc.exited) !== 0) throw new Error(await new Response(proc.stderr).text());
 await webp(target);
