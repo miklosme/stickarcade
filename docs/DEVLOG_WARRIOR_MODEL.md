@@ -314,6 +314,8 @@ back. The build and the tests passed.
   Blender models, and nothing in this run compared the model with the sprite's outline.
 - **About 42,600 triangles**: shield 17,128, skull 14,000, body 9,952, sword 1,480. That is high
   for a mobile enemy and was not optimised. The shield's count comes from its three-segment bevel.
+  Fixed on the evening of 3 December, by which time later work had changed the count (see "3
+  December, evening: the triangle budget").
 - **Differences from the sheet, on purpose:** the blade widens toward the tip as in the sprite (the
   sheet's is nearly parallel), and the shield face has no ridge (the note in
   `concept-art/README.md`).
@@ -321,6 +323,90 @@ back. The build and the tests passed.
   side view it sits slightly further back over the neck than on the sheet.
 - **No armature.** The model is a static mesh. The body is one connected mesh with a vertex ring at
   each joint so that it can be skinned later, and that has not been tried.
+
+## 3 December, evening: the triangle budget
+
+Thread: "Character Model Triangle Count". About 4 minutes of work, committed as `eaf07db`.
+
+### Where the triangles were
+
+By this point the model had been refined (`cb438dd`): the body was one object per rigid bone, and
+the shield had already been reduced. Counted from the exported GLBs, the five modelled characters
+were:
+
+| Character | Triangles | Largest parts                                             |
+| --------- | --------: | --------------------------------------------------------- |
+| Warrior   |    48,002 | skull 14,000, chest 8,756, shield 5,280, hands 2,400 each |
+| Sheep     |    10,316 | fleece 5,600                                              |
+| Stickman  |     9,176 | head 2,440, face 2,112, 400 per limb segment              |
+| Bean      |     9,132 | lower body 2,936, upper body 2,304                        |
+| Octopus   |     8,336 | dome 4,256                                                |
+
+The agent judged the other four to be inside a normal mobile budget (a hero 10k to 20k, an ordinary
+enemy 3k to 10k), all the more because they are drawn small under an orthographic camera. The user
+agreed that end-user optimisation has not started, and asked for the warrior only. The warrior had
+more triangles than the other four together, and its skull alone more than any other character.
+
+### What was done
+
+Two rounds, each asked for by the user:
+
+| Part        | Before | After | Ratio | Symmetric |
+| ----------- | -----: | ----: | ----: | --------- |
+| Skull       | 14,000 | 4,200 |   0.3 | yes       |
+| Chest       |  8,756 | 3,502 |   0.4 | yes       |
+| Each hand   |  2,400 |   960 |   0.4 | no        |
+| Pelvis      |  2,198 |   878 |   0.4 | yes       |
+| Lower spine |  2,168 |   864 |   0.4 | yes       |
+
+The body went from 41,242 to 20,684 triangles and the warrior with gear from 48,002 to 27,444.
+`warrior-body.glb` went from 890 KB to 479 KB. The sword and shield were not touched.
+
+- **Collapse decimate, applied as a modifier.** On the parts that cross the centre line the
+  modifier's symmetry was on, about the left-right axis (Y in Blender), so the skull and ribs stay
+  mirror images. Each hand is a separate object on one side only, so symmetry does not apply; both
+  were decimated at the same ratio and came out at the same count.
+- **The skull's custom normals were removed.** The 3 December build had copied normals from the
+  high-resolution skull onto the decimated one (see "The skull"). A decimate scrambles custom
+  normals, so they were cleared and the skull uses plain smooth shading. The close-ups showed no
+  difference.
+- **Vertex colours survive a collapse decimate.** The dark eye sockets and nose came through
+  without any extra step.
+
+### How it was checked
+
+- **Close-ups before and after.** Before each decimate the agent stored a helper in
+  `bpy.app.driver_namespace` that points an orthographic camera at the named parts and renders
+  front, three-quarter and side PNGs to the scratchpad. It rendered once before and once after, and
+  joined each pair side by side with PIL to read them. These were the only check of appearance; the
+  `look` tool framed the whole model and was too small to judge a decimate.
+- **The GLB read back.** Node names, the skull's translation, the vertex attributes (`POSITION`,
+  `NORMAL`, `COLOR_0`) and the per-part triangle counts were compared with the previous GLB, taken
+  from git with `git show HEAD:…`.
+- The model widget was shown in the thread after the first round, as `AGENTS.md` asks.
+
+### Keeping the .blend clean
+
+The close-up helper adds a camera and a light to the scene and changes the active camera, the
+render engine and the resolution. The agent had not recorded the original values, so it did not
+try to restore them. It wrote the decimated meshes to a scratch `.blend` with
+`bpy.data.libraries.write`, reopened `warrior.blend` from disk, loaded the meshes back in, swapped
+them onto their objects with the original materials, and saved. The `.blend1` backup that Blender
+writes on save was deleted.
+
+The body was exported by selecting every mesh and empty except `sword` and `shield`, with
+`export_vertex_color='MATERIAL'`. Read an exporter's defaults from its RNA before relying on them:
+in Blender 5.3 the vertex colour option is an enum, not a boolean.
+
+### What to take from it
+
+- **Decimate the finished high-resolution parts, then look.** Ratios of 0.3 to 0.4 on smooth,
+  remeshed parts made no visible change at close range. Hard-surface parts built with few
+  triangles, like the sword, have nothing to gain.
+- **An open question about the skull.** On the afternoon of 3 December a 9,000-triangle skull
+  looked lumpy in close-up, and 14,000 was kept. On the evening a 4,200-triangle skull looked the
+  same as the 14,000 one. The two checks used different cameras and lights, and the cause of the
+  difference was not looked into. Judge the triangle count from close-ups, not from this log.
 
 ## What carried the quality
 

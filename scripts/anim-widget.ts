@@ -6,10 +6,11 @@
 // <model> is a folder under blender/models/ that has a pose solver (src/anim/index.ts), such as
 // `stickman`. Default output: .cache/viewer/<model>-anim.html.
 //
-// The page is src/viewer/anim-widget.html with the data filled in: the body GLB, every animation
+// The page is src/viewer/anim-widget.html with the data filled in: the model's GLBs, every animation
 // solved and baked into a clip (src/anim/), and the sprite frames cut from the atlas. It loads
 // three.js from the jsDelivr CDN. It is a snapshot: build and render it again after the rig data,
 // the solver or the GLB changes.
+import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PNG } from 'pngjs';
 import * as THREE from 'three';
@@ -30,8 +31,19 @@ models with a pose solver: ${Object.keys(animated).join(', ')}`);
 const out = resolve(process.argv[3] ?? `${root}/.cache/viewer/${id}-anim.html`);
 const { character, spec } = model;
 
-const glb = await Bun.file(`${root}/blender/models/${id}/${id}-body.glb`).arrayBuffer();
-const scene = (await new GLTFLoader().parseAsync(glb.slice(0), '')).scene;
+// The model's GLBs, by the viewer's naming rule (src/viewer/catalog.ts): `body`, or the only file,
+// is the base; every other part hangs on the base's socket_<part> node.
+const dir = `${root}/blender/models/${id}`;
+const parts = readdirSync(dir)
+  .filter((f) => f.endsWith('.glb'))
+  .map((f) => ({ name: f.replace(/\.glb$/, '').replace(new RegExp(`^${id}-`), ''), file: f }))
+  .sort((a, b) => Number(b.name === 'body') - Number(a.name === 'body') || a.name.localeCompare(b.name));
+const glbs = await Promise.all(parts.map((p) => Bun.file(`${dir}/${p.file}`).arrayBuffer()));
+const scenes = await Promise.all(
+  glbs.map(async (b) => (await new GLTFLoader().parseAsync(b.slice(0), '')).scene),
+);
+const scene = scenes[0]!;
+parts.slice(1).forEach((p, i) => (scene.getObjectByName(`socket_${p.name}`) ?? scene).add(scenes[i + 1]!));
 const rest = prepareModel(scene, spec);
 
 // Every sprite frame, cut from its atlas page into one sheet.
@@ -87,7 +99,8 @@ const animations = names.map((name) => {
 });
 
 const data = {
-  glb: Buffer.from(glb).toString('base64'),
+  // The base first; the page composes them the same way as above.
+  glbs: parts.map((p, i) => ({ name: p.name, glb: Buffer.from(glbs[i]!).toString('base64') })),
   // What prepareModel (src/anim/clip.ts) did to the model; the page does the same.
   parts: Object.keys(rest.parent),
   bones: rest.bones.map((b) => ({ part: b.spec.part, frame: b.frame.toArray().map(round) })),

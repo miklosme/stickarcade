@@ -45,7 +45,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-// Filled in by scripts/anim-widget.ts: the body GLB, the baked clips and the sprite sheet.
+// Filled in by scripts/anim-widget.ts: the model's GLBs, the baked clips and the sprite sheet.
 const DATA = __DATA__;
 const STEP_HZ = 30; // the game's simulation rate; a clip's speed is frames per step
 const canvas = document.getElementById('wv-canvas');
@@ -62,7 +62,10 @@ controls.enableDamping = true;
 controls.minDistance = 60; controls.maxDistance = 3000;
 
 const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const base = await new Promise((res, rej) => new GLTFLoader().parse(bytes(DATA.glb).buffer, '', (g) => res(g.scene), rej));
+const load = (glb) => new Promise((res, rej) => new GLTFLoader().parse(bytes(glb).buffer, '', (g) => res(g.scene), rej));
+const [base, ...gear] = await Promise.all(DATA.glbs.map((p) => load(p.glb)));
+// Each other part hangs on the base's node socket_<part>, or sits at the origin.
+gear.forEach((part, i) => (base.getObjectByName(`socket_${DATA.glbs[i + 1].name}`) ?? base).add(part));
 base.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 // The same change as prepareModel in src/anim/clip.ts: each bone part becomes a joint that holds a
 // node scaled along the part's length, so a clip can stretch a part without skewing its children.

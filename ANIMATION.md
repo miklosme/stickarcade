@@ -89,7 +89,7 @@ preview returned. `<model>` is a folder under `blender/models/` that has a solve
   step frames, set the speed, the blending and the view, and choose what is shown: the 3D model, the
   2D sprite in its place, or both side by side at the same scale and on the same frame.
 - The page is `src/viewer/anim-widget.html`, a plain three.js page in the look of the model widget
-  (`MODELS.md`); `scripts/anim-widget.ts` fills in the body GLB, the clips and the sprite frames.
+  (`MODELS.md`); `scripts/anim-widget.ts` fills in the model's GLBs (gear on its sockets, as in the viewer), the clips and the sprite frames.
 - It is a snapshot: build and render it again after the rig data, the solver or the GLB changes.
 - The user approved this widget. Keep its size and look when changing it, and show it unchanged.
 - Don't show the user a PNG, the full viewer in a preview tab, or a widget written from scratch.
