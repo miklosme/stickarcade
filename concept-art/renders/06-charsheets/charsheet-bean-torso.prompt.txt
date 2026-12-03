@@ -1,0 +1,14 @@
+STYLE: a character model sheet for a 3D modeller, rendered as a stylized real-time game model in the polished look of a top-grossing casual mobile action game. Chunky, clean, confident shapes. Big readable forms only: no scratches, fibres, wrinkles or fine grain. Materials: satin charcoal-black rubber for the body and the limbs, with one broad soft highlight; two small glossy black bead eyes. This is a technical reference, not a beauty shot: orthographic camera with no perspective at all, flat even neutral studio lighting with a faint light rim so the black shapes read clearly against the backdrop, no dramatic shadows, only a faint contact shadow on the ground. Plain flat light-grey backdrop. Every view on the sheet shows the same single character, with identical design, proportions, colours and materials. No ink outlines. No text, no labels, no numbers, no arrows, no guide lines, no UI, no watermark.
+
+Image 1 shows the approved 3D design of the bean, a small bean-shaped creature from a side-scrolling brawler, from three angles. Image 2 is the same design in its game pose.
+
+Make a model sheet of this exact body alone, enlarged, with no arms and no legs: five orthographic views of the same body in one row, at the same scale, standing upright on one level, evenly spaced and not overlapping:
+1. Front view, both eyes looking straight at the camera.
+2. Three-quarter view, turned 45 degrees toward the right.
+3. Side view, true profile, the face pointing at the right edge of the picture: exactly one eye shows, at the front edge.
+4. Back view, smooth, with no features.
+5. View from directly above, looking down on the top of the body: a round outline, the two eyes just visible at its front edge.
+
+The body is one smooth, plump, satin charcoal-black bean, about one and two thirds times as tall as it is wide and as deep as it is wide, with a rounded top that tapers a little and a rounded bottom. Its only features are two small glossy black bead eyes on its front, a third of the way down from the top. It has no mouth, no nose, no neck and no clothes. Where each limb would attach there is nothing: the surface is closed and smooth. In the side view the back is evenly rounded and the front is flatter, almost a straight vertical line with a very slight hollow at half height, like a kidney bean. The design is identical in all five views.
+
+refs: renders/05-sheets/turnaround-bean.png, renders/03-objects/bean.png

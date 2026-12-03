@@ -3,7 +3,7 @@
 // smaller. gen.ts writes the copy after every render; run this file to
 // (re)write the copies for everything already rendered.
 //   bun concept-art/tools/webp.ts
-// Needs `cwebp` (brew install webp).
+// Uses `cwebp` (brew install webp), or ImageMagick (`magick`) when it is not installed.
 import { Glob } from 'bun';
 import { resolve } from 'node:path';
 
@@ -11,12 +11,13 @@ const renders = resolve(import.meta.dir, '../renders');
 
 export async function webp(png: string) {
   const target = png.replace(/\.png$/, '.webp');
-  const p = Bun.spawn(['cwebp', '-quiet', '-q', '90', png, '-o', target], {
-    stdout: 'ignore',
-    stderr: 'pipe',
-  });
+  // ImageMagick writes the copy on a machine without cwebp.
+  const cmd = Bun.which('cwebp')
+    ? ['cwebp', '-quiet', '-q', '90', png, '-o', target]
+    : ['magick', png, '-quality', '90', target];
+  const p = Bun.spawn(cmd, { stdout: 'ignore', stderr: 'pipe' });
   if ((await p.exited) !== 0)
-    throw new Error(`cwebp failed for ${png}: ${await new Response(p.stderr).text()}`);
+    throw new Error(`${cmd[0]} failed for ${png}: ${await new Response(p.stderr).text()}`);
   return target;
 }
 

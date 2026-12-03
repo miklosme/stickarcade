@@ -101,11 +101,14 @@ model in Blender and exports it again.
 | Model   | Files                     | Pose                             | Status          |
 | ------- | ------------------------- | -------------------------------- | --------------- |
 | Warrior | `blender/models/warrior/` | T-pose, from the character sheet | awaiting review |
+| Bean    | `blender/models/bean/`    | T-pose, from the character sheet | awaiting review |
 
 The warrior follows `concept-art/renders/06-charsheets/charsheet-warrior-skeleton.webp`: a body of
 bones and a symmetric shield.
 
-The stickman, octopus, sheep, bean, crates, planks, power-ups and windmill are not modelled in
+The bean follows `concept-art/renders/06-charsheets/charsheet-bean.webp`.
+
+The stickman, octopus, sheep, crates, planks, power-ups and windmill are not modelled in
 Blender yet. `blender/experiments/sheep-mcp/` is an early test of the MCP server, not a model.
 
 ### Warrior
@@ -137,9 +140,38 @@ exported from it. `preview.png` is an old render; show the widget instead.
   The `bone` material multiplies in the `Color` vertex colours: they darken the skull's sockets and
   nose and are white on the rest of the body.
 
+### Bean
+
+`bean.blend` is the source and `bean-body.glb` is exported from it. There is no gear, so it is the
+only file.
+
+- **The body's outline is the stand sprite's**, measured row by row (the same table as `BEAN_OUTLINE` in
+  `concept-art/tools/tpose.ts`) and smoothed. Seen from the game view it stays within 2 px of the
+  sprite's rows, 0.5 px on average. The cross-section is round, so the body is as wide from the front
+  as from the side, and its outline holds whichever way the bean is turned.
+- **The body is two halves that meet at the mouth**, a level cut at the rig's belly height (25.5 above
+  the ground). `lowerBody` is the root and `upperBody` its child; both have their origin on the rig's
+  `belly` joint, the middle of the cut. Turning `upperBody` about its Y axis in Blender opens the mouth,
+  and turning `lowerBody` leans the whole bean. Each half is closed by a red hollow, and the tongue
+  lies in the lower one. The two rims share their vertices and the shell's normals are set by hand,
+  so the closed mouth shows no line.
+- **Tree:** `lowerBody` > `nearThigh` > `nearShin` > `nearFoot`, and `lowerBody` > `upperBody` > `eyes`,
+  `nearUpperArm` > `nearForearm` > `nearHand`, with the same `far…` parts on the other side. Near is the
+  bean's right, toward the game camera. Every part has its origin on its joint.
+- **Limbs** have the lengths of the rig's stand frame: 8.14 + 8.54 for the arm (the near arm's; the far
+  arm is half hidden in the sprite) and 3.64 + 4.0 for the leg. The wires are 3 px thick (arms) and
+  2.8 px (legs). The shoulders sit on the sides of the body 32 above the ground and the hips 8 out
+  from the centre line.
+- **The hands** are mittens held flat with the thumb up, as on the sheet. **The eyes** are two glossy
+  beads; the sprite has none.
+- **The bite pose** of the sheet is 18 degrees of forward lean about the ankles and 55 degrees of
+  opening, from the rig's bite frame 5. The halves are rigid, so the sprite's stretch and squash in the
+  bite are not in the model.
+
 ### Exporting
 
 glTF binary, selection only, modifiers applied, +Y up, active vertex colour. Export the body with
 every mesh of the `body` collection and its sockets selected; the parent tree is exported with them.
 Export each gear object alone, with its parent cleared and its transform reset, then put it back.
-Name the files `<id>-<part>.glb`.
+Name the files `<id>-<part>.glb`. The bean has no modifiers and no gear: select every object of its
+`body` collection and export once, with the vertex colours of the materials that use them.

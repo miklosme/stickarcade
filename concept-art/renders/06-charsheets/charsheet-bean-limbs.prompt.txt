@@ -1,0 +1,20 @@
+STYLE: a character model sheet for a 3D modeller, rendered as a stylized real-time game model in the polished look of a top-grossing casual mobile action game. Chunky, clean, confident shapes. Big readable forms only: no scratches, fibres, wrinkles or fine grain. Materials: satin charcoal-black rubber for the body and the limbs, with one broad soft highlight; two small glossy black bead eyes. This is a technical reference, not a beauty shot: orthographic camera with no perspective at all, flat even neutral studio lighting with a faint light rim so the black shapes read clearly against the backdrop, no dramatic shadows, only a faint contact shadow on the ground. Plain flat light-grey backdrop. Every view on the sheet shows the same single character, with identical design, proportions, colours and materials. No ink outlines. No text, no labels, no numbers, no arrows, no guide lines, no UI, no watermark.
+
+Image 1 shows the approved 3D design of the bean, a small bean-shaped creature from a side-scrolling brawler, from three angles. Image 2 is the same design in its game pose.
+
+Make a model sheet of this character's hand and foot alone, enlarged many times, with no body: five orthographic views in one row, evenly spaced and not overlapping, all at the same scale.
+
+The hand, at the end of a short straight piece of the arm wire that comes in level from the left, three views:
+1. Seen from the back of the hand.
+2. Seen from the palm.
+3. Seen from the thumb side, edge-on, showing how thick the hand is.
+It is the hand of image 1: a tiny rounded mitten of the same satin black rubber as the wire, about three times as wide as the wire, with one short stubby thumb and no separate fingers. The palm is flat and open.
+
+The foot, at the end of a short straight piece of the leg wire that comes straight down from above, two views:
+4. Side view, the toe pointing at the right edge of the picture.
+5. Seen from directly above, the toe pointing at the right edge of the picture.
+It is the foot of image 1: the wire turns forward at the ankle into a small flat rounded pad, about four times as long as the wire is thick and twice as wide as the wire, with a flat sole and a rounded toe. No toes, no heel, no shoe.
+
+The arms and the legs are thin black rubber wires, about one tenth of the body's width, of the same thickness along their whole length. Each arm ends in a tiny mitten hand with a thumb, and each leg in a small flat foot. No thick arms, no fists, no boots, no muscles, no visible elbows or knees.
+
+refs: renders/05-sheets/turnaround-bean.png, renders/03-objects/bean.png

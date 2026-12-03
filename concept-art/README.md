@@ -17,7 +17,12 @@ are the visual reference for the 3D modelling step.
   character in neutral poses: the body in a T-pose without gear (front, three-quarter, side, back),
   the same body carrying its gear, the skull alone and the sword and shield alone. It is laid out
   from the four `charsheet-warrior-*` renders beside it; `-pose` and `-armed-pose` are the
-  intermediate steps. The other characters have no sheet yet.
+  intermediate steps. `charsheet-warrior-skeleton.webp` is the same sheet with a body of bones, the
+  one the warrior model follows.
+- `renders/06-charsheets/charsheet-bean.webp`: the character sheet of the bean, laid out from the four
+  `charsheet-bean-*` renders beside it: the whole bean in a T-pose (front, three-quarter, side, back),
+  the bite (leaning forward with the mouth open), the body alone and the hand and foot enlarged. The
+  stickman, the octopus, the sheep and the crates have no sheet yet.
 - Each render has a `.prompt.txt` beside it with the exact prompt and reference images.
 - `prompts/`, `tools/`: the job files and scripts that made them.
 
@@ -39,12 +44,24 @@ These came out of the reviews and are not fixed in the images:
 - Character sheet of the warrior: the shield's face has a soft ridge down its middle and the sword
   ends in a symmetric point. The approved render has neither (smooth face, slanted blunt tip). The
   limbs are thicker in the gear panel than in the T-pose panel; the T-pose panel is right.
+- Character sheet of the bean:
+  - No approved render shows the mouth; the sprite only cuts a wedge out of the silhouette. The red
+    inside and the pink tongue of the bite panel are a new design, waiting for the user's verdict.
+  - The bite panel's pose is the rig's bite frame 5 (the body leans 18 degrees forward, the top half
+    opens 55 degrees) on the T-pose figure. Its figures are squatter than the T-pose panel's and their
+    feet are round; the T-pose panel and the hand-and-foot panel are right.
+  - The side views hollow the front of the body like a kidney bean and round its top into a dome. The
+    sprite's front is nearly straight (a hollow of 1 to 2 px) and its top tapers. Match the sprite.
+  - The body-alone panel's view from above shows a brim at the front. The body is round seen from above.
+  - The foot of the hand-and-foot panel is longer than the sprite's, which is 6 px from heel to toe.
 - Stick limbs are only a few pixels wide at game size. Reviewers suggested an outline or rim pass,
   and not rendering the characters at reduced resolution.
 
 ## Regenerating
 
-Needs the Vercel `ai` CLI and `cwebp` (`brew install webp`).
+Needs the Vercel `ai` CLI (the npm package `ai-cli`; its binary `ai` must be on the `PATH`) with an
+AI Gateway key in `AI_GATEWAY_API_KEY`, and `cwebp` (`brew install webp`) or ImageMagick for the WebP
+copies.
 
 ```sh
 bun concept-art/tools/extract.ts   # every sprite as a contact sheet, into sprites/
@@ -64,6 +81,17 @@ bun concept-art/tools/crop.ts concept-art/renders/05-sheets/turnaround-warrior.p
 bun concept-art/tools/gen.ts concept-art/prompts/jobs-charsheets.ts   # run it twice, see below
 bun concept-art/tools/charsheet.ts # lays the four renders out as one labelled sheet
 ```
+
+The bean's sheet is made the same way, from its own diagrams and job file:
+
+```sh
+bun concept-art/tools/tpose.ts bean   # T-pose and bite diagrams, from the stand sprite's outline and the rig
+bun concept-art/tools/gen.ts concept-art/prompts/jobs-charsheets-bean.ts   # run it twice, as above
+bun concept-art/tools/charsheet.ts bean
+```
+
+Its T-pose held on the default Google model. Only the bite panel runs on GPT Image, because Nano
+Banana left the body upright when asked for the forward lean, in words and from the diagram.
 
 Jobs run four at a time, and in `jobs-charsheets.ts` each body step reads the render of the step
 before it (`-pose`, then `-body`; `-gear` and `-armed-pose`, then `-armed`), so run that file until
