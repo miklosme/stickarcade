@@ -1,16 +1,16 @@
 # Dev log: the warrior's character sheet and Blender model
 
-How the warrior (the skeleton enemy, sprites `s_skeleton_*`) got a character sheet and a T-pose
-model made in Blender, on 2 and 3 December 2026. It is written for agents who will do the same for
+How the warrior (the skeleton enemy, sprites `s_skeleton_*`) got a character sheet, a T-pose model
+made in Blender and a pose solver that plays its rig animations, on 2 and 3 December 2026. It is written for agents who will do the same for
 the stickman, the bean, the octopus, the sheep and the crates: it records what was tried, what
 failed and why, so the next character starts from the route that worked.
 
 Two limits on how far to trust it:
 
 - **It is one run.** Every lesson here comes from making one character once.
-- **The result is not approved.** The model is "awaiting review" in `MODELS.md`. The user has seen
-  it and has not yet said it is right, so this is the route that produced a model, not a route the
-  user has validated.
+- **The result is not approved.** The model is "awaiting review" in `MODELS.md` and the animation
+  in `ANIMATION.md`. The user has seen both and has not yet said they are right, so this is the
+  route that produced them, not a route the user has validated.
 
 The conventions that came out of this work are in `MODELS.md` ("Blender models") and
 `concept-art/README.md`. This log gives the reasons behind them and does not repeat them.
@@ -39,6 +39,10 @@ Each step lists what must be true before moving on.
    ground too; this run did not, and the feet float (see "Known problems").
 5. **Report the differences.** Done when the user has a list of every place the model differs from
    the sheet and every choice the sheet did not settle.
+6. **Give it a pose solver** (`ANIMATION.md`). Done when no part changes length between frames,
+   every animation has been watched in the animation widget from the game, side and front views,
+   and the motion has been measured for jumps (see "3 December, late evening: the pose solver").
+   Pose the model before calling it finished: the warrior's missing neck only showed once it moved.
 
 Which reference decides what, when they disagree:
 
@@ -407,6 +411,198 @@ in Blender 5.3 the vertex colour option is an enum, not a boolean.
   looked lumpy in close-up, and 14,000 was kept. On the evening a 4,200-triangle skull looked the
   same as the 14,000 one. The two checks used different cameras and lights, and the cause of the
   difference was not looked into. Judge the triangle count from close-ups, not from this log.
+
+## 3 December, late evening: the pose solver
+
+Thread: "Warrior animation: pose solver". A first run of about 14 minutes, then five rounds of the
+user's feedback over the next hour, about 27 minutes of work in all. Nothing is committed: the
+work is `src/anim/warrior.ts`, `src/anim/warrior.test.ts`, small additions to `src/anim/clip.ts`
+and `ANIMATION.md`, and a new neck in `warrior.blend` and `warrior-body.glb`.
+
+### The brief
+
+An orchestrating thread sent the same job for the octopus, the sheep and the bean to three other
+threads, all in this checkout at the same time. The warrior's job: write its `RigSpec`, register
+it, pass the shared test in `src/anim/solve.test.ts` (the model passes through the rig points on
+every frame), and look at every animation in the animation widget. The rules: keep
+warrior-specific code in `warrior.ts`, add to shared files only as optional fields, don't change
+the rig data or the model, stay out of Blender (the four threads would share one scene), and don't
+commit.
+
+The brief named the hard parts in advance: twist and facing show on a ribcage, a skull and fists
+where they did not on the stickman's rods; the sword and shield hang on sockets under parts that
+get stretched; the death uses loose debris with its own skeleton; and the drawings change limb
+lengths a lot from frame to frame.
+
+### First version: every part on its own rig point
+
+- **Each part is placed on its own rig point** every frame, through the per-model `solve` hook,
+  placed parts and hiding that the bean thread had already added to the shared solver. No shared
+  file needed a new ability.
+- **Skull, fists, feet, sword and shield are never stretched.** Each is a solver part of its own,
+  so a stretched forearm or shin no longer squashes the fist, the socket and the gear under it.
+- **The sword** lies on `swordHilt` → `swordTip`, flat toward the camera. Where the drawing makes it
+  short (the stab, frames 6 to 10), it leans toward the camera, about 60°, instead of shrinking.
+- **The shield** stands on `shieldTip` → `shieldTop`. The rig has only those two points, but the
+  sprite draws the shield about 25 px wide upright and 40 px wide when swung, so its face turns
+  toward the camera as it leans: 35° from edge-on upright, 65° swung.
+- **The skull** faces the game camera and rolls with the `neck` point, with −105° as level. The
+  drawing's level frames read −97° in the run and −114° in stand, so the roll can be up to about 9°
+  off the sprite's eye line.
+- **Depth order is fixed,** taken from the stab frames: body, then shield, then the sword arm
+  nearest the camera.
+- **The death** uses the debris skeleton directly. A loose piece whose points are all below the
+  frame's bottom edge shrinks to nothing.
+- **Limbs and torso were stretched to fit,** as on the stickman. Most parts stayed within 0.8 to 1.2
+  of their length; the far upper arm was always 0.5 to 0.7, because the drawing shows it only 24 px
+  long where it reaches forward in depth.
+
+### Round 2: the shoulders and a choppy run
+
+The user: the shoulders rise into the skull's line of sight, and the run is choppy.
+
+- **Shoulders.** The model puts them 15 px under the skull's centre; the run's drawing brings the
+  head down to 10 px above the chest point, so the collar bones came up in front of the teeth. The
+  shoulders now slide down the drawn torso line until they are 28 px from the skull's centre as
+  seen from the game camera. The torso got shorter, 0.65 to 0.77 of its length.
+- **Run.** A new optional `smooth` field on the shared spec gives an animation 4 keyframes per frame
+  on a smooth curve through its drawn poses. The drawing repeats frame 0 as frame 1, which stopped
+  the body twice per cycle, so a `held` frame is played as the in-between of its neighbours. That
+  is the one place the 3D run leaves the reviewed poses; the run has no gameplay meaning.
+- **Measured on the model,** through the animation mixer: the biggest jump in a foot's speed went
+  from 7.25 to 5.1 px, and the feet stop 2 times per cycle instead of 4. The rest is in the drawing
+  itself: the swinging foot moves +11, +5, +7, −1, +11, +12 px per frame, and the hips drift back
+  7 px over each step and jump forward at the loop.
+
+### Round 3: the neck
+
+The user: "now it doesn't have a neck". The model was built without one, with the skull sitting
+on the ribcage as in the sprite. The agent measured the chest and skull meshes in the GLB: with
+the shoulders lowered, the top of the spine stopped about 10 px under the skull, and no stretch in
+the solver could close that without pulling the collar bones back up in front of the face.
+
+The brief forbade Blender, so the agent stopped and asked, with three options: add a neck in
+Blender, a solver-only compromise (shoulders lowered less), or a lower skull. The user chose a
+neck and a lower skull, and asked for the neck to be very subtle.
+
+- **Before touching Blender** the agent checked that it held only `warrior.blend`, with no unsaved
+  changes, since the other threads had been told to stay out.
+- **The neck** is a thin rod with four small vertebrae, 940 triangles, a child of `chest` with the
+  chest's `bone` material and white `Color` attribute. Its origin is on the shoulder line and it
+  runs 26 units up into the skull, hidden at rest. It was checked by lifting the skull 12 units to
+  mimic the posed gap, looking close up, and putting the skull back.
+- **The export went to the scratchpad first** and was compared with the committed GLB: only the
+  neck differed. Then it replaced the file. The body is now 21,624 triangles and the warrior with
+  gear 28,384 (compare "3 December, evening: the triangle budget").
+- **The skull dropped 4 px** and the shoulders moved from 28 to 30 px below it. The skull no longer
+  sits exactly on the sprite's head disc while the body is in one piece.
+
+### Round 4: rigid parts
+
+The user: the torso and limbs are too elastic for a 3D model.
+
+- **Torso:** one fixed length on every frame, 0.75 of the model's (`TORSO`). The drawing's
+  pelvis-to-head distance swings between 64 and 77 px, so a full-length rigid torso would have
+  stood the skull about 13 px above the drawn head.
+- **Arms and legs:** two-bone chains of the model's lengths that reach exactly for the fist or the
+  foot. Where the drawing makes a limb shorter than the model's, the elbow or knee bends toward or
+  away from the camera, at the point of its possible circle nearest the drawn joint as seen from
+  the game camera. Most elbows and knees land within 4 px of the drawn ones; the worst, about 8 px,
+  are where the drawing stretches a limb by 20 to 30% (run frame 7, attack frames 3 and 6).
+- **Neck:** rigid, and it slides further into the skull to absorb the drawing's changes, which
+  keeps the skull within 4 px of the drawn head.
+- **Death:** each loose piece keeps its length and tips toward or away from the camera when it is
+  drawn shorter, which reads as tumbling.
+- **A little stretch is left:** up to 6% in a leg (`MAX_STRETCH`) on run frames 0 and 7 and attack
+  frame 5. Without it the planted foot lifts off the ground.
+- **The shared test no longer checks the warrior.** It requires the model to pass through every rig
+  point, which a rigid body cannot do. The warrior lists all its joints as `offRig`, and
+  `warrior.test.ts` checks the rest: fixed lengths, joints that meet, fists, feet, sword and shield
+  on their points, and how far the elbows, knees and skull are from the drawing.
+
+### Rounds 5 and 6: shaky legs
+
+The user: the legs are shaky and noisy now.
+
+- **The cause was a choice the camera cannot see.** A knee bent toward the camera and the same knee
+  bent away look the same from the game view, so both were equally good answers, and the solver
+  flipped between them from one in-between to the next: depth jumps of about 20 units several
+  times per step. Now a limb only ever bends to one side (`outward`): the near knee toward the
+  camera, the far one away. The largest knee move between in-betweens dropped to 6.
+- **Run frame 7** straightens a leg within one frame, so the knee snapped straight. The leg now
+  eases into full reach (`SOFT`) and takes the last bit up with the stretch above.
+- In between, the agent's own measurement caught a mistake: it had reversed the far arm's bend.
+  A depth pull on the knee was tried, barely helped, and was taken out.
+
+The user: still a bit shaky.
+
+- **Find the part first.** The agent measured, per part, how sharply its motion changes between
+  in-betweens. The shins jerked twice as much as anything else, with spikes near frame 7.
+- **Near full stretch, the knee follows noise.** A pixel of wobble in the drawn knee swings a rigid
+  knee a long way. Each knee now also leans toward a steady bend, forward and out to its own side
+  (`KNEE_OUT`, `KNEE_PULL` 0.3): the worst jolt went from 7.2 to 4.5, for about 1.2 px of match with
+  the drawn knee. Pulling harder did not help.
+- **The rest was the drawing's own jolts.** A new optional `settle` on `smooth` eases each drawn
+  point toward the middle of its neighbours before the curve is drawn. 0.3 and 0.4 were measured;
+  at 0.4 the worst jolt in any part is 1.3 (it was 7.2) and the average 0.16 (it was 0.34).
+- **The cost, left to the user:** whole run frames no longer keep their drawn pose. Points sit up
+  to 2.8 px from the drawing (0.8 on average) and a planted foot can lift 1 px. The strength is
+  one number. Whether it fits the "one pose per original frame" rule in `AGENTS.md` is the user's
+  call; the run has no hit frames.
+- A test fails if a knee moves more than 4 units between in-betweens; it moves at most 2.6.
+
+### Working beside three other threads
+
+- The agent read each shared file again right before editing it. Prettier re-wrapped another
+  thread's import line in `clip.ts`; it was put back.
+- `bun test` and `tsc` failed twice because of other threads: the bean thread mid-edit, which broke
+  every import of the model registry, and a music script. The agent waited and ran them again.
+- Each addition to shared code is an optional field that only the warrior sets (`smooth`, `held`,
+  `settle`), with a line in `ANIMATION.md`, so the other models bake exactly as before.
+
+### How it was checked
+
+- **The widget, one frame at a time.** `html_preview` cannot click, so the agent made throwaway
+  copies of the built widget with the start-up lines changed (animation, frame, `show('both')`,
+  paused) and previewed those. Two traps: the page's resize handler undid a zoom unless it was
+  delayed, and one cell came out blank because the CDN had not loaded.
+- **The right view for the question.** The shield hides the legs from the three-quarter view, so
+  the knees' depth was checked from the front.
+- **A number for every complaint.** "Choppy" became the foot's speed jumps and stops per cycle,
+  "shaky" the knee jumps and then the per-part jerk. Each number was measured on the model before
+  and after a fix, and the ones that matter became tests.
+
+### Open, and not covered
+
+- **The `settle` trade-off** and the replaced run frame 1, above.
+- **Bowed legs from the front.** Where a leg is drawn short, the knee bends out in depth, so the
+  legs look slightly bowed from the front; from the game view they look straight. The near elbow
+  sticks out toward the camera in the three-quarter view for the same reason.
+- **The shoulders and the jaw.** After round 3 the top of the near shoulder touched the bottom of
+  the teeth in stand and run. The rigid torso of round 4 changed the shoulder line again, and this
+  was not reported on afterwards.
+- **Nothing hides what sinks below the ground** in the death: the skull and shield sink through the
+  floor line in view (frames 3 to 16). That needs a floor in the renderer.
+- **Not followed:** the near leg's dust in the death (frames 3 to 12), small slivers the rig does
+  not track (frames 17 to 19), and the sword arm passing behind the skull in attack frame 5 (the
+  model has it in front).
+- **The shield model is 7 px taller than the drawn one,** so its top edge stands above `shieldTop`.
+  Fixing that means changing the model.
+- **Not looked at:** the viewer's "Short limbs" mode (only in the first version), facing left, and
+  the game itself.
+
+### What to take from it
+
+- **Decide which points are exact.** A rigid 3D body cannot pass through drawings that change
+  lengths by 30%. Here the fists, feet, pelvis, sword and shield are exact and the elbows, knees
+  and skull come near; the tests say how near.
+- **Pin every choice the game camera cannot see.** A bend toward or away from the camera looks the
+  same in a still frame and flips in motion. Fix the side, and lean noisy joints toward a steady
+  pose.
+- **Smooth in two places.** In-betweens on a curve take out the steps between frames; easing the
+  drawn points takes out the drawing's own jolts, at a cost in faithfulness the user has to accept.
+- **Posing finds model gaps.** The neck was not missed until the shoulders moved. When the fix is a
+  model change the brief forbids, stop and ask; the user's answer here was a mix of two options.
 
 ## What carried the quality
 
