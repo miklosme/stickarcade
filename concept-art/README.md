@@ -49,6 +49,11 @@ review notes, and `sprites/` and `inputs/`, which the tools rebuild.
 These came out of the reviews and are not fixed in the images:
 
 - Shield pick-up: the emblem should be a "!" (the render has the bar but no dot).
+- The white patches in the soil of the original ground are pools of water. The 3D version has none.
+  The first renders read them as pale boulders. These were removed from `ground-section` and the
+  three scenes by an edit with the default Google model, pasted back through a soft mask around
+  each stone, so the rest of each frame is unchanged. The `.prompt.txt` files still give the
+  original prompts. The job files now ask for soil with nothing set into it.
 - Mud splat is glossy black, as in `03-objects/mud.webp`; the brown in `scene-crate-burst` is wrong.
 - In the silhouette overlay the hero's forearms run slightly past the sprite and the octopus base
   is a few pixels wide. Match the sprite, not the render.

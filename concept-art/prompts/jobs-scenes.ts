@@ -12,7 +12,7 @@ const world = `
 The world, back to front, exactly as layered in image 1: a clear blue gradient sky with a soft glowing sun; a far row of pale green cypress trees; the tall red-brown wooden windmill with pink patched sails; a band of green hedges; the red barn at the right edge; golden-leaved trees with brown trunks; near green bushes; the grass the fighters stand on; and in the foreground the cut face of the ground. Build all of it as chunky stylized 3D scenery, like a diorama seen straight from the side.
 
 Three things matter most:
-- The ground is real 3D: a lip of chunky yellow-green grass tufts along the top edge, low enough that it never hides the fighters' feet, over a sculpted cut face of warm red-brown soil in chunky strata with a few large rounded pale stones. Its top edge stays at exactly the height of the grass line in image 1.
+- The ground is real 3D: a lip of chunky yellow-green grass tufts along the top edge, low enough that it never hides the fighters' feet, over a sculpted cut face of warm red-brown soil in chunky strata. The white patches in the soil of image 1 are pools of water, which the 3D version leaves out: no pools, no stones, nothing set into the soil. Its top edge stays at exactly the height of the grass line in image 1.
 - Everything behind the fighters sits back in light atmospheric haze: the trees, windmill, hedges and barn are paler, cooler and less saturated than the fighters, and the tree crowns keep their golden colour but slightly muted. The thin black limbs of the stick figures must stand out clearly against whatever is behind them.
 - The sun in the sky is the key light: every fighter and prop has a warm bright rim on the sun side and a soft contact shadow on the grass.`;
 
@@ -31,7 +31,7 @@ const scene = (name: string, refs: string[], cast: string, extra = ''): Job => (
 const LOOK = 'renders/04-scenes/scene-action.png';
 const look = `
 
-The reference image that shows a full 3D game scene with a crate falling above a punching stickman is an already approved frame of this same game. Match its rendering of the environment exactly: the same chunky grass-tuft lip and sculpted soil with pale stones, the same soft haze over the background, the same sunlight and soft shadows, and no ink outlines. Take only the look from it; the content and layout of this frame come from image 1.`;
+The reference image that shows a full 3D game scene with a crate falling above a punching stickman is an already approved frame of this same game. Match its rendering of the environment exactly: the same chunky grass-tuft lip and sculpted soil, the same soft haze over the background, the same sunlight and soft shadows, and no ink outlines. Take only the look from it; the content and layout of this frame come from image 1.`;
 
 const action = `
 In this frame, left to right: a wooden crate resting on the grass at the far left; the small black bean running to the right; the blue octopus dome, half sunk into the grass; a white first-aid health pick-up floating in the air with a soft glow; the hero stickman (pale cool-grey face in a thick black rim, deadpan eyes) throwing a straight punch to the right; a second wooden crate tumbling down through the air above him; the skeleton warrior facing left with his shield in front and his sword held low behind him; a white sheep leaping through the air at the upper right, facing left; and the top of a second blue octopus just emerging from the ground at the far right edge.`;

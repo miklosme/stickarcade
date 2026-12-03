@@ -65,9 +65,9 @@ Orthographic camera, even bright daytime studio lighting, plain soft pale-sky to
       refs: ['inputs/ref-ground.png', 'renders/03-objects/crate.png'],
       aspect: '16:9',
       prompt: `
-Image 1 is the ground of a 2D side-scrolling game: a strip of bright yellow-green grass on top of the cut face of the earth, red-brown soil in darker layers with a few flat white patches. Image 2 is an approved 3D prop from the same game, for style only.
+Image 1 is the ground of a 2D side-scrolling game: a strip of bright yellow-green grass on top of the cut face of the earth, red-brown soil in darker layers. Its flat white patches are pools of water, which the 3D version leaves out. Image 2 is an approved 3D prop from the same game, for style only.
 
-Render this ground as a 3D game environment piece in the style described above, seen straight from the side like a slice through the earth: on top, a lip of chunky stylized grass tufts in fresh yellow-green that slightly overhangs the edge; below it, the cut soil face sculpted in two or three chunky strata of warm red-brown, darker toward the bottom, with a few large rounded pale stones set into it where image 1 has its white patches. Broad sculpted shapes, no fine noise. The piece runs the full width of the frame as one continuous strip, like a tileable platform, lit by warm sun from the upper right with a soft shadow under the grass lip. Pale sky above. No characters, no props, no text, no watermark.`,
+Render this ground as a 3D game environment piece in the style described above, seen straight from the side like a slice through the earth: on top, a lip of chunky stylized grass tufts in fresh yellow-green that slightly overhangs the edge; below it, the cut soil face sculpted in two or three chunky strata of warm red-brown, darker toward the bottom. Leave out the white patches of image 1: no pools, no stones, nothing set into the soil. Broad sculpted shapes, no fine noise. The piece runs the full width of the frame as one continuous strip, like a tileable platform, lit by warm sun from the upper right with a soft shadow under the grass lip. Pale sky above. No characters, no props, no text, no watermark.`,
     },
     {
       name: 'material-board',
