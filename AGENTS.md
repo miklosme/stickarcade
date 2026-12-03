@@ -44,6 +44,10 @@ The current phase is in the Status section of `RIGGING.md`.
   model change, show the user the model widget inline in the thread without being asked
   (`bun run viewer:widget <model>`, then `html_preview` and `html_render`). `MODELS.md` has the steps.
   There is no code-model route any more; don't write models as Three.js code.
+- **An animation is shown in the animation widget.** When the user asks to see or preview an
+  animation, show the widget inline in the thread (`bun run anim:widget <model>`, then `html_preview`
+  and `html_render`). It plays the 3D animation and can switch to the 2D sprite for comparison.
+  `ANIMATION.md` has the steps.
 - **One pose per original frame.** The 3D model plays the reviewed poses frame for frame, so hit
   frames stay on their original frame numbers. Blending between poses is allowed for smoothness and
   is visual only.
@@ -73,8 +77,9 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
 - `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,
   or showing a model to the user. It holds the conventions, the viewer (`bun run viewer`) and the
   widget that shows a model inline in a T3 Code thread.
-- `ANIMATION.md`: read it before touching `src/anim/`, giving a model a pose solver, or changing how a
-  model is posed from its rig. It holds the solver's rules and the animation controls of the viewer.
+- `ANIMATION.md`: read it before touching `src/anim/`, giving a model a pose solver, changing how a
+  model is posed from its rig, or showing an animation to the user. It holds the solver's rules, the
+  animation controls of the viewer and the widget that plays an animation inline in a T3 Code thread.
 - `docs/3D_PIPELINE.md` is a proposal that is not being followed yet. Ignore it when making
   decisions; use it for inspiration only.
 

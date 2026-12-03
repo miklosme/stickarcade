@@ -1,0 +1,236 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>__TITLE__</title>
+<style>
+  .wv { font-family: var(--font-sans); color: var(--foreground); }
+  .wv-stage { position: relative; height: 560px; border-radius: var(--radius); overflow: hidden;
+    background: linear-gradient(#c6cbd3, #aeb4bd); border: 1px solid var(--border); }
+  .wv-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  .wv-stage canvas:active { cursor: grabbing; }
+  .wv-hint { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: #2b2f36; opacity: .75; pointer-events: none; }
+  .wv-stat { position: absolute; right: 12px; bottom: 10px; font-size: 12px; color: #2b2f36; opacity: .75; pointer-events: none; font-family: var(--font-mono); }
+  .wv-tags { position: absolute; left: 0; right: 0; top: 10px; pointer-events: none; }
+  .wv-tags span { position: absolute; transform: translateX(-50%); font-size: 12px; color: #2b2f36; opacity: .75; white-space: nowrap; }
+  .wv-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 10px; font-size: 13px; }
+  .wv-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .wv-label { color: var(--muted-foreground); margin-right: 2px; }
+  .wv button { font: inherit; color: var(--foreground); background: var(--secondary); border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px); padding: 4px 10px; cursor: pointer; }
+  .wv button[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .wv button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+</style></head><body>
+<div class="wv">
+  <div class="wv-stage"><canvas id="wv-canvas"></canvas>
+    <div class="wv-tags"><span id="wv-tag-sprite">2D sprite</span><span id="wv-tag-model">3D model</span></div>
+    <div class="wv-hint">drag: rotate · wheel / pinch: zoom · right-drag: pan</div>
+    <div class="wv-stat" id="wv-stat"></div></div>
+  <div class="wv-bar">
+    <div class="wv-group" id="wv-anims"><span class="wv-label">Animation</span></div>
+    <div class="wv-group"><span class="wv-label">Show</span>
+      <button data-show="model">3D model</button><button data-show="sprite">2D sprite</button>
+      <button data-show="both">Side by side</button></div>
+    <div class="wv-group"><button id="wv-prev" title="Previous frame">◀</button>
+      <button id="wv-play" aria-pressed="true">Play</button>
+      <button id="wv-next" title="Next frame">▶</button></div>
+    <div class="wv-group"><span class="wv-label">Speed</span>
+      <button data-speed="1">Game</button><button data-speed="0.5">0.5×</button><button data-speed="0.2">0.2×</button></div>
+    <div class="wv-group"><button id="wv-blend" aria-pressed="true" title="Blend each pose into the next. Off: hold each pose for its frame, as the sprite does.">Blend frames</button></div>
+    <div class="wv-group"><span class="wv-label">View</span>
+      <button data-view="side">Side (game view)</button><button data-view="tq">Three-quarter</button>
+      <button data-view="front">Front</button></div>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+// Filled in by scripts/anim-widget.ts: the body GLB, the baked clips and the sprite sheet.
+const DATA = __DATA__;
+const STEP_HZ = 30; // the game's simulation rate; a clip's speed is frames per step
+const canvas = document.getElementById('wv-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
+scene.environmentIntensity = 0.75;
+const camera = new THREE.PerspectiveCamera(28, 1, 1, 9000);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.minDistance = 60; controls.maxDistance = 3000;
+
+const bytes = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const base = await new Promise((res, rej) => new GLTFLoader().parse(bytes(DATA.glb).buffer, '', (g) => res(g.scene), rej));
+base.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+// The same change as prepareModel in src/anim/clip.ts: each bone part becomes a joint that holds a
+// node scaled along the part's length, so a clip can stretch a part without skewing its children.
+for (const bone of DATA.bones) {
+  const shape = base.getObjectByName(bone.part);
+  const joint = new THREE.Group(); joint.name = bone.part;
+  joint.position.copy(shape.position); joint.quaternion.copy(shape.quaternion); joint.scale.copy(shape.scale);
+  shape.parent.add(joint);
+  for (const child of [...shape.children]) if (DATA.parts.includes(child.name)) joint.add(child);
+  const stretch = new THREE.Group(); stretch.name = `${bone.part}_stretch`; stretch.quaternion.fromArray(bone.frame);
+  joint.add(stretch);
+  shape.name += '_shape'; shape.position.set(0, 0, 0); shape.scale.set(1, 1, 1);
+  shape.quaternion.fromArray(bone.frame).invert();
+  stretch.add(shape);
+}
+scene.add(base);
+const mixer = new THREE.AnimationMixer(base);
+const animations = DATA.animations.map((a) => ({ ...a, clip: THREE.AnimationClip.parse(a.clip) }));
+
+// The sprite: one quad in the game plane, drawn in a flat dark colour.
+const sheet = await new THREE.TextureLoader().loadAsync(URL.createObjectURL(new Blob([bytes(DATA.sheet.png)], { type: 'image/png' })));
+sheet.magFilter = THREE.NearestFilter; sheet.minFilter = THREE.LinearFilter; sheet.generateMipmaps = false;
+const quadGeometry = new THREE.BufferGeometry();
+quadGeometry.setAttribute('position', new THREE.Float32BufferAttribute(12, 3));
+quadGeometry.setAttribute('uv', new THREE.Float32BufferAttribute(8, 2));
+quadGeometry.setIndex([0, 1, 2, 0, 2, 3]);
+const quad = new THREE.Mesh(quadGeometry, new THREE.ShaderMaterial({
+  uniforms: { map: { value: sheet }, tint: { value: new THREE.Color(0x15171c) } },
+  vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D map; uniform vec3 tint; varying vec2 at;
+    void main() { if (texture2D(map, at).a < 0.5) discard; gl_FragColor = vec4(tint, 1.0);
+      #include <colorspace_fragment>
+    }`,
+  side: THREE.DoubleSide,
+}));
+quad.frustumCulled = false;
+scene.add(quad);
+
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -330, right: 330, top: 330, bottom: -330, near: 10, far: 1400 });
+key.shadow.bias = -0.0005; key.shadow.normalBias = 0.6;
+scene.add(key, key.target, new THREE.HemisphereLight(0xffffff, 0x8a8f99, 0.5));
+const ground = new THREE.Mesh(new THREE.CircleGeometry(700, 64), new THREE.ShadowMaterial({ opacity: 0.22 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+const state = { animation: animations[0], action: null, position: 0, loop: 0, playing: true, speed: 1, blend: true, show: 'model', view: 'side' };
+// Model axes: +X is the facing direction, +Y up, +Z toward the game camera.
+const VIEWS = { side: [0, 0.04, 1], tq: [0.72, 0.22, 0.66], front: [1, 0.04, 0] };
+const TARGET = new THREE.Vector3();
+/** What is on stage: the model's box over the whole animation, widened by the sprite beside it. */
+function stage() {
+  const [x0, y0, z0, x1, y1, z1] = state.animation.box;
+  return new THREE.Box3(new THREE.Vector3(x0 + (state.show === 'both' ? state.animation.shift : 0), y0, z0), new THREE.Vector3(x1, y1, z1));
+}
+/** Frame the stage. Keeps the direction the user is looking from unless a view is named. */
+function frame(view) {
+  const box = stage(), size = box.getSize(new THREE.Vector3());
+  const direction = view ? new THREE.Vector3(...VIEWS[view]).normalize() : camera.position.clone().sub(TARGET).normalize();
+  box.getCenter(TARGET);
+  const w = canvas.clientWidth || 728, h = canvas.clientHeight || 560;
+  const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const across = Math.hypot(size.x, size.z);
+  const distance = 1.12 * Math.max(size.y / 2 / half, across / 2 / (half * (w / h))) + size.z / 2;
+  camera.position.copy(TARGET).addScaledVector(direction, distance);
+  controls.target.copy(TARGET); controls.update();
+  key.position.set(TARGET.x + 160, 320, TARGET.z + 220); key.target.position.set(TARGET.x, 0, TARGET.z);
+  ground.position.set(TARGET.x, 0, TARGET.z);
+}
+
+const press = (b, on) => b.setAttribute('aria-pressed', String(on));
+const group = (selector, value) => document.querySelectorAll(selector).forEach((b) => press(b, Object.values(b.dataset)[0] === String(value)));
+function select(animation) {
+  state.action?.stop();
+  state.animation = animation; state.position = 0; state.loop = 0;
+  state.action = mixer.clipAction(animation.clip).play();
+  group('[data-anim]', animation.name);
+  frame();
+}
+function show(mode) {
+  state.show = mode;
+  group('[data-show]', mode);
+  frame();
+}
+function setPlaying(on) {
+  state.playing = on;
+  const b = document.getElementById('wv-play'); press(b, on); b.textContent = on ? 'Pause' : 'Play';
+}
+function step(by) {
+  const { count } = state.animation;
+  const at = ((Math.min(count - 1, Math.floor(state.position)) + by) % count + count) % count;
+  if (by > 0 && at === 0) state.loop++;
+  if (by < 0 && at === count - 1 && state.loop > 0) state.loop--;
+  state.position = at; setPlaying(false);
+}
+
+const anims = document.getElementById('wv-anims');
+for (const animation of animations) {
+  const b = document.createElement('button');
+  b.dataset.anim = animation.name;
+  b.textContent = animation.label[0].toUpperCase() + animation.label.slice(1);
+  b.title = `${animation.name} · ${animation.count} frames`;
+  b.addEventListener('click', () => select(animation));
+  anims.append(b);
+}
+document.querySelectorAll('[data-show]').forEach((b) => b.addEventListener('click', () => show(b.dataset.show)));
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => frame(b.dataset.view)));
+document.querySelectorAll('[data-speed]').forEach((b) => b.addEventListener('click', () => { state.speed = +b.dataset.speed; group('[data-speed]', state.speed); }));
+document.getElementById('wv-play').addEventListener('click', () => setPlaying(!state.playing));
+document.getElementById('wv-prev').addEventListener('click', () => step(-1));
+document.getElementById('wv-next').addEventListener('click', () => step(1));
+document.getElementById('wv-blend').addEventListener('click', (e) => { state.blend = !state.blend; press(e.currentTarget, state.blend); });
+group('[data-speed]', 1);
+setPlaying(true);
+select(animations.find((a) => a.label === 'run') ?? animations[0]);
+show('model');
+frame('side');
+
+const stat = document.getElementById('wv-stat');
+const tags = { sprite: document.getElementById('wv-tag-sprite'), model: document.getElementById('wv-tag-model') };
+const corner = new THREE.Vector3();
+/** Put a caption over a point of the stage. */
+function tag(element, x, on) {
+  element.style.display = on ? '' : 'none';
+  if (!on) return;
+  corner.set(x, stage().max.y, 0).project(camera);
+  element.style.left = `${((corner.x + 1) / 2) * 100}%`;
+}
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); frame();
+  }
+}
+let last = performance.now();
+renderer.setAnimationLoop((now) => {
+  const delta = Math.min(0.1, (now - last) / 1000); last = now;
+  resize();
+  const a = state.animation;
+  if (state.playing) {
+    state.position += delta * STEP_HZ * a.speed * state.speed;
+    const span = a.count + a.rest;
+    if (state.position >= span) { state.position %= span; state.loop++; }
+  }
+  const position = Math.min(state.position, a.count - 1e-6), at = Math.floor(position);
+  // The clip has a keyframe per original frame, at time = frame number. It is sampled, not played.
+  state.action.time = Math.min(a.clip.duration, (state.loop % a.loops) * a.count + (state.blend ? position : at));
+  mixer.update(0);
+
+  const both = state.show === 'both';
+  base.visible = state.show !== 'sprite';
+  quad.visible = state.show !== 'model';
+  if (quad.visible) {
+    const [x, y, w, h] = a.sprite.frames[at];
+    const left = -a.sprite.originX + (both ? a.shift : 0), top = a.sprite.originY;
+    const corners = quadGeometry.attributes.position, uv = quadGeometry.attributes.uv;
+    [[0, 0], [0, 1], [1, 1], [1, 0]].forEach(([u, v], i) => {
+      corners.setXYZ(i, left + u * w, top - v * h, 0);
+      uv.setXY(i, (x + u * w) / DATA.sheet.width, 1 - (y + v * h) / DATA.sheet.height);
+    });
+    corners.needsUpdate = true; uv.needsUpdate = true;
+  }
+  controls.update();
+  const middle = (a.box[0] + a.box[3]) / 2;
+  tag(tags.model, middle, both);
+  tag(tags.sprite, middle + a.shift, both);
+  stat.textContent = `${a.label} · frame ${at} / ${a.count - 1}${a.hits.includes(at) ? ' · hit' : ''}`;
+  renderer.render(scene, camera);
+});
+</script>
+</body></html>

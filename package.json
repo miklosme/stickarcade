@@ -31,6 +31,7 @@
     "rig:sheet": "bun scripts/rig-sheet.ts",
     "rig:trace": "bun scripts/rig-trace.ts",
     "viewer": "vite --open /viewer.html",
-    "viewer:widget": "bun scripts/viewer-widget.ts"
+    "viewer:widget": "bun scripts/viewer-widget.ts",
+    "anim:widget": "bun scripts/anim-widget.ts"
   }
 }
