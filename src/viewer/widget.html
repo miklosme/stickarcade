@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>Warrior T-pose</title>
+<html><head><meta charset="utf-8"><title>__TITLE__</title>
 <style>
   .wv { font-family: var(--font-sans); color: var(--foreground); }
   .wv-stage { position: relative; height: 560px; border-radius: var(--radius); overflow: hidden;
@@ -21,10 +21,7 @@
     <div class="wv-hint">drag: rotate · wheel / pinch: zoom · right-drag: pan</div>
     <div class="wv-stat" id="wv-stat"></div></div>
   <div class="wv-bar">
-    <div class="wv-group"><span class="wv-label">Parts</span>
-      <button data-part="body" aria-pressed="true">Body</button>
-      <button data-part="sword" aria-pressed="true">Sword</button>
-      <button data-part="shield" aria-pressed="true">Shield</button></div>
+    <div class="wv-group" id="wv-parts"><span class="wv-label">Parts</span></div>
     <div class="wv-group"><span class="wv-label">View</span>
       <button data-view="tq">Three-quarter</button><button data-view="front">Front</button>
       <button data-view="side">Side (game view)</button><button data-view="back">Back</button></div>
@@ -38,7 +35,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-const GLB = { body: "__BODY__", sword: "__SWORD__", shield: "__SHIELD__" };
+// Filled in by scripts/viewer-widget.ts: the folder's GLBs, the base (`body` or the only file) first.
+const MODEL = __MODEL__;
 const canvas = document.getElementById('wv-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -47,55 +45,77 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
 scene.environmentIntensity = 0.75;
-const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(160, 320, 220); key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048);
-Object.assign(key.shadow.camera, { left: -160, right: 160, top: 200, bottom: -40, near: 10, far: 900 });
-key.shadow.bias = -0.0005; key.shadow.normalBias = 0.6;
-scene.add(key, new THREE.HemisphereLight(0xffffff, 0x8a8f99, 0.5));
-const ground = new THREE.Mesh(new THREE.CircleGeometry(150, 64), new THREE.ShadowMaterial({ opacity: 0.22 }));
-ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 const camera = new THREE.PerspectiveCamera(28, 1, 1, 5000);
 const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true; controls.minDistance = 40; controls.maxDistance = 1500;
-const TARGET = new THREE.Vector3(20, 84, 0);
+controls.enableDamping = true;
+const buf = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
+const loader = new GLTFLoader();
+const load = (b64) => new Promise((res, rej) => loader.parse(buf(b64), '', (g) => res(g.scene), rej));
+const roots = await Promise.all(MODEL.parts.map((p) => load(p.glb)));
+const base = roots[0];
+// The base's own meshes, before any gear hangs on it.
+const parts = [];
+base.traverse((o) => { if (o.isMesh) (parts[0] ??= { name: MODEL.parts[0].name, meshes: [] }).meshes.push(o); });
+// Compose: each other part hangs on the base's node socket_<part>, or sits at the origin.
+MODEL.parts.slice(1).forEach((p, i) => {
+  const root = roots[i + 1];
+  (base.getObjectByName(`socket_${p.name}`) ?? base).add(root);
+  const meshes = [];
+  root.traverse((o) => { if (o.isMesh) meshes.push(o); });
+  parts.push({ name: p.name, meshes });
+});
+scene.add(base);
+for (const part of parts) {
+  part.on = true;
+  part.tris = 0;
+  for (const o of part.meshes) {
+    o.castShadow = true; o.receiveShadow = true;
+    part.tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+  }
+}
+// Everything below scales with the model. The numbers were tuned on the warrior (radius ~120).
+base.updateMatrixWorld(true);
+const box = new THREE.Box3().setFromObject(base, true);
+const sphere = box.getBoundingSphere(new THREE.Sphere());
+const k = sphere.radius / 120;
+const TARGET = sphere.center.clone();
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(TARGET.x + 160 * k, 320 * k, TARGET.z + 220 * k); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -160 * k, right: 160 * k, top: 200 * k, bottom: -40 * k, near: 10 * k, far: 900 * k });
+key.shadow.bias = -0.0005; key.shadow.normalBias = 0.6 * k;
+key.target.position.set(TARGET.x, 0, TARGET.z); scene.add(key.target);
+scene.add(key, new THREE.HemisphereLight(0xffffff, 0x8a8f99, 0.5));
+const ground = new THREE.Mesh(new THREE.CircleGeometry(150 * k, 64), new THREE.ShadowMaterial({ opacity: 0.22 }));
+ground.rotation.x = -Math.PI / 2; ground.position.set(TARGET.x, 0, TARGET.z); ground.receiveShadow = true; scene.add(ground);
+camera.near = 0.2 * k; camera.far = 5000 * k; camera.updateProjectionMatrix();
+controls.minDistance = 40 * k; controls.maxDistance = 1500 * k;
 // Model axes: +X is the facing direction, +Y up, +Z toward the game camera.
 const VIEWS = { tq: [0.72, 0.22, 0.66], front: [1, 0.04, 0], side: [0, 0.04, 1], back: [-1, 0.04, 0] };
-function setView(k) {
+function setView(name) {
   controls.target.copy(TARGET);
-  camera.position.copy(new THREE.Vector3(...VIEWS[k]).normalize().multiplyScalar(470).add(TARGET));
+  camera.position.copy(new THREE.Vector3(...VIEWS[name]).normalize().multiplyScalar(470 * k).add(TARGET));
   controls.update();
 }
 setView('tq');
-const buf = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
-const loader = new GLTFLoader();
-const load = (k) => new Promise((res, rej) => loader.parse(buf(GLB[k]), '', (g) => res(g.scene), rej));
-const [body, sword, shield] = await Promise.all(['body', 'sword', 'shield'].map(load));
-// Compose: the body file carries one socket per piece of gear.
-body.getObjectByName('socket_sword').add(sword);
-body.getObjectByName('socket_shield').add(shield);
-scene.add(body);
-const parts = { body: [body.getObjectByName('body'), body.getObjectByName('skull')], sword: [sword], shield: [shield] };
-let tris = {};
-for (const [k, list] of Object.entries(parts)) {
-  tris[k] = 0;
-  for (const root of list) root.traverse((o) => {
-    if (!o.isMesh) return;
-    o.castShadow = true; o.receiveShadow = true;
-    tris[k] += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
-  });
-}
 const stat = document.getElementById('wv-stat');
-const showStat = () => { stat.textContent = Object.keys(parts).filter((k) => parts[k][0].visible).map((k) => `${k} ${Math.round(tris[k]).toLocaleString('en-US')}`).join(' · ') + ' tris'; };
+const showStat = () => { stat.textContent = parts.filter((p) => p.on).map((p) => `${p.name} ${Math.round(p.tris).toLocaleString('en-US')}`).join(' · ') + ' tris'; };
 showStat();
 const press = (b, on) => b.setAttribute('aria-pressed', String(on));
-document.querySelectorAll('[data-part]').forEach((b) => b.addEventListener('click', () => {
-  const on = b.getAttribute('aria-pressed') !== 'true'; press(b, on);
-  parts[b.dataset.part].forEach((o) => (o.visible = on)); showStat();
-}));
+const bar = document.getElementById('wv-parts');
+for (const part of parts) {
+  const b = document.createElement('button');
+  b.textContent = part.name[0].toUpperCase() + part.name.slice(1);
+  press(b, true);
+  b.addEventListener('click', () => {
+    part.on = !part.on; press(b, part.on);
+    part.meshes.forEach((o) => (o.visible = part.on)); showStat();
+  });
+  bar.append(b);
+}
 document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
 document.getElementById('wv-wire').addEventListener('click', (e) => {
   const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; press(e.currentTarget, on);
-  body.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.wireframe = on)); });
+  base.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.wireframe = on)); });
 });
 document.getElementById('wv-spin').addEventListener('click', (e) => {
   const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; press(e.currentTarget, on);

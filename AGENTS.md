@@ -40,6 +40,10 @@ The current phase is in the Status section of `RIGGING.md`.
 
 ## Decisions already made
 
+- **3D models are made in Blender, through the `blender` MCP server**, which runs headless. After a
+  model change, show the user the model widget inline in the thread without being asked
+  (`bun run viewer:widget <model>`, then `html_preview` and `html_render`). `MODELS.md` has the steps.
+  There is no code-model route any more; don't write models as Three.js code.
 - **One pose per original frame.** The 3D model plays the reviewed poses frame for frame, so hit
   frames stay on their original frame numbers. Blending between poses is allowed for smoothness and
   is visual only.
@@ -66,10 +70,9 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   sprite. It holds the data format, the tools and the conventions.
 - `PORTING.md`: read it before touching `src/game/`, or when you need an original value or its GML
   source path.
-- `MODELS.md`: read it before touching `src/models/`, `src/viewer/` or `blender/`, making or
-  changing a 3D model, or showing a model to the user. It holds the conventions, the preview page
-  (`bun run models`), the screenshot script, and the Blender models with their viewer
-  (`bun run viewer`), and the widget that shows a model inline in a T3 Code thread.
+- `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,
+  or showing a model to the user. It holds the conventions, the viewer (`bun run viewer`) and the
+  widget that shows a model inline in a T3 Code thread.
 - `docs/3D_PIPELINE.md` is a proposal that is not being followed yet. Ignore it when making
   decisions; use it for inspiration only.
 
@@ -115,15 +118,14 @@ runtime, package manager, test runner and script runner, so Vite runs through Bu
 ```sh
 bun run dev      # Vite dev server (game at /, rig review at /rig.html)
 bun run rig      # Vite dev server, opening the rig review page
-bun run models   # Vite dev server, opening the 3D model preview (/models.html)
 bun run viewer   # Vite dev server, opening the Blender model viewer (/viewer.html)
 bun run build    # tsc --noEmit && vite build
 bun run preview
 ```
 
-- Pages are HTML entry points in the project root (`index.html`, `rig.html`, `models.html`,
-  `viewer.html`) that load `src/**/main.tsx`. `rig.html`, `models.html` and `viewer.html` are dev-only
-  tools and are not part of `vite build`.
+- Pages are HTML entry points in the project root (`index.html`, `rig.html`, `viewer.html`) that
+  load `src/**/main.tsx`. `rig.html` and `viewer.html` are dev-only tools and are not part of
+  `vite build`.
 - Static files (texture atlases, audio) live in `public/` and are referenced with `assetUrl()` from
   `src/game/assets.ts`.
 - Don't replace Vite with `Bun.serve()` HTML imports.

@@ -1,13 +1,20 @@
 // Viewer for the models made in Blender (blender/**/*.glb): each folder is one
-// model, shown with its gear on its sockets, under the lighting of the model
-// preview. Review only; the models are changed in Blender and exported again.
+// model, shown with its gear on its sockets, under the Studio lighting (scene.tsx).
+// Review only; the models are changed in Blender and exported again.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { groundGrid } from '../models/helpers';
-import { CameraRig, ModelCanvas, Studio, VIEWS, type ViewName, type ViewSpec } from '../models/scene';
-import { describeMaterial } from '../models/stats';
 import { disposeAssembly, loadAssembly, visibleBox, type Assembly, type Part } from './assembly';
 import { catalog, type ModelEntry } from './catalog';
+import {
+  CameraRig,
+  describeMaterial,
+  groundGrid,
+  ModelCanvas,
+  Studio,
+  VIEWS,
+  type ViewName,
+  type ViewSpec,
+} from './scene';
 
 const BACKGROUNDS = {
   neutral: { label: 'Neutral', css: 'linear-gradient(#c6cbd3, #aeb4bd)' },

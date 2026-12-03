@@ -1,28 +1,10 @@
-// The 3D side of the model preview: the lighting every model is judged under,
-// the camera, and the stage that holds models and their reference drawings.
+// The 3D side of the Blender model viewer: the lighting every model is judged under, the camera,
+// the canvas, and the small helpers the viewer draws with.
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import {
-  disposeTree,
-  frameRect,
-  groundGrid,
-  maskRect,
-  pixelGrid,
-  skeletonLines,
-  spriteCard,
-  type OverlayMode,
-} from './helpers';
-import { spriteSpace } from './kit';
-import { measureSilhouette, type SilhouetteReport } from './silhouette';
-import type { Model } from './types';
 
-/**
- * The look of the concept art: a warm sun key from the upper left of the game
- * view, a cool sky fill, a rim light from behind so black shapes separate from
- * the background, and soft reflections for the glossy materials.
- */
 /**
  * What the glossy materials reflect: a pale sky over warm ground, one large
  * soft panel where the sun is and a cool strip behind. One broad highlight on
@@ -343,183 +325,6 @@ export function CameraRig({
   return null;
 }
 
-export interface StageOptions {
-  overlay: OverlayMode;
-  overlayOpacity: number;
-  skeleton: boolean;
-  mask: boolean;
-  grid: boolean;
-  pxGrid: boolean;
-  shadow: boolean;
-  wire: boolean;
-  /** Facing left, the way the game mirrors a sprite (image_xscale = -1). */
-  mirror: boolean;
-}
-
-export const CLEAN: StageOptions = {
-  overlay: 'off',
-  overlayOpacity: 0.6,
-  skeleton: false,
-  mask: false,
-  grid: false,
-  pxGrid: false,
-  shadow: true,
-  wire: false,
-  mirror: false,
-};
-
-export interface Entry {
-  model: Model;
-  /** A copy built for this canvas; an Object3D lives in one scene only. */
-  object: THREE.Object3D;
-  /** Offset along the ground line, for line-ups. */
-  x: number;
-}
-
-/** Make a freshly built model ready for the stage. */
-export function prepare(object: THREE.Object3D) {
-  object.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh) o.castShadow = o.receiveShadow = true;
-  });
-  return object;
-}
-
-/** The box a view should frame, in stage space: every entry, or one named part of them. */
-export function entryBox(entries: Entry[], mirror = false, part?: string): THREE.Box3 {
-  const box = new THREE.Box3();
-  for (const e of entries) {
-    const target = (part && e.object.getObjectByName(part)) || e.object;
-    target.updateWorldMatrix(true, true);
-    const b = new THREE.Box3().setFromObject(target, true);
-    if (b.isEmpty()) continue;
-    // Once on the stage the object sits in a group that offsets and mirrors it:
-    // measure in model space, then place it the way the stage does.
-    if (e.object.parent) b.applyMatrix4(e.object.parent.matrixWorld.clone().invert());
-    if (mirror) [b.min.x, b.max.x] = [-b.max.x, -b.min.x];
-    b.translate(new THREE.Vector3(e.x, 0, 0));
-    box.union(b);
-  }
-  if (box.isEmpty()) box.set(new THREE.Vector3(-50, 0, -50), new THREE.Vector3(50, 100, 50));
-  return box;
-}
-
-function StageEntry({
-  entry,
-  options,
-  pages,
-  onPick,
-}: {
-  entry: Entry;
-  options: StageOptions;
-  pages: HTMLImageElement[] | null;
-  onPick?: (part: THREE.Object3D) => void;
-}) {
-  const { model, object } = entry;
-  const card = useMemo(() => (pages ? spriteCard(model, pages) : null), [model, pages]);
-  useEffect(() => () => card?.dispose(), [card]);
-  card?.set(options.overlay, options.overlayOpacity);
-  const refs = useMemo(() => {
-    const sp = spriteSpace(model.sprite);
-    return {
-      frame: frameRect(model),
-      mask: maskRect(model),
-      skeleton: skeletonLines(model, model.jointDepth),
-      px: pixelGrid(model),
-      ground: groundGrid(sp.sprite.bbox.left - sp.sprite.originX, sp.sprite.bbox.right - sp.sprite.originX),
-    };
-  }, [model]);
-  useEffect(
-    () => () => {
-      for (const o of Object.values(refs)) if (o) disposeTree(o);
-    },
-    [refs],
-  );
-  useEffect(() => {
-    object.traverse((o) => {
-      const material = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-      for (const m of Array.isArray(material) ? material : material ? [material] : [])
-        if ('wireframe' in m) (m as THREE.MeshStandardMaterial).wireframe = options.wire;
-    });
-  }, [object, options.wire]);
-  return (
-    <group position-x={entry.x} scale-x={options.mirror ? -1 : 1}>
-      <primitive
-        object={object}
-        onClick={
-          onPick &&
-          ((e: { stopPropagation(): void; object: THREE.Object3D }) => {
-            e.stopPropagation();
-            onPick(e.object);
-          })
-        }
-      />
-      {options.grid && <primitive object={refs.ground} />}
-      {options.pxGrid && <primitive object={refs.px} />}
-      {options.overlay !== 'off' && <primitive object={refs.frame} />}
-      {card && options.overlay !== 'off' && <primitive object={card.mesh} />}
-      {options.mask && <primitive object={refs.mask} />}
-      {options.skeleton && refs.skeleton && <primitive object={refs.skeleton} />}
-    </group>
-  );
-}
-
-export function Stage({
-  entries,
-  options,
-  pages,
-  onPick,
-}: {
-  entries: Entry[];
-  options: StageOptions;
-  pages: HTMLImageElement[] | null;
-  /** Called with the mesh under a click. */
-  onPick?: (part: THREE.Object3D) => void;
-}) {
-  return (
-    <>
-      <Studio shadows={options.shadow} />
-      {entries.map((e) => (
-        <StageEntry key={e.model.id} entry={e} options={options} pages={pages} onPick={onPick} />
-      ))}
-      {options.shadow && (
-        <mesh rotation-x={-Math.PI / 2} position-y={-0.02} receiveShadow>
-          <planeGeometry args={[4000, 4000]} />
-          <shadowMaterial opacity={0.2} />
-        </mesh>
-      )}
-    </>
-  );
-}
-
-/** Measures each model's silhouette against its sprite once both are loaded. */
-export function SilhouetteProbe({
-  entries,
-  pages,
-  onReport,
-}: {
-  entries: Entry[];
-  pages: HTMLImageElement[] | null;
-  onReport: (id: string, report: SilhouetteReport) => void;
-}) {
-  const gl = useThree((s) => s.gl);
-  useEffect(() => {
-    if (!pages) return;
-    for (const e of entries) onReport(e.model.id, measureSilhouette(gl, e.object, e.model, pages));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, pages, gl]);
-  return null;
-}
-
-/** Calls back once the canvas has drawn a few frames at its real size. */
-export function FrameGate({ onReady }: { onReady: () => void }) {
-  const frames = useRef(0);
-  useFrame(({ size }) => {
-    if (size.width < 2) return;
-    if (++frames.current === 6) onReady();
-  });
-  return null;
-}
-
 /** A canvas set up the way every model view needs it. */
 export function ModelCanvas({ children, shadows = true }: { children: ReactNode; shadows?: boolean }) {
   return (
@@ -536,4 +341,78 @@ export function ModelCanvas({ children, shadows = true }: { children: ReactNode;
       {children}
     </Canvas>
   );
+}
+
+function lines(points: number[], color: THREE.ColorRepresentation, opacity = 1, onTop = false, loop = false) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  const material = new THREE.LineBasicMaterial({
+    color,
+    transparent: opacity < 1 || onTop,
+    opacity,
+    depthTest: !onTop,
+    depthWrite: false,
+  });
+  const object = loop ? new THREE.LineLoop(geometry, material) : new THREE.LineSegments(geometry, material);
+  if (onTop) object.renderOrder = 11;
+  return object;
+}
+
+function gridLines(
+  a0: number,
+  a1: number,
+  b0: number,
+  b1: number,
+  point: (a: number, b: number) => [number, number, number],
+) {
+  const minor: number[] = [],
+    major: number[] = [];
+  const snap = (v: number, up: boolean) => (up ? Math.ceil(v / 10) : Math.floor(v / 10)) * 10;
+  for (let a = snap(a0, true); a <= snap(a1, false); a += 10)
+    (a % 50 === 0 ? major : minor).push(...point(a, b0), ...point(a, b1));
+  for (let b = snap(b0, true); b <= snap(b1, false); b += 10)
+    (b % 50 === 0 ? major : minor).push(...point(a0, b), ...point(a1, b));
+  const group = new THREE.Group();
+  group.add(lines(minor, 0x7d8694, 0.22), lines(major, 0x7d8694, 0.5));
+  return group;
+}
+
+/** Ground grid: a line every 10 px, a stronger one every 50, and an arrow pointing the way the model faces. */
+export function groundGrid(left: number, right: number, depth = 100) {
+  const l = Math.floor(left / 50) * 50 - 50,
+    r = Math.ceil(right / 50) * 50 + 50;
+  const group = gridLines(l, r, -depth, depth, (x, z) => [x, 0.05, z]);
+  const tip = right + 44,
+    tail = right + 14;
+  const arrow = lines(
+    [tail, 0.1, 0, tip, 0.1, 0, tip, 0.1, 0, tip - 9, 0.1, 6, tip, 0.1, 0, tip - 9, 0.1, -6],
+    0xffd23f,
+    0.95,
+  );
+  group.add(arrow);
+  return group;
+}
+
+/** Free the GPU resources of anything built here. */
+export function disposeTree(object: THREE.Object3D) {
+  object.traverse((o) => {
+    const m = o as THREE.Mesh;
+    m.geometry?.dispose();
+    const material = m.material as THREE.Material | THREE.Material[] | undefined;
+    for (const one of Array.isArray(material) ? material : material ? [material] : []) one.dispose();
+  });
+}
+
+export function describeMaterial(m: THREE.Material) {
+  const s = m as THREE.MeshPhysicalMaterial;
+  const bits = [m.type.replace(/^Mesh|Material$/g, '')];
+  if (typeof s.roughness === 'number') bits.push(`rough ${s.roughness.toFixed(2)}`);
+  if (s.metalness) bits.push(`metal ${s.metalness.toFixed(2)}`);
+  if (s.clearcoat) bits.push(`clearcoat ${s.clearcoat.toFixed(1)}`);
+  if (m.transparent) bits.push(`alpha ${m.opacity.toFixed(2)}`);
+  return {
+    name: m.name || '(unnamed)',
+    color: s.color ? `#${s.color.getHexString(THREE.SRGBColorSpace)}` : '#888888',
+    detail: bits.join(' · '),
+  };
 }

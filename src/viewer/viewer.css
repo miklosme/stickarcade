@@ -1,4 +1,4 @@
-/* Blender model viewer. Layout and palette come from the model preview (src/models/models.css). */
+/* Blender model viewer. Layout and palette come from base.css. */
 .nav-group {
   display: flex;
   flex-direction: column;
