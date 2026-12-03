@@ -119,3 +119,4 @@ the widget and the game. It runs in its own scope and ends by defining `const tr
 | Track | Status |
 | --- | --- |
 | `brazilian-phonk` | Rebuilt in REAPER from the first draft's score on 2026-12-03; under review with the user. |
+| `neon-chainsaw` | Hotline Miami × metal (E minor, 16 bars, 136 BPM); first render for review. |
