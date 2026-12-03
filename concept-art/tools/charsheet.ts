@@ -5,6 +5,9 @@
 //   bun concept-art/tools/charsheet.ts skeleton   -> charsheet-warrior-skeleton.png, from the
 //                                                    panels of jobs-charsheets-skeleton.ts
 //   bun concept-art/tools/charsheet.ts bean       -> charsheet-bean.png, from jobs-charsheets-bean.ts
+//   bun concept-art/tools/charsheet.ts stickman   -> charsheet-stickman.png, from jobs-charsheets-stickman.ts
+//   bun concept-art/tools/charsheet.ts sheep      -> charsheet-sheep.png, from jobs-charsheets-sheep.ts
+//   bun concept-art/tools/charsheet.ts octopus    -> charsheet-octopus.png, from jobs-charsheets-octopus.ts
 // Needs ImageMagick (`magick`).
 import { out } from './lib';
 import { webp } from './webp';
@@ -142,7 +145,165 @@ const bean: Sheet = {
   ],
 };
 
-const sheet = which === 'bean' ? bean : warrior(which === 'skeleton' ? 'skeleton' : undefined);
+const stickman: Sheet = {
+  name: 'charsheet-stickman',
+  title: 'Stickman: character sheet',
+  subtitle:
+    'The design of renders/03-objects/stickman in neutral poses. Image-model renders: the sprite wins for shape and proportions.',
+  panels: [
+    {
+      file: 'charsheet-stickman-body',
+      title: 'Body, T-pose, head facing forward',
+      labels: [
+        [255, 'front'],
+        [665, 'three-quarter'],
+        [975, 'side'],
+        [1330, 'back'],
+      ],
+    },
+    {
+      file: 'charsheet-stickman-stance',
+      title: 'Stand pose of the game: the head is turned to the camera',
+      labels: [
+        [380, 'side (game view)'],
+        [805, 'three-quarter'],
+        [1195, 'front'],
+      ],
+    },
+    {
+      file: 'charsheet-stickman-head',
+      title: 'Head',
+      labels: [
+        [185, 'front'],
+        [495, 'three-quarter'],
+        [800, 'side'],
+        [1108, 'back'],
+        [1410, 'from above'],
+      ],
+    },
+    {
+      file: 'charsheet-stickman-joints',
+      title: 'Rod ends and joints',
+      labels: [
+        [180, 'arm end'],
+        [490, 'leg end'],
+        [745, 'elbow'],
+        [1075, 'chest, front'],
+        [1415, 'hips, front'],
+      ],
+    },
+  ],
+};
+
+const sheep: Sheet = {
+  name: 'charsheet-sheep',
+  title: 'Sheep: character sheet',
+  subtitle:
+    'The design of renders/03-objects/sheep standing square, the pose of s_sheep_run frame 1. Image-model renders: the sprite wins for shape and proportions.',
+  panels: [
+    {
+      file: 'charsheet-sheep-body',
+      title: 'Whole sheep, standing square, jaw closed',
+      labels: [
+        [205, 'side (game view)'],
+        [510, 'front'],
+        [795, 'three-quarter'],
+        [1075, 'back'],
+        [1380, 'from above'],
+      ],
+    },
+    {
+      file: 'charsheet-sheep-head',
+      title: 'Head alone. The jaw hinges at the back of the head; the inside of the mouth is a new design',
+      labels: [
+        [225, 'front'],
+        [555, 'side'],
+        [815, 'from below'],
+        [1105, 'jaw open, side'],
+        [1410, 'jaw open, three-quarter'],
+      ],
+    },
+    {
+      file: 'charsheet-sheep-fleece',
+      title: 'Fleece alone (the dead sheep is this ball)',
+      labels: [
+        [195, 'side'],
+        [493, 'front'],
+        [763, 'back'],
+        [1062, 'from above'],
+        [1390, 'from below'],
+      ],
+    },
+    {
+      file: 'charsheet-sheep-leg',
+      title: 'Leg and its tip',
+      labels: [
+        [168, 'side'],
+        [420, 'front'],
+        [720, 'bent at the knee'],
+        [1090, 'tip, side'],
+        [1382, 'tip, from below'],
+      ],
+    },
+  ],
+};
+
+const octopus: Sheet = {
+  name: 'charsheet-octopus',
+  title: 'Octopus: character sheet',
+  subtitle:
+    'The design of renders/03-objects/octopus and octopus-tentacle in neutral poses. Image-model renders: the sprite wins for shape and proportions.',
+  panels: [
+    {
+      file: 'charsheet-octopus-body',
+      title: 'Body at rest. The game shows it turned 28 degrees from the front, toward its facing',
+      labels: [
+        [211, 'front'],
+        [588, 'three-quarter'],
+        [981, 'side'],
+        [1373, 'back'],
+      ],
+    },
+    {
+      file: 'charsheet-octopus-attack',
+      title: 'The attack on its hit frame: the tentacle comes out of the ground in front of the body',
+      labels: [
+        [351, 'side (game view)'],
+        [961, 'three-quarter'],
+        [1376, 'front'],
+      ],
+    },
+    {
+      file: 'charsheet-octopus-eyes',
+      title: 'From above, and one eye enlarged: a ball half sunk into the body',
+      labels: [
+        [302, 'from above, face down'],
+        [840, 'eye, straight on'],
+        [1238, 'eye, in profile'],
+      ],
+    },
+    {
+      file: 'charsheet-octopus-tentacle',
+      title: 'Tentacle alone, straight, at the scale of the body panel',
+      labels: [
+        [300, 'front'],
+        [686, 'side'],
+        [1268, 'from above'],
+      ],
+    },
+  ],
+};
+
+const sheet =
+  which === 'octopus'
+    ? octopus
+    : which === 'sheep'
+      ? sheep
+      : which === 'stickman'
+        ? stickman
+        : which === 'bean'
+          ? bean
+          : warrior(which === 'skeleton' ? 'skeleton' : undefined);
 const panels = sheet.panels;
 
 const cellH = TITLE + PH + LABEL;

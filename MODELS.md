@@ -98,17 +98,26 @@ model in Blender and exports it again.
 
 ## Status
 
-| Model   | Files                     | Pose                             | Status          |
-| ------- | ------------------------- | -------------------------------- | --------------- |
-| Warrior | `blender/models/warrior/` | T-pose, from the character sheet | awaiting review |
-| Bean    | `blender/models/bean/`    | T-pose, from the character sheet | awaiting review |
+| Model    | Files                      | Pose                                                 | Status          |
+| -------- | -------------------------- | ---------------------------------------------------- | --------------- |
+| Warrior  | `blender/models/warrior/`  | T-pose, from the character sheet                     | awaiting review |
+| Bean     | `blender/models/bean/`     | T-pose, from the character sheet                     | awaiting review |
+| Stickman | `blender/models/stickman/` | T-pose, from the character sheet                     | awaiting review |
+| Octopus  | `blender/models/octopus/`  | at rest, tentacle straight, from the character sheet | awaiting review |
+| Sheep    | `blender/models/sheep/`    | standing square, from the character sheet            | awaiting review |
 
 The warrior follows `concept-art/renders/06-charsheets/charsheet-warrior-skeleton.webp`: a body of
 bones and a symmetric shield.
 
 The bean follows `concept-art/renders/06-charsheets/charsheet-bean.webp`.
 
-The stickman, octopus, sheep, crates, planks, power-ups and windmill are not modelled in
+The stickman follows `concept-art/renders/06-charsheets/charsheet-stickman.webp`.
+
+The octopus follows `concept-art/renders/06-charsheets/charsheet-octopus.webp`.
+
+The sheep follows `concept-art/renders/06-charsheets/charsheet-sheep.webp`.
+
+The crates, planks, power-ups and windmill are not modelled in
 Blender yet. `blender/experiments/sheep-mcp/` is an early test of the MCP server, not a model.
 
 ### Warrior
@@ -168,10 +177,162 @@ only file.
   opening, from the rig's bite frame 5. The halves are rigid, so the sprite's stretch and squash in the
   bite are not in the model.
 
+### Stickman
+
+`stickman.blend` is the source and `stickman-body.glb` is exported from it. There is no gear, so it is
+the only file.
+
+- **Proportions** come from the rig's stand frame, the same numbers `concept-art/tools/tpose-stickman.ts`
+  uses: 34.7 + 17.9 for the arm (the near arm's; the far arm is foreshortened in the sprite), 33.5 + 33.1
+  for the leg, 30.5 + 30.5 for the spine and 22.8 from the chest to the centre of the head. The rods are
+  4 units thick, as the sprite's strokes.
+- **Tree:** `pelvis` > `lowerSpine` > `chest` > `neck` > `head` > `face`, `chest` > `nearUpperArm` >
+  `nearForearm`, and `pelvis` > `nearThigh` > `nearShin`, with the same `far…` parts on the other side.
+  Near is his right, toward the game camera. Every part has its origin on its joint and no rotation, so
+  a bone's rest direction is the direction to its child's origin. `chest` is the upper spine and
+  `pelvis` holds only a small ball.
+- **There are no shoulders and no hips.** Both arms leave the chest joint and both legs the pelvis
+  joint, as in the sprite and the approved render. In the T-pose the legs stand 7 units either side of
+  the centre line at the ground, 6 degrees from the vertical.
+- **There are no hands and no feet.** Each rod is a capsule and a limb ends in its round tip. The shin
+  runs 1 unit past the foot joint, because the sprite's strokes reach the ground 3 px below the rig's
+  foot joints. Where rods meet they share a ball of the rod's thickness; the fillets of the sheet's
+  joints panel are not modelled.
+- **The head** is a black shell 37.5 units across (the sprite's ring is 39 px wide and 37 tall) with a
+  round opening at the front and a rounded rim. From the front the ring is 4 units wide, as the sprite's
+  stroke. `face` is the pale ball inside it, 16 units in radius, with the two eyes. `head` and `face`
+  both have their origin on the rig's `head` joint, the centre of the ball, and `neck` ends inside the
+  shell. So the head can stay level while the neck leans, and the face can turn inside the shell.
+- **The face looks forward in the T-pose. The game shows it to the camera.** That turn is not in the
+  rig. The pose check that matched the stand sprite kept `head` level, turned it 82 degrees about the
+  vertical toward the camera, and turned `face` 8 degrees back.
+- **The eyes** are a lid 9 units long and 2 thick with half a pupil under it, 35 degrees either side of
+  straight ahead and 2.5 units below the centre, raised 0.7 units from the ball.
+- **Checked against the sprite.** Posed to the rig's stand frame and seen from the game view, the
+  outline is within 3 px of the stand sprite's on 164 of its 170 rows, 1.2 px on average. The other
+  rows are at the top and bottom of the head and at the tip of the near hand. The sprite's ring is not
+  a true circle and its centre is 1 px below the rig's `head` joint, and the rig's spine and far leg
+  run 1 to 1.5 px beside the strokes.
+- **Not solved here:** in the punch the near arm crosses the head (`s_stickman_punch` frames 5 to 7).
+  With both in the sprite's plane the arm is hidden inside the head, so the renderer has to draw it in
+  front or move it toward the camera.
+
+### Octopus
+
+`octopus.blend` is the source. `octopus-body.glb` and `octopus-tentacle.glb` are exported from it. The
+octopus has no arms or legs, so its neutral pose is not a T-pose: the dome at rest as in `s_oct_stand`,
+and the tentacle standing straight.
+
+- **The dome's outline is the stand sprite's**, measured row by row from the pixels, smoothed along the
+  outline and lofted as round rings (`concept-art/tools/tpose-octopus.ts --dump` writes the numbers).
+  It is 78 units across at the ground, 85 tall and round seen from above. Seen from the game view it
+  stays within about 1 px of the sprite's rows up to 78 above the ground and within 1.8 px on the crown, 0.4
+  px on average. With the eyes it stays within 2.3 px of the sprite as drawn; the worst row is the top
+  of the far eye, which the sprite draws 9 px across.
+- **Tree:** `base` > `dome`, `eyes` > `nearEye`, `farEye`, and `base` > `socket_tentacle`. `base` is an
+  empty on the rig's `base` joint, 2 units behind the sprite origin. `dome` has its origin there too, on
+  the ground, and its rings are evenly spaced along the outline, so it can be scaled for the rig's
+  squash and stretch and sheared for its lean. The eyes are not children of `dome`, so they keep their
+  shape when it is scaled.
+- **The eyes turn about the dome's axis.** `eyes` is an empty on that axis, 42.25 above the ground, the
+  height of the rig's eyes; its local +X is the way the face looks. The sprite puts the near eye on the
+  face and the far eye on the front rim. Read as two eyes on a round dome, that is a face turned 27.7
+  degrees from the game camera toward the facing, with an eye 51.5 degrees to each side, so `eyes` is
+  turned 62.25 degrees from the facing toward the camera. Near is the octopus's right.
+- **Each eye** is a white ball 10 units across, as the sprite's ring, with its centre on the dome's
+  surface, so half of it shows. Its origin is the ball's centre and its local +X points at the pupil, a
+  round patch 2.6 units across in the `pupil` material. Both pupils look the way the face does; turn an
+  eye about its origin to change that.
+- **The tentacle is a separate model** on `socket_tentacle`, which sits on the ground 62.5 units ahead of
+  the sprite origin, where the rig's `tentacleRoot` is when the tentacle stands straight
+  (`s_oct_attack` frame 9). The root drifts between 52 and 71 units in the attack, so the renderer moves
+  the socket. The tentacle is in the plane of the body's axis.
+- **The tentacle** stands straight up from its origin, where it leaves the ground. It is 110 units long,
+  the rig's longest chain, round, 17 units thick at the ground and 12 at half height, with a soft point:
+  the thickness of the sprite in frame 9. It is one mesh skinned to `tentacleRig`, six bones of 18.33
+  units named `tentacleRoot` and `tentacle1` to `tentacle5`, one for each bone of the rig's 7-point
+  chain; `tentacle5` ends at the tip. There is a ring on every joint and seven between, and each vertex
+  follows the two bones nearest to it. The rig draws the tentacle shorter while it slides out of the
+  ground (10 to 110 px); how to show that, sinking it or scaling the bones, is left to the renderer.
+- **Materials:** `jelly` (the blue, glossy, with a clear coat), `eyeWhite` and `pupil`. No textures and
+  no vertex colours. 8,336 triangles: dome 4,256, each eye 960, tentacle 2,160.
+- **Pose check.** Posed to `s_oct_attack` frames 9, 12, 13 and 14 (the dome scaled and sheared, the
+  eyes moved to the rig's eyes on its surface, the bones laid on the rig's chain and scaled to its
+  drawn length), the model reads as the sprite frames. Two faults showed: the tentacle pinches where
+  the chain turns sharply (frame 12), and its flat bottom shows where it leaves the ground at a low
+  angle (frame 13).
+
+### Sheep
+
+`sheep.blend` is the source. `sheep-body.glb` (the head, the neck and the four legs) and
+`sheep-fleece.glb` are exported from it. The fleece is a model of its own because the dead sheep
+(`s_sheep_dead`, the sheepball) is the bare fleece. The sheep is a quadruped, so its neutral pose is
+not a T-pose: it stands square, as in `s_sheep_run` frame 1.
+
+- **Coordinates.** Pixel (x, y) of `s_sheep_run` is x − 75 forward and 148 − y up. The sprite's hooves
+  end 2 px above its origin row (y = 150); the other characters' feet reach theirs. The model stands
+  on the ground, so the renderer decides whether to lift it those 2 units.
+- **The fleece's outline is the sprite's**: the outer edge of the drawing, black outline included (the
+  same pixels in `s_sheep_dead` and in run frames 0 to 2). Seen from the game view it stays within
+  1.25 px of the sprite on every row, 0.3 px on average. It is 60 units long, 58 tall and 47 deep; the
+  depth is four fifths of the height, as in the turnaround, because the sprite does not show it.
+- **The fleece is built from balls**: one for each scallop of the outline (a circle fitted to the
+  sprite between two creases; the table in `concept-art/tools/tpose-sheep.ts`), six more and a cap of
+  three on each side, and a core. They are joined by a voxel remesh, smoothed, pulled along rays from
+  the centre onto the sprite's outline, and decimated with the normals of the dense mesh. It is closed
+  all round and its origin is the rig's `body` joint, so it turns about its centre as the sheepball.
+- **Tree:** `body` > `socket_fleece`, `body` > `neck` > `head` > `jaw`, `nearEar`, `farEar`, and `body` >
+  `nearBackUpperLeg` > `nearBackLowerLeg`, with the same for `farBack`, `nearFront` and `farFront`.
+  `body` is an empty on the rig's `body` joint; turn it to tilt the whole sheep. Near is the sheep's
+  right, toward the game camera. Every part has its origin on its joint and no rotation; turning a part
+  about its Y axis in Blender moves it in the game plane. In the `.blend` the fleece is a child of
+  `socket_fleece`.
+- **Legs** are capsules 3.5 units thick, at the sprite's strokes, 5.5 units either side of the centre
+  line; the near leg of a pair is the inner one. The bones have the rig's lengths in run frame 1:
+  13.6 + 13.5 (near back), 13.3 + 13.5 (far back), 11.6 + 12.0 (near front) and 12.5 + 12.5 (far front).
+  There is no hoof part: the lower leg ends in a round tip 1 unit past the rig's hoof joint, which is
+  1 px above the end of the stroke.
+- **Each leg hangs straight below its own pivot. The rig's does not.** The rig gives a pair of legs
+  one pivot (`hips`, `shoulders`), 3 to 6 px beside the strokes, so on its standing frames the upper
+  legs slant and each leg bends where it leaves the fleece. In the neutral pose the upper legs are
+  upright instead, and the two pivots of a pair are 7.7 units apart. The far legs show from higher up
+  than the near ones, beside the fleece's lower corners, as in the sprite.
+- **The head** is a stack of level ellipses. Its front edge is the sprite's, row by row; its back is
+  sunk in the fleece; it is 15.4 units wide, three quarters of its height, as in the turnaround. Its
+  origin is the rig's `neck` joint, where the head meets the fleece. `neck` is a rod from the rig's
+  `shoulders` that stops 4 units short of that joint, so it stays out of the mouth; the fleece and
+  the head hide it.
+- **The jaw.** The head is cut by the plane from the neck joint to the front of the muzzle, between the
+  rig's `snout` and `jaw`. `head` is the part above it and `jaw`, its child, the part below; both have
+  their origin on the neck joint, the hinge. Turning `jaw` about its Y axis opens the mouth. Each part
+  is closed by a red hollow that is flat at the hinge, and the tongue lies in the jaw. The two rims
+  share their positions and the normals of the uncut head, so the closed mouth shows no line.
+- **The ears** are two teardrops 6 units long, objects of their own so they can be left out. Seen from
+  the game view the near ear lies inside the head's outline.
+- **Materials:** `wool`, and the bean's `rubber`, `mouth` and `tongue`. No textures and no vertex
+  colours. 10,316 triangles: fleece 5,600, head 1,358, jaw 1,294, each ear 168, the neck and each of
+  the eight leg bones 192.
+- **Checked against the sprite.** Seen from the game view, 58 of the 3,119 pixels of run frame 1
+  differ. The worst row is 1.75 px off, where the far front leg stands beside the fleece one row
+  higher than in the sprite.
+- **Pose check.** Laid on run frames 1, 4, 7 and 9 and on both jump frames (the fleece turned, each
+  bone turned and stretched to the rig's length, the head scaled by the rig's `frameMeta`), the model
+  reads as the sprite frames. Two things showed. On the standing frames the legs bend at the fleece,
+  as described above. And `s_sheep_jump` draws a head twice as large with a mouth open 70 degrees;
+  turning `head` and `jaw` by the rig's `snout` and `jaw` points from their standing directions opens
+  the mouth only 30 degrees, on a smaller head.
+
 ### Exporting
 
 glTF binary, selection only, modifiers applied, +Y up, active vertex colour. Export the body with
 every mesh of the `body` collection and its sockets selected; the parent tree is exported with them.
 Export each gear object alone, with its parent cleared and its transform reset, then put it back.
 Name the files `<id>-<part>.glb`. The bean has no modifiers and no gear: select every object of its
-`body` collection and export once, with the vertex colours of the materials that use them.
+`body` collection and export once, with the vertex colours of the materials that use them. The
+stickman is exported the same way and has no vertex colours.
+
+The octopus's body is exported like the bean's. Its tentacle is exported with its armature, skins on,
+and with the armature's parent cleared; in the `.blend` the armature is a child of `socket_tentacle`.
+
+The sheep's body is exported like the bean's, with the `body` and `socket_fleece` empties selected
+too. Its fleece is exported like a gear object.

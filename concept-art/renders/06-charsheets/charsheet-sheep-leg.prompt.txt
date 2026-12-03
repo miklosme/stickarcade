@@ -1,0 +1,14 @@
+STYLE: a character model sheet for a 3D modeller, rendered as a stylized real-time game model in the polished look of a top-grossing casual mobile action game. Chunky, clean, confident shapes. Big readable forms only: no fibres, curls, fur strands, wrinkles or fine grain. Materials: soft matte ivory-white wool made of a few large smooth rounded lobes, like whipped cream; satin charcoal-black rubber for the head and the legs, with one broad soft highlight. This is a technical reference, not a beauty shot: orthographic camera with no perspective at all, flat even neutral studio lighting with a faint light rim so the black shapes read clearly against the backdrop, no dramatic shadows, only a faint contact shadow on the ground. Plain flat light-grey backdrop. Every view on the sheet shows the same single character, with identical design, proportions, colours and materials. No ink outlines. No text, no labels, no numbers, no arrows, no guide lines, no UI, no watermark.
+
+Image 1 shows the approved 3D design of the sheep, a character from a side-scrolling brawler, from three angles. Image 2 is the same design in its game pose.
+
+Make a model sheet of one leg of this sheep alone, enlarged many times, with no body and no wool: five orthographic views in one row, evenly spaced and not overlapping.
+1. The whole leg seen from the side, straight and vertical: one thin rod, about fifteen times as long as it is thick.
+2. The same straight vertical leg seen from the front: it looks the same, because the rod is round.
+3. The leg bent at the knee, seen from the side: the upper half slants, the lower half hangs, and the bend at half length is one smooth rounded elbow of the same thickness, with no kneecap and no joint ring. Its lower end is the same rounded tip as in view 1.
+4. The lower end of the leg, enlarged again, seen from the side: a straight, exactly vertical cylinder whose bottom is a hemisphere, like the bottom of a test tube, standing on the ground. It does not lean, curve, hook or turn into a foot.
+5. The same lower end seen from directly below: a plain round disc.
+
+The four legs are thin black rubber rods, of the same thickness along their whole length, each ending in a plain rounded tip. No hooves, no feet, no visible knees, no fur on the legs. The material is satin charcoal-black rubber with one soft highlight along the rod.
+
+refs: renders/05-sheets/turnaround-sheep.png, renders/03-objects/sheep.png

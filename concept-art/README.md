@@ -22,7 +22,21 @@ are the visual reference for the 3D modelling step.
 - `renders/06-charsheets/charsheet-bean.webp`: the character sheet of the bean, laid out from the four
   `charsheet-bean-*` renders beside it: the whole bean in a T-pose (front, three-quarter, side, back),
   the bite (leaning forward with the mouth open), the body alone and the hand and foot enlarged. The
-  stickman, the octopus, the sheep and the crates have no sheet yet.
+  crates have no sheet yet.
+- `renders/06-charsheets/charsheet-stickman.webp`: the character sheet of the stickman, laid out from
+  the four `charsheet-stickman-*` renders beside it: the body in a T-pose with the head facing forward
+  (front, three-quarter, side, back), the game's stand pose with the head turned to the camera, the
+  head alone, and the rod ends and joints enlarged.
+- `renders/06-charsheets/charsheet-octopus.webp`: the character sheet of the octopus, laid out from the
+  four `charsheet-octopus-*` renders beside it. It has no arms or legs, so there is no T-pose: the
+  neutral pose is the dome at rest (front, three-quarter, side, back), with the dome from above and one
+  eye enlarged, and the tentacle alone, standing straight, at the scale of the body. The fourth panel
+  is the attack on its hit frame, from the game view, three-quarter and the front.
+- `renders/06-charsheets/charsheet-sheep.webp`: the character sheet of the sheep, laid out from the
+  four `charsheet-sheep-*` renders beside it. It is a quadruped, so there is no T-pose: the whole sheep
+  stands square as in `s_sheep_run` frame 1 (side, front, three-quarter, back, from above). The other
+  panels are the head alone (front, side, from below, and with the jaw open from the side and
+  three-quarter), the fleece alone from five sides, and one leg with its tip enlarged.
 - Each render has a `.prompt.txt` beside it with the exact prompt and reference images.
 - `prompts/`, `tools/`: the job files and scripts that made them.
 
@@ -54,6 +68,64 @@ These came out of the reviews and are not fixed in the images:
     sprite's front is nearly straight (a hollow of 1 to 2 px) and its top tapers. Match the sprite.
   - The body-alone panel's view from above shows a brim at the front. The body is round seen from above.
   - The foot of the hand-and-foot panel is longer than the sprite's, which is 6 px from heel to toe.
+- Character sheet of the stickman:
+  - The approved turnaround's side view shows the head in profile. The approved render and the sprite
+    show the face to the camera, so the sheet takes the head to be turned on the neck in the game. Its
+    T-pose panel has the face looking forward; the stand-pose panel shows the turn. How far the head
+    turns is not in the rig and waits for the user's verdict.
+  - The stand-pose panel is the rig's stand frame. How far the elbows and feet sit toward the camera is
+    taken from the turnaround's front view, because the sprite has no depth. Its rods bend in smooth
+    curves and its legs are straight; the rig has sharp joints and a slightly bent near knee.
+  - The head panel's view from above is seen from a little behind and draws the shell as a dome with a
+    brim. Seen from above the shell is a round ball cut off at the rim. The heads of that panel have a
+    thin dark outline; there is none.
+  - The joints panel merges the rods with fillets at the chest and the hips. The sprite gives no
+    reason for or against them.
+  - The neck is 4 px long between the ring and the chest joint in the sprite. The head panel's stub is
+    longer.
+- Character sheet of the octopus:
+  - The sprite draws the dome turned toward the camera: the near eye on the face, the far eye on the
+    front rim. Read as two eyes on a round dome, that is a face turned 28 degrees from the game camera
+    toward the facing, with an eye 51 degrees to each side of it. The body panel's front view looks
+    that face in the eyes; the game view lies between its front and three-quarter views.
+  - The domes of the body panel are about 4% narrower than the sprite's, which is 78 px wide at the
+    ground and 85 px tall. They also tuck in at the ground, like the approved render; the sprite's
+    sides run straight into the ground. Match the sprite.
+  - The three-quarter and side views of the body panel have a faint dimple on the back of the dome.
+    Nothing is there.
+  - The sprite draws each eye as a black ring with a white shine. The white ball with a black pupil is
+    the approved render's design, and no approved render settles where the pupils point. On the sheet
+    both pupils look the way the face does, so a pupil is not at the top of its ball: the eyes panel
+    shows it off-centre. That is a choice, waiting for the user's verdict.
+  - The eyes panel draws a soft lip around the ball where it meets the body. The approved render has
+    none.
+  - The tentacle panel follows s_oct_attack frame 9, the one frame that draws the tentacle straight:
+    17 px thick at the ground, 12 px at half height, 110 px long (the rig's longest chain; frame 9
+    shows the top 90 px). The sprite's thickness changes from frame to frame, and the approved render's
+    tentacle is thicker (about 22 px at the ground). The panel narrows a little too sharply a third of
+    the way up, and its view from above shows rings. The tentacle is smooth and round.
+  - The attack panel is the rig's hit frame, s_oct_attack frame 13: the dome squashed to 75 px, the
+    eyes moved up, the tentacle lashing forward. Its tentacle is placed in the plane of the body's
+    axis; the sprite has no depth, so that is a choice. Its far eye sits on the rim as a whole ball.
+- Character sheet of the sheep:
+  - No approved render shows the mouth; the sprite only opens a gap in the black head (run frames 6 to
+    8, jump frame 1). The red inside and the pink tongue follow the bean's bite panel and are a new
+    design, waiting for the user's verdict. The open-jaw views have the skull raised 25 degrees and
+    the jaw dropped 20, the change from `s_sheep_jump` frame 0 to frame 1.
+  - The ears are on the turnaround's front and three-quarter views only; the sprite and the approved
+    side render have none. The sheet keeps them. Whether the sheep has ears waits for the user's
+    verdict. Seen from the game view an ear should lie inside the head's outline; the whole-sheep
+    panel draws it against the wool.
+  - The whole-sheep panel's head is larger and more pointed than the sprite's standing head, which
+    stands 12 px out of the fleece and is 19 px tall. Its wool has more and smaller lobes, with harder
+    creases, than the approved render; the fleece-alone panel is closer to it. Match the sprite for
+    the outline.
+  - In the whole-sheep panel all four legs leave the fleece at one height. In the sprite the outer
+    legs show from 5 px higher up, beside the fleece's lower corners.
+  - The fleece-alone panel's side view arranges the lobes like a flower and does not follow the
+    sprite's outline.
+  - The leg panel's rod is thinner than the sprite's stroke, which is 3.5 px wide on a leg of 24 to 27
+    px from pivot to hoof. Half of that length is inside the fleece.
 - Stick limbs are only a few pixels wide at game size. Reviewers suggested an outline or rim pass,
   and not rendering the characters at reduced resolution.
 
@@ -92,6 +164,43 @@ bun concept-art/tools/charsheet.ts bean
 
 Its T-pose held on the default Google model. Only the bite panel runs on GPT Image, because Nano
 Banana left the body upright when asked for the forward lean, in words and from the diagram.
+
+The stickman's sheet, from its own diagrams and job file:
+
+```sh
+bun concept-art/tools/tpose-stickman.ts   # T-pose and stand-pose diagrams, from the rig and the stand sprite's ring
+magick concept-art/renders/05-sheets/turnaround-stickman.webp /tmp/turnaround-stickman.png
+bun concept-art/tools/crop.ts /tmp/turnaround-stickman.png \
+  concept-art/inputs/ref-stickman-heads.png 230 30 950 200 2   # the turnaround's three heads
+bun concept-art/tools/gen.ts concept-art/prompts/jobs-charsheets-stickman.ts   # run it twice, as above
+bun concept-art/tools/charsheet.ts stickman
+```
+
+All four of its panels held on the default Google model, both poses from their diagrams.
+
+The octopus's sheet, from its own diagrams and job file:
+
+```sh
+bun concept-art/tools/tpose-octopus.ts   # four pose diagrams, from the sprite's outline and the rig
+bun concept-art/tools/gen.ts concept-art/prompts/jobs-charsheets-octopus.ts   # run it twice: the attack reads the body
+bun concept-art/tools/charsheet.ts octopus
+```
+
+All four of its panels held on the default Google model. Two needed a second render with a measured
+fact in the prompt: the body came out 14% too tall until the prompt gave its height against its
+width, and the tentacle's view from above twice too large until it gave the disc's width.
+
+The sheep's sheet, from its own diagrams and job file:
+
+```sh
+bun concept-art/tools/tpose-sheep.ts   # three pose diagrams, from the pixels of s_sheep_run frame 1 and the rig
+bun concept-art/tools/gen.ts concept-art/prompts/jobs-charsheets-sheep.ts
+bun concept-art/tools/charsheet.ts sheep
+```
+
+All four of its panels held on the default Google model. The head needed a smoother diagram, because
+the first one followed the sprite's pixel steps and the render kept its corners. The leg's tip came
+out as a hook until the prompt described it as a vertical cylinder that ends in a hemisphere.
 
 Jobs run four at a time, and in `jobs-charsheets.ts` each body step reads the render of the step
 before it (`-pose`, then `-body`; `-gear` and `-armed-pose`, then `-armed`), so run that file until
