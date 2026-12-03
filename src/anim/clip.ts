@@ -5,9 +5,9 @@
 // `mixer.update(0)`. Between two frames the mixer blends rotations and lengths.
 import * as THREE from 'three';
 import type { Character } from '../rig/character';
-import { poseOnLoop } from '../rig/skeletons';
+import { poseOnLoop, type Pose } from '../rig/skeletons';
 import { assets } from '../game/assets';
-import { readRest, solvePose, type DepthMode, type Rest, type RigSpec, type SolvedPose } from './solve';
+import { readRest, solvePose, type DepthMode, type ModelSetup, type Rest, type RigSpec, type SolvedPose } from './solve';
 
 const STRETCH = '_stretch';
 const prepared = new WeakMap<THREE.Object3D, Rest>();
@@ -50,8 +50,38 @@ export function prepareModel(root: THREE.Object3D, spec: RigSpec): Rest {
     stretch.add(shape);
   }
   root.updateWorldMatrix(true, true);
+  if (spec.extra) {
+    applySetup(root, spec.extra.setup ?? {});
+    rest.extra = spec.extra.measure(root);
+  }
   prepared.set(root, rest);
   return rest;
+}
+
+const GROUND = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+/** The changes a spec's `extra` parts need. The renderer must have `localClippingEnabled` for the ground. */
+export function applySetup(root: THREE.Object3D, setup: ModelSetup) {
+  for (const [name, sources, parent] of setup.clone ?? []) {
+    const group = new THREE.Group();
+    group.name = name;
+    for (const source of sources) group.add(root.getObjectByName(source)!.clone(false));
+    (parent ? root.getObjectByName(parent)! : root).add(group);
+  }
+  for (const name of setup.matrix ?? []) root.getObjectByName(name)!.matrixAutoUpdate = false;
+  for (const [name, parent] of setup.flatten ?? [])
+    root.getObjectByName(parent)!.attach(root.getObjectByName(name)!);
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    // A skinned mesh is culled by its rest shape, which its bones may have left.
+    if ((o as THREE.SkinnedMesh).isSkinnedMesh) o.frustumCulled = false;
+    if (setup.groundClip && mesh.isMesh)
+      for (const material of [mesh.material].flat()) {
+        material.clippingPlanes = [GROUND];
+        material.clipShadows = true;
+      }
+  });
+  root.updateWorldMatrix(true, true);
 }
 
 export interface BakedAnimation {
@@ -68,6 +98,88 @@ export interface BakedAnimation {
 /** The clip time that shows `position` (a fractional frame) of loop number `loop`. */
 export const clipTime = (a: BakedAnimation, position: number, loop: number) =>
   Math.min(a.clip.duration, (loop % a.loops) * a.count + position);
+
+/**
+ * Rig poses on a smooth curve through the drawn ones (`RigSpec.smooth`), `steps` per frame, over
+ * the frames the clip covers (and back to the first, for a loop). Each joint follows a Catmull-Rom
+ * curve through its drawn points; held frames are not on the curve.
+ */
+function smoothPoses(
+  character: Character,
+  name: string,
+  loops: number,
+  looping: boolean,
+  smooth: { steps: number; held?: number[]; settle?: number },
+): { time: number; pose: Pose }[] {
+  const count = character.rig.animations[name]!.length;
+  const total = count * loops;
+  const control = Array.from({ length: total }, (_, time) => ({
+    time,
+    pose: poseOnLoop(character.rig, name, time % count, Math.floor(time / count))!,
+  })).filter(({ time }) => !smooth.held?.includes(time % count));
+  const n = control.length;
+  // Each point eased toward the middle of its neighbours (`settle`), round the loop.
+  if (smooth.settle) {
+    const drawn = control.map((c) => c.pose);
+    const near = (j: number) => drawn[looping ? (j + n) % n : Math.max(0, Math.min(n - 1, j))]!;
+    control.forEach((c, j) => {
+      const pose: Pose = { ...c.pose };
+      for (const [id, [x, y]] of Object.entries(c.pose)) {
+        const before = near(j - 1)[id],
+          after = near(j + 1)[id];
+        if (!before || !after) continue;
+        pose[id] = [
+          x + smooth.settle! * ((before[0] + after[0]) / 2 - x),
+          y + smooth.settle! * ((before[1] + after[1]) / 2 - y),
+        ];
+      }
+      c.pose = pose;
+    });
+  }
+  // A loop runs on past its end into its start; a clip that plays once stops at its ends.
+  const node = (j: number) => {
+    if (!looping) return control[Math.max(0, Math.min(n - 1, j))]!;
+    const c = control[((j % n) + n) % n]!;
+    return { time: c.time + Math.floor(j / n) * total, pose: c.pose };
+  };
+  const out: { time: number; pose: Pose }[] = [];
+  const end = looping ? total : total - 1;
+  for (let step = 0; step <= end * smooth.steps; step++) {
+    const time = step / smooth.steps;
+    let j = looping ? -1 : 0;
+    while (j + 1 < (looping ? n + 1 : n) && node(j + 1).time <= time) j++;
+    const [p0, a, b, p3] = [node(j - 1), node(j), node(j + 1), node(j + 2)];
+    const h = b.time - a.time;
+    const u = h > 0 ? (time - a.time) / h : 0;
+    // Cubic Hermite with Catmull-Rom tangents, for keys that are not evenly spaced in time.
+    const [h00, h10, h01, h11] = [
+      2 * u ** 3 - 3 * u ** 2 + 1,
+      u ** 3 - 2 * u ** 2 + u,
+      -2 * u ** 3 + 3 * u ** 2,
+      u ** 3 - u ** 2,
+    ];
+    const slope = (q: Pose, r: Pose, span: number, id: string, k: 0 | 1) =>
+      span > 0 ? (r[id]![k] - q[id]![k]) / span : 0;
+    const pose: Pose = {};
+    for (const id of new Set([...Object.keys(a.pose), ...Object.keys(b.pose)])) {
+      const pa = a.pose[id],
+        pb = b.pose[id];
+      if (!pa || !pb) pose[id] = (pa ?? pb)!;
+      else if (!p0.pose[id] || !p3.pose[id])
+        pose[id] = [pa[0] + (pb[0] - pa[0]) * u, pa[1] + (pb[1] - pa[1]) * u];
+      else {
+        const at = (k: 0 | 1) =>
+          h00 * pa[k] +
+          h10 * h * slope(p0.pose, b.pose, b.time - p0.time, id, k) +
+          h01 * pb[k] +
+          h11 * h * slope(a.pose, p3.pose, p3.time - a.time, id, k);
+        pose[id] = [at(0), at(1)];
+      }
+    }
+    out.push({ time, pose });
+  }
+  return out;
+}
 
 /** Solves every frame of one animation and bakes the result into a clip. */
 export function bakeAnimation(
@@ -95,8 +207,20 @@ export function bakeAnimation(
         ),
       );
   // A looping clip ends on its first pose again, so the last frame blends into the first.
-  const keys = looping ? [...poses, poses[0]!] : poses;
-  const times = keys.map((_, i) => i);
+  let keys = looping ? [...poses, poses[0]!] : poses;
+  let times = keys.map((_, i) => i);
+  const smooth = rest.spec.smooth?.[name];
+  if (smooth) {
+    const curve = smoothPoses(character, name, loops, looping, smooth);
+    keys = curve.map(({ time, pose }) =>
+      solvePose(rest, pose, origin, mode, character.rig.frameMeta?.[name]?.[Math.floor(time) % count]),
+    );
+    times = curve.map(({ time }) => time);
+    // A whole frame keeps its drawn pose; a held one is the in-between.
+    curve.forEach(({ time }, i) => {
+      if (Number.isInteger(time) && time < poses.length) poses[time] = keys[i]!;
+    });
+  }
   const vectors = (pick: (pose: SolvedPose) => THREE.Vector3) => keys.flatMap((pose) => pick(pose).toArray());
 
   const { spec } = rest;
@@ -108,6 +232,15 @@ export function bakeAnimation(
       vectors((pose) => pose.root),
     ),
   ];
+  // Only a model whose root turns gets this track.
+  if (keys.some((pose) => pose.rootQuaternion))
+    tracks.push(
+      new THREE.QuaternionKeyframeTrack(
+        `${spec.root.part}.quaternion`,
+        times,
+        keys.flatMap((pose) => (pose.rootQuaternion ?? new THREE.Quaternion()).toArray()),
+      ),
+    );
   for (const part of Object.keys(rest.parent)) {
     if (part !== spec.root.part)
       tracks.push(
@@ -123,7 +256,10 @@ export function bakeAnimation(
         new THREE.VectorKeyframeTrack(
           `${part}${STRETCH}.scale`,
           times,
-          vectors((pose) => new THREE.Vector3(1, pose.parts[part]!.stretch, 1)),
+          // A bone's own scale is 1 unless the spec's solver hides the part.
+          vectors((pose) =>
+            pose.parts[part]!.scale.clone().multiply(new THREE.Vector3(1, pose.parts[part]!.stretch, 1)),
+          ),
         ),
       );
     else
@@ -136,7 +272,16 @@ export function bakeAnimation(
       );
     // A part that hangs from a stretched bone moves with the bone's far end.
     const above = boneOf.get(rest.parent[part] ?? '');
-    if (above) {
+    // A part the spec's solver places itself.
+    if (keys.some((pose) => pose.parts[part]!.position))
+      tracks.push(
+        new THREE.VectorKeyframeTrack(
+          `${part}.position`,
+          times,
+          vectors((pose) => pose.parts[part]!.position ?? rest.position[part]!),
+        ),
+      );
+    else if (above) {
       const at = rest.position[part]!;
       const along = at.dot(above.axis);
       tracks.push(
@@ -146,6 +291,30 @@ export function bakeAnimation(
           vectors((pose) =>
             at.clone().addScaledVector(above.axis, along * (pose.parts[above.spec.part]!.stretch - 1)),
           ),
+        ),
+      );
+    }
+  }
+  // The spec's `extra` parts: whatever tracks its solver names.
+  if (rest.extra) {
+    const all = poses.map((pose) => pose.joints);
+    const solved = poses.map((pose, i) =>
+      rest.extra!({
+        name,
+        frame: i % count,
+        joints: pose.joints,
+        all: all.slice(i - (i % count), i - (i % count) + count),
+        meta: character.rig.frameMeta?.[name]?.[i % count],
+      }),
+    );
+    const extraKeys = looping ? [...solved, solved[0]!] : solved;
+    for (const track of Object.keys(solved[0]!)) {
+      const Track = track.endsWith('.quaternion') ? THREE.QuaternionKeyframeTrack : THREE.NumberKeyframeTrack;
+      tracks.push(
+        new Track(
+          track,
+          extraKeys.map((_, i) => i),
+          extraKeys.flatMap((values) => values[track]!),
         ),
       );
     }

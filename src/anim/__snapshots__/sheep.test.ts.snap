@@ -1,0 +1,22 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`sheep: the body turns with the fleece, and the fleece with the body 1`] = `
+{
+  "s_sheep_dead 0": 0,
+  "s_sheep_jump 0": 0,
+  "s_sheep_jump 1": 0,
+  "s_sheep_run 0": 0,
+  "s_sheep_run 1": 0,
+  "s_sheep_run 10": -14.1,
+  "s_sheep_run 11": -0.8,
+  "s_sheep_run 12": -0.8,
+  "s_sheep_run 2": 0,
+  "s_sheep_run 3": 3.2,
+  "s_sheep_run 4": 8.9,
+  "s_sheep_run 5": 4,
+  "s_sheep_run 6": 0.8,
+  "s_sheep_run 7": -2.4,
+  "s_sheep_run 8": -11.3,
+  "s_sheep_run 9": -19.2,
+}
+`;

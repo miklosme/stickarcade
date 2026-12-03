@@ -82,6 +82,23 @@ for (const bone of DATA.bones) {
   stretch.add(shape);
 }
 scene.add(base);
+// The same changes as applySetup in src/anim/clip.ts, for a spec's `extra` parts: nodes whose
+// matrix a clip sets whole, nodes taken out of a chain, and a ground that hides what is under it.
+const setup = DATA.setup ?? {};
+base.updateWorldMatrix(true, true);
+for (const [name, sources, parent] of setup.clone ?? []) {
+  const group = new THREE.Group(); group.name = name;
+  for (const source of sources) group.add(base.getObjectByName(source).clone(false));
+  (parent ? base.getObjectByName(parent) : base).add(group);
+}
+for (const name of setup.matrix ?? []) base.getObjectByName(name).matrixAutoUpdate = false;
+for (const [name, parent] of setup.flatten ?? []) base.getObjectByName(parent).attach(base.getObjectByName(name));
+if (setup.groundClip) {
+  renderer.localClippingEnabled = true;
+  const under = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)];
+  base.traverse((o) => { if (o.isMesh) { o.material.clippingPlanes = under; o.material.clipShadows = true; } });
+}
+base.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; });
 const mixer = new THREE.AnimationMixer(base);
 const animations = DATA.animations.map((a) => ({ ...a, clip: THREE.AnimationClip.parse(a.clip) }));
 

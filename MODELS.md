@@ -151,14 +151,19 @@ exported from it. `preview.png` is an old render; show the widget instead.
 - **Proportions** come from the rig's stand frame, the same limb lengths `concept-art/tools/tpose.ts`
   uses. The skull sits inside the sprite's 39 px head disc. The sword hand is the near (right) hand.
 - **The body is one object per rigid bone**, each with its origin on its joint, in this tree:
-  `pelvis` > `lowerSpine` > `chest` > `skull`, `nearUpperArm` > `nearForearm` > `nearHand`, and
+  `pelvis` > `lowerSpine` > `chest` > `neck`, `skull`, `nearUpperArm` > `nearForearm` > `nearHand`, and
   `pelvis` > `nearThigh` > `nearShin` > `nearFoot`, with the same `far…` parts on the other side.
   Rotate an object to pose what hangs from it. `chest` holds the upper spine, ribs, breastbone, collar
   bones and shoulder blades.
+- **The neck** is a thin rod with four small vertebrae, kept subtle on purpose. Its origin is on the
+  shoulder line and it runs 26 units up its own +Y, into the skull. At rest it is hidden inside the
+  skull and ribcage; the pose solver lowers the shoulders below the jaw and stands the neck between
+  them and the skull (`ANIMATION.md`, `src/anim/warrior.ts`).
 - **Shoulders and hips sit beside the spine in depth** (16.5 and 8 units), so from the game view they
   still fall on the rig's chest and pelvis joints. The arm and leg bones keep the rig's full lengths,
-  so the T-pose is wider than the character sheet's: the sprite's arms are long. The skull also sits
-  right on the shoulders as in the sprite; the sheet's visible neck is not there.
+  so the T-pose is wider than the character sheet's: the sprite's arms are long. At rest the skull
+  sits right on the shoulders as in the sprite; posed, only the short neck above shows, not the
+  sheet's longer one.
 - **The hands are closed fists**, shaped around the grips, because the warrior holds its gear in every
   frame.
 - **Sockets.** `socket_sword` is a child of `nearHand` and `socket_shield` of `farHand`, each on the
@@ -174,7 +179,8 @@ exported from it. `preview.png` is an old render; show the widget instead.
 - **Triangle budget.** The skull, chest, hands, pelvis and lower spine were reduced with a collapse
   decimate (symmetric on the parts that cross the centre line), with no visible change at close range:
   skull 14,000 to 4,200, chest 8,756 to 3,502, each hand 2,400 to 960, pelvis 2,198 to 878 and lower
-  spine 2,168 to 864. The body is 20,684 triangles and the whole warrior with gear 27,444.
+  spine 2,168 to 864. The body is 21,624 triangles with the neck (940) and the whole warrior with
+  gear 28,384.
 
 ### Bean
 

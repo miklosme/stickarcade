@@ -104,6 +104,8 @@ const data = {
   // What prepareModel (src/anim/clip.ts) did to the model; the page does the same.
   parts: Object.keys(rest.parent),
   bones: rest.bones.map((b) => ({ part: b.spec.part, frame: b.frame.toArray().map(round) })),
+  // What applySetup (src/anim/clip.ts) did for the spec's `extra` parts; the page does the same.
+  setup: spec.extra?.setup ?? {},
   sheet: { png: PNG.sync.write(sheet).toString('base64'), width: sheet.width, height: sheet.height },
   animations,
 };

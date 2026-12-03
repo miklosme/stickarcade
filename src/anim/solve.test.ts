@@ -11,12 +11,20 @@ import type { DepthMode, Rest } from './solve';
 async function load(id: string) {
   const name = id.split('/').pop()!;
   const buffer = await Bun.file(`blender/${id}/${name}-body.glb`).arrayBuffer();
-  return (await new GLTFLoader().parseAsync(buffer, '')).scene;
+  const scene = (await new GLTFLoader().parseAsync(buffer, '')).scene;
+  // A model whose spec drives a part of another GLB (the octopus's tentacle) gets it on its socket.
+  for (const part of animated[id]?.gear ?? []) {
+    const gear = await Bun.file(`blender/${id}/${name}-${part}.glb`).arrayBuffer();
+    scene.getObjectByName(`socket_${part}`)!.add((await new GLTFLoader().parseAsync(gear, '')).scene);
+  }
+  return scene;
 }
 
 /** Where a rig joint is on the model: the origin of the part that starts there, or a bone's far end. */
 function jointOnModel(root: THREE.Object3D, rest: Rest, joint: string) {
   const { spec } = rest;
+  const extra = spec.extra?.locate?.(root, joint);
+  if (extra) return extra;
   const starts = spec.root.joint === joint ? spec.root.part : spec.bones.find((b) => b.from === joint)?.part;
   if (starts) return root.getObjectByName(starts)!.getWorldPosition(new THREE.Vector3());
   const bone = rest.bones.find((b) => b.spec.to === joint);
@@ -26,7 +34,7 @@ function jointOnModel(root: THREE.Object3D, rest: Rest, joint: string) {
   return stretch.localToWorld(new THREE.Vector3(0, bone.length, 0));
 }
 
-for (const [id, { character, spec }] of Object.entries(animated))
+for (const [id, { character, spec, offRig }] of Object.entries(animated))
   for (const mode of ['flat', 'foreshorten'] as DepthMode[])
     test(`${character.id} (${mode}): the model passes through the rig points on every frame`, async () => {
       const root = await load(id);
@@ -45,11 +53,14 @@ for (const [id, { character, spec }] of Object.entries(animated))
             root.updateWorldMatrix(true, true);
             const pose = baked.poses[loop * baked.count + frame]!;
             for (const [joint, at] of Object.entries(pose.joints)) {
+              // A joint the model declares off the rig is checked by the model's own test instead.
+              if (offRig?.includes(joint)) continue;
               const on = jointOnModel(root, rest, joint);
               if (!on) continue;
               // x and y are the drawing's; z is the solver's own choice.
               const [x, y] = character.rig.animations[name]![frame]![joint] ?? [NaN, NaN];
-              if (loop === 0) {
+              // A held frame is played as the in-between (RigSpec.smooth), not as drawn.
+              if (loop === 0 && !spec.smooth?.[name]?.held?.includes(frame)) {
                 expect(at.x).toBeCloseTo(x + 0.5 - sprite.originX, 6);
                 expect(at.y).toBeCloseTo(sprite.originY - y - 0.5, 6);
               }

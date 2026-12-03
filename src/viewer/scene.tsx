@@ -339,6 +339,8 @@ export function ModelCanvas({ children, shadows = true }: { children: ReactNode;
         gl.toneMapping = THREE.NeutralToneMapping;
         gl.toneMappingExposure = 1;
         gl.setClearColor(0x000000, 0);
+        // A model that sinks into the ground is cut off there (applySetup in src/anim/clip.ts).
+        gl.localClippingEnabled = true;
       }}
     >
       {children}

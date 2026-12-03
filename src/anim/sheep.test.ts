@@ -1,0 +1,161 @@
+// What the shared test (solve.test.ts) does not check for the sheep: the joints its spec declares
+// off the rig, the mouth, the fleece's turn and the dead sheep. On the real GLBs, through the mixer.
+import { expect, test } from 'bun:test';
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { bakeAnimation, clipTime, prepareModel } from './clip';
+import sheep, { spec } from './sheep';
+import type { DepthMode } from './solve';
+
+const { character } = sheep;
+const NEUTRAL = character.rig.animations.s_sheep_run![1]!;
+const LEGS = ['nearBack', 'farBack', 'nearFront', 'farFront'];
+
+async function load() {
+  const scene = async (part: string) => {
+    const buffer = await Bun.file(`blender/models/sheep/sheep-${part}.glb`).arrayBuffer();
+    return (await new GLTFLoader().parseAsync(buffer, '')).scene;
+  };
+  const root = await scene('body');
+  root.getObjectByName('socket_fleece')!.add(await scene('fleece'));
+  return root;
+}
+
+/** Calls `see` with the model posed on every frame of every animation. */
+async function everyFrame(
+  mode: DepthMode,
+  see: (at: { name: string; frame: number; root: THREE.Object3D; joints: Record<string, THREE.Vector3> }) => void,
+) {
+  const root = await load();
+  const rest = prepareModel(root, spec);
+  const mixer = new THREE.AnimationMixer(root);
+  for (const name of Object.keys(character.rig.animations)) {
+    const baked = bakeAnimation(character, rest, name, mode);
+    const action = mixer.clipAction(baked.clip).play();
+    for (let frame = 0; frame < baked.count; frame++) {
+      action.time = clipTime(baked, frame, 0);
+      mixer.update(0);
+      root.updateWorldMatrix(true, true);
+      see({ name, frame, root, joints: baked.poses[frame]!.joints });
+    }
+    action.stop();
+    mixer.uncacheClip(baked.clip);
+  }
+}
+const at = (root: THREE.Object3D, part: string) =>
+  root.getObjectByName(part)!.getWorldPosition(new THREE.Vector3());
+const flatDistance = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.y - b.y);
+
+for (const mode of ['flat', 'foreshorten'] as DepthMode[])
+  test(`sheep (${mode}): each leg and the neck keep their own pivot in the fleece, beside the rig's`, async () => {
+    const pivots = [...LEGS.map((leg) => `${leg}UpperLeg`), 'neck'];
+    const rested = Object.fromEntries(
+      pivots.map((part) => [part, new THREE.Vector3()] as [string, THREE.Vector3]),
+    );
+    const fresh = await load();
+    for (const part of pivots) rested[part]!.copy(fresh.getObjectByName(part)!.position);
+    let legOff = 0,
+      neckOff = 0;
+    await everyFrame(mode, ({ name, root, joints }) => {
+      if (name === 's_sheep_dead') return;
+      for (const part of pivots) {
+        // Fixed on the body: the clip never moves it.
+        expect(root.getObjectByName(part)!.position.distanceTo(rested[part]!)).toBeLessThan(1e-6);
+        const rig = joints[part.includes('Back') ? 'hips' : 'shoulders']!;
+        const off = flatDistance(at(root, part), rig);
+        if (part === 'neck') neckOff = Math.max(neckOff, off);
+        else legOff = Math.max(legOff, off);
+      }
+    });
+    // MODELS.md: the rig's pivot of a pair is 3 to 6 px beside the strokes. The neck's own pivot
+    // is the rig's `shoulders` on the frame the model was built on; the rest is the rig's rounding.
+    // Measured: 6.5 and 0.5.
+    expect(legOff).toBeLessThan(7);
+    expect(neckOff).toBeLessThan(1);
+  });
+
+test('sheep: the chin is on the rig while the mouth is open, and the mouth is shut on every other frame', async () => {
+  const chin = new THREE.Vector3(NEUTRAL.jaw![0] - NEUTRAL.neck![0], NEUTRAL.neck![1] - NEUTRAL.jaw![1], 0);
+  const open: string[] = [];
+  let shutOff = 0;
+  let frameOfJaw = new THREE.Quaternion();
+  await everyFrame('flat', ({ name, frame, root, joints }) => {
+    if (name === 's_sheep_dead') return;
+    const jaw = root.getObjectByName('jaw')!;
+    const stretch = root.getObjectByName('jaw_stretch')!;
+    frameOfJaw = stretch.quaternion;
+    const onModel = stretch.localToWorld(chin.clone().applyQuaternion(frameOfJaw.clone().invert()));
+    const off = flatDistance(onModel, joints.jaw!);
+    // Shut: the jaw has not turned in the head, and is stretched as the skull is.
+    const shut =
+      jaw.quaternion.angleTo(new THREE.Quaternion()) < 1e-6 &&
+      stretch.scale.distanceTo(root.getObjectByName('head_stretch')!.scale) < 1e-6;
+    if (shut) shutOff = Math.max(shutOff, off);
+    else {
+      open.push(`${name} ${frame}`);
+      expect(off).toBeLessThan(0.01);
+    }
+  });
+  // The frames the rig's notes call open, less run 8, where the drawn mouth is a closed blob.
+  expect(open).toEqual(['s_sheep_run 6', 's_sheep_run 7', 's_sheep_jump 1']);
+  // On a shut mouth the chin is where the skull's stretch puts it: within 4.3 px of the rig's
+  // `jaw` (run 9, the head tipped down on landing).
+  expect(shutOff).toBeLessThan(4.5);
+});
+
+test('sheep: the body turns with the fleece, and the fleece with the body', async () => {
+  const turns: Record<string, number> = {};
+  await everyFrame('flat', ({ name, frame, root }) => {
+    const body = root.getObjectByName('body')!;
+    const fleece = root.getObjectByName('fleece')!;
+    const q = fleece.getWorldQuaternion(new THREE.Quaternion());
+    expect(q.angleTo(body.quaternion)).toBeLessThan(1e-3);
+    const ahead = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+    expect(ahead.z).toBeCloseTo(0, 6);
+    turns[`${name} ${frame}`] = Math.round(THREE.MathUtils.radToDeg(Math.atan2(ahead.y, ahead.x)) * 10) / 10;
+  });
+  // The rig's notes: nose up 8.5 degrees on take-off (run 4), nose down 11, 19.5 and 14.5 on
+  // landing (run 8 to 10), level while standing. The rig's pivots are rounded to half a pixel.
+  expect(turns).toMatchSnapshot();
+  expect(turns['s_sheep_run 1']).toBe(0);
+  expect(Math.abs(turns['s_sheep_run 4']! - 8.5)).toBeLessThan(1);
+  expect(Math.abs(turns['s_sheep_run 9']! + 19.5)).toBeLessThan(1);
+});
+
+test('sheep: the dead sheep is the bare fleece', async () => {
+  await everyFrame('flat', ({ name, root, joints }) => {
+    const shown: string[] = [];
+    root.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh) return;
+      const size = new THREE.Vector3().setFromMatrixScale(o.matrixWorld);
+      if (size.x * size.y * size.z > 1e-9) shown.push(o.name);
+    });
+    if (name === 's_sheep_dead') {
+      expect(shown).toEqual(['fleece']);
+      expect(at(root, 'fleece').distanceTo(joints.body!)).toBeLessThan(1e-4);
+    } else expect(shown.length).toBe(17);
+  });
+});
+
+test('sheep: on the frame it was built on, the posed model is the exported one', async () => {
+  const before = await load();
+  before.updateWorldMatrix(true, true);
+  const sprite = (await import('../game/assets')).assets.sprites.s_sheep_run!;
+  expect(sprite.originY).toBe(150);
+  let seen = 0;
+  await everyFrame('flat', ({ name, frame, root }) => {
+    if (name !== 's_sheep_run' || frame !== 1) return;
+    before.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh) return;
+      const twin = root.getObjectByName(o.name)!;
+      const a = o.matrixWorld.elements,
+        b = twin.matrixWorld.elements;
+      // The sprite's hooves end 2 px above its origin row, and the rig is rounded to half a pixel.
+      for (let i = 0; i < 12; i++) expect(Math.abs(b[i]! - a[i]!)).toBeLessThan(0.1);
+      expect(Math.abs(b[12]! - a[12]!)).toBeLessThan(1);
+      expect(Math.abs(b[13]! - a[13]! - 2)).toBeLessThan(1);
+      seen++;
+    });
+  });
+  expect(seen).toBe(17);
+});

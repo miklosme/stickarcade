@@ -49,6 +49,11 @@ plane. From the game camera both give the same outline.
 - To show a frame: `action.time = clipTime(baked, frame, loop); mixer.update(0)`. `frame` may be
   fractional (the engine's `image_index`); the mixer then blends the two poses. On whole frames the
   pose is exactly the reviewed one, so hit frames keep their numbers.
+- A spec's `smooth` (optional) plays an animation that moves in fits on a smooth curve through its
+  drawn poses, with extra keyframes between the frames. A `held` frame, one the drawing repeats from
+  the frame before, is played as the in-between instead (the warrior's run, frame 1). `settle` first
+  eases each drawn point toward the middle of its neighbours, taking the jolts out of a hand-drawn
+  cycle; whole frames then no longer keep their drawn pose.
 
 ## Giving a model a solver
 
@@ -56,6 +61,15 @@ Write `src/anim/<id>.ts` with a `RigSpec`: the root part, each bone (`part`, `fr
 and a `tip` where no part starts on `to`), the attached parts, and the depth lanes. Register it in
 `src/anim/index.ts` under the model's folder. `src/anim/solve.test.ts` then checks, on the real GLB
 and through three.js's mixer, that the model passes through every rig point on every frame.
+
+A part that is not a rigid bone goes in the spec's `extra` (the octopus's soft dome and skinned
+tentacle, `src/anim/octopus.ts`). Its solver returns, for each frame, a value for each track it names
+(`<node>.<property>`), and `locate` tells the test where a rig joint is on the model. `extra.setup`
+lists what the loaded model needs first: `matrix` for a node whose whole matrix a clip sets (a shear,
+which position, rotation and scale cannot give), `flatten` for nodes taken out of a chain so each is
+driven alone, and `groundClip` for a model that sinks into the ground. `groundClip` puts a clipping
+plane at y = 0 on the model's materials; the renderer must set `localClippingEnabled`, and the game
+will have to move the plane with the actor.
 
 ## Review
 
@@ -100,6 +114,10 @@ preview returned. `<model>` is a folder under `blender/models/` that has a solve
 | Model    | Solver                 | Status                                                 |
 | -------- | ---------------------- | ------------------------------------------------------ |
 | Stickman | `src/anim/stickman.ts` | reviewed by the user on 2026-12-03, no change requests |
+| Bean | `src/anim/bean.ts` | awaiting review; body from the rig; limbs and the death (an ink splash) animated in 3D (user, 2026-12-03); no mud |
+| Octopus  | `src/anim/octopus.ts`  | awaiting review; all five animations                   |
+| Sheep    | `src/anim/sheep.ts`    | awaiting review; run, jump and dead (the bare fleece)  |
+| Warrior  | `src/anim/warrior.ts`  | awaiting review; rigid parts, passes near the rig      |
 
 Not done yet: the other four characters, facing left (the mirror), and the game itself, which still
 draws sprites.
@@ -110,3 +128,15 @@ Known gaps on the stickman:
   eyes in the death; neither is in the rig.
 - **The head stays level** on every frame, lying on the ground included.
 - **Arms and the spine share one joint** at the chest, so a lowered arm starts inside the spine.
+
+Known gaps on the octopus:
+
+- **The dome cannot bend.** One matrix scales and shears it: `base` and `crown` are exact, the sides
+  at half height are within 4 px. In `s_oct_die` the model leans and flattens with its bottom on the
+  ground, where the sprite's bulk is at the falling crown (frames 3 and 4).
+- **The face does not change.** The shut eyes of `s_oct_create` 48-49 and the X marks of `s_oct_die`
+  show as open eyes. An eye the rig marks as inferred is hidden.
+- **The tentacle pinches** where the rig's chain turns sharply (`s_oct_attack` 11 and 12), and its
+  flat bottom is cut by the ground, not closed, where it leaves at a low angle. Both are the model's.
+- **The tentacle is scaled along its length**, not slid out of the ground, so each bone joint is on
+  its rig point.
