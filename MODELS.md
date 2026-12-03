@@ -1,7 +1,8 @@
 # Models: 3D models of the sprites
 
 The next step of the concept art: each game object as a 3D model in the look of `concept-art/`.
-Nothing here is drawn by the game yet. Driving the models with the rig (`RIGGING.md`) comes later.
+Nothing here is drawn by the game yet. `ANIMATION.md` covers driving the models with the rig
+(`RIGGING.md`).
 
 **Every 3D model is made in Blender, through the Blender MCP server.** There was an earlier route
 that wrote models as Three.js code in `src/models/`; it was removed on 2026-12-03, and its models
@@ -67,7 +68,8 @@ bun run viewer     # opens http://localhost:5173/viewer.html
 The viewer lists every folder under `blender/` that holds a `.glb` and shows one folder as one model,
 with its gear on its sockets, under the `Studio` lighting. Views, projection, turntable, wireframe,
 ground grid and socket axes are in the bar; the panel hides and shows each file and mesh and lists
-triangle counts, sockets and materials. The page reloads when a GLB is exported again and keeps the
+triangle counts, sockets and materials. A model with a pose solver also gets an Animation section
+(`ANIMATION.md`). The page reloads when a GLB is exported again and keeps the
 camera. Its code is in `src/viewer/`; `catalog.ts` holds the file naming rule, which the widget
 follows too:
 
@@ -217,9 +219,9 @@ the only file.
   rows are at the top and bottom of the head and at the tip of the near hand. The sprite's ring is not
   a true circle and its centre is 1 px below the rig's `head` joint, and the rig's spine and far leg
   run 1 to 1.5 px beside the strokes.
-- **Not solved here:** in the punch the near arm crosses the head (`s_stickman_punch` frames 5 to 7).
-  With both in the sprite's plane the arm is hidden inside the head, so the renderer has to draw it in
-  front or move it toward the camera.
+- **The punch draws the near arm across the face** (`s_stickman_punch` frames 6 and 7). With both in the
+  sprite's plane the arm would be hidden inside the head. The pose solver moves the head away from the
+  camera on those frames (`ANIMATION.md`).
 
 ### Octopus
 

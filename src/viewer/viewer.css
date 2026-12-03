@@ -72,3 +72,82 @@
   background: none;
   box-shadow: 0 0 0 1px var(--dim);
 }
+
+/* Animation controls (animation.tsx). */
+.anim-list,
+.anim-transport,
+.anim-timeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.anim-transport,
+.anim-timeline {
+  margin-top: 10px;
+}
+.anim-transport code {
+  margin-left: auto;
+  color: var(--dim);
+}
+.anim-timeline button {
+  position: relative;
+  min-width: 24px;
+  padding: 2px 0 5px;
+  border-radius: 5px;
+  background: #1c2027;
+  color: var(--dim);
+  font: 11px var(--mono);
+}
+.anim-timeline button:hover {
+  background: var(--raised);
+  color: var(--text);
+}
+.anim-timeline button[aria-current='true'] {
+  background: var(--accent);
+  color: #241a05;
+  font-weight: 600;
+}
+/* The frame a hitbox spawns on. */
+.anim-timeline button[data-hit='true']::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #ff5a5a;
+}
+.anim-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--dim);
+}
+.anim-lengths {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font: 12px var(--mono);
+}
+.anim-lengths th {
+  padding-bottom: 3px;
+  color: var(--dim);
+  font: inherit;
+  text-align: right;
+}
+.anim-lengths td {
+  padding: 1px 0;
+  text-align: right;
+}
+.anim-lengths th:first-child,
+.anim-lengths td:first-child {
+  text-align: left;
+}
+.anim-lengths tr[data-far='true'] td {
+  color: var(--accent);
+}

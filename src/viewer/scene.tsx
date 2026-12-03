@@ -130,6 +130,8 @@ interface CameraRigProps {
   box: THREE.Box3;
   /** Change it to move the camera back to `spec` and reframe. */
   fitKey: string | number;
+  /** Change it to reframe from where the camera is, while the user has not moved it. */
+  refitKey?: string | number;
   margin?: number;
   /** Exact framing instead of a fit: look at `center` at `ppu` screen px per unit. */
   exact?: { center: THREE.Vector3; ppu: number };
@@ -145,6 +147,7 @@ export function CameraRig({
   spec,
   box,
   fitKey,
+  refitKey,
   margin = 1.22,
   exact,
   interactive = false,
@@ -292,11 +295,11 @@ export function CameraRig({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);
 
-  // The canvas changed size: refit while the user has not moved the camera.
+  // The canvas changed size, or what it shows did: refit while the user has not moved the camera.
   useEffect(() => {
     apply(active, rig.touched ? read(active) : fitted());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [size.width, size.height]);
+  }, [size.width, size.height, refitKey]);
 
   useEffect(() => {
     if (rig.controls) rig.controls.autoRotate = turntable;

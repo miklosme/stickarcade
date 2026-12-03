@@ -73,6 +73,8 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
 - `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,
   or showing a model to the user. It holds the conventions, the viewer (`bun run viewer`) and the
   widget that shows a model inline in a T3 Code thread.
+- `ANIMATION.md`: read it before touching `src/anim/`, giving a model a pose solver, or changing how a
+  model is posed from its rig. It holds the solver's rules and the animation controls of the viewer.
 - `docs/3D_PIPELINE.md` is a proposal that is not being followed yet. Ignore it when making
   decisions; use it for inspiration only.
 

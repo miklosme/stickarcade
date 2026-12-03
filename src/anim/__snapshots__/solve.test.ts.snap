@@ -1,0 +1,8 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`stickman: a near-side limb that crosses the head passes in front of it 1`] = `
+[
+  "s_stickman_punch 6: -14.1",
+  "s_stickman_punch 7: -15.4",
+]
+`;

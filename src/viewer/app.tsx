@@ -1,8 +1,18 @@
 // Viewer for the models made in Blender (blender/**/*.glb): each folder is one
 // model, shown with its gear on its sockets, under the Studio lighting (scene.tsx).
 // Review only; the models are changed in Blender and exported again.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { animated } from '../anim/index';
+import { stageBox } from '../anim/stage';
+import {
+  ANIMATION_DEFAULTS,
+  AnimationPanel,
+  AnimationStage,
+  useBaked,
+  type AnimationView,
+  type Playhead,
+} from './animation';
 import { disposeAssembly, loadAssembly, visibleBox, type Assembly, type Part } from './assembly';
 import { catalog, type ModelEntry } from './catalog';
 import {
@@ -34,6 +44,7 @@ interface Settings {
   sockets: boolean;
   /** Hidden parts (`<model>|<part>`) and meshes (`<model>|<part>|<mesh>`). */
   hidden: string[];
+  animation: AnimationView;
 }
 const DEFAULTS: Settings = {
   background: 'neutral',
@@ -44,12 +55,14 @@ const DEFAULTS: Settings = {
   grid: false,
   sockets: false,
   hidden: [],
+  animation: ANIMATION_DEFAULTS,
 };
 const SETTINGS_KEY = 'viewer.settings';
 
 function loadSettings(): Settings {
   try {
-    return { ...DEFAULTS, ...JSON.parse(sessionStorage.getItem(SETTINGS_KEY) ?? '{}') };
+    const saved = JSON.parse(sessionStorage.getItem(SETTINGS_KEY) ?? '{}');
+    return { ...DEFAULTS, ...saved, animation: { ...ANIMATION_DEFAULTS, ...saved.animation } };
   } catch {
     return DEFAULTS;
   }
@@ -201,7 +214,41 @@ export default function App() {
   }, [assembly, settings.wireframe]);
   useSocketAxes(assembly, settings.sockets);
 
-  const grid = useMemo(() => groundGrid(box.min.x, box.max.x, 100), [box]);
+  // Animation: the model posed from its rig, for the models that have a solver (src/anim/).
+  const model = entry && animated[entry.id];
+  const anim = settings.animation;
+  const setAnim = (p: Partial<AnimationView>) => patch({ animation: { ...anim, ...p } });
+  const baked = useBaked(assembly, model, anim.depth);
+  const [poseName, setPoseName] = useState<string | null>(null);
+  const animation = (poseName && baked?.[poseName]) || undefined;
+  const [playing, setPlaying] = useState(true);
+  const playhead = useRef<Playhead>({ position: 0, loop: 0 });
+  const [at, setAt] = useState({ frame: 0, loop: 0 });
+  const onFrame = useCallback((frame: number, loop: number) => setAt({ frame, loop }), []);
+  const selectPose = (name: string | null) => {
+    playhead.current = { position: 0, loop: 0 };
+    setAt({ frame: 0, loop: 0 });
+    setPoseName(name);
+  };
+  const frames = animation?.count ?? 1;
+  const seek = (frame: number) => {
+    setPlaying(false);
+    playhead.current.position = frame;
+  };
+  const stepFrame = (by: number) => {
+    const head = playhead.current;
+    const frame = (((Math.min(frames - 1, Math.floor(head.position)) + by) % frames) + frames) % frames;
+    if (by > 0 && frame === 0) head.loop++;
+    if (by < 0 && frame === frames - 1 && head.loop > 0) head.loop--;
+    seek(frame);
+  };
+  const animationBox = useMemo(
+    () => animation && stageBox(animation, anim.sprite === 'beside'),
+    [animation, anim.sprite],
+  );
+  const framed = animationBox ?? box;
+
+  const grid = useMemo(() => groundGrid(framed.min.x, framed.max.x, 100), [framed]);
   const spec: ViewSpec = { ...VIEWS[view], ortho: settings.ortho };
   const goTo = (name: ViewName) => {
     setView(name);
@@ -224,6 +271,10 @@ export default function App() {
       else if (k === 'h') flip('shadow');
       else if (k === 'g') flip('grid');
       else if (k === 'k') flip('sockets');
+      else if (animation && k === ' ') setPlaying((p) => !p);
+      else if (animation && (k === 'arrowleft' || k === 'arrowright')) stepFrame(k === 'arrowleft' ? -1 : 1);
+      else if (animation && k === 'i') setAnim({ blend: !anim.blend });
+      else if (animation && k === 'j') setAnim({ joints: !anim.joints });
       else if (k === 'arrowdown' || k === 'arrowup') {
         const i = catalog.findIndex((m) => m.id === selected);
         const next = catalog[(i + (k === 'arrowdown' ? 1 : -1) + catalog.length) % catalog.length];
@@ -231,9 +282,17 @@ export default function App() {
       } else return;
       e.preventDefault();
     };
+    // Space on a focused button would also click it on key-up.
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === ' ' && e.target instanceof HTMLButtonElement) e.preventDefault();
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selected]);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [selected, animation, anim, frames]);
 
   const groups = [...new Set(catalog.map((m) => m.group))];
   const size = box.getSize(new THREE.Vector3());
@@ -292,6 +351,10 @@ export default function App() {
             <kbd>W</kbd> wireframe · <kbd>H</kbd> shadow · <kbd>G</kbd> grid · <kbd>K</kbd> sockets ·{' '}
             <kbd>↑</kbd>
             <kbd>↓</kbd> model
+          </p>
+          <p>
+            Animation: <kbd>Space</kbd> play · <kbd>←</kbd>
+            <kbd>→</kbd> frame · <kbd>I</kbd> blend · <kbd>J</kbd> rig joints
           </p>
           <p className="dim">
             Units are original sprite pixels. +X is the facing direction; the game camera looks from the side
@@ -360,14 +423,26 @@ export default function App() {
                 <CameraRig
                   key={assembly.id}
                   spec={spec}
-                  box={box}
+                  box={framed}
                   fitKey={fit}
+                  refitKey={`${animation?.name}|${anim.sprite}`}
                   interactive
                   turntable={settings.turntable}
                   storageKey={`viewer.camera.${assembly.id}`}
                   readout={readout}
                 />
                 <primitive object={assembly.root} />
+                {model && (
+                  <AnimationStage
+                    assembly={assembly}
+                    model={model}
+                    animation={animation}
+                    playing={playing}
+                    view={anim}
+                    playhead={playhead}
+                    onFrame={onFrame}
+                  />
+                )}
               </>
             )}
             {settings.grid && <primitive object={grid} />}
@@ -402,6 +477,22 @@ export default function App() {
               </dd>
             </dl>
           </section>
+        )}
+        {model && baked && (
+          <AnimationPanel
+            model={model}
+            baked={baked}
+            name={animation?.name ?? null}
+            select={selectPose}
+            playing={playing}
+            setPlaying={setPlaying}
+            frame={Math.min(at.frame, frames - 1)}
+            loop={at.loop}
+            step={stepFrame}
+            seek={seek}
+            view={anim}
+            setView={setAnim}
+          />
         )}
         {assembly && (
           <>

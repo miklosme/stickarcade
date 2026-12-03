@@ -1,0 +1,90 @@
+# Animation: rig poses → posed 3D models
+
+The reviewed 2D poses (`RIGGING.md`) are the animation. Nothing is animated by hand: a **pose solver**
+turns each 2D pose into the rotations that put the 3D model (`MODELS.md`) in that pose, and the result
+is baked into three.js animation clips. Fixing a pose in `src/rig/data/<id>.json` changes the 3D
+animation with it.
+
+## Terms
+
+- **Rest pose:** the pose the model was built in (the T-pose). Rotations are measured from it.
+- **Joint position / part rotation:** the rig stores where each joint is; a model is posed by turning
+  each part about its own joint, relative to its parent.
+- **Lift:** giving a 2D joint a depth. **Fit:** turning and stretching a part so it runs from its
+  joint to the next one.
+- **Clip, track, keyframe:** a clip is one animation; it has one track per animated property of a
+  part, with one keyframe per original frame.
+- **Sampling:** asking a clip for the pose at a time. The clips are sampled at the engine's frame,
+  never played on their own clock.
+
+## What the solver does (`src/anim/solve.ts`)
+
+1. **Lift.** A joint keeps its drawn x and y, so from the game camera the model passes through the
+   rig's points on every frame. Its depth is a fixed lane per joint: the model's rest depth for the
+   legs, the spec's `depth` for joints whose rest depth is unusable (arms in a T-pose).
+2. **Fit.** Each bone part is turned to point from its joint to the next, and **stretched along its
+   length** to reach it. The drawings change a limb's length between 0.4 and 2.6 times the model's, so
+   a part that only turned would miss its points. A part's twist about its own length is fixed by
+   keeping one of its sides toward the game camera, so blending between two frames stays in the game
+   plane.
+3. **Attached parts** (the stickman's head and face) sit on a joint and keep one orientation in the
+   world, whatever the neck does. The squash in `frameMeta.scale` becomes their scale.
+4. **Clearing.** Line art shows a limb that crosses the head; in 3D it has to pass in front or behind.
+   Where a near-side limb's drawn line comes within the spec's `clear.within` of the head's centre,
+   the head moves away from the camera just far enough. From the game camera nothing moves.
+
+`DepthMode` is the open choice for a limb drawn shorter than the model's: `flat` squashes it and keeps
+every joint in its lane (the default), `foreshorten` keeps its length and leans it out of the game
+plane. From the game camera both give the same outline.
+
+## Clips (`src/anim/clip.ts`)
+
+- `prepareModel(root, spec)` runs once on a loaded GLB. A part in the GLB is a mesh with the next
+  part as its child, so scaling it would scale and skew what hangs from it. Each bone part becomes a
+  joint node `<part>` (turned and moved by the clip) holding `<part>_stretch` (scaled along the
+  part's length) and the mesh. At rest the model is unchanged.
+- `bakeAnimation(character, rest, sprite, mode)` solves every frame and returns a clip with a
+  keyframe at time = frame number. A looping clip ends on its first pose again. An animation with
+  `alternate` (the half-cycle run) covers two loops.
+- To show a frame: `action.time = clipTime(baked, frame, loop); mixer.update(0)`. `frame` may be
+  fractional (the engine's `image_index`); the mixer then blends the two poses. On whole frames the
+  pose is exactly the reviewed one, so hit frames keep their numbers.
+
+## Giving a model a solver
+
+Write `src/anim/<id>.ts` with a `RigSpec`: the root part, each bone (`part`, `from` joint, `to` joint,
+and a `tip` where no part starts on `to`), the attached parts, and the depth lanes. Register it in
+`src/anim/index.ts` under the model's folder. `src/anim/solve.test.ts` then checks, on the real GLB
+and through three.js's mixer, that the model passes through every rig point on every frame.
+
+## Review
+
+`bun run viewer`, pick the model, then an animation in the panel's Animation section. The model plays
+at game speed with the sprite frame beside it at the same scale.
+
+- **Sprite:** beside the model, or under it in pink (it shows wherever the model does not cover it;
+  use the game view with orthographic projection), or off.
+- **Between frames:** blend, as the game will, or step, as the sprite does.
+- **Short limbs:** the two depth modes.
+- **Rig joints:** the rig's joints at the depths the solver chose; orbit to see them.
+- The table lists each part's length on the frame against the model's, and the depth of its far end.
+- Keys: Space plays, ← → step a frame, I toggles blending, J the rig joints.
+
+Review only: report problems in words. A wrong pose is fixed in the rig data, a wrong depth or
+orientation in the model's `RigSpec` or in the solver.
+
+## Status
+
+| Model    | Solver                 | Status                                                 |
+| -------- | ---------------------- | ------------------------------------------------------ |
+| Stickman | `src/anim/stickman.ts` | reviewed by the user on 2026-12-03, no change requests |
+
+Not done yet: the other four characters, facing left (the mirror), and the game itself, which still
+draws sprites.
+
+Known gaps on the stickman:
+
+- **The face does not change.** The sprite turns the face in the punch wind-up and draws crosses for
+  eyes in the death; neither is in the rig.
+- **The head stays level** on every frame, lying on the ground included.
+- **Arms and the spine share one joint** at the chest, so a lowered arm starts inside the spine.
