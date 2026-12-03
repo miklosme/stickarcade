@@ -1,0 +1,14 @@
+STYLE: a character model sheet for a 3D modeller, rendered as a stylized real-time game model in the polished look of a top-grossing casual mobile action game. Chunky, clean, confident shapes with bold bevels. Big readable forms only: no scratches, fibres, tiny rivets or fine grain. Materials: satin charcoal-black rubber for the stick body, matte ivory bone for the skull, semi-gloss cool steel with a bright bevelled edge for the sword and the shield. This is a technical reference, not a beauty shot: orthographic camera with no perspective at all, flat even neutral studio lighting with a faint light rim so the black limbs read clearly, no dramatic shadows, only a faint contact shadow on the ground. Plain flat light-grey backdrop. Every view on the sheet shows the same single character, with identical design, proportions, colours and materials. No ink outlines. No text, no labels, no numbers, no arrows, no guide lines, no UI, no watermark.
+
+Image 1 shows the approved skull of the skeleton warrior, a character from a side-scrolling brawler, from three angles. Image 2 is the approved 3D design of the whole character.
+
+Make a model sheet of this exact skull alone, enlarged, with no body: five orthographic views of the same skull in one row, at the same scale, on one level, evenly spaced and not overlapping:
+1. Front view, the face looking straight at the camera.
+2. Three-quarter view, turned 45 degrees.
+3. Side view, true profile, the face pointing at the right edge of the picture.
+4. Back view, a smooth dome with no features.
+5. View from directly below, showing the flat underside, the arc of the teeth along its front edge and the round hole where the neck rod plugs in. The hole sits behind the centre of the underside, a third of the way toward the back.
+
+The approved skull is not a plain ball: it is a wide matte ivory dome that narrows below the eye sockets into a short upper jaw, with two large dark round eye sockets, a small nose hole and a row of four or five blocky teeth along its bottom edge. It has no lower jaw and is not anatomical. No cheekbones, no cracks, no brow ridge. The skull sits level in every view, not tilted. A short stub of the thin black neck rod shows under the skull in views 1 to 4. The stub is perfectly vertical in every view, pointing straight down, never slanted, and it leaves the skull behind the teeth, toward the back of the underside. View 3 is an exact profile: only one eye socket is visible. The design is identical in all five views.
+
+refs: inputs/ref-warrior-skulls.png, renders/03-objects/warrior.png

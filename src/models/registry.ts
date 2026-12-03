@@ -16,7 +16,11 @@ export const models: ModelMeta[] = [
     label: 'Warrior',
     sprite: 's_skeleton_stand',
     frame: 0,
-    references: ['03-objects/warrior.webp', '05-sheets/turnaround-warrior.webp'],
+    references: [
+      '03-objects/warrior.webp',
+      '05-sheets/turnaround-warrior.webp',
+      '06-charsheets/charsheet-warrior.webp',
+    ],
   },
   {
     id: 'octopus',

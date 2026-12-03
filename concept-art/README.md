@@ -13,6 +13,11 @@ are the visual reference for the 3D modelling step.
 - `renders/04-scenes/`: three gameplay frames re-rendered.
 - `renders/05-sheets/`: turnarounds for the skeleton-driven characters and the crate, the ground
   cross-section, the material board.
+- `renders/06-charsheets/charsheet-warrior.webp`: the character sheet of the skeleton warrior. One
+  character in neutral poses: the body in a T-pose without gear (front, three-quarter, side, back),
+  the same body carrying its gear, the skull alone and the sword and shield alone. It is laid out
+  from the four `charsheet-warrior-*` renders beside it; `-pose` and `-armed-pose` are the
+  intermediate steps. The other characters have no sheet yet.
 - Each render has a `.prompt.txt` beside it with the exact prompt and reference images.
 - `prompts/`, `tools/`: the job files and scripts that made them.
 
@@ -31,6 +36,9 @@ These came out of the reviews and are not fixed in the images:
 - The bean sprite has no eyes; the renders give it two small glints.
 - The cast sheet predates two fixes (octopus eyes with pupils, thinner bean limbs). Where it and an
   object render disagree, the object render is right.
+- Character sheet of the warrior: the shield's face has a soft ridge down its middle and the sword
+  ends in a symmetric point. The approved render has neither (smooth face, slanted blunt tip). The
+  limbs are thicker in the gear panel than in the T-pose panel; the T-pose panel is right.
 - Stick limbs are only a few pixels wide at game size. Reviewers suggested an outline or rim pass,
   and not rendering the characters at reduced resolution.
 
@@ -46,6 +54,20 @@ bun concept-art/tools/crop.ts concept-art/renders/02-cast/cast--hero-ring-head.p
   concept-art/inputs/ref-cast-bean.png 12 448 150 150 6   # the bean's reference, cut from the cast sheet
 bun concept-art/tools/gen.ts concept-art/prompts/jobs-objects.ts [name ...] [--force]
 ```
+
+The character sheet takes three more steps after the sheets, and ImageMagick (`magick`):
+
+```sh
+bun concept-art/tools/tpose.ts     # T-pose and A-pose diagrams from the rig's limb lengths, into inputs/
+bun concept-art/tools/crop.ts concept-art/renders/05-sheets/turnaround-warrior.png \
+  concept-art/inputs/ref-warrior-skulls.png 240 40 1000 200 2   # the turnaround's three skulls
+bun concept-art/tools/gen.ts concept-art/prompts/jobs-charsheets.ts   # run it twice, see below
+bun concept-art/tools/charsheet.ts # lays the four renders out as one labelled sheet
+```
+
+Jobs run four at a time, and in `jobs-charsheets.ts` each body step reads the render of the step
+before it (`-pose`, then `-body`; `-gear` and `-armed-pose`, then `-armed`), so run that file until
+no job fails for a missing reference. Its header explains why the body takes two models.
 
 `gen.ts` runs the jobs in a jobs file through `ai image` (default model
 `google/gemini-nano-banana-2.1`), saves each render as a PNG with a WebP copy beside it, and skips

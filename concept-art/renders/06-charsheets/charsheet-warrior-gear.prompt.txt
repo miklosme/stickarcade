@@ -1,0 +1,18 @@
+STYLE: a character model sheet for a 3D modeller, rendered as a stylized real-time game model in the polished look of a top-grossing casual mobile action game. Chunky, clean, confident shapes with bold bevels. Big readable forms only: no scratches, fibres, tiny rivets or fine grain. Materials: satin charcoal-black rubber for the stick body, matte ivory bone for the skull, semi-gloss cool steel with a bright bevelled edge for the sword and the shield. This is a technical reference, not a beauty shot: orthographic camera with no perspective at all, flat even neutral studio lighting with a faint light rim so the black limbs read clearly, no dramatic shadows, only a faint contact shadow on the ground. Plain flat light-grey backdrop. Every view on the sheet shows the same single character, with identical design, proportions, colours and materials. No ink outlines. No text, no labels, no numbers, no arrows, no guide lines, no UI, no watermark.
+
+Image 1 is the approved 3D design of the skeleton warrior from a side-scrolling brawler: a black stick figure with a skull head, a broadsword and a kite shield. Image 2 shows the same model from three angles.
+
+Make a model sheet of this character's two pieces of gear alone, exactly as designed in image 1, with no character and no hands: five orthographic views in one row, evenly spaced and not overlapping, both objects at the same scale they have in image 1. The shield is the taller of the two: the whole sword, pommel to tip, is four fifths as long as the shield is tall.
+
+The sword, standing upright with its tip down, two views:
+1. Flat view, showing the full width of the broad blade.
+2. Edge view, the same sword turned 90 degrees about its length, showing how thin the blade is and how thick the crossguard and the pommel are.
+It is the sword of image 1: a short dark grip, a ball pommel, a thick straight crossguard, and a broad flat blade of the same width along its whole length that ends in a blunt angled tip. Cool steel with a bright bevelled edge.
+
+The shield, standing upright with its point down, three views:
+3. Front view, the outer face.
+4. Side view, turned 90 degrees, showing its thickness and its gentle curve.
+5. Back view, the inner face, with one dark arm strap and one grip handle.
+It is the shield of image 1: a tall narrow kite shape with a notched top edge, a raised rim and a smooth plain face. The outer face is one smooth continuous surface, with no ridge, crease, fold or line down its middle. The plate is bent only from side to side, like a piece cut from the wall of a wide upright cylinder, so in the side view its front and back edges are straight vertical lines: it does not bow from top to bottom. The sword's blade ends in the blunt slanted tip of image 1, cut at an angle, not a symmetric point.
+
+refs: renders/03-objects/warrior.png, renders/05-sheets/turnaround-warrior.png

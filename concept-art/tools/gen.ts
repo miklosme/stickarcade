@@ -14,6 +14,7 @@ export interface Job {
   prompt: string;
   aspect?: string; // default 1:1
   model?: string;
+  api?: 'generateText' | 'generateImage'; // default generateText; OpenAI's image models need generateImage
 }
 export interface JobFile {
   dir: string; // under concept-art/renders/
@@ -62,7 +63,7 @@ async function run(job: Job) {
         '-o',
         target,
         '--api',
-        'generateText', // skips model discovery, which fails intermittently
+        job.api ?? 'generateText', // naming it skips model discovery, which fails intermittently
         '--no-preview',
         '--timeout',
         '170',
