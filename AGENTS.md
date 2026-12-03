@@ -49,6 +49,17 @@ The current phase is in the Status section of `RIGGING.md`.
   with the user in the session, not in this file. Concept renders of every object are in
   `concept-art/`; read its README before modelling.
 
+## Image models
+
+Concept art and character sheets are rendered through the Vercel `ai` CLI and AI Gateway
+(`concept-art/README.md` has the commands).
+
+- **Use a Google image model first.** The default is `google/gemini-nano-banana-2.1`. The project
+  has GCP credits, and AI Gateway's bring-your-own-key feature bills Google inference to them.
+- **Fall back to an OpenAI image model only when the Google models cannot do the job**, and only
+  for the step that needs it. Say so in the job file. Example: the pose steps in
+  `concept-art/prompts/jobs-charsheets.ts`, where the Google models kept bending the T-pose.
+
 ## Where to read more
 
 - `RIGGING.md`: read it before touching `src/rig/`, fixing a pose from review feedback, or rigging a
