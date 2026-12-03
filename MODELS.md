@@ -108,6 +108,21 @@ keeps the camera. Its code is in `src/viewer/`; `catalog.ts` holds the file nami
 - The part named `body`, or the only file, is the base. Every other part is attached to the base's
   node `socket_<part name>`, or placed at the origin when the base has no such node.
 
+### Showing a model in a T3 Code thread (for agents)
+
+When the user asks to see the warrior, or its preview, show the small widget inline in the thread:
+
+```sh
+bun run viewer:widget     # writes .cache/viewer/widget.html
+```
+
+Pass that file's path to T3's `html_preview`, then to `html_render` with the `contentHeight` the
+preview returned. The widget is one small frame: the composed warrior with orbit controls, part
+toggles, four views, wireframe and turntable. Its page is `src/viewer/widget.html`, a plain three.js
+page that is separate from the viewer above; the script fills in the three warrior GLBs. It is a
+snapshot: build and render it again after a GLB changes. The user approved this widget's size and
+look, so keep them when changing it.
+
 | Model   | Files                     | Pose                             | Status          |
 | ------- | ------------------------- | -------------------------------- | --------------- |
 | Warrior | `blender/models/warrior/` | T-pose, from the character sheet | awaiting review |

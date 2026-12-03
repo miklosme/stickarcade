@@ -66,9 +66,10 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   sprite. It holds the data format, the tools and the conventions.
 - `PORTING.md`: read it before touching `src/game/`, or when you need an original value or its GML
   source path.
-- `MODELS.md`: read it before touching `src/models/`, `src/viewer/` or `blender/`, or making or
-  changing a 3D model. It holds the conventions, the preview page (`bun run models`), the screenshot
-  script, and the Blender models with their viewer (`bun run viewer`).
+- `MODELS.md`: read it before touching `src/models/`, `src/viewer/` or `blender/`, making or
+  changing a 3D model, or showing a model to the user. It holds the conventions, the preview page
+  (`bun run models`), the screenshot script, and the Blender models with their viewer
+  (`bun run viewer`), and the widget that shows a model inline in a T3 Code thread.
 - `docs/3D_PIPELINE.md` is a proposal that is not being followed yet. Ignore it when making
   decisions; use it for inspiration only.
 

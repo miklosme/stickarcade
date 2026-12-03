@@ -1,0 +1,112 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Warrior T-pose</title>
+<style>
+  .wv { font-family: var(--font-sans); color: var(--foreground); }
+  .wv-stage { position: relative; height: 560px; border-radius: var(--radius); overflow: hidden;
+    background: linear-gradient(#c6cbd3, #aeb4bd); border: 1px solid var(--border); }
+  .wv-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  .wv-stage canvas:active { cursor: grabbing; }
+  .wv-hint { position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: #2b2f36; opacity: .75; pointer-events: none; }
+  .wv-stat { position: absolute; right: 12px; bottom: 10px; font-size: 12px; color: #2b2f36; opacity: .75; pointer-events: none; font-family: var(--font-mono); }
+  .wv-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 10px; font-size: 13px; }
+  .wv-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .wv-label { color: var(--muted-foreground); margin-right: 2px; }
+  .wv button { font: inherit; color: var(--foreground); background: var(--secondary); border: 1px solid var(--border);
+    border-radius: calc(var(--radius) - 2px); padding: 4px 10px; cursor: pointer; }
+  .wv button[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .wv button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+</style></head><body>
+<div class="wv">
+  <div class="wv-stage"><canvas id="wv-canvas"></canvas>
+    <div class="wv-hint">drag: rotate · wheel / pinch: zoom · right-drag: pan</div>
+    <div class="wv-stat" id="wv-stat"></div></div>
+  <div class="wv-bar">
+    <div class="wv-group"><span class="wv-label">Parts</span>
+      <button data-part="body" aria-pressed="true">Body</button>
+      <button data-part="sword" aria-pressed="true">Sword</button>
+      <button data-part="shield" aria-pressed="true">Shield</button></div>
+    <div class="wv-group"><span class="wv-label">View</span>
+      <button data-view="tq">Three-quarter</button><button data-view="front">Front</button>
+      <button data-view="side">Side (game view)</button><button data-view="back">Back</button></div>
+    <div class="wv-group"><button id="wv-wire" aria-pressed="false">Wireframe</button>
+      <button id="wv-spin" aria-pressed="false">Turntable</button></div>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const GLB = { body: "__BODY__", sword: "__SWORD__", shield: "__SHIELD__" };
+const canvas = document.getElementById('wv-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
+scene.environmentIntensity = 0.75;
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(160, 320, 220); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -160, right: 160, top: 200, bottom: -40, near: 10, far: 900 });
+key.shadow.bias = -0.0005; key.shadow.normalBias = 0.6;
+scene.add(key, new THREE.HemisphereLight(0xffffff, 0x8a8f99, 0.5));
+const ground = new THREE.Mesh(new THREE.CircleGeometry(150, 64), new THREE.ShadowMaterial({ opacity: 0.22 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const camera = new THREE.PerspectiveCamera(28, 1, 1, 5000);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.minDistance = 40; controls.maxDistance = 1500;
+const TARGET = new THREE.Vector3(20, 84, 0);
+// Model axes: +X is the facing direction, +Y up, +Z toward the game camera.
+const VIEWS = { tq: [0.72, 0.22, 0.66], front: [1, 0.04, 0], side: [0, 0.04, 1], back: [-1, 0.04, 0] };
+function setView(k) {
+  controls.target.copy(TARGET);
+  camera.position.copy(new THREE.Vector3(...VIEWS[k]).normalize().multiplyScalar(470).add(TARGET));
+  controls.update();
+}
+setView('tq');
+const buf = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
+const loader = new GLTFLoader();
+const load = (k) => new Promise((res, rej) => loader.parse(buf(GLB[k]), '', (g) => res(g.scene), rej));
+const [body, sword, shield] = await Promise.all(['body', 'sword', 'shield'].map(load));
+// Compose: the body file carries one socket per piece of gear.
+body.getObjectByName('socket_sword').add(sword);
+body.getObjectByName('socket_shield').add(shield);
+scene.add(body);
+const parts = { body: [body.getObjectByName('body'), body.getObjectByName('skull')], sword: [sword], shield: [shield] };
+let tris = {};
+for (const [k, list] of Object.entries(parts)) {
+  tris[k] = 0;
+  for (const root of list) root.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = true; o.receiveShadow = true;
+    tris[k] += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+  });
+}
+const stat = document.getElementById('wv-stat');
+const showStat = () => { stat.textContent = Object.keys(parts).filter((k) => parts[k][0].visible).map((k) => `${k} ${Math.round(tris[k]).toLocaleString('en-US')}`).join(' · ') + ' tris'; };
+showStat();
+const press = (b, on) => b.setAttribute('aria-pressed', String(on));
+document.querySelectorAll('[data-part]').forEach((b) => b.addEventListener('click', () => {
+  const on = b.getAttribute('aria-pressed') !== 'true'; press(b, on);
+  parts[b.dataset.part].forEach((o) => (o.visible = on)); showStat();
+}));
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+document.getElementById('wv-wire').addEventListener('click', (e) => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; press(e.currentTarget, on);
+  body.traverse((o) => { if (o.isMesh) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.wireframe = on)); });
+});
+document.getElementById('wv-spin').addEventListener('click', (e) => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; press(e.currentTarget, on);
+  controls.autoRotate = on; controls.autoRotateSpeed = 3;
+});
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+}
+renderer.setAnimationLoop(() => { resize(); controls.update(); renderer.render(scene, camera); });
+</script>
+</body></html>

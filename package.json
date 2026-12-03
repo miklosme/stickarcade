@@ -32,6 +32,7 @@
     "rig:trace": "bun scripts/rig-trace.ts",
     "models": "vite --open /models.html",
     "models:shot": "bun scripts/model-shot.ts",
-    "viewer": "vite --open /viewer.html"
+    "viewer": "vite --open /viewer.html",
+    "viewer:widget": "bun scripts/viewer-widget.ts"
   }
 }
