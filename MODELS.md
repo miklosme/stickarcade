@@ -102,6 +102,9 @@ model in Blender and exports it again.
 | ------- | ------------------------- | -------------------------------- | --------------- |
 | Warrior | `blender/models/warrior/` | T-pose, from the character sheet | awaiting review |
 
+The warrior follows `concept-art/renders/06-charsheets/charsheet-warrior-skeleton.webp`: a body of
+bones and a symmetric shield.
+
 The stickman, octopus, sheep, bean, crates, planks, power-ups and windmill are not modelled in
 Blender yet. `blender/experiments/sheep-mcp/` is an early test of the MCP server, not a model.
 
@@ -111,20 +114,32 @@ Blender yet. `blender/experiments/sheep-mcp/` is an early test of the MCP server
 exported from it. `preview.png` is an old render; show the widget instead.
 
 - **Proportions** come from the rig's stand frame, the same limb lengths `concept-art/tools/tpose.ts`
-  uses: limbs 4 px thick, the skull inside the sprite's 39 px head disc. The sword hand is the near
-  (right) hand.
-- **Sockets.** The body GLB holds `body`, `skull` and two empty nodes, `socket_sword` on the right
-  hand and `socket_shield` on the left hand. A gear model added as a child of its socket, with no
-  transform of its own, is held in the T-pose.
+  uses. The skull sits inside the sprite's 39 px head disc. The sword hand is the near (right) hand.
+- **The body is one object per rigid bone**, each with its origin on its joint, in this tree:
+  `pelvis` > `lowerSpine` > `chest` > `skull`, `nearUpperArm` > `nearForearm` > `nearHand`, and
+  `pelvis` > `nearThigh` > `nearShin` > `nearFoot`, with the same `far…` parts on the other side.
+  Rotate an object to pose what hangs from it. `chest` holds the upper spine, ribs, breastbone, collar
+  bones and shoulder blades.
+- **Shoulders and hips sit beside the spine in depth** (16.5 and 8 units), so from the game view they
+  still fall on the rig's chest and pelvis joints. The arm and leg bones keep the rig's full lengths,
+  so the T-pose is wider than the character sheet's: the sprite's arms are long. The skull also sits
+  right on the shoulders as in the sprite; the sheet's visible neck is not there.
+- **The hands are closed fists**, shaped around the grips, because the warrior holds its gear in every
+  frame.
+- **Sockets.** `socket_sword` is a child of `nearHand` and `socket_shield` of `farHand`, each on the
+  hand's joint. A gear model added as a child of its socket, with no transform of its own, is held in
+  the T-pose.
 - **Gear.** On its own the sword stands blade up with its flat toward the camera, and the shield
-  stands upright with its face toward the camera. The shield's horns are on the side away from the
-  body.
-- **In the .blend** the gear objects are children of the sockets. `body` keeps its Skin and
-  Subdivision modifiers; move its joint vertices to change the pose. The skull's sockets and nose are
-  darkened by the `Color` vertex colours, which the `bone` material multiplies in.
+  stands upright with its face toward the camera. The shield is left-right symmetric; its origin is
+  the middle of the single upright handle on its back. From there the bottom point is 78 units down
+  and the horns 37 up, as the rig's `farHand`, `shieldTip` and `shieldTop` have them.
+- **In the .blend** the gear objects are children of the sockets. The meshes are plain (no modifiers).
+  The `bone` material multiplies in the `Color` vertex colours: they darken the skull's sockets and
+  nose and are white on the rest of the body.
 
 ### Exporting
 
 glTF binary, selection only, modifiers applied, +Y up, active vertex colour. Export the body with
-`body`, `skull` and its sockets selected. Export each gear object alone, with its parent cleared and
-its transform reset, then put it back. Name the files `<id>-<part>.glb`.
+every mesh of the `body` collection and its sockets selected; the parent tree is exported with them.
+Export each gear object alone, with its parent cleared and its transform reset, then put it back.
+Name the files `<id>-<part>.glb`.
