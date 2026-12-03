@@ -68,6 +68,8 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   source path.
 - `MODELS.md`: read it before touching `src/models/`, or making or changing a 3D model. It holds the
   conventions, the preview page (`bun run models`) and the screenshot script.
+- `docs/3D_PIPELINE.md` is a proposal that is not being followed yet. Ignore it when making
+  decisions; use it for inspiration only.
 
 ## Tooling
 
