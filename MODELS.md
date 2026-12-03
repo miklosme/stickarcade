@@ -148,6 +148,10 @@ exported from it. `preview.png` is an old render; show the widget instead.
 - **In the .blend** the gear objects are children of the sockets. The meshes are plain (no modifiers).
   The `bone` material multiplies in the `Color` vertex colours: they darken the skull's sockets and
   nose and are white on the rest of the body.
+- **Triangle budget.** The skull, chest, hands, pelvis and lower spine were reduced with a collapse
+  decimate (symmetric on the parts that cross the centre line), with no visible change at close range:
+  skull 14,000 to 4,200, chest 8,756 to 3,502, each hand 2,400 to 960, pelvis 2,198 to 878 and lower
+  spine 2,168 to 864. The body is 20,684 triangles and the whole warrior with gear 27,444.
 
 ### Bean
 
