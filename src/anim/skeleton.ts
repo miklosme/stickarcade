@@ -1,16 +1,16 @@
-// How the warrior's rig (src/rig/data/warrior.json) drives its model (blender/models/warrior/).
+// How the skeleton's rig (src/rig/data/skeleton.json) drives its model (blender/models/skeleton/).
 // MODELS.md describes the model's parts.
 //
-// The warrior is a chain of bones like the stickman, but these make it solve its own poses
+// The skeleton is a chain of bones like the stickman, but these make it solve its own poses
 // (`RigSpec.solve`):
 //
 //   - Its parts are rigid. The drawing changes a limb's length by up to 30% from frame to frame;
 //     the model keeps every length and fits the drawing instead: the torso is one fixed length
 //     (`TORSO`), arms and legs are two-bone chains that reach for the fists and feet and bend at
 //     the drawn elbows and knees, and the skull rides on a rigid neck near the drawn head. So the
-//     model passes near the rig points, not through them (warrior.test.ts says how near).
-//   - Shoulders and hips sit beside the spine in depth, and in the death (the `warriorDebris`
-//     skeleton) every piece flies on its own. While the body is whole, a piece's own joint
+//     model passes near the rig points, not through them (skeleton.test.ts says how near).
+//   - Shoulders and hips sit beside the spine in depth, and in the death (the `skeletonDebris`
+//     rig) every piece flies on its own. While the body is whole, a piece's own joint
 //     (nearShoulder, nearForearmElbow, nearHip) is the joint it shares (`WHOLE`).
 //   - The skull, fists and feet have a face and a shape. The skull shows its face to the game
 //     camera and rolls with the `neck` point.
@@ -19,8 +19,8 @@
 //   - The run plays on a smooth curve through its drawn poses (`RigSpec.smooth`).
 
 import * as THREE from 'three';
-import warrior from '../rig/characters/warrior';
-import type { Pose } from '../rig/skeletons';
+import skeleton from '../rig/characters/skeleton';
+import type { Pose } from '../rig/rigs';
 import {
   frameOf,
   liftPose,
@@ -58,7 +58,7 @@ const SHIELD_IN_FIST = aboutY(90 * RAD);
 const GUARD = 11.5;
 const POINT = 87;
 
-// The drawing, measured on the stand frame.
+// The drawing, measured on the idle frame.
 /**
  * The shield's grip is this far down the shield from the middle of its top edge in the drawing.
  * The model's shield is 7 px taller than the drawn one, so it is hung by the grip, as the model
@@ -72,7 +72,7 @@ const REACH = 6;
 /**
  * The skull's roll is read from `neck`, the point where the neck stroke meets the skull (in the
  * death, the jaw). At this angle from `head` to `neck` the eye line is level: -97 in the run's
- * level frames, -114 in the stand, where the eyes dip a little.
+ * level frames, -114 in the idle, where the eyes dip a little.
  */
 const SKULL_LEVEL = -105 * RAD;
 /** The skull looks at the game camera and a little ahead, as in every frame. */
@@ -166,7 +166,7 @@ const limbs = (side: Side): BoneSpec[] => {
  * away from the camera rather than sideways.
  *
  * Seen from the camera, a bend toward it and the same bend away from it look alike, and a choice
- * made frame by frame flips between them: the knee jumps 20 units in depth from one in-between to
+ * made frame by frame flips between them: the knee jumps 20 px in depth from one in-between to
  * the next. So a limb only ever bends to one side, `outward`: +1 toward the camera, -1 away.
  */
 function twoBones(
@@ -230,7 +230,7 @@ function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode:
     }
   const at = (id: string) => {
     const point = joints[id];
-    if (!point) throw new Error(`warrior: the pose has no ${id}`);
+    if (!point) throw new Error(`skeleton: the pose has no ${id}`);
     return point;
   };
   const flat = (v: THREE.Vector3) => v.clone().setZ(0);
@@ -490,8 +490,8 @@ export const spec: RigSpec = {
 };
 
 export default {
-  character: warrior,
+  character: skeleton,
   spec,
-  // Rigid parts pass near the rig points, not through them: warrior.test.ts says how near.
-  offRig: [...new Set(Object.values(warrior.skeletons).flatMap((s) => s.joints.map((j) => j.id)))],
+  // Rigid parts pass near the rig points, not through them: skeleton.test.ts says how near.
+  offRig: [...new Set(Object.values(skeleton.rigs).flatMap((s) => s.joints.map((j) => j.id)))],
 };

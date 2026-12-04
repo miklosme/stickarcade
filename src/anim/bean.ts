@@ -13,12 +13,12 @@
 //     run cycle timed to the sprite's footfalls, and keyed poses for the bite (`LIMBS`). The body
 //     and every hit frame stay the rig's.
 //   - s_bean_die is an ink splash, animated in 3D and not taken from the rig (`solveBurst`).
-//   - s_bean_mud (the `splat` skeleton) is a stain on the ground. The model has nothing to draw
+//   - s_bean_mud (the `splat` rig) is a stain on the ground. The model has nothing to draw
 //     it with, so it is left out of the character below and has no clip.
 import * as THREE from 'three';
 import bean from '../rig/characters/bean';
 import type { Character } from '../rig/character';
-import type { Pose } from '../rig/skeletons';
+import type { Pose } from '../rig/rigs';
 import {
   frameOf,
   liftPose,
@@ -82,10 +82,10 @@ const SHELLS = {
 };
 
 /**
- * The body on one frame of the `bean` skeleton.
+ * The body on one frame of the `bean` rig.
  *
  * Mouth closed (the two jaw tips are on one point): both halves lean with the line from `base`
- * to `crown`, measured from the stand frame.
+ * to `crown`, measured from the idle frame.
  *
  * Mouth open: the lips follow the drawn mouth. The lower lip runs along hinge → lowerJaw and the
  * upper lip along hinge → upperJaw, so the angle between them is the opening and the lower lip's
@@ -95,11 +95,11 @@ const SHELLS = {
  *
  * Scale: the halves are rigid but the drawing is not, most of all while the bean chews (bite
  * frames 6 to 8: 0.7 times the height, 1.7 times the width). Both halves are scaled by the drawn
- * height (crown to base) and width (back to front) against the stand frame's, the depth with the
- * width so the body stays round. In stand and run the scale is within a pixel of 1.
+ * height (crown to base) and width (back to front) against the idle frame's, the depth with the
+ * width so the body stays round. In idle and run the scale is within a pixel of 1.
  */
 export function bodyOf(joints: Joints) {
-  const reference = STAND;
+  const reference = IDLE;
   const p = (id: string) => joints[id]!;
   const axis = p('crown').clone().sub(p('base'));
   const across = p('front').clone().sub(p('back'));
@@ -122,15 +122,15 @@ export function bodyOf(joints: Joints) {
   return { lean, open, sx, sy, height, width };
 }
 
-// The stand frame is the pose the model was built from: there the lean is 0 and the scale 1.
-let STAND: { lean: number; height: number; width: number } | undefined;
+// The idle frame is the pose the model was built from: there the lean is 0 and the scale 1.
+let IDLE: { lean: number; height: number; width: number } | undefined;
 {
   const pose = bean.rig.animations.s_bean_stand![0]!;
   const joints: Joints = {};
   // Only differences between points are used, so the sprite origin does not matter here.
   for (const [id, [x, y]] of Object.entries(pose)) joints[id] = new THREE.Vector3(x, -y, 0);
   const body = bodyOf(joints);
-  STAND = { lean: body.lean, height: body.height, width: body.width };
+  IDLE = { lean: body.lean, height: body.height, width: body.width };
 }
 
 /** Collects the solved parts: each is given in model space and stored relative to its parent. */
@@ -197,7 +197,7 @@ interface LimbPose {
 }
 
 const both = <T>(pose: T): Record<Side, T> => ({ near: pose, far: pose });
-const STANDING: LimbPose = { arm: both({ swing: 4, bend: 20 }), leg: both({ x: 0, planted: true }) };
+const IDLE_LIMBS: LimbPose = { arm: both({ swing: 4, bend: 20 }), leg: both({ x: 0, planted: true }) };
 
 /**
  * The run: a cartoon cycle. At 6 to 9 px a step the bean covers 170 to 250 px a cycle on 7.6 px
@@ -222,10 +222,10 @@ function running(frame: number, count: number): LimbPose {
 }
 
 /**
- * The bite, frame by frame. 0: standing. 1 to 3: the bean rears back and the arms come up, the far
+ * The bite, frame by frame. 0: idle. 1 to 3: the bean rears back and the arms come up, the far
  * foot lifted for the spring. 4 and 5: the leap with the mouth open, arms thrown back and legs
  * trailing. 6 to 8: the chomp, feet down under the body that has lunged forward, arms pumping.
- * 9 and 10: back to standing.
+ * 9 and 10: back to idle.
  */
 const BITE: [swing: number, bend: number, near: LegPose, far: LegPose, out?: number][] = [
   [4, 20, { x: 0, planted: true }, { x: 0, planted: true }],
@@ -247,9 +247,9 @@ const biting = (frame: number): LimbPose => {
   return { arm: { near: { swing, bend, out }, far: { swing: swing - 8, bend, out } }, leg: { near, far } };
 };
 
-/** The limb pose of each animation frame of the `bean` skeleton. */
+/** The limb pose of each animation frame of the `bean` rig. */
 const LIMBS: Record<string, (frame: number, count: number) => LimbPose> = {
-  s_bean_stand: () => STANDING,
+  s_bean_stand: () => IDLE_LIMBS,
   s_bean_run: running,
   s_bean_bite: biting,
 };
@@ -306,7 +306,7 @@ function solveBody(rest: Rest, joints: Joints, pose: Pose): SolvedPose {
   put('eyes', upper, root.clone().add(eyes.clone().applyQuaternion(upper)), { place: true, scale });
 
   const at = frameOf_.get(pose);
-  const limbs = at ? (LIMBS[at.name]?.(at.frame, at.count) ?? STANDING) : STANDING;
+  const limbs = at ? (LIMBS[at.name]?.(at.frame, at.count) ?? IDLE_LIMBS) : IDLE_LIMBS;
   const level = new THREE.Quaternion();
   for (const side of SIDES) {
     const z = sign(side);

@@ -6,9 +6,9 @@ import crates from './crates';
 import octopus from './octopus';
 import sheep from './sheep';
 import stickman from './stickman';
-import warrior from './warrior';
+import skeleton from './skeleton';
 
-export const characters: Character[] = [stickman, warrior, octopus, sheep, bean, crates];
+export const characters: Character[] = [stickman, skeleton, octopus, sheep, bean, crates];
 
 /** Characters that have at least one rigged animation. */
 export const rigged = () => characters.filter((c) => Object.keys(c.rig.animations).length > 0);

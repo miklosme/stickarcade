@@ -7,7 +7,7 @@ its Model in parallel, and the parent finished the Stage as a whole.
 
 It is written so that the loop can be turned into a repeatable workflow. "The loop" below is the
 candidate; the rest records what each step needed, what failed and why. Words are used as
-`GLOSSARY.md` defines them. File, command and layer names (`scene:render`, `bg_thujas`) are kept
+`GLOSSARY.md` defines them. File, command and layer names (`stage:render`, `bg_thujas`) are kept
 as they are in the code.
 
 Two limits on how far to trust it:
@@ -31,7 +31,7 @@ repeat them.
 
 Each step lists what must be true before moving on.
 
-1. **Render and compare.** `bun run scene:render`, then Read the Stage render and the Concept
+1. **Render and compare.** `bun run stage:render`, then Read the Stage render and the Concept
    frame and list the differences piece by piece. Done when every difference names a piece and
    says what is wrong with it in words the user can agree or disagree with.
 2. **Take the user's verdict.** The user picks the pieces and says what is wrong with each. Done
@@ -85,7 +85,7 @@ and their own step in round 2 ("before delegating, bootstrap a DESIGN.md").
 | ----- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | 1     | No Model used a texture                        | `bun run texture` (Google image models only), texture and UV helpers in `lib.py`, textures embedded in the GLB, the "Textures" section of `MODELS.md` with the geometry-or-texture rule | Five agents would each have invented a texture route                      |
 | 1     | Building took two Blender calls                | `blender/scripts/build.py`: build, check pictures and export in one call                                                                                                                | One Blender is shared. Between two calls another agent replaces the scene |
-| 1     | The Stage render used one page path            | A page per process in `scripts/scene-render.ts`, and `--q` to try a light without editing the page                                                                                      | Agents render at the same time                                            |
+| 1     | The Stage render used one page path            | A page per process in `scripts/stage-render.ts`, and `--q` to try a light without editing the page                                                                                      | Agents render at the same time                                            |
 | 2     | The Look was not written down                  | `DESIGN.md`, from the Concept art and the user's verdicts                                                                                                                               | Each agent was judging against its own reading of one picture             |
 | 2     | Shadows were too hard                          | A softer light (below), set as the page's default                                                                                                                                       | Agents choose colours against the light                                   |
 | 2     | The drawn line lived inside the Bushes' script | `outline_shell` and `ink_material` in `lib.py`, tested on a box first                                                                                                                   | Three more Models needed the same line                                    |
@@ -96,7 +96,7 @@ failed four times at once.
 
 ## The brief
 
-Both rounds used one skeleton, filled in for each piece. The parts, in order:
+Both rounds used one template, filled in for each piece. The parts, in order:
 
 1. **What and where.** The piece, the repo path, and that other agents are working beside it.
 2. **Read first.** `DESIGN.md` with the sections that matter most for this piece named, then
@@ -271,12 +271,12 @@ Each was a change of a few constants in the agent's script and one rebuild.
   renderer, so the Cypresses have none and the Cast is not considered yet.
 - **The light and the Haze belong to the stage page,** not to the game's renderer. Nothing of this
   is drawn by the game yet.
-- **`scene:render` fails for agents whose temp paths are long.** Chrome's socket path has a limit.
+- **`stage:render` fails for agents whose temp paths are long.** Chrome's socket path has a limit.
   The script falls back to `/tmp` for its profile, but two agents still had to set
   `TMPDIR=/tmp XDG_RUNTIME_DIR=/tmp` themselves.
 - **Two textures are unused:** `ground/soil-rock.jpg` and `windmill/cloth.jpg`.
-- **`DESIGN.md` and `MODELS.md` predate `GLOSSARY.md`** and still say "poplars", "fighters" and
-  "warrior".
+- **`DESIGN.md` and `MODELS.md` predated `GLOSSARY.md`** and said "poplars", "fighters" and
+  "warrior". Fixed since.
 
 ## Toward a repeatable workflow
 

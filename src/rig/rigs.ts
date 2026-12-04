@@ -1,6 +1,6 @@
-// Skeleton topologies for the 2D → 3D rigging pass.
+// Rig topologies (Joints and Bones) for the 2D → 3D rigging pass.
 //
-// Coordinates are original sprite pixels: (0,0) is the top-left of the
+// Coordinates are game pixels: (0,0) is the top-left of the
 // sprite frame, +X right, +Y down, exactly as in GameMaker. Every sprite is
 // authored facing right; the game mirrors it with image_xscale = -1, and the
 // 3D models will be mirrored the same way (not turned around), so hitboxes and
@@ -21,7 +21,7 @@ export interface JointDef {
   label: string;
 }
 
-export interface SkeletonDef {
+export interface RigDef {
   id: string;
   label: string;
   joints: JointDef[];
@@ -45,10 +45,10 @@ export interface FrameMeta {
 
 export interface RigFile {
   character: string;
-  /** Default skeleton id (a key of the character's `skeletons`). */
-  skeleton: string;
-  /** Sprite name → skeleton id, for animations that use a different topology. */
-  skeletonFor?: Record<string, string>;
+  /** Default rig id (a key of the character's `rigs`). */
+  rig: string;
+  /** Sprite name → rig id, for animations that use a different topology. */
+  rigFor?: Record<string, string>;
   /** Sprite name → one pose per original frame (same count and order). */
   animations: Record<string, Pose[]>;
   /** Sprite name → frame index → extra per-frame information. */
@@ -78,7 +78,7 @@ export function poseOnLoop(rig: RigFile, animation: string, frame: number, loop:
   return out;
 }
 
-export const humanoid: SkeletonDef = {
+export const humanoid: RigDef = {
   id: 'humanoid',
   label: 'Stick humanoid',
   joints: [
@@ -164,10 +164,10 @@ export function boneLength(pose: Pose, [a, b]: [string, string]) {
 }
 
 /** Bone lengths across the rig's animations (or only those listed in `only`). */
-export function boneStats(rig: RigFile, skeleton: SkeletonDef, only?: string[]): BoneStat[] {
+export function boneStats(rig: RigFile, def: RigDef, only?: string[]): BoneStat[] {
   const pooled = new Map<string, number[]>();
   const anims = Object.entries(rig.animations).filter(([name]) => !only || only.includes(name));
-  for (const bone of skeleton.bones) {
+  for (const bone of def.bones) {
     const list = pooled.get(limbKey(bone)) ?? [];
     for (const [, poses] of anims)
       for (const pose of poses) {
@@ -176,7 +176,7 @@ export function boneStats(rig: RigFile, skeleton: SkeletonDef, only?: string[]):
       }
     pooled.set(limbKey(bone), list);
   }
-  return skeleton.bones.map((bone) => ({ bone, rest: percentile(pooled.get(limbKey(bone))!, 0.9) }));
+  return def.bones.map((bone) => ({ bone, rest: percentile(pooled.get(limbKey(bone))!, 0.9) }));
 }
 
 /**
@@ -188,11 +188,11 @@ export function boneStats(rig: RigFile, skeleton: SkeletonDef, only?: string[]):
  */
 export function boneIssues(
   rig: RigFile,
-  skeleton: SkeletonDef,
+  def: RigDef,
   { stretch = 1.2, shrink = 0.35, only }: { stretch?: number; shrink?: number; only?: string[] } = {},
 ): BoneIssue[] {
-  const flexible = new Set((skeleton.flexible ?? []).map(boneKey));
-  const stats = boneStats(rig, skeleton, only).filter((s) => !flexible.has(boneKey(s.bone)));
+  const flexible = new Set((def.flexible ?? []).map(boneKey));
+  const stats = boneStats(rig, def, only).filter((s) => !flexible.has(boneKey(s.bone)));
   const issues: BoneIssue[] = [];
   for (const [animation, poses] of Object.entries(rig.animations).filter(([n]) => !only || only.includes(n)))
     poses.forEach((pose, frame) => {

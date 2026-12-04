@@ -357,7 +357,7 @@ export default function App() {
             <kbd>→</kbd> frame · <kbd>I</kbd> blend · <kbd>J</kbd> rig joints
           </p>
           <p className="dim">
-            Units are original sprite pixels. +X is the facing direction; the game camera looks from the side
+            Units are game pixels. +X is the facing direction; the game camera looks from the side
             (view 1). The page reloads when a GLB is exported again and keeps the camera.
           </p>
         </section>

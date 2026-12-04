@@ -3,8 +3,8 @@
 // snapshot file.
 import { expect, test } from 'bun:test';
 import { assets } from '../game/assets';
-import { characterIssues, skeletonId, skeletonOf, type Character } from './character';
-import { poseOnLoop } from './skeletons';
+import { characterIssues, rigId, rigOf, type Character } from './character';
+import { poseOnLoop } from './rigs';
 
 export function rigSuite(c: Character) {
   const { rig } = c;
@@ -14,9 +14,9 @@ export function rigSuite(c: Character) {
     return;
   }
 
-  test(`${c.id}: every animation has a known skeleton`, () => {
+  test(`${c.id}: every animation has a known def`, () => {
     expect(rig.character).toBe(c.id);
-    for (const name of names) expect(skeletonOf(c, name), `${name} → ${skeletonId(c, name)}`).toBeDefined();
+    for (const name of names) expect(rigOf(c, name), `${name} → ${rigId(c, name)}`).toBeDefined();
   });
 
   test(`${c.id}: one complete pose per original frame`, () => {
@@ -24,7 +24,7 @@ export function rigSuite(c: Character) {
       const sprite = assets.sprites[name];
       expect(sprite, name).toBeDefined();
       expect(poses.length, name).toBe(sprite!.frames.length);
-      const jointIds = (skeletonOf(c, name)?.joints ?? []).map((j) => j.id).sort();
+      const jointIds = (rigOf(c, name)?.joints ?? []).map((j) => j.id).sort();
       poses.forEach((pose, i) => {
         expect(Object.keys(pose).sort(), `${name}#${i}`).toEqual(jointIds);
         for (const [id, [x, y]] of Object.entries(pose)) {
@@ -38,16 +38,16 @@ export function rigSuite(c: Character) {
     }
   });
 
-  test(`${c.id}: skeleton bones and circles name real joints`, () => {
-    for (const skeleton of Object.values(c.skeletons)) {
-      const ids = new Set(skeleton.joints.map((j) => j.id));
-      expect(ids.size, skeleton.id).toBe(skeleton.joints.length);
-      for (const [a, b] of [...skeleton.bones, ...(skeleton.flexible ?? [])]) {
-        expect(ids.has(a), `${skeleton.id} ${a}`).toBe(true);
-        expect(ids.has(b), `${skeleton.id} ${b}`).toBe(true);
+  test(`${c.id}: def bones and circles name real joints`, () => {
+    for (const def of Object.values(c.rigs)) {
+      const ids = new Set(def.joints.map((j) => j.id));
+      expect(ids.size, def.id).toBe(def.joints.length);
+      for (const [a, b] of [...def.bones, ...(def.flexible ?? [])]) {
+        expect(ids.has(a), `${def.id} ${a}`).toBe(true);
+        expect(ids.has(b), `${def.id} ${b}`).toBe(true);
       }
-      for (const id of Object.keys(skeleton.circles ?? {}))
-        expect(ids.has(id), `${skeleton.id} ${id}`).toBe(true);
+      for (const id of Object.keys(def.circles ?? {}))
+        expect(ids.has(id), `${def.id} ${id}`).toBe(true);
     }
   });
 
@@ -55,18 +55,18 @@ export function rigSuite(c: Character) {
     for (const [name, frames] of Object.entries(rig.frameMeta ?? {})) {
       const poses = rig.animations[name];
       expect(poses, name).toBeDefined();
-      const skeleton = skeletonOf(c, name)!;
-      const jointIds = skeleton.joints.map((j) => j.id);
+      const def = rigOf(c, name)!;
+      const jointIds = def.joints.map((j) => j.id);
       for (const [f, meta] of Object.entries(frames)) {
         expect(+f).toBeLessThan(poses!.length);
         for (const id of meta.inferred ?? []) expect(jointIds).toContain(id);
         for (const id of Object.keys(meta.scale ?? {}))
-          expect(Object.keys(skeleton.circles ?? {})).toContain(id);
+          expect(Object.keys(def.circles ?? {})).toContain(id);
       }
     }
     for (const [name, pairs] of Object.entries(rig.alternate ?? {})) {
       expect(rig.animations[name], name).toBeDefined();
-      const jointIds = skeletonOf(c, name)!.joints.map((j) => j.id);
+      const jointIds = rigOf(c, name)!.joints.map((j) => j.id);
       for (const [a, b] of pairs) {
         expect(jointIds).toContain(a);
         expect(jointIds).toContain(b);

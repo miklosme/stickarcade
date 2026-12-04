@@ -2,7 +2,7 @@
 // are the model's parts.
 //
 // A part's name is its file name without the folder's name in front:
-// models/warrior/warrior-sword.glb is the part `sword`. The part named `body`
+// models/skeleton/skeleton-sword.glb is the part `sword`. The part named `body`
 // (or the only part) is the base. Each other part hangs on the base's node
 // `socket_<part name>`; without that node it is placed at the model's origin.
 
@@ -14,7 +14,7 @@ export interface PartFile {
 }
 
 export interface ModelEntry {
-  /** Folder under blender/, e.g. `models/warrior`. */
+  /** Folder under blender/, e.g. `models/skeleton`. */
   id: string;
   label: string;
   group: string;

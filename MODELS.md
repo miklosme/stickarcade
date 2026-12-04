@@ -34,7 +34,7 @@ desktop. Nothing has to be done to get headless mode; calling the tools is enoug
 3. Check it with `look` (or an orthographic render to a PNG for close-ups) until it holds up from
    every side and matches the sprite from the game view.
 4. Export the GLBs into `blender/models/<id>/` (see Exporting below).
-5. **Show it to the user, without being asked:** build the widget and render it inline in the
+5. **Show it to the user, without being asked:** build the widget and show it inline in the
    thread (next section). Do this after every change the user should judge, not only the last one.
 6. Update the Status table at the end of this file.
 
@@ -43,7 +43,7 @@ desktop. Nothing has to be done to get headless mode; calling the tools is enoug
 In a T3 Code thread, show the small widget inline:
 
 ```sh
-bun run viewer:widget <model>     # e.g. warrior; writes .cache/viewer/<model>.html
+bun run viewer:widget <model>     # e.g. skeleton; writes .cache/viewer/<model>.html
 ```
 
 Pass that file's path to T3's `html_preview`, then to `html_render` with the `contentHeight` the
@@ -53,38 +53,39 @@ folder under `blender/` that holds GLBs, such as `experiments/sheep-mcp`).
 
 - The page is `src/viewer/widget.html`, a plain three.js page; `scripts/viewer-widget.ts` fills in
   the folder's GLBs. The camera and lights scale with the model.
-- It is a snapshot: build and render it again after a GLB changes.
+- It is a snapshot: build and show it again after a GLB changes.
 - The user approved this widget's size and look. Keep them when changing it, and show it unchanged.
 - Don't show the user a PNG (`preview.png`, a `look` image), the full viewer in a preview tab, or a
   widget written from scratch; the user turned all of these down.
 
-### The props in the game's stage
+### The models in the game's stage
 
 ```sh
-bun run scene:widget     # writes .cache/viewer/scene-environment.html
+bun run stage:widget     # writes .cache/viewer/stage.html
 ```
 
 Shows the barn, windmill and ground in the game's own empty stage, the frame of
 `concept-art/renders/04-scenes/scene-environment`: the game's `drawWorld` and `drawGround` run on a
-fresh `Game` into a batch that records each call, every sprite and background becomes a flat plane,
-and the props take the place of `s_barn`, `s_windmill`, `s_windmill_wheel` and `bg_ground`. The
-camera is the game's: orthographic, side-on, one unit per screen pixel. Buttons switch to the original
-2D frame and to the concept render, turn the haze (a fog that pales the far props) on and off, and
+fresh `Game` into a batch that records each call, every sprite and `bg_` layer becomes a flat plane,
+and the models take the place of `s_barn`, `s_windmill`, `s_windmill_wheel` and `bg_ground`. The
+camera is the game's: orthographic, side-on, one game pixel per screen pixel. Buttons switch to the original
+2D frame and to the concept render, turn the haze (a fog that pales the far models) on and off, and
 stop the wheel. The greenery layers (`bg_thujas`, `bg_bigbushes`, `bg_trees`, `bg_smallbushes`) are
 the cypresses, hedges, trees and bushes models, each at its layer's spot. **Concept plants** swaps
 the trees, hedges and cypresses back to their concept renders
 (`concept-art/renders/03-objects/{trees,hedges,cypresses}`), cut out of the studio backdrop and laid
 on the layers' plants one by one, each scaled to its plant's height (`scripts/greenery-cutout.ts`).
-The hedge render is one stretch of the band; mirrored copies fill the rest. The page is `src/viewer/scene-widget.html`; show it with `html_preview` and
-`html_render` like the model widget. The lighting and haze were tuned against the concept frame on
-2026-12-04; they are still this page's, not the game's renderer.
+The hedge render is one stretch of the band; mirrored copies fill the rest. The page is
+`src/viewer/stage-widget.html`; show it with `html_preview` and `html_render` like the model widget. The
+lighting and haze were tuned against the concept frame on 2026-12-04; they are still this page's, not the
+game's renderer.
 
 - **Light:** a warm sun from the upper right (3.4) over a flat cool fill (ambient 1.4, sky 0.5, room
   environment 0.25), about three to one, so a shadow side is a darker shade of the same colour and
   never black (`DESIGN.md`, "Light"). Build scripts choose their colours for this light.
-- **Haze is set per layer**, not by depth (`HAZE_OF` in the page): the poplars 0.4, the hedge 0.24,
+- **Haze is set per layer**, not by depth (`HAZE_OF` in the page): the cypresses 0.4, the hedge 0.24,
   the windmill 0.1, everything nearer none, each a little stronger toward the ground. The concept
-  keeps the windmill's colour between the pale poplars and the pale hedge, which no depth fog does.
+  keeps the windmill's colour between the pale cypresses and the pale hedge, which no depth fog does.
   A model's colours are chosen for its layer's haze; `--no-haze` shows them bare. A part can have
   its own amount (`HAZE_PART`): the two small trees are paler than the big ones.
 - A material whose name starts with `outline` (the drawn edge of the bushes, the hedge and whatever
@@ -93,16 +94,16 @@ The hedge render is one stretch of the band; mirrored copies fill the rest. The 
 ### Rendering the stage to a PNG
 
 ```sh
-bun run scene:render [out.png] [--2d] [--concept-plants] [--no-haze] [--size WxH] [--q key=value ...]
+bun run stage:render [out.png] [--2d] [--concept-plants] [--no-haze] [--size WxH] [--q key=value ...]
 ```
 
-Writes the composed environment, exactly as the scene widget draws it, to a PNG the size of the concept
+Writes the composed stage, exactly as the stage widget draws it, to a PNG the size of the concept
 frame `concept-art/renders/04-scenes/scene-environment.png` (1376 × 768). The default output is
-`.cache/viewer/scene-environment.png`. Use it to compare the 3D stage with the concept frame (Read
-both images), or to check a change to a prop or plant in its place in the stage.
+`.cache/viewer/stage.png`. Use it to compare the 3D stage with the concept frame (Read
+both images), or to check a change to a model or plant in its place in the stage.
 
-- It builds the widget page (`scripts/scene-widget.ts`), opens it in headless Chrome in shot mode
-  (`?shot=WxH`, at the end of `src/viewer/scene-widget.html`) and saves the still the page draws. The
+- It builds the widget page (`scripts/stage-widget.ts`), opens it in headless Chrome in shot mode
+  (`?shot=WxH`, at the end of `src/viewer/stage-widget.html`) and saves the still the page draws. The
   options set the widget's buttons: `--2d` is **Original 2D**, `--concept-plants` and `--no-haze` turn
   on **Concept plants** and turn off **Haze**. The wheel stands at the game's starting angle.
   `--q key=3.4 --q amb=1.4 --q hemi=0.5 --q env=0.25 --q sun=0.62,0.74,0.5` tries another lighting
@@ -133,7 +134,7 @@ triangle counts, sockets and materials. A model with a pose solver also gets an 
 camera. Its code is in `src/viewer/`; `catalog.ts` holds the file naming rule, which the widget
 follows too:
 
-- A file's part name is its file name without the folder's name: `warrior/warrior-sword.glb` is
+- A file's part name is its file name without the folder's name: `skeleton/skeleton-sword.glb` is
   `sword`.
 - The part named `body`, or the only file, is the base. Every other part is attached to the base's
   node `socket_<part name>`, or placed at the origin when the base has no such node.
@@ -143,7 +144,7 @@ model in Blender and exports it again.
 
 ## Conventions
 
-- **Units and axes.** 1 unit = 1 original sprite pixel. The origin is the sprite origin, on the
+- **Scale and axes.** 1 game pixel = 1 GLB unit. The origin is the sprite origin, on the
   ground between the feet. In the GLB +X is the facing direction, +Y is up and +Z points at the game
   camera (the near side). In Blender that is +X facing, +Z up, −Y toward the camera.
 - **The game view is fixed.** The game looks along −Z with an orthographic camera, and its hitboxes
@@ -154,29 +155,29 @@ model in Blender and exports it again.
 - **Where the sprite and a concept render disagree, the sprite wins** for shape and proportions; the
   render wins for materials and surface. `concept-art/README.md` lists known differences.
 - **Parts are named** after what they are (`head`, `nearArm`, `sword`), grouped the way they will move.
-- **Gear is a separate model.** A weapon or shield is its own GLB, held by a `socket_<part>` empty on
+- **Gear is a separate model.** A sword or shield is its own GLB, held by a `socket_<part>` empty on
   the body. A gear model's origin is its grip point.
 - **Lighting is not the model's job.** Don't add lights or bake shading in.
 
 ## Status
 
-| Model    | Files                      | Pose                                                 | Status          |
-| -------- | -------------------------- | ---------------------------------------------------- | --------------- |
-| Warrior  | `blender/models/warrior/`  | T-pose, from the character sheet                     | awaiting review |
-| Bean     | `blender/models/bean/`     | T-pose, from the character sheet                     | awaiting review |
-| Stickman | `blender/models/stickman/` | T-pose, from the character sheet                     | awaiting review |
-| Octopus  | `blender/models/octopus/`  | at rest, tentacle straight, from the character sheet | awaiting review |
-| Sheep    | `blender/models/sheep/`    | standing square, from the character sheet            | awaiting review |
-| Crate    | `blender/models/crate/`    | rigid, upright                                       | awaiting review |
-| Barn     | `blender/models/barn/`     | rigid                                                | awaiting review |
-| Windmill | `blender/models/windmill/` | rigid; the wheel turns on `socket_wheel`             | awaiting review |
-| Ground   | `blender/models/ground/`   | one seamless tile, 504 wide                          | awaiting review |
-| Trees    | `blender/models/trees/`    | rigid; the five trees of `bg_trees`                  | awaiting review |
-| Cypresses| `blender/models/cypresses/`| rigid; twelve poplars, placed from the concept frame | awaiting review |
-| Hedges   | `blender/models/hedges/`   | rigid; the hedge band of `bg_bigbushes`              | awaiting review |
-| Bushes   | `blender/models/bushes/`   | rigid; the five near bushes of `bg_smallbushes`      | awaiting review |
+| Model     | Files                       | Pose                                                   | Status          |
+| --------- | --------------------------- | ------------------------------------------------------ | --------------- |
+| Skeleton  | `blender/models/skeleton/`  | T-pose, from the character sheet                       | awaiting review |
+| Bean      | `blender/models/bean/`      | T-pose, from the character sheet                       | awaiting review |
+| Stickman  | `blender/models/stickman/`  | T-pose, from the character sheet                       | awaiting review |
+| Octopus   | `blender/models/octopus/`   | at rest, tentacle straight, from the character sheet   | awaiting review |
+| Sheep     | `blender/models/sheep/`     | standing square, from the character sheet              | awaiting review |
+| Crate     | `blender/models/crate/`     | rigid, upright                                         | awaiting review |
+| Barn      | `blender/models/barn/`      | rigid                                                  | awaiting review |
+| Windmill  | `blender/models/windmill/`  | rigid; the wheel turns on `socket_wheel`               | awaiting review |
+| Ground    | `blender/models/ground/`    | one seamless tile, 504 wide                            | awaiting review |
+| Trees     | `blender/models/trees/`     | rigid; the five trees of `bg_trees`                    | awaiting review |
+| Cypresses | `blender/models/cypresses/` | rigid; twelve cypresses, placed from the concept frame | awaiting review |
+| Hedges    | `blender/models/hedges/`    | rigid; the hedge band of `bg_bigbushes`                | awaiting review |
+| Bushes    | `blender/models/bushes/`    | rigid; the five near bushes of `bg_smallbushes`        | awaiting review |
 
-The warrior follows `concept-art/renders/06-charsheets/charsheet-warrior-skeleton.webp`: a body of
+The Skeleton follows `concept-art/renders/06-charsheets/charsheet-warrior-skeleton.webp`: a body of
 bones and a symmetric shield.
 
 The bean follows `concept-art/renders/06-charsheets/charsheet-bean.webp`.
@@ -191,12 +192,12 @@ The crate, barn, windmill and ground follow their renders in `concept-art/render
 `05-sheets/` (`turnaround-crate`, `ground-section`). The planks and power-ups are not modelled in
 Blender yet. `blender/experiments/sheep-mcp/` is an early test of the MCP server, not a model.
 
-### Warrior
+### Skeleton
 
-`warrior.blend` is the source. `warrior-body.glb`, `warrior-sword.glb` and `warrior-shield.glb` are
+`skeleton.blend` is the source. `skeleton-body.glb`, `skeleton-sword.glb` and `skeleton-shield.glb` are
 exported from it. `preview.png` is an old render; show the widget instead.
 
-- **Proportions** come from the rig's stand frame, the same limb lengths `concept-art/tools/tpose.ts`
+- **Proportions** come from the rig's idle frame, the same limb lengths `concept-art/tools/tpose.ts`
   uses. The skull sits inside the sprite's 39 px head disc. The sword hand is the near (right) hand.
 - **The body is one object per rigid bone**, each with its origin on its joint, in this tree:
   `pelvis` > `lowerSpine` > `chest` > `neck`, `skull`, `nearUpperArm` > `nearForearm` > `nearHand`, and
@@ -204,22 +205,22 @@ exported from it. `preview.png` is an old render; show the widget instead.
   Rotate an object to pose what hangs from it. `chest` holds the upper spine, ribs, breastbone, collar
   bones and shoulder blades.
 - **The neck** is a thin rod with four small vertebrae, kept subtle on purpose. Its origin is on the
-  shoulder line and it runs 26 units up its own +Y, into the skull. At rest it is hidden inside the
+  shoulder line and it runs 26 game pixels up its own +Y, into the skull. At rest it is hidden inside the
   skull and ribcage; the pose solver lowers the shoulders below the jaw and stands the neck between
-  them and the skull (`ANIMATION.md`, `src/anim/warrior.ts`).
-- **Shoulders and hips sit beside the spine in depth** (16.5 and 8 units), so from the game view they
+  them and the skull (`ANIMATION.md`, `src/anim/skeleton.ts`).
+- **Shoulders and hips sit beside the spine in depth** (16.5 and 8 game pixels), so from the game view they
   still fall on the rig's chest and pelvis joints. The arm and leg bones keep the rig's full lengths,
   so the T-pose is wider than the character sheet's: the sprite's arms are long. At rest the skull
   sits right on the shoulders as in the sprite; posed, only the short neck above shows, not the
   sheet's longer one.
-- **The hands are closed fists**, shaped around the grips, because the warrior holds its gear in every
+- **The hands are closed fists**, shaped around the grips, because the Skeleton holds its gear in every
   frame.
 - **Sockets.** `socket_sword` is a child of `nearHand` and `socket_shield` of `farHand`, each on the
   hand's joint. A gear model added as a child of its socket, with no transform of its own, is held in
   the T-pose.
 - **Gear.** On its own the sword stands blade up with its flat toward the camera, and the shield
   stands upright with its face toward the camera. The shield is left-right symmetric; its origin is
-  the middle of the single upright handle on its back. From there the bottom point is 78 units down
+  the middle of the single upright handle on its back. From there the bottom point is 78 game pixels down
   and the horns 37 up, as the rig's `farHand`, `shieldTip` and `shieldTop` have them.
 - **In the .blend** the gear objects are children of the sockets. The meshes are plain (no modifiers).
   The `bone` material multiplies in the `Color` vertex colours: they darken the skull's sockets and
@@ -227,7 +228,7 @@ exported from it. `preview.png` is an old render; show the widget instead.
 - **Triangle budget.** The skull, chest, hands, pelvis and lower spine were reduced with a collapse
   decimate (symmetric on the parts that cross the centre line), with no visible change at close range:
   skull 14,000 to 4,200, chest 8,756 to 3,502, each hand 2,400 to 960, pelvis 2,198 to 878 and lower
-  spine 2,168 to 864. The body is 21,624 triangles with the neck (940) and the whole warrior with
+  spine 2,168 to 864. The body is 21,624 triangles with the neck (940) and the whole Skeleton with
   gear 28,384.
 
 ### Bean
@@ -235,7 +236,7 @@ exported from it. `preview.png` is an old render; show the widget instead.
 `bean.blend` is the source and `bean-body.glb` is exported from it. There is no gear, so it is the
 only file.
 
-- **The body's outline is the stand sprite's**, measured row by row (the same table as `BEAN_OUTLINE` in
+- **The body's outline is `s_bean_stand`'s**, measured row by row (the same table as `BEAN_OUTLINE` in
   `concept-art/tools/tpose.ts`) and smoothed. Seen from the game view it stays within 2 px of the
   sprite's rows, 0.5 px on average. The cross-section is round, so the body is as wide from the front
   as from the side, and its outline holds whichever way the bean is turned.
@@ -248,7 +249,7 @@ only file.
 - **Tree:** `lowerBody` > `nearThigh` > `nearShin` > `nearFoot`, and `lowerBody` > `upperBody` > `eyes`,
   `nearUpperArm` > `nearForearm` > `nearHand`, with the same `far…` parts on the other side. Near is the
   bean's right, toward the game camera. Every part has its origin on its joint.
-- **Limbs** have the lengths of the rig's stand frame: 8.14 + 8.54 for the arm (the near arm's; the far
+- **Limbs** have the lengths of the rig's idle frame: 8.14 + 8.54 for the arm (the near arm's; the far
   arm is half hidden in the sprite) and 3.64 + 4.0 for the leg. The wires are 3 px thick (arms) and
   2.8 px (legs). The shoulders sit on the sides of the body 32 above the ground and the hips 8 out
   from the centre line.
@@ -263,34 +264,35 @@ only file.
 `stickman.blend` is the source and `stickman-body.glb` is exported from it. There is no gear, so it is
 the only file.
 
-- **Proportions** come from the rig's stand frame, the same numbers `concept-art/tools/tpose-stickman.ts`
+- **Proportions** come from the rig's idle frame, the same numbers `concept-art/tools/tpose-stickman.ts`
   uses: 34.7 + 17.9 for the arm (the near arm's; the far arm is foreshortened in the sprite), 33.5 + 33.1
   for the leg, 30.5 + 30.5 for the spine and 22.8 from the chest to the centre of the head. The rods are
-  4 units thick, as the sprite's strokes.
+  4 game pixels thick, as the sprite's strokes.
 - **Tree:** `pelvis` > `lowerSpine` > `chest` > `neck` > `head` > `face`, `chest` > `nearUpperArm` >
   `nearForearm`, and `pelvis` > `nearThigh` > `nearShin`, with the same `far…` parts on the other side.
   Near is his right, toward the game camera. Every part has its origin on its joint and no rotation, so
   a bone's rest direction is the direction to its child's origin. `chest` is the upper spine and
   `pelvis` holds only a small ball.
 - **There are no shoulders and no hips.** Both arms leave the chest joint and both legs the pelvis
-  joint, as in the sprite and the approved render. In the T-pose the legs stand 7 units either side of
+  joint, as in the sprite and the approved render. In the T-pose the legs stand 7 game pixels either side of
   the centre line at the ground, 6 degrees from the vertical.
 - **There are no hands and no feet.** Each rod is a capsule and a limb ends in its round tip. The shin
-  runs 1 unit past the foot joint, because the sprite's strokes reach the ground 3 px below the rig's
+  runs 1 game pixel past the foot joint, because the sprite's strokes reach the ground 3 px below the rig's
   foot joints. Where rods meet they share a ball of the rod's thickness; the fillets of the sheet's
   joints panel are not modelled.
-- **The head** is a black shell 37.5 units across (the sprite's ring is 39 px wide and 37 tall) with a
-  round opening at the front and a rounded rim. From the front the ring is 4 units wide, as the sprite's
-  stroke. `face` is the pale ball inside it, 16 units in radius, with the two eyes. `head` and `face`
-  both have their origin on the rig's `head` joint, the centre of the ball, and `neck` ends inside the
-  shell. So the head can stay level while the neck leans, and the face can turn inside the shell.
+- **The head** is a black shell 37.5 game pixels across (the sprite's ring is 39 px wide and 37 tall)
+  with a round opening at the front and a rounded rim. From the front the ring is 4 game pixels wide,
+  as the sprite's stroke. `face` is the pale ball inside it, 16 game pixels in radius, with the two
+  eyes. `head` and `face` both have their origin on the rig's `head` joint, the centre of the ball,
+  and `neck` ends inside the shell. So the head can stay level while the neck leans, and the face can
+  turn inside the shell.
 - **The face looks forward in the T-pose. The game shows it to the camera.** That turn is not in the
-  rig. The pose check that matched the stand sprite kept `head` level, turned it 82 degrees about the
+  rig. The pose check that matched `s_stickman_stand` kept `head` level, turned it 82 degrees about the
   vertical toward the camera, and turned `face` 8 degrees back.
-- **The eyes** are a lid 9 units long and 2 thick with half a pupil under it, 35 degrees either side of
-  straight ahead and 2.5 units below the centre, raised 0.7 units from the ball.
-- **Checked against the sprite.** Posed to the rig's stand frame and seen from the game view, the
-  outline is within 3 px of the stand sprite's on 164 of its 170 rows, 1.2 px on average. The other
+- **The eyes** are a lid 9 game pixels long and 2 thick with half a pupil under it, 35 degrees either side
+  of straight ahead and 2.5 game pixels below the centre, raised 0.7 game pixels from the ball.
+- **Checked against the sprite.** Posed to the rig's idle frame and seen from the game view, the
+  outline is within 3 px of `s_stickman_stand`'s on 164 of its 170 rows, 1.2 px on average. The other
   rows are at the top and bottom of the head and at the tip of the near hand. The sprite's ring is not
   a true circle and its centre is 1 px below the rig's `head` joint, and the rig's spine and far leg
   run 1 to 1.5 px beside the strokes.
@@ -301,18 +303,18 @@ the only file.
 ### Octopus
 
 `octopus.blend` is the source. `octopus-body.glb` and `octopus-tentacle.glb` are exported from it. The
-octopus has no arms or legs, so its neutral pose is not a T-pose: the dome at rest as in `s_oct_stand`,
+octopus has no arms or legs, so its rest pose is not a T-pose: the dome at rest as in `s_oct_stand`,
 and the tentacle standing straight.
 
-- **The dome's outline is the stand sprite's**, measured row by row from the pixels, smoothed along the
+- **The dome's outline is `s_oct_stand`'s**, measured row by row from the pixels, smoothed along the
   outline and lofted as round rings (`concept-art/tools/tpose-octopus.ts --dump` writes the numbers).
-  It is 78 units across at the ground, 85 tall and round seen from above. Seen from the game view it
+  It is 78 game pixels across at the ground, 85 tall and round seen from above. Seen from the game view it
   stays within about 1 px of the sprite's rows up to 78 above the ground and within 1.8 px on the crown, 0.4
   px on average. With the eyes it stays within 2.3 px of the sprite as drawn; the worst row is the top
   of the far eye, which the sprite draws 9 px across.
 - **Tree:** `base` > `dome`, `eyes` > `nearEye`, `farEye`, and `base` > `socket_tentacle`. `base` is an
-  empty on the rig's `base` joint, 2 units behind the sprite origin. `dome` has its origin there too, on
-  the ground, and its rings are evenly spaced along the outline, so it can be scaled for the rig's
+  empty on the rig's `base` joint, 2 game pixels behind the sprite origin. `dome` has its origin there too,
+  on the ground, and its rings are evenly spaced along the outline, so it can be scaled for the rig's
   squash and stretch and sheared for its lean. The eyes are not children of `dome`, so they keep their
   shape when it is scaled.
 - **The eyes turn about the dome's axis.** `eyes` is an empty on that axis, 42.25 above the ground, the
@@ -320,20 +322,20 @@ and the tentacle standing straight.
   face and the far eye on the front rim. Read as two eyes on a round dome, that is a face turned 27.7
   degrees from the game camera toward the facing, with an eye 51.5 degrees to each side, so `eyes` is
   turned 62.25 degrees from the facing toward the camera. Near is the octopus's right.
-- **Each eye** is a white ball 10 units across, as the sprite's ring, with its centre on the dome's
+- **Each eye** is a white ball 10 game pixels across, as the sprite's ring, with its centre on the dome's
   surface, so half of it shows. Its origin is the ball's centre and its local +X points at the pupil, a
-  round patch 2.6 units across in the `pupil` material. Both pupils look the way the face does; turn an
-  eye about its origin to change that.
-- **The tentacle is a separate model** on `socket_tentacle`, which sits on the ground 62.5 units ahead of
-  the sprite origin, where the rig's `tentacleRoot` is when the tentacle stands straight
-  (`s_oct_attack` frame 9). The root drifts between 52 and 71 units in the attack, so the renderer moves
-  the socket. The tentacle is in the plane of the body's axis.
-- **The tentacle** stands straight up from its origin, where it leaves the ground. It is 110 units long,
-  the rig's longest chain, round, 17 units thick at the ground and 12 at half height, with a soft point:
-  the thickness of the sprite in frame 9. It is one mesh skinned to `tentacleRig`, six bones of 18.33
-  units named `tentacleRoot` and `tentacle1` to `tentacle5`, one for each bone of the rig's 7-point
-  chain; `tentacle5` ends at the tip. There is a ring on every joint and seven between, and each vertex
-  follows the two bones nearest to it. The rig draws the tentacle shorter while it slides out of the
+  round patch 2.6 game pixels across in the `pupil` material. Both pupils look the way the face does; turn
+  an eye about its origin to change that.
+- **The tentacle is a separate model** on `socket_tentacle`, which sits on the ground 62.5 game pixels ahead
+  of the sprite origin, where the rig's `tentacleRoot` is when the tentacle stands straight
+  (`s_oct_attack` frame 9). The root drifts between 52 and 71 game pixels in the attack, so the renderer
+  moves the socket. The tentacle is in the plane of the body's axis.
+- **The tentacle** stands straight up from its origin, where it leaves the ground. It is 110 game pixels
+  long, the rig's longest chain, round, 17 game pixels thick at the ground and 12 at half height, with a
+  soft point: the thickness of the sprite in frame 9. It is one mesh skinned to `tentacleRig`, six bones of
+  18.33 game pixels named `tentacleRoot` and `tentacle1` to `tentacle5`, one for each bone of the rig's
+  7-point chain; `tentacle5` ends at the tip. There is a ring on every joint and seven between, and each
+  vertex follows the two bones nearest to it. The rig draws the tentacle shorter while it slides out of the
   ground (10 to 110 px); how to show that, sinking it or scaling the bones, is left to the renderer.
 - **Materials:** `jelly` (the blue, glossy, with a clear coat), `eyeWhite` and `pupil`. No textures and
   no vertex colours. 8,336 triangles: dome 4,256, each eye 960, tentacle 2,160.
@@ -347,15 +349,15 @@ and the tentacle standing straight.
 
 `sheep.blend` is the source. `sheep-body.glb` (the head, the neck and the four legs) and
 `sheep-fleece.glb` are exported from it. The fleece is a model of its own because the dead sheep
-(`s_sheep_dead`, the sheepball) is the bare fleece. The sheep is a quadruped, so its neutral pose is
+(`s_sheep_dead`, the sheepball) is the bare fleece. The sheep is a quadruped, so its rest pose is
 not a T-pose: it stands square, as in `s_sheep_run` frame 1.
 
 - **Coordinates.** Pixel (x, y) of `s_sheep_run` is x − 75 forward and 148 − y up. The sprite's hooves
   end 2 px above its origin row (y = 150); the other characters' feet reach theirs. The model stands
-  on the ground, so the renderer decides whether to lift it those 2 units.
+  on the ground, so the renderer decides whether to lift it those 2 game pixels.
 - **The fleece's outline is the sprite's**: the outer edge of the drawing, black outline included (the
   same pixels in `s_sheep_dead` and in run frames 0 to 2). Seen from the game view it stays within
-  1.25 px of the sprite on every row, 0.3 px on average. It is 60 units long, 58 tall and 47 deep; the
+  1.25 px of the sprite on every row, 0.3 px on average. It is 60 game pixels long, 58 tall and 47 deep; the
   depth is four fifths of the height, as in the turnaround, because the sprite does not show it.
 - **The fleece is built from balls**: one for each scallop of the outline (a circle fitted to the
   sprite between two creases; the table in `concept-art/tools/tpose-sheep.ts`), six more and a cap of
@@ -368,27 +370,27 @@ not a T-pose: it stands square, as in `s_sheep_run` frame 1.
   right, toward the game camera. Every part has its origin on its joint and no rotation; turning a part
   about its Y axis in Blender moves it in the game plane. In the `.blend` the fleece is a child of
   `socket_fleece`.
-- **Legs** are capsules 3.5 units thick, at the sprite's strokes, 5.5 units either side of the centre
-  line; the near leg of a pair is the inner one. The bones have the rig's lengths in run frame 1:
+- **Legs** are capsules 3.5 game pixels thick, at the sprite's strokes, 5.5 game pixels either side of the
+  centre line; the near leg of a pair is the inner one. The bones have the rig's lengths in run frame 1:
   13.6 + 13.5 (near back), 13.3 + 13.5 (far back), 11.6 + 12.0 (near front) and 12.5 + 12.5 (far front).
-  There is no hoof part: the lower leg ends in a round tip 1 unit past the rig's hoof joint, which is
+  There is no hoof part: the lower leg ends in a round tip 1 game pixel past the rig's hoof joint, which is
   1 px above the end of the stroke.
 - **Each leg hangs straight below its own pivot. The rig's does not.** The rig gives a pair of legs
   one pivot (`hips`, `shoulders`), 3 to 6 px beside the strokes, so on its standing frames the upper
-  legs slant and each leg bends where it leaves the fleece. In the neutral pose the upper legs are
-  upright instead, and the two pivots of a pair are 7.7 units apart. The far legs show from higher up
+  legs slant and each leg bends where it leaves the fleece. In the rest pose the upper legs are
+  upright instead, and the two pivots of a pair are 7.7 game pixels apart. The far legs show from higher up
   than the near ones, beside the fleece's lower corners, as in the sprite.
 - **The head** is a stack of level ellipses. Its front edge is the sprite's, row by row; its back is
-  sunk in the fleece; it is 15.4 units wide, three quarters of its height, as in the turnaround. Its
+  sunk in the fleece; it is 15.4 game pixels wide, three quarters of its height, as in the turnaround. Its
   origin is the rig's `neck` joint, where the head meets the fleece. `neck` is a rod from the rig's
-  `shoulders` that stops 4 units short of that joint, so it stays out of the mouth; the fleece and
+  `shoulders` that stops 4 game pixels short of that joint, so it stays out of the mouth; the fleece and
   the head hide it.
 - **The jaw.** The head is cut by the plane from the neck joint to the front of the muzzle, between the
   rig's `snout` and `jaw`. `head` is the part above it and `jaw`, its child, the part below; both have
   their origin on the neck joint, the hinge. Turning `jaw` about its Y axis opens the mouth. Each part
   is closed by a red hollow that is flat at the hinge, and the tongue lies in the jaw. The two rims
   share their positions and the normals of the uncut head, so the closed mouth shows no line.
-- **The ears** are two teardrops 6 units long, objects of their own so they can be left out. Seen from
+- **The ears** are two teardrops 6 game pixels long, objects of their own so they can be left out. Seen from
   the game view the near ear lies inside the head's outline.
 - **Materials:** `wool`, and the bean's `rubber`, `mouth` and `tongue`. No textures and no vertex
   colours. 10,316 triangles: fleece 5,600, head 1,358, jaw 1,294, each ear 168, the neck and each of
@@ -403,7 +405,7 @@ not a T-pose: it stands square, as in `s_sheep_run` frame 1.
   turning `head` and `jaw` by the rig's `snout` and `jaw` points from their standing directions opens
   the mouth only 30 degrees, on a smaller head.
 
-### Props: crate, barn, windmill, ground
+### Scripted models: crate, barn, windmill, ground
 
 These four are built by scripts, not by hand: `blender/scripts/<model>.py` builds the model from
 scratch and `blender/scripts/export.py` saves the `.blend` and exports the GLBs. Change a model by
@@ -418,10 +420,10 @@ MODEL = 'barn'; exec(open('<repo>/blender/scripts/export.py').read())   # call 2
 
 `lib.py` holds the shared pieces (bevelled boards and prisms, clipping, materials, preview renders).
 Their materials take their base colour from the `Color` vertex colours (each board, beam and tuft
-has its own shade) and multiply a painted texture into it (see Textures below). The stage props
+has its own shade) and multiply a painted texture into it (see Textures below). The stage models
 also carry drawn edges in `outline…` materials.
 
-- **Crate.** One rigid mesh, 86 units on a side (the rig's corners), origin at its centre, so it sits
+- **Crate.** One rigid mesh, 86 game pixels on a side (the rig's corners), origin at its centre, so it sits
   43 above the ground at rest. Every face has the same design: a frame of 12 rounded beams 11 wide,
   three upright boards and an X brace, with the board from bottom left to top right in front
   (`crates.json`: the brace always runs bottomLeft → topRight). The rig's four corners drive it.
@@ -446,7 +448,7 @@ also carry drawn edges in `outline…` materials.
   the same kind, two ledges, an arched window and door (dark blue-grey) and a low crown; from the
   game view it is the sprite's outline. **Its planks are paint** (`windmill/tower-planks.jpg`), over
   a colour that runs from a crimson cap through a dusty body to a paler foot. `socket_wheel` sits on
-  the axle at 170 above the ground (the game draws the wheel at `GROUND − 170`), 19 units in front
+  the axle at 170 above the ground (the game draws the wheel at `GROUND − 170`), 19 game pixels in front
   of the tower face. The wheel is its own GLB, origin on the hub, facing the camera. **It is the
   sprite mirrored**, because the game draws `s_windmill_wheel` with `xscale −1`: the spars stand at
   57.5° + k·90° and each sail is on the spar's clockwise side, as seen in the game. The renderer only
@@ -465,7 +467,7 @@ also carry drawn edges in `outline…` materials.
   the tile (wave functions, textures, the lobes cut at the ends), so tiles join without a seam.
   - **Grass blades:** three ribbons of fine bright blades on top, cut out of
     `ground/grass-blades.png` and tilted back a little to catch the sun. **The front ribbon is 5.2
-    tall, so it never hides the fighters' feet**; the two behind are 8.4 and 11.4.
+    tall, so it never hides the cast's feet**; the two behind are 8.4 and 11.4.
   - **Grass lip:** three overlapping rows (24, 30 and 34 to the tile) of flat-fronted hanging
     lobes like leaves, 12 to 31 long, each lighter on top and darker below, with
     `ground/grass-lip.jpg` and an olive drawn edge (`outline_grass`). They hang over the cut face in
@@ -476,14 +478,14 @@ also carry drawn edges in `outline…` materials.
   - **Rocks:** seven large bevelled slabs with flat fronts, a bright top bevel and angled sides
     that leave crevices, plus two low ledges and one slab across the tile's seam, painted with
     `ground/rock-slab.jpg`.
-  - Where the fighters stand in depth (in front of or behind the cut face) is the renderer's
+  - Where the cast stands in depth (in front of or behind the cut face) is the renderer's
     choice. 9,696 triangles.
 
 ### Greenery: trees, cypresses, hedges, bushes
 
-One model per background layer, built by `blender/scripts/{trees,cypresses,hedges,bushes}.py` from
-the layer's pixels (`concept-art/sprites/bg_*.png`) and exported with `export.py` like the props. The
-shared pieces are in `blender/scripts/plants.py`; its 2D half (masks, distances, packing) needs only
+One model per stage layer, built by `blender/scripts/{trees,cypresses,hedges,bushes}.py` from
+the layer's pixels (`concept-art/sprites/bg_*.png`) and exported with `export.py` like the scripted models.
+The shared pieces are in `blender/scripts/plants.py`; its 2D half (masks, distances, packing) needs only
 numpy and OpenImageIO, so it runs in Blender's bundled Python outside Blender too.
 
 - **Layout.** Each model is one root empty named after it, at the layer's left edge on the ground
@@ -509,16 +511,16 @@ numpy and OpenImageIO, so it runs in Blender's bundled Python outside Blender to
   cylindrical UVs so the strokes stay upright. Drawn edges: `outline_crown` and `outline_bark`. The
   layer cuts tree 5 at its right edge; the model is whole, mirrored from the left half. In the
   stage the two small trees (`tree2`, `tree4`) get a light haze of their own. 21,308 triangles.
-- **Cypresses (the poplars).** Since 2026-12-04 these do **not** follow the layer's pixels: the
+- **Cypresses (`bg_thujas`).** Since 2026-12-04 these do **not** follow the layer's pixels: the
   user had their size, number and place taken from the concept frame. Twelve tall tapered columns
   (`cypress1`…`cypress12`), eight where the concept frame shows them and four filling the rest of
   the 1000 px layer, up to 197 tall. Each is a lofted column with gently wavy sides and a rounded
   tip, shallow in depth so the light wraps softly, in a pale blue-green chosen for the layer's haze,
   with `cypresses/foliage-brush.jpg` for the brushwork. 1,152 triangles each, 13,824 in all.
-- **Hedges and bushes** have the concept's cartoon edge since 2026-12-04, and the trees follow them. The outline is a chain of
-  rounded leaf lobes around a flattened core (wide bushes are split into two or three clumps at
-  their valleys), still within the layer's outline. **The dark rim is an outline shell**: a copy of
-  the mesh pushed 2 units out (1.25 on the hedge) with flipped normals and a single-sided, unlit
+- **Hedges and bushes** have the concept's cartoon edge since 2026-12-04, and the trees follow them. The
+  outline is a chain of rounded leaf lobes around a flattened core (wide bushes are split into two or three
+  clumps at their valleys), still within the layer's outline. **The dark rim is an outline shell**: a copy
+  of the mesh pushed 2 game pixels out (1.25 on the hedge) with flipped normals and a single-sided, unlit
   `outline` material, so only its back faces show; the orthographic camera keeps the rim's width
   constant. The tone steps and the lighter rim on the sunny side are vertex colours; the bushes
   also take `bushes/foliage-paint.jpg`. Bushes 18,507 triangles, hedge 21,703, about half of each
@@ -534,7 +536,7 @@ folder of them now.
 
 **The drawn edge** of a stage model (`DESIGN.md`, "The line") is an outline shell:
 `outline_shell(obj, width, ink_material('outline', '#5f650d'))` in `lib.py` copies the mesh, pushes
-the copy `width` units out, flips it and gives it a flat unlit colour, so only its back faces show
+the copy `width` game pixels out, flips it and gives it a flat unlit colour, so only its back faces show
 as a line of constant width. Call it last, on a smooth or bevelled mesh. A material whose name
 starts with `outline` gets no shadows in the stage. Lines inside a surface (plank gaps, stitches)
 are paint or real gaps, not shells.
@@ -579,7 +581,7 @@ bun run texture blender/textures/<model>/<name>.jpg "<prompt>" [-i <reference pi
 - The mesh needs UVs. `uv_boards(obj, size)` runs the grain down every loose board with a random
   offset each; `uv_planar(obj, size)` projects along the game camera's view, with no seams from
   there; `uv_box(obj, size)` is for soil, rock and foliage; `uv_fit(obj)` stretches one picture over
-  one part. `size` is the model units one copy of the texture covers.
+  one part. `size` is the game pixels one copy of the texture covers.
 
 ### Building in one call
 
@@ -594,7 +596,7 @@ exec(open('<repo>/blender/scripts/build.py').read())
 ```
 
 `direction` points from the model to the camera, so `(0, -1, 0)` is the game's view; `scale` is the
-picture's width in model units. `EXPORT = False` leaves the GLBs alone.
+picture's width in game pixels. `EXPORT = False` leaves the GLBs alone.
 
 ### Exporting
 

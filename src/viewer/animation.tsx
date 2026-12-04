@@ -9,8 +9,8 @@ import type { AnimatedModel } from '../anim/index';
 import type { DepthMode } from '../anim/solve';
 import { besideShift, restFrames } from '../anim/stage';
 import { assets, assetUrl } from '../game/assets';
-import { skeletonOf } from '../rig/character';
-import { sideColor } from '../rig/skeletons';
+import { rigOf } from '../rig/character';
+import { sideColor } from '../rig/rigs';
 import { STEP_HZ, type AnimTiming } from '../rig/timing';
 import type { Assembly } from './assembly';
 
@@ -121,17 +121,17 @@ export function AnimationStage({ assembly, model, animation, playing, view, play
     [quad],
   );
 
-  const skeleton = animation && skeletonOf(model.character, animation.name);
+  const def = animation && rigOf(model.character, animation.name);
   const overlay = useMemo(() => {
-    if (!skeleton) return undefined;
-    const side = new Map(skeleton.joints.map((j) => [j.id, j.side]));
+    if (!def) return undefined;
+    const side = new Map(def.joints.map((j) => [j.id, j.side]));
     const colours = (ids: string[]) =>
       new THREE.Float32BufferAttribute(
         ids.flatMap((id) => new THREE.Color(sideColor[side.get(id) ?? 'center']).toArray()),
         3,
       );
-    const boneEnds = skeleton.bones.flat();
-    const jointIds = skeleton.joints.map((j) => j.id);
+    const boneEnds = def.bones.flat();
+    const jointIds = def.joints.map((j) => j.id);
     const lines = new THREE.LineSegments(
       new THREE.BufferGeometry()
         .setAttribute('position', new THREE.Float32BufferAttribute(boneEnds.length * 3, 3))
@@ -157,7 +157,7 @@ export function AnimationStage({ assembly, model, animation, playing, view, play
       group.add(o);
     }
     return { group, lines, points, boneEnds, jointIds };
-  }, [skeleton]);
+  }, [def]);
   useEffect(
     () => () => {
       for (const o of overlay ? [overlay.lines, overlay.points] : []) {

@@ -5,7 +5,7 @@ import bean from './bean';
 import sheep from './sheep';
 import octopus from './octopus';
 import stickman from './stickman';
-import warrior from './warrior';
+import skeleton from './skeleton';
 
 export interface AnimatedModel {
   character: Character;
@@ -24,5 +24,5 @@ export const animated: Record<string, AnimatedModel> = {
   'models/sheep': sheep,
   'models/octopus': octopus,
   'models/stickman': stickman,
-  'models/warrior': warrior,
+  'models/skeleton': skeleton,
 };

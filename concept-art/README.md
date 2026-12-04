@@ -10,30 +10,30 @@ are the visual reference for the 3D modelling step.
   over it as a silhouette check. `cast--hero-dark-head.webp` is the rejected alternative for the
   hero's head.
 - `renders/03-objects/`: one render per game object, in the game's side-on view. `cypresses`,
-  `hedges` and `trees` are the greenery of the stage, one render per background layer (`bg_thujas`,
+  `hedges` and `trees` are the greenery of the stage, one render per stage layer (`bg_thujas`,
   a stretch of `bg_bigbushes`, `bg_trees`), made from the layer as the game draws it with the
   approved `scene-environment` frame for the look (`prompts/jobs-greenery.ts`). They are shown at
-  full colour, without the haze of the scene. The near bushes (`bg_smallbushes`) have no render yet.
+  full colour, without the haze of the stage. The near bushes (`bg_smallbushes`) have no render yet.
 - `renders/04-scenes/`: three gameplay frames re-rendered.
-- `renders/05-sheets/`: turnarounds for the skeleton-driven characters and the crate, the ground
+- `renders/05-sheets/`: turnarounds for the rig-driven characters and the crate, the ground
   cross-section, the material board.
-- `renders/06-charsheets/charsheet-warrior.webp`: the character sheet of the skeleton warrior. One
-  character in neutral poses: the body in a T-pose without gear (front, three-quarter, side, back),
+- `renders/06-charsheets/charsheet-warrior.webp`: the character sheet of the Skeleton Warrior. One
+  character in its rest pose: the body in a T-pose without gear (front, three-quarter, side, back),
   the same body carrying its gear, the skull alone and the sword and shield alone. It is laid out
   from the four `charsheet-warrior-*` renders beside it; `-pose` and `-armed-pose` are the
   intermediate steps. `charsheet-warrior-skeleton.webp` is the same sheet with a body of bones, the
-  one the warrior model follows.
+  one the Skeleton model follows.
 - `renders/06-charsheets/charsheet-bean.webp`: the character sheet of the bean, laid out from the four
   `charsheet-bean-*` renders beside it: the whole bean in a T-pose (front, three-quarter, side, back),
   the bite (leaning forward with the mouth open), the body alone and the hand and foot enlarged. The
   crates have no sheet yet.
 - `renders/06-charsheets/charsheet-stickman.webp`: the character sheet of the stickman, laid out from
   the four `charsheet-stickman-*` renders beside it: the body in a T-pose with the head facing forward
-  (front, three-quarter, side, back), the game's stand pose with the head turned to the camera, the
+  (front, three-quarter, side, back), the game's idle pose with the head turned to the camera, the
   head alone, and the rod ends and joints enlarged.
 - `renders/06-charsheets/charsheet-octopus.webp`: the character sheet of the octopus, laid out from the
   four `charsheet-octopus-*` renders beside it. It has no arms or legs, so there is no T-pose: the
-  neutral pose is the dome at rest (front, three-quarter, side, back), with the dome from above and one
+  rest pose is the dome at rest (front, three-quarter, side, back), with the dome from above and one
   eye enlarged, and the tentacle alone, standing straight, at the scale of the body. The fourth panel
   is the attack on its hit frame, from the game view, three-quarter and the front.
 - `renders/06-charsheets/charsheet-sheep.webp`: the character sheet of the sheep, laid out from the
@@ -55,7 +55,7 @@ These came out of the reviews and are not fixed in the images:
 - Shield pick-up: the emblem should be a "!" (the render has the bar but no dot).
 - The white patches in the soil of the original ground are pools of water. The 3D version has none.
   The first renders read them as pale boulders. These were removed from `ground-section` and the
-  three scenes by an edit with the default Google model, pasted back through a soft mask around
+  three `04-scenes` frames by an edit with the default Google model, pasted back through a soft mask around
   each stone, so the rest of each frame is unchanged. The `.prompt.txt` files still give the
   original prompts. The job files now ask for soil with nothing set into it.
 - Mud splat is glossy black, as in `03-objects/mud.webp`; the brown in `scene-crate-burst` is wrong.
@@ -68,7 +68,7 @@ These came out of the reviews and are not fixed in the images:
   where the layer has two pairs close together on the right; its crowns are more orange than the
   layer's olive-gold. The `hedges` render stops with a straight cut at its right edge; the hedge is a
   continuous band. Take each plant's outline and place from the layer, the look from the renders.
-- Character sheet of the warrior: the shield's face has a soft ridge down its middle and the sword
+- Character sheet of the Skeleton: the shield's face has a soft ridge down its middle and the sword
   ends in a symmetric point. The approved render has neither (smooth face, slanted blunt tip). The
   limbs are thicker in the gear panel than in the T-pose panel; the T-pose panel is right.
 - Character sheet of the bean:
@@ -84,11 +84,12 @@ These came out of the reviews and are not fixed in the images:
 - Character sheet of the stickman:
   - The approved turnaround's side view shows the head in profile. The approved render and the sprite
     show the face to the camera, so the sheet takes the head to be turned on the neck in the game. Its
-    T-pose panel has the face looking forward; the stand-pose panel shows the turn. How far the head
+    T-pose panel has the face looking forward; the idle-pose panel shows the turn. How far the head
     turns is not in the rig and waits for the user's verdict.
-  - The stand-pose panel is the rig's stand frame. How far the elbows and feet sit toward the camera is
-    taken from the turnaround's front view, because the sprite has no depth. Its rods bend in smooth
-    curves and its legs are straight; the rig has sharp joints and a slightly bent near knee.
+  - The idle-pose panel is the rig's idle frame (`s_stickman_stand`). How far the elbows and feet
+    sit toward the camera is taken from the turnaround's front view, because the sprite has no
+    depth. Its rods bend in smooth curves and its legs are straight; the rig has sharp joints and a
+    slightly bent near knee.
   - The head panel's view from above is seen from a little behind and draws the shell as a dome with a
     brim. Seen from above the shell is a round ball cut off at the rim. The heads of that panel have a
     thin dark outline; there is none.
@@ -155,7 +156,7 @@ bun concept-art/tools/scene.ts     # staged gameplay frames drawn by the game's 
 bun concept-art/tools/crop.ts concept-art/renders/02-cast/cast--hero-ring-head.png \
   concept-art/inputs/ref-cast-bean.png 12 448 150 150 6   # the bean's reference, cut from the cast sheet
 bun concept-art/tools/gen.ts concept-art/prompts/jobs-objects.ts [name ...] [--force]
-bun concept-art/tools/gen.ts concept-art/prompts/jobs-greenery.ts   # after the scenes: reads scene-environment
+bun concept-art/tools/gen.ts concept-art/prompts/jobs-greenery.ts   # after jobs-scenes.ts: reads scene-environment
 ```
 
 The character sheet takes three more steps after the sheets, and ImageMagick (`magick`):
@@ -171,7 +172,7 @@ bun concept-art/tools/charsheet.ts # lays the four renders out as one labelled s
 The bean's sheet is made the same way, from its own diagrams and job file:
 
 ```sh
-bun concept-art/tools/tpose.ts bean   # T-pose and bite diagrams, from the stand sprite's outline and the rig
+bun concept-art/tools/tpose.ts bean   # T-pose and bite diagrams, from s_bean_stand's outline and the rig
 bun concept-art/tools/gen.ts concept-art/prompts/jobs-charsheets-bean.ts   # run it twice, as above
 bun concept-art/tools/charsheet.ts bean
 ```
@@ -182,7 +183,7 @@ Banana left the body upright when asked for the forward lean, in words and from 
 The stickman's sheet, from its own diagrams and job file:
 
 ```sh
-bun concept-art/tools/tpose-stickman.ts   # T-pose and stand-pose diagrams, from the rig and the stand sprite's ring
+bun concept-art/tools/tpose-stickman.ts   # T-pose and idle-pose diagrams, from the rig and s_stickman_stand's ring
 magick concept-art/renders/05-sheets/turnaround-stickman.webp /tmp/turnaround-stickman.png
 bun concept-art/tools/crop.ts /tmp/turnaround-stickman.png \
   concept-art/inputs/ref-stickman-heads.png 230 30 950 200 2   # the turnaround's three heads

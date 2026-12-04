@@ -2,7 +2,7 @@
 // pixel measurements by scripts/rig-octopus-build.ts. Timing: src/game/engine.ts
 // (spawnEnemy, enemyStep, enemyEnd, animate, kill) and PORTING.md.
 //
-// Skeleton: the body is a soft dome cut off by the ground, so it is described
+// Rig: the body is a soft dome cut off by the ground, so it is described
 // by its outline rather than by rigid limbs: `base` (centre of the ground
 // contact), `crown` (top of the dome along the body's axis), and a cross-section
 // halfway up (`back`, `front`, with `mid` at its centre). Together they give the
@@ -15,7 +15,7 @@
 // use the body-only topology.
 import type { Character } from '../character';
 import rig from '../data/octopus.json';
-import type { JointDef, RigFile, SkeletonDef } from '../skeletons';
+import type { JointDef, RigFile, RigDef } from '../rigs';
 import { spriteMask } from '../timing';
 
 const bodyJoints: JointDef[] = [
@@ -47,14 +47,14 @@ const tentacle = [
 ];
 const tentacleBones = tentacle.slice(1).map((id, i) => [tentacle[i]!, id] as [string, string]);
 
-const octopusBody: SkeletonDef = {
+const octopusBody: RigDef = {
   id: 'octopusBody',
   label: 'Octopus body (dome + eyes)',
   joints: bodyJoints,
   bones: bodyBones,
 };
 
-const octopusFull: SkeletonDef = {
+const octopusFull: RigDef = {
   id: 'octopus',
   label: 'Octopus body + tentacle',
   joints: [
@@ -74,7 +74,7 @@ const octopusFull: SkeletonDef = {
   flexible: [['base', 'tentacleRoot'], ...tentacleBones],
 };
 
-// The mask stays s_oct_create until create frame 47, then s_oct_stand for the
+// The mask stays s_oct_create until spawn frame 47, then s_oct_stand for the
 // rest of the octopus's life (run and attack never change it).
 const standMask = spriteMask('s_oct_stand');
 
@@ -82,7 +82,7 @@ const octopus: Character = {
   id: 'octopus',
   label: 'Octopus (s_oct_*)',
   rig: rig as unknown as RigFile,
-  skeletons: { octopusBody, octopus: octopusFull },
+  rigs: { octopusBody, octopus: octopusFull },
   timing: {
     // Spawned at a random x in view with this sprite; the enemy AI ignores it
     // until the animation ends, then it goes to s_oct_stand (animate()).
@@ -91,10 +91,10 @@ const octopus: Character = {
       mode: 'once',
       mask: spriteMask('s_oct_create'),
       events: [
-        { frame: 47, kind: 'state', label: 'mask → s_oct_stand (can now be hit like a standing octopus)' },
+        { frame: 47, kind: 'state', label: 'mask → s_oct_stand (can now be hit like an idle octopus)' },
       ],
     },
-    // Shown for a single step between create/attack and the next decision in enemyEnd.
+    // Shown for a single step between spawn/attack and the next decision in enemyEnd.
     s_oct_stand: { speed: 0.5, mode: 'loop', mask: standMask },
     // Speed 5 + random(2) px/step toward the player.
     s_oct_run: { speed: 0.5, mode: 'loop', mask: standMask },

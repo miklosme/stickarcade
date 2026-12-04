@@ -1,6 +1,6 @@
 # Shared helpers for the prop build scripts (barn, windmill, ground, crate).
 # Run through the Blender MCP server:  exec(open(<repo>/blender/scripts/<model>.py).read())
-# Units: 1 = 1 sprite pixel. Blender +X right (facing), +Z up, -Y toward the game camera.
+# Units: 1 = 1 game pixel. Blender +X right (facing), +Z up, -Y toward the game camera.
 import bpy, bmesh, math, random
 from mathutils import Vector, Matrix
 
@@ -107,7 +107,7 @@ def outline_shell(obj, width, ink, back=1.0, depth=0.45, floor=None, skip=None):
     put in the `ink` material (ink_material), in the same mesh. Only the copy's back faces show, so
     it reads as a line of constant width around the outline as the game's orthographic camera sees
     it, and inside the shape wherever one part stands in front of another.
-    width: the line's width in model units (1 = 1 game pixel; 1.2 to 2 is the range in use).
+    width: the line's width in game pixels (1.2 to 2 is the range in use).
     back:  the copy is moved this far away from the camera (+Y) so it never pokes through creases.
     depth: how much of the push is applied in depth; less than 1 keeps the shell flat.
     floor: keep the copy at or above this height (0 for a plant that stands on the ground line).
@@ -143,7 +143,7 @@ def outline_shell(obj, width, ink, back=1.0, depth=0.45, floor=None, skip=None):
 
 
 # ---------------------------------------------------------------- UVs (for textured materials)
-# Sizes are in model units (sprite pixels): size=128 lays one copy of the texture over 128 x 128.
+# Sizes are in game pixels: size=128 lays one copy of the texture over 128 x 128.
 
 def _uv_layer(me):
     return me.uv_layers.active or me.uv_layers.new(name='UVMap')

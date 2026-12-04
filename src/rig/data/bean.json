@@ -1,7 +1,7 @@
 {
   "character": "bean",
-  "skeleton": "bean",
-  "skeletonFor": { "s_bean_die": "burst", "s_bean_mud": "splat" },
+  "rig": "bean",
+  "rigFor": { "s_bean_die": "burst", "s_bean_mud": "splat" },
   "animations": {
     "s_bean_stand": [
       { "crown": [49.5, 54.5], "belly": [50, 74.5], "base": [50.5, 92.5], "back": [37.5, 74.5], "front": [59.5, 74.5], "hinge": [50.5, 74.5], "upperJaw": [59.5, 74.5], "lowerJaw": [59.5, 74.5], "nearShoulder": [36, 67.5], "nearElbow": [30.5, 73.5], "nearHand": [27.5, 81.5], "farShoulder": [61, 69.5], "farElbow": [65.5, 75.5], "farHand": [66.5, 81], "nearHip": [42, 92], "nearKnee": [41, 95.5], "nearFoot": [38.5, 98.5], "farHip": [60, 92], "farKnee": [61, 95.5], "farFoot": [64, 98.5] }

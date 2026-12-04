@@ -6,7 +6,7 @@
 //                                               also prints how each knee was placed
 //
 // Measured per frame: the fleece centre and its turn (template fit against the
-// standing fleece), the head blob (black that is not the fleece outline and
+// idle fleece), the head blob (black that is not the fleece outline and
 // survives an opening that removes the thin legs) and every leg stroke (root at
 // the fleece outline, centreline, hoof). Hand corrections are in `overrides`.
 import {
@@ -222,7 +222,7 @@ export function build() {
       (frameMeta[sprite] ??= {})[i] = scale ? { inferred: inf, scale: { head: scale } } : { inferred: inf };
     }
   }
-  // the dead ball is the standing fleece drawing, unrotated
+  // the dead ball is the idle fleece drawing, unrotated
   const d = measure('s_sheep_dead', 0);
   const world = (p: P) => round(add(rot(p, d.angle), d.body));
   animations.s_sheep_dead = [{ body: round(d.body), hips: world(HIPS), shoulders: world(SHOULDERS) }];
@@ -249,8 +249,8 @@ if (import.meta.main && process.argv.includes('--write')) {
   const out: string[] = [];
   out.push('{');
   out.push('  "character": "sheep",');
-  out.push('  "skeleton": "quadruped",');
-  out.push('  "skeletonFor": { "s_sheep_dead": "fleeceBall" },');
+  out.push('  "rig": "quadruped",');
+  out.push('  "rigFor": { "s_sheep_dead": "fleeceBall" },');
   out.push('  "animations": {');
   const names = Object.keys(animations);
   names.forEach((n, j) => {

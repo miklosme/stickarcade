@@ -40,7 +40,7 @@ async function everyFrame(
   }
 }
 
-test('octopus: the standing frame is the model as it was built', async () => {
+test('octopus: the idle frame is the model as it was built', async () => {
   const built = await load();
   built.updateWorldMatrix(true, true);
   await everyFrame((root, name) => {

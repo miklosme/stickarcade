@@ -1,4 +1,4 @@
-// The warrior's gear lies on its own rig points, and nothing with a shape is stretched.
+// The skeleton's gear lies on its own rig points, and nothing with a shape is stretched.
 import { expect, test } from 'bun:test';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -6,7 +6,7 @@ import { assets } from '../game/assets';
 import { bakeAnimation, prepareModel } from './clip';
 import { animated } from './index';
 
-const { character, spec } = animated['models/warrior']!;
+const { character, spec } = animated['models/skeleton']!;
 // The gear models, from their grips: the sword's crossguard and point, the shield's bottom point.
 const GUARD = new THREE.Vector3(0, 11.5, 0);
 const POINT = new THREE.Vector3(0, 87, 0);
@@ -15,7 +15,7 @@ const BOTTOM = new THREE.Vector3(0, -78, 7.5);
 async function eachFrame(
   check: (at: (joint: string) => THREE.Vector2, root: THREE.Object3D, where: string, whole: boolean) => void,
 ) {
-  const buffer = await Bun.file('blender/models/warrior/warrior-body.glb').arrayBuffer();
+  const buffer = await Bun.file('blender/models/skeleton/skeleton-body.glb').arrayBuffer();
   const root = (await new GLTFLoader().parseAsync(buffer, '')).scene;
   const rest = prepareModel(root, spec);
   const mixer = new THREE.AnimationMixer(root);
@@ -51,7 +51,7 @@ const offLine = (p: THREE.Vector2, a: THREE.Vector2, b: THREE.Vector2) => {
 };
 const size = (o: THREE.Object3D) => o.getWorldScale(new THREE.Vector3());
 
-test('warrior: the sword lies on its rig points in every frame', async () => {
+test('skeleton: the sword lies on its rig points in every frame', async () => {
   await eachFrame((at, root, where) => {
     const socket = root.getObjectByName('socket_sword')!;
     if (size(socket).x < 0.5) return; // sunk out of the picture
@@ -66,7 +66,7 @@ test('warrior: the sword lies on its rig points in every frame', async () => {
   });
 });
 
-test('warrior: the shield stands on its rig line, and its bottom point is on the rig while it is held', async () => {
+test('skeleton: the shield stands on its rig line, and its bottom point is on the rig while it is held', async () => {
   await eachFrame((at, root, where, whole) => {
     const socket = root.getObjectByName('socket_shield')!;
     if (size(socket).x < 0.5) return;
@@ -80,7 +80,7 @@ test('warrior: the shield stands on its rig line, and its bottom point is on the
   });
 });
 
-test('warrior: no shaped part is squashed, and every bone keeps its length', async () => {
+test('skeleton: no shaped part is squashed, and every bone keeps its length', async () => {
   await eachFrame((_at, root, where, whole) => {
     for (const part of [
       'skull',
@@ -115,7 +115,7 @@ test('warrior: no shaped part is squashed, and every bone keeps its length', asy
   });
 });
 
-test('warrior: a whole body is joined up, with fists, feet and skull where they are drawn', async () => {
+test('skeleton: a whole body is joined up, with fists, feet and skull where they are drawn', async () => {
   let worst = 0;
   await eachFrame((at, root, where, whole) => {
     if (!whole) return;
@@ -156,7 +156,7 @@ test('warrior: a whole body is joined up, with fists, feet and skull where they 
   expect(worst).toBeLessThan(9);
 });
 
-test('warrior: a loose piece starts where it is drawn and keeps its length', async () => {
+test('skeleton: a loose piece starts where it is drawn and keeps its length', async () => {
   await eachFrame((at, root, where, whole) => {
     if (whole) return;
     expect(origin(root, 'skull').distanceTo(at('head')), where).toBeLessThan(0.01);
@@ -174,7 +174,7 @@ test('warrior: a loose piece starts where it is drawn and keeps its length', asy
   });
 });
 
-test('warrior: the run does not stop on its held frame', async () => {
+test('skeleton: the run does not stop on its held frame', async () => {
   const run = character.rig.animations.s_skeleton_run!;
   // The drawing repeats frame 0 on frame 1.
   expect(run[1]).toEqual(run[0]!);
@@ -186,8 +186,8 @@ test('warrior: the run does not stop on its held frame', async () => {
   for (let i = 1; i < feet.length; i++) expect(feet[i]!).toBeLessThan(feet[i - 1]!);
 });
 
-test('warrior: the knees do not jump between the run in-betweens', async () => {
-  const buffer = await Bun.file('blender/models/warrior/warrior-body.glb').arrayBuffer();
+test('skeleton: the knees do not jump between the run in-betweens', async () => {
+  const buffer = await Bun.file('blender/models/skeleton/skeleton-body.glb').arrayBuffer();
   const root = (await new GLTFLoader().parseAsync(buffer, '')).scene;
   const rest = prepareModel(root, spec);
   const baked = bakeAnimation(character, rest, 's_skeleton_run', 'flat');
@@ -196,7 +196,7 @@ test('warrior: the knees do not jump between the run in-betweens', async () => {
   const last: Record<string, THREE.Vector3> = {};
   let worst = 0;
   // A quarter frame apart, the clip's own keyframes. A knee that flipped between bending toward
-  // and away from the camera moved about 20 units here.
+  // and away from the camera moved about 20 px here.
   for (let t = 0; t <= baked.clip.duration; t += 0.25) {
     action.time = t;
     mixer.update(0);

@@ -5,7 +5,7 @@
 // `mixer.update(0)`. Between two frames the mixer blends rotations and lengths.
 import * as THREE from 'three';
 import type { Character } from '../rig/character';
-import { poseOnLoop, type Pose } from '../rig/skeletons';
+import { poseOnLoop, type Pose } from '../rig/rigs';
 import { assets } from '../game/assets';
 import { readRest, solvePose, type DepthMode, type ModelSetup, type Rest, type RigSpec, type SolvedPose } from './solve';
 

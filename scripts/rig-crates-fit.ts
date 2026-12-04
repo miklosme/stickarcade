@@ -339,9 +339,9 @@ if (import.meta.main) {
       )
       .join(',\n');
     const rest = Object.entries(rig)
-      .filter(([k]) => !['character', 'skeleton', 'skeletonFor', 'animations'].includes(k))
+      .filter(([k]) => !['character', 'rig', 'rigFor', 'animations'].includes(k))
       .map(([k, v]) => `  "${k}": ${JSON.stringify(v, null, 2).replace(/\n/g, '\n  ')}`);
-    const head = ['character', 'skeleton', 'skeletonFor']
+    const head = ['character', 'rig', 'rigFor']
       .filter((k) => rig[k] !== undefined)
       .map((k) => `  "${k}": ${JSON.stringify(rig[k])}`);
     await Bun.write(file, `{\n${[...head, `  "animations": {\n${anims}\n  }`, ...rest].join(',\n')}\n}\n`);

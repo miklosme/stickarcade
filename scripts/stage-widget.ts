@@ -1,8 +1,8 @@
-// Build the scene widget: the game's empty stage (the frame of
+// Build the stage widget: the game's empty Stage (the frame of
 // concept-art/renders/04-scenes/scene-environment) with the Blender props in place of their sprites,
 // seen through the game's camera. One self-contained HTML file for T3 Code's html_preview/html_render.
 //
-//   bun scripts/scene-widget.ts [out.html]          # default .cache/viewer/scene-environment.html
+//   bun scripts/stage-widget.ts [out.html]          # default .cache/viewer/stage.html
 //
 // The layout is not copied: the game's own drawWorld/drawGround run on a fresh Game (the state the
 // concept frame was made from, concept-art/tools/scene.ts) into a batch that records every call.
@@ -20,7 +20,7 @@ import { GROUND, HEIGHT } from '../src/game/assets';
 import { conceptLayers } from './greenery-cutout';
 
 const root = resolve(import.meta.dir, '..');
-const out = resolve(process.argv[2] ?? `${root}/.cache/viewer/scene-environment.html`);
+const out = resolve(process.argv[2] ?? `${root}/.cache/viewer/stage.html`);
 const original = await Bun.file(`${root}/src/game/original.json`).json();
 const pages = await Promise.all(
   (original.pages as string[]).map(async (p) =>
@@ -86,8 +86,8 @@ const concept =
 const plants = await conceptLayers(original, pages);
 const data = { width: g.width, height: HEIGHT, ground: GROUND, windmill: g.windmill, calls, images, plants, models, concept };
 
-const html = (await Bun.file(`${root}/src/viewer/scene-widget.html`).text())
+const html = (await Bun.file(`${root}/src/viewer/stage-widget.html`).text())
   .replace('__ASPECT__', `${g.width} / ${HEIGHT}`)
-  .replace('__SCENE__', () => JSON.stringify(data));
+  .replace('__STAGE__', () => JSON.stringify(data));
 await Bun.write(out, html);
 console.log(out, `${Math.round(html.length / 1024)} KB`, `${calls.length} draw calls`, `viewX ${g.viewX}`);

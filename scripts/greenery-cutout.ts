@@ -1,7 +1,7 @@
 // Concept-art stand-ins for the greenery layers: each plant is cut out of its concept render
 // (concept-art/renders/03-objects/{cypresses,hedges,trees}) and put where the matching plant stands in
 // the game's background layer, scaled to that plant's height. The renders space their plants a little
-// differently from the layers; this keeps the game's layout. Used by scripts/scene-widget.ts.
+// differently from the layers; this keeps the game's layout. Used by scripts/stage-widget.ts.
 //
 // The hedge render is one stretch of bg_bigbushes (columns 300..925, see concept-art/tools/cards.ts);
 // it is stretched over those columns and mirrored copies fill the rest of the band.

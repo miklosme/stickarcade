@@ -1,4 +1,4 @@
-# Build the cypresses model: tall hazy background poplars for the bg_thujas layer (1000 px wide).
+# Build the cypresses model: tall hazy cypresses for the bg_thujas layer (1000 px wide).
 # Run in one call via build.py:
 #   MODEL = 'cypresses'
 #   EXPORT = True
@@ -6,7 +6,7 @@
 #
 # Positions and heights in the concept frame (layer x in 66..919) match
 # concept-art/renders/04-scenes/scene-environment.png; off-screen and barn-occluded
-# poplars continue the same rhythm across the full 1000 px parallax layer.
+# cypresses continue the same rhythm across the full 1000 px parallax layer.
 #
 # Geometry vs texture:
 #   - Geometry: smoothly lofted, gently wavy tapered flame/column silhouettes with soft rounded tips
@@ -33,7 +33,7 @@ LOW = srgb('#b4c9c0')
 
 # (layer_x, height, half_width, tip_style, lean_x, y_offset, shade_bias)
 # Concept frame mapping: layer_x = x_pic / 1.6131 + 66, height = (608 - y_top) / 1.6
-POPLARS = [
+CYPRESSES = [
     # Off-screen left (layer x < 66)
     (30.0,  165.0, 15.5, 'flame',  -1.0,  0.0,  0.00),
     # Visible in concept frame:
@@ -68,7 +68,7 @@ def profile_scale(t, tip_style):
             return base_swell * taper * dome
         return base_swell * taper
     else:  # 'blunt'
-        # Fuller column with a broad, softly rounded top (concept x=370, x=1022, shorter poplars)
+        # Fuller column with a broad, softly rounded top (concept x=370, x=1022, shorter cypresses)
         taper = 1.0 - 0.12 * (t ** 1.35)
         if t > 0.90:
             u = (t - 0.90) / 0.10
@@ -77,8 +77,8 @@ def profile_scale(t, tip_style):
         return base_swell * taper
 
 
-def build_poplar(name, height, hw, tip_style, lean_x, y_offset, shade_bias, rng, segs=24, rings=24):
-    """Build one smooth, gently wavy poplar column from z = 0 to z = height."""
+def build_cypress(name, height, hw, tip_style, lean_x, y_offset, shade_bias, rng, segs=24, rings=24):
+    """Build one smooth, gently wavy cypress column from z = 0 to z = height."""
     bm = bmesh.new()
 
     # Random gentle organic wave phases per tree (no deep hourglass pinches or vertical celery ribs)
@@ -148,7 +148,7 @@ def build_poplar(name, height, hw, tip_style, lean_x, y_offset, shade_bias, rng,
 
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 
-    # Seamless cylindrical UVs (1 tile around circumference, ~105 units vertically)
+    # Seamless cylindrical UVs (1 tile around circumference, ~105 px vertically)
     uv_layer = bm.loops.layers.uv.new('UVMap')
     u_off = rng.uniform(0.0, 1.0)
     v_off = rng.uniform(0.0, 1.0)
@@ -197,8 +197,8 @@ def build_poplar(name, height, hw, tip_style, lean_x, y_offset, shade_bias, rng,
 
 
 objs = []
-for i, (cx, height, hw, tip_style, lean_x, y_off, shade_bias) in enumerate(POPLARS):
-    o = build_poplar(
+for i, (cx, height, hw, tip_style, lean_x, y_off, shade_bias) in enumerate(CYPRESSES):
+    o = build_cypress(
         f'cypress{i + 1}', height, hw, tip_style, lean_x, y_off, shade_bias, rng,
         segs=24, rings=24,
     )

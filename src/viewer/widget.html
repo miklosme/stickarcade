@@ -73,7 +73,7 @@ for (const part of parts) {
     part.tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
   }
 }
-// Everything below scales with the model. The numbers were tuned on the warrior (radius ~120).
+// Everything below scales with the model. The numbers were tuned on the skeleton (radius ~120).
 base.updateMatrixWorld(true);
 const box = new THREE.Box3().setFromObject(base, true);
 const sphere = box.getBoundingSphere(new THREE.Sphere());

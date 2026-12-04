@@ -1,6 +1,6 @@
 // Neon Chainsaw: Hotline Miami meets metal. Made in REAPER through the reaper MCP server; the
 // project is reaper/music/neon-chainsaw/neon-chainsaw.RPP and its stems are in
-// public/music/neon-chainsaw/. MUSIC.md has the steps and the contract this `track` object fills.
+// public/music/neon-chainsaw/. MUSIC.md has the steps and the contract this `song` object fills.
 //
 // Score: 16 steps per bar, 16 bars, E minor at 136 BPM:
 //   A1: Em Em C B | A2: Em Em C D | B1: Em G C B | B2: Am C B B
@@ -11,7 +11,7 @@
 
 const smooth = (a, b, x) => { const v = Math.min(1, Math.max(0, (x - a) / (b - a))); return v * v * (3 - 2 * v); };
 
-const track = {
+const song = {
   title: 'Neon Chainsaw',
   subtitle: 'Hotline Miami × metal · E minor, 16 bars at 136 BPM, rendered in REAPER',
   stepsPerBar: 16,

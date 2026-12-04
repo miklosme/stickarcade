@@ -1,4 +1,4 @@
-// Skeleton review page: plays every rigged animation over the original
+// Rig review page: plays every rigged animation over the original
 // sprite at true game speed, with automatic bone-length checks. Review only:
 // fixes are made in src/rig/data/<id>.json (see RIGGING.md); Vite reloads them.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -8,13 +8,13 @@ import {
   drawBox,
   drawGrid,
   drawOrigin,
-  drawSkeleton,
+  drawRig,
   drawSprite,
   toSprite,
   viewProjector,
   type View,
 } from './draw';
-import { characterIssues, characterStats, frameCount, skeletonOf } from './character';
+import { characterIssues, characterStats, frameCount, rigOf } from './character';
 import { rigged } from './characters';
 import {
   boneKey,
@@ -25,7 +25,7 @@ import {
   type BoneIssue,
   type Pose,
   type RigFile,
-} from './skeletons';
+} from './rigs';
 import { STEP_HZ, type AnimTiming } from './timing';
 
 const SPEEDS = [1, 0.5, 0.25, 0.1];
@@ -34,7 +34,7 @@ type Background = keyof typeof BACKGROUNDS;
 
 interface Toggles {
   sprite: boolean;
-  skeleton: boolean;
+  rig: boolean;
   labels: boolean;
   onion: boolean;
   grid: boolean;
@@ -97,7 +97,7 @@ export default function App() {
   const [animChoice, setAnim] = useState(names[0]!);
   // a stale choice from another character falls back to its first animation
   const anim = names.includes(animChoice) ? animChoice : names[0]!;
-  const skeleton = skeletonOf(character, anim)!;
+  const def = rigOf(character, anim)!;
   const sprite: Sprite = assets.sprites[anim]!;
   const count = sprite.frames.length;
   const t = character.timing[anim] ?? fallbackTiming;
@@ -108,7 +108,7 @@ export default function App() {
   const [bg, setBg] = useState<Background>('grey');
   const [toggles, setToggles] = useState<Toggles>({
     sprite: true,
-    skeleton: true,
+    rig: true,
     labels: false,
     onion: false,
     grid: false,
@@ -214,7 +214,7 @@ export default function App() {
 
     if (toggles.grid) drawGrid(ctx, sprite, v);
     drawOrigin(ctx, v, size.w);
-    if (toggles.sprite) drawSprite(ctx, pages, sprite, f, v, toggles.skeleton ? 0.9 : 1);
+    if (toggles.sprite) drawSprite(ctx, pages, sprite, f, v, toggles.rig ? 0.9 : 1);
 
     if (toggles.boxes) {
       if (t.mask)
@@ -233,7 +233,7 @@ export default function App() {
         }
     }
 
-    if (toggles.skeleton) {
+    if (toggles.rig) {
       const meta = rig.frameMeta?.[anim];
       if (toggles.onion) {
         const prev =
@@ -249,13 +249,13 @@ export default function App() {
               ? poseOnLoop(rig, anim, 0, l + 1)
               : undefined;
         if (prev)
-          drawSkeleton(ctx, skeleton, prev, viewProjector(v, sprite), {
+          drawRig(ctx, def, prev, viewProjector(v, sprite), {
             alpha: 0.4,
             tint: '#c58cff',
             joints: false,
           });
         if (next)
-          drawSkeleton(ctx, skeleton, next, viewProjector(v, sprite), {
+          drawRig(ctx, def, next, viewProjector(v, sprite), {
             alpha: 0.4,
             tint: '#5ef0c0',
             joints: false,
@@ -272,13 +272,13 @@ export default function App() {
         if (next) pose = lerpPose(pose, next, frac);
       }
       if (pose)
-        drawSkeleton(ctx, skeleton, pose, viewProjector(v, sprite), {
+        drawRig(ctx, def, pose, viewProjector(v, sprite), {
           labels: toggles.labels,
           meta: frac > 0 ? undefined : meta?.[f],
           highlight: hover?.joint ?? null,
         });
     }
-  }, [pages, size, bg, zoom, box, toggles, count, sprite, t, rig, anim, skeleton, hover]);
+  }, [pages, size, bg, zoom, box, toggles, count, sprite, t, rig, anim, def, hover]);
 
   // animation loop: advance in game steps (30 Hz × image_speed), draw each display frame
   useEffect(() => {
@@ -330,7 +330,7 @@ export default function App() {
           i: 'smooth',
           m: 'mirror',
           s: 'sprite',
-          k: 'skeleton',
+          k: 'rig',
         };
         const k = map[e.key.toLowerCase()];
         if (k && !e.metaKey && !e.ctrlKey) flip(k);
@@ -407,7 +407,7 @@ export default function App() {
               </option>
             ))}
           </select>
-          <p>{skeleton.label}</p>
+          <p>{def.label}</p>
         </header>
         <nav>
           {names.map((name) => {
@@ -455,7 +455,7 @@ export default function App() {
           </p>
           <p>
             <kbd>O</kbd> onion · <kbd>L</kbd> labels · <kbd>G</kbd> grid · <kbd>B</kbd> boxes · <kbd>I</kbd>{' '}
-            interpolate · <kbd>M</kbd> mirror · <kbd>S</kbd> sprite · <kbd>K</kbd> skeleton
+            interpolate · <kbd>M</kbd> mirror · <kbd>S</kbd> sprite · <kbd>K</kbd> rig
           </p>
           <p>
             Click the stage to copy a reference to the frame and the point under the cursor, for feedback.
@@ -540,7 +540,7 @@ export default function App() {
             {(
               [
                 ['sprite', 'Sprite'],
-                ['skeleton', 'Skeleton'],
+                ['rig', 'Rig'],
                 ['labels', 'Joint names'],
                 ['onion', 'Onion skin'],
                 ['grid', 'Pixel grid'],
@@ -607,7 +607,7 @@ export default function App() {
             <tbody>
               {stats.map(({ bone, rest }) => {
                 const len = pose ? boneLength(pose, bone) : undefined;
-                const flex = skeleton.flexible?.some((b) => boneKey(b) === boneKey(bone));
+                const flex = def.flexible?.some((b) => boneKey(b) === boneKey(bone));
                 const ratio = len !== undefined && rest ? len / rest : 0;
                 const issue = animIssues.find((i) => i.frame === frame && boneKey(i.bone) === boneKey(bone));
                 return (
@@ -662,7 +662,7 @@ export default function App() {
           <h2>Points · frame {frame}</h2>
           <table className="points">
             <tbody>
-              {skeleton.joints.map((j) => {
+              {def.joints.map((j) => {
                 const p = pose?.[j.id];
                 return (
                   <tr key={j.id} className={hover?.joint === j.id ? 'hot' : ''}>

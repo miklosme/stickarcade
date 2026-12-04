@@ -22,48 +22,48 @@ and ask the user.
 
 ## Scope
 
-- **3D, driven by skeletons:** stickman (player), warrior, octopus, sheep, bean, and the falling and
+- **3D, driven by rigs:** stickman (player), Skeleton, octopus, sheep, bean, and the falling and
   rolling crates.
-- **3D, without skeletons:** planks, smoke, power-ups and the windmill, as rigid objects or effects.
+- **3D, without rigs:** planks, smoke, power-ups and the windmill, as rigid objects or effects.
 - **Stays 2D:** menus, HUD, buttons, prompts and fonts.
 
 ## Order of work
 
 Agents produce unfaithful 3D animation when they work straight from 2D art, so every animation goes
-through a skeleton that the user validates first.
+through a rig that the user validates first.
 
-1. **Skeletons.** Each animated sprite gets one skeleton pose per original frame, stored in
+1. **Rigs.** Each animated sprite gets a rig: one pose per original frame, stored in
    `src/rig/`.
 2. **Review.** The user checks the poses in the rig review page (`bun run rig`) and over live
    gameplay (`bun run dev`), then reports problems in words. An agent applies them to the pose JSON.
    The review tools are read-only by the user's choice; fixes go into the data.
-3. **3D models and rendering.** This starts when the user says the skeletons are approved.
+3. **3D models and rendering.** This starts when the user says the rigs are approved.
 
 The current phase is in the Status section of `RIGGING.md`.
 
 ## Decisions already made
 
 - **3D models are made in Blender, through the `blender` MCP server**, which runs headless. After a
-  model change, show the user the model widget inline in the thread without being asked
+  model change, show the user the model preview inline in the thread without being asked
   (`bun run viewer:widget <model>`, then `html_preview` and `html_render`). `MODELS.md` has the steps.
   There is no code-model route any more; don't write models as Three.js code.
-- **An animation is shown in the animation widget.** When the user asks to see or preview an
-  animation, show the widget inline in the thread (`bun run anim:widget <model>`, then `html_preview`
+- **An animation is shown in the animation preview.** When the user asks to see or preview an
+  animation, show the preview inline in the thread (`bun run anim:widget <model>`, then `html_preview`
   and `html_render`). It plays the 3D animation and can switch to the 2D sprite for comparison.
   `ANIMATION.md` has the steps.
 - **Music is made in REAPER, through the `reaper` MCP server**, which runs headless, and played
   from rendered stems. There is no code-synthesis route any more; don't write music as Web Audio
-  code. When the user wants to work on the music, show the music widget inline in the thread
-  (`bun run music:widget <track>`, then `html_preview` and `html_render`) after every change they
+  code. When the user wants to work on the music, show the music preview inline in the thread
+  (`bun run music:widget <song>`, then `html_preview` and `html_render`) after every change they
   should hear. `MUSIC.md` has the steps.
 - **One pose per original frame.** The 3D model plays the reviewed poses frame for frame, so hit
   frames stay on their original frame numbers. Blending between poses is allowed for smoothness and
   is visual only.
 - **Facing left is a mirror image** of the model, the same as the sprite flip (`image_xscale = -1`).
-  The warrior's sword switches hands; silhouettes and hitboxes keep matching.
+  The Skeleton's sword switches hands; silhouettes and hitboxes keep matching.
 - **The look is defined in `DESIGN.md`:** the polished look of a top-earning stylized mobile game,
   with a clean toy-like cast in front of a hand-painted cartoon stage. Read it before making or
-  changing anything that is seen. The concept renders it is drawn from are in `concept-art/`.
+  changing anything that is seen. The concept art it is drawn from is in `concept-art/`.
 
 ## Image models
 
@@ -86,13 +86,13 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   sprite. It holds the data format, the tools and the conventions.
 - `PORTING.md`: read it before touching `src/game/`, or when you need an original value or its GML
   source path.
-- `MUSIC.md`: read it before touching `src/music/` or `reaper/`, making or changing a track, or
-  showing music to the user. It holds the REAPER workflow, the track format and the widget that
-  plays a track inline in a T3 Code thread.
+- `MUSIC.md`: read it before touching `src/music/` or `reaper/`, making or changing a song, or
+  showing music to the user. It holds the REAPER workflow, the song format and the widget that
+  plays a song inline in a T3 Code thread.
 - `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,
   or showing a model to the user. It holds the build conventions, textures (`bun run texture`), the
   viewer (`bun run viewer`), the
-  widget that shows a model inline in a T3 Code thread, and `bun run scene:render`, which renders
+  widget that shows a model inline in a T3 Code thread, and `bun run stage:render`, which renders
   the composed stage to a PNG the size of the concept frame.
 - `ANIMATION.md`: read it before touching `src/anim/`, giving a model a pose solver, changing how a
   model is posed from its rig, or showing an animation to the user. It holds the solver's rules, the

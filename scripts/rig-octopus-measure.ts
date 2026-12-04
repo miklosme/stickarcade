@@ -42,7 +42,7 @@ export function components(f: Frame, pred: (x: number, y: number) => boolean): P
   return out.sort((a, b) => b.length - a.length);
 }
 
-/** Zhang–Suen thinning of a pixel set; returns the 1-px skeleton. */
+/** Zhang–Suen thinning of a pixel set; returns the 1-px centre line. */
 export function thin(pixels: P[], w: number, h: number): P[] {
   const g = new Uint8Array((w + 2) * (h + 2));
   const W = w + 2;
@@ -240,7 +240,7 @@ export function measure(sprite: string): Measure[] {
     const tent = solid[1];
     if (tent && tent.length > 15) {
       const sk = thin(tent, f.w, f.h);
-      // root end: the skeleton pixel lowest (nearest the ground), leftmost on ties
+      // root end: the centre-line pixel lowest (nearest the ground), leftmost on ties
       const start = [...sk].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]!;
       const gs = geodesic(sk, start);
       let far = start,
@@ -259,7 +259,7 @@ export function measure(sprite: string): Measure[] {
         line,
         groundRun: gr.length ? [Math.min(...gr), Math.max(...gr) + 1] : undefined,
       };
-      // true tip: the tentacle pixel geodesically farthest from the skeleton start
+      // true tip: the tentacle pixel geodesically farthest from the centre-line start
       const gt = geodesic(tent, start);
       let tip = start;
       best = -1;

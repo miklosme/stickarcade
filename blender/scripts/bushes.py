@@ -232,7 +232,7 @@ def build_clump_mesh(name, x_start, h_prof, dark_prof, cx, y_off, rng, voxel=0.8
     t_foot = np.clip(1.0 - vz / 4.5, 0.0, 1.0) ** 1.6 * 0.45
     col = col * (1.0 - t_foot[:, None]) + FOOT[None] * t_foot[:, None]
 
-    # Crisp, thin sunny yellow-green inner rim just inside the upper/right outline (~2 units wide)
+    # Crisp, thin sunny yellow-green inner rim just inside the upper/right outline (~2 px wide)
     d_top = np.maximum(0.0, top_z - vz)
     sun_dot = nrm[:, 0] * 0.42 + nrm[:, 2] * 0.91
     grazing = np.clip(1.0 - np.abs(nrm[:, 1]) / 0.58, 0.0, 1.0)

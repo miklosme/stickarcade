@@ -3,7 +3,7 @@
 //   loops  – enclosed holes (e.g. the head circle): centre and radius
 //   nodes  – E = stroke end (hand, foot), J = junction (neck, hip)
 //   paths  – each stroke between two nodes, with its bends (elbow, knee)
-// All coordinates are original sprite pixels, integer, (0,0) top-left.
+// All coordinates are game pixels, integer, (0,0) top-left.
 //
 //   bun scripts/rig-trace.ts <sprite> [--frames a-b] [--eps 2.5] [--min 6]
 import { PNG } from 'pngjs';

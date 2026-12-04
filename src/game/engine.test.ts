@@ -200,18 +200,18 @@ describe('Combat, waves, and power-ups', () => {
     ticks(other, 13);
     expect(low.alive).toBe(true);
   });
-  test('warriors require a punch and punch fires at frame 6', () => {
+  test('Skeletons require a punch and punch fires at frame 6', () => {
     const g = ready(),
-      warrior = g.spawnEnemy('warrior', 1060);
-    warrior.sp = 0;
+      skeleton = g.spawnEnemy('warrior', 1060);
+    skeleton.sp = 0;
     g.attack('kick');
     ticks(g, 14);
-    expect(warrior.alive).toBe(true);
+    expect(skeleton.alive).toBe(true);
     g.attack('punch');
     ticks(g, 12);
-    expect(warrior.alive).toBe(true);
+    expect(skeleton.alive).toBe(true);
     g.tick();
-    expect(warrior.alive).toBe(false);
+    expect(skeleton.alive).toBe(false);
   });
   test('hitboxes use +60/-140 and +42/-35 offsets on either side', () => {
     const g = ready();
@@ -230,11 +230,11 @@ describe('Combat, waves, and power-ups', () => {
     const bean = g.spawnEnemy('bean'),
       sheep = g.spawnEnemy('sheep'),
       oct = g.spawnEnemy('oct'),
-      warrior = g.spawnEnemy('warrior');
+      skeleton = g.spawnEnemy('warrior');
     expect([bean.sp, bean.range, bean.attackPoint]).toEqual([7.5, 50, 6]);
     expect([sheep.sp, sheep.range]).toEqual([9, 190]);
     expect([oct.sp, oct.range, oct.attackPoint]).toEqual([6, 100, 13]);
-    expect([warrior.sp, warrior.range, warrior.attackPoint]).toEqual([7, 80, 6]);
+    expect([skeleton.sp, skeleton.range, skeleton.attackPoint]).toEqual([7, 80, 6]);
   });
   test('spawns use viewport edges +/-150 and octopus spawns inside the view', () => {
     const g = ready(() => 0.75);

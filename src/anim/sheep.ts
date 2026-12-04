@@ -5,7 +5,7 @@
 //
 //   - `body` is on the rig's `body` joint and turns with the fleece (the line from `hips` to
 //     `shoulders`). The fleece hangs on its socket and turns with it.
-//   - The rig gives a pair of legs one pivot; the model gives each leg its own, a few units beside
+//   - The rig gives a pair of legs one pivot; the model gives each leg its own, a few px beside
 //     it. A leg stays on its own pivot in the fleece and is aimed at the rig's knee, then at the
 //     hoof. Knees and hooves are the rig's; `hips` and `shoulders` are not on the model.
 //   - The neck runs from its own place in the fleece to the rig's `neck` joint, the head's hinge.
@@ -18,7 +18,7 @@
 //     turns the whole model, as it turns the sprite.
 import * as THREE from 'three';
 import sheep from '../rig/characters/sheep';
-import type { FrameMeta, Pose } from '../rig/skeletons';
+import type { FrameMeta, Pose } from '../rig/rigs';
 import {
   frameOf,
   liftPose,
@@ -32,9 +32,9 @@ import {
 } from './solve';
 
 // The model was built on this frame (MODELS.md): the directions below are the model's at rest.
-const NEUTRAL = sheep.rig.animations.s_sheep_run![1]!;
+const REST = sheep.rig.animations.s_sheep_run![1]!;
 const between = (from: string, to: string) =>
-  new THREE.Vector2(NEUTRAL[to]![0] - NEUTRAL[from]![0], NEUTRAL[from]![1] - NEUTRAL[to]![1]);
+  new THREE.Vector2(REST[to]![0] - REST[from]![0], REST[from]![1] - REST[to]![1]);
 /** The fleece's direction. */
 const SPINE = between('hips', 'shoulders').angle();
 /** From the head's hinge to the nose: the length the skull and the jaw are stretched along. */
@@ -55,7 +55,7 @@ const RIM = Math.tan(THREE.MathUtils.degToRad(-22.8) - MUZZLE.angle());
  */
 const OPEN = THREE.MathUtils.degToRad(15);
 
-// A lower leg ends in a round tip 1 unit past the hoof joint; these are the lengths to the joint.
+// A lower leg ends in a round tip 1 px past the hoof joint; these are the lengths to the joint.
 const SHIN = { nearBack: 13.5, farBack: 13.5, nearFront: 12.0, farFront: 12.5 };
 const LEGS = Object.keys(SHIN) as (keyof typeof SHIN)[];
 const pivotOf = (leg: string) => (leg.endsWith('Back') ? 'hips' : 'shoulders');

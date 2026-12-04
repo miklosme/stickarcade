@@ -4,7 +4,7 @@ import stickman from '../rig/characters/stickman';
 import type { BoneSpec, RigSpec } from './solve';
 
 // The model's limbs end in a round tip, with no part for a hand or a foot. The lengths are the
-// rig's stand frame, the ones the model was built with.
+// rig's idle frame, the ones the model was built with.
 const FOREARM = 17.9;
 const SHIN = 33.1;
 // A leg leaves the pelvis 6 degrees from the vertical, and the shin runs on in the thigh's line.
@@ -45,7 +45,7 @@ export const spec: RigSpec = {
     ...limbs('far'),
   ],
   // The head stays level and shows its face to the game camera, as every sprite frame does. That
-  // turn is not in the rig; the angles are the ones that matched the stand sprite (MODELS.md).
+  // turn is not in the rig; the angles are the ones that matched the idle sprite (MODELS.md).
   attach: [
     { part: 'head', joint: 'head', yaw: -82 },
     { part: 'face', joint: 'head', yaw: -74 },

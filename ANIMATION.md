@@ -51,7 +51,7 @@ plane. From the game camera both give the same outline.
   pose is exactly the reviewed one, so hit frames keep their numbers.
 - A spec's `smooth` (optional) plays an animation that moves in fits on a smooth curve through its
   drawn poses, with extra keyframes between the frames. A `held` frame, one the drawing repeats from
-  the frame before, is played as the in-between instead (the warrior's run, frame 1). `settle` first
+  the frame before, is played as the in-between instead (the Skeleton's run, frame 1). `settle` first
   eases each drawn point toward the middle of its neighbours, taking the jolts out of a hand-drawn
   cycle; whole frames then no longer keep their drawn pose.
 
@@ -69,7 +69,7 @@ lists what the loaded model needs first: `matrix` for a node whose whole matrix 
 which position, rotation and scale cannot give), `flatten` for nodes taken out of a chain so each is
 driven alone, and `groundClip` for a model that sinks into the ground. `groundClip` puts a clipping
 plane at y = 0 on the model's materials; the renderer must set `localClippingEnabled`, and the game
-will have to move the plane with the actor.
+will have to move the plane with the character.
 
 ## Review
 
@@ -89,7 +89,7 @@ orientation in the model's `RigSpec` or in the solver.
 
 ## Showing an animation to the user
 
-When the user asks to see or preview an animation in a T3 Code thread, show the animation widget
+When the user asks to see or preview an animation in a T3 Code thread, show the animation preview
 inline:
 
 ```sh
@@ -117,7 +117,7 @@ preview returned. `<model>` is a folder under `blender/models/` that has a solve
 | Bean | `src/anim/bean.ts` | awaiting review; body from the rig; limbs and the death (an ink splash) animated in 3D (user, 2026-12-03); no mud |
 | Octopus  | `src/anim/octopus.ts`  | awaiting review; all five animations                   |
 | Sheep    | `src/anim/sheep.ts`    | awaiting review; run, jump and dead (the bare fleece)  |
-| Warrior  | `src/anim/warrior.ts`  | awaiting review; rigid parts, passes near the rig      |
+| Skeleton | `src/anim/skeleton.ts` | awaiting review; rigid parts, passes near the rig      |
 
 Not done yet: the other four characters, facing left (the mirror), and the game itself, which still
 draws sprites.

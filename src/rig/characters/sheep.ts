@@ -2,7 +2,7 @@
 // scripts/rig-sheep-generate.ts. Timing: src/game/engine.ts (enemyStep(),
 // enemyEnd(), kill(), kickBall(), the sheepball Step) and PORTING.md.
 //
-// Skeleton design: the sheep is a rigid fleece ball (the same drawing on
+// Rig design: the sheep is a rigid fleece ball (the same drawing on
 // every frame, only moved and turned) with a black head stuck on its front
 // and four stick legs. `body` is the fleece centre, drawn as its circle; the
 // fleece's rotation is carried by `hips` and `shoulders`, the leg pivots,
@@ -20,7 +20,7 @@
 // shoulders so its spin is visible.
 import type { Character } from '../character';
 import rig from '../data/sheep.json';
-import type { JointDef, RigFile, SkeletonDef } from '../skeletons';
+import type { JointDef, RigFile, RigDef } from '../rigs';
 import { spriteMask } from '../timing';
 
 const fleeceJoints: JointDef[] = [
@@ -39,7 +39,7 @@ const leg = (side: 'near' | 'far', part: 'Back' | 'Front'): JointDef[] => [
   { id: `${side}${part}Hoof`, side, label: `${side === 'near' ? 'Near' : 'Far'} ${part.toLowerCase()} hoof` },
 ];
 
-const quadruped: SkeletonDef = {
+const quadruped: RigDef = {
   id: 'quadruped',
   label: 'Sheep (fleece, head, four stick legs)',
   joints: [
@@ -73,7 +73,7 @@ const quadruped: SkeletonDef = {
   circles: { body: FLEECE_RADIUS, head: 8 },
 };
 
-const fleeceBall: SkeletonDef = {
+const fleeceBall: RigDef = {
   id: 'fleeceBall',
   label: 'Sheepball (bare fleece)',
   joints: fleeceJoints,
@@ -89,7 +89,7 @@ const sheep: Character = {
   id: 'sheep',
   label: 'Sheep (s_sheep_*)',
   rig: rig as unknown as RigFile,
-  skeletons: { quadruped, fleeceBall },
+  rigs: { quadruped, fleeceBall },
   timing: {
     // enemyEnd(): on the ground (y = GROUND) the sheep shows the run at 0.5.
     s_sheep_run: {

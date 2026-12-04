@@ -120,7 +120,7 @@ function direction(az: number, el: number) {
 interface Pose {
   dir: THREE.Vector3;
   target: THREE.Vector3;
-  /** Screen pixels per model unit at the look-at point. */
+  /** Screen pixels per game pixel at the look-at point. */
   ppu: number;
 }
 
@@ -133,7 +133,7 @@ interface CameraRigProps {
   /** Change it to reframe from where the camera is, while the user has not moved it. */
   refitKey?: string | number;
   margin?: number;
-  /** Exact framing instead of a fit: look at `center` at `ppu` screen px per unit. */
+  /** Exact framing instead of a fit: look at `center` at `ppu` screen px per game pixel. */
   exact?: { center: THREE.Vector3; ppu: number };
   interactive?: boolean;
   turntable?: boolean;

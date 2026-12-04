@@ -23,12 +23,12 @@ async function rest() {
 const rest0 = await rest();
 const bake = async (name: string) => bakeAnimation(character, rest0, name, 'flat');
 
-test('bean: the stand frame is the model as built, and bite frame 5 is the checked pose', async () => {
-  const stand = bodyOf((await bake('s_bean_stand')).poses[0]!.joints);
-  expect(degrees(stand.lean)).toBeCloseTo(0, 6);
-  expect(stand.open).toBe(0);
-  expect(stand.sx).toBeCloseTo(1, 6);
-  expect(stand.sy).toBeCloseTo(1, 6);
+test('bean: the idle frame is the model as built, and bite frame 5 is the checked pose', async () => {
+  const idle = bodyOf((await bake('s_bean_stand')).poses[0]!.joints);
+  expect(degrees(idle.lean)).toBeCloseTo(0, 6);
+  expect(idle.open).toBe(0);
+  expect(idle.sx).toBeCloseTo(1, 6);
+  expect(idle.sy).toBeCloseTo(1, 6);
   // MODELS.md: 18 degrees of forward lean and 55 degrees of opening, read off the same frame.
   const bite = bodyOf((await bake('s_bean_bite')).poses[5]!.joints);
   expect(Math.abs(degrees(-bite.lean) - 18)).toBeLessThan(1.5);
@@ -44,10 +44,10 @@ test('bean: the mouth is open on bite frames 4 and 5 only', async () => {
 });
 
 test('bean: with the mouth closed, the scaled body ends within 4 px of crown, base, back and front', async () => {
-  // The model's outline about the hinge, on the stand frame: the four points the rig names.
-  const stand = (await bake('s_bean_stand')).poses[0]!.joints;
+  // The model's outline about the hinge, on the idle frame: the four points the rig names.
+  const idle = (await bake('s_bean_stand')).poses[0]!.joints;
   const ends = ['crown', 'base', 'back', 'front'];
-  const built = ends.map((id) => stand[id]!.clone().sub(stand.belly!).setZ(0));
+  const built = ends.map((id) => idle[id]!.clone().sub(idle.belly!).setZ(0));
   let worst = 0;
   for (const name of ['s_bean_run', 's_bean_bite'])
     for (const pose of (await bake(name)).poses) {
@@ -168,9 +168,9 @@ test('bean: the posed model is on its solved limb joints, at model length, feet 
   expect(worst).toBeLessThan(0.01);
 });
 
-test('bean: standing, both feet are on the ground; running, each lands in front on its footfall', async () => {
-  const stand = (await bake('s_bean_stand')).poses[0]!.joints;
-  for (const side of ['near', 'far']) expect(stand[`${side}Foot`]!.y).toBeCloseTo(1.4, 6);
+test('bean: idle, both feet are on the ground; running, each lands in front on its footfall', async () => {
+  const idle = (await bake('s_bean_stand')).poses[0]!.joints;
+  for (const side of ['near', 'far']) expect(idle[`${side}Foot`]!.y).toBeCloseTo(1.4, 6);
   const run = (await bake('s_bean_run')).poses;
   for (const [side, frame] of [
     ['near', 12],

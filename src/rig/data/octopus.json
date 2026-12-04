@@ -1,7 +1,7 @@
 {
   "character": "octopus",
-  "skeleton": "octopusBody",
-  "skeletonFor": { "s_oct_attack": "octopus" },
+  "rig": "octopusBody",
+  "rigFor": { "s_oct_attack": "octopus" },
   "animations": {
     "s_oct_stand": [
       { "base": [73, 120], "mid": [75, 77.5], "crown": [72.5, 35], "back": [37, 77.5], "front": [113, 77.5], "nearEye": [58.8, 77.4], "farEye": [108.3, 78.1] }

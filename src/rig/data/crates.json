@@ -1,6 +1,6 @@
 {
   "character": "crates",
-  "skeleton": "crate",
+  "rig": "crate",
   "animations": {
     "s_box1": [
       { "topLeft": [-0.8, 50.5], "topRight": [79.8, 21.3], "bottomRight": [110, 101.6], "bottomLeft": [28.6, 133.4] },

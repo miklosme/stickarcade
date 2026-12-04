@@ -1,8 +1,8 @@
-# Dev log: the warrior's character sheet and Blender model
+# Dev log: the Skeleton's character sheet and Blender model
 
-How the warrior (the skeleton enemy, sprites `s_skeleton_*`) got a character sheet, a T-pose model
-made in Blender and a pose solver that plays its rig animations, on 2 and 3 December 2026. It is written for agents who will do the same for
-the stickman, the bean, the octopus, the sheep and the crates: it records what was tried, what
+How the Skeleton (the Skeleton Warrior enemy, sprites `s_skeleton_*`) got a character sheet, a
+T-pose model made in Blender and a pose solver that plays its rig animations, on 2 and 3 December
+2026. It is written for agents who will do the same for the stickman, the bean, the octopus, the sheep and the crates: it records what was tried, what
 failed and why, so the next character starts from the route that worked.
 
 Two limits on how far to trust it:
@@ -15,22 +15,22 @@ Two limits on how far to trust it:
 The conventions that came out of this work are in `MODELS.md` ("Blender models") and
 `concept-art/README.md`. This log gives the reasons behind them and does not repeat them.
 
-![The warrior's character sheet](../concept-art/renders/06-charsheets/charsheet-warrior.webp)
+![The Skeleton's character sheet](../concept-art/renders/06-charsheets/charsheet-warrior.webp)
 
-![The Blender model: with gear on top, the body alone below](../blender/models/warrior/preview.png)
+![The Blender model: with gear on top, the body alone below](../blender/models/skeleton/preview.png)
 
 ## The route, for the next character
 
 Each step lists what must be true before moving on.
 
-1. **Make a character sheet.** One character alone in a neutral pose, on a plain backdrop: the body
+1. **Make a character sheet.** One character alone in its rest pose, on a plain backdrop: the body
    from the front, three-quarter, side and back, then the head and each piece of gear as separate
    objects. Done when every limb is straight in every view, the design matches the approved render
    in `concept-art/renders/03-objects/`, and every remaining difference from that render is listed
    in `concept-art/README.md`.
 2. **Read every reference at full size and write the numbers down.** The sheet's panels one by one,
-   the approved render, the turnaround, the sprite frame and the rig's stand pose. Done when each
-   part has dimensions in sprite pixels and you know which reference each dimension came from.
+   the approved render, the turnaround, the sprite frame and the rig's idle pose. Done when each
+   part has dimensions in game pixels and you know which reference each dimension came from.
 3. **Model in Blender over MCP, the hardest part first.** Body and gear are separate models that
    meet at sockets. Done when each part has been looked at from at least four directions beside
    its panel of the sheet, and in a close-up render.
@@ -42,13 +42,13 @@ Each step lists what must be true before moving on.
 6. **Give it a pose solver** (`ANIMATION.md`). Done when no part changes length between frames,
    every animation has been watched in the animation widget from the game, side and front views,
    and the motion has been measured for jumps (see "3 December, late evening: the pose solver").
-   Pose the model before calling it finished: the warrior's missing neck only showed once it moved.
+   Pose the model before calling it finished: the Skeleton's missing neck only showed once it moved.
 
 Which reference decides what, when they disagree:
 
 | Question                          | Reference that decides                                   |
 | --------------------------------- | -------------------------------------------------------- |
-| Limb lengths, joint positions     | the rig's stand frame (`src/rig/data/<id>.json`)         |
+| Limb lengths, joint positions     | the rig's idle frame (`src/rig/data/<id>.json`)          |
 | Size and outline of head and gear | the sprite frame                                         |
 | Forms seen from other angles      | the character sheet                                      |
 | Materials and surface             | the approved render                                      |
@@ -62,7 +62,7 @@ Thread: "Create Skeleton Enemy Character Sheet". About 18 minutes and 20 image g
 
 The user's diagnosis was that the 3D models were poor because the references were concept art, not
 character sheets. The turnarounds in `renders/05-sheets/` turn the game pose, so the gear and the
-limbs hide each other. A character sheet shows a single character in a neutral pose from several
+limbs hide each other. A character sheet shows a single character in its rest pose from several
 sides, so every part can be modelled from a view that shows it whole.
 
 During the run the user added one requirement: the sheet must show the design of the existing
@@ -90,7 +90,7 @@ every line of the diagram where it was. The lesson is that words do not hold a p
 reference images that show another pose. A drawing of the pose does, on a model that follows
 layout.
 
-The diagram is drawn by `concept-art/tools/tpose.ts` from the limb lengths of the rig's stand
+The diagram is drawn by `concept-art/tools/tpose.ts` from the limb lengths of the rig's idle
 frame, so the sheet has the proportions of the sprite. It also draws an A-pose for the panel with
 gear, where a T-pose would hide the shield behind the arm.
 
@@ -144,11 +144,11 @@ ImageMagick.
 - OpenAI image models need `api: 'generateImage'` on the job; `gen.ts` gained that option here.
 - `cwebp` was missing; ImageMagick wrote the WebP copies.
 
-### What is specific to the warrior
+### What is specific to the Skeleton
 
-`tpose.ts`, `charsheet.ts` and `jobs-charsheets.ts` are written for the warrior: the rig file, the
+`tpose.ts`, `charsheet.ts` and `jobs-charsheets.ts` are written for the Skeleton: the rig file, the
 file names and the label positions are fixed in the code. The next character needs them
-generalised or copied. A T-pose suits the three figures with arms and legs; what the neutral pose
+generalised or copied. A T-pose suits the three figures with arms and legs; what the rest pose
 of the octopus, the sheep and the crates should be was not discussed and is the user's call.
 
 ## 3 December, morning: Blender over MCP
@@ -172,7 +172,7 @@ Threads: "Test Blender MCP Sculpting" and "Test Headless Blender Sheep Sculpting
 
 Thread: "Build Warrior T-Pose Model". About 17 minutes of modelling. The request was a static
 T-pose model from the character sheet, made over Blender MCP, replacing the code model in
-`src/models/creatures/warrior.ts`. While it ran the user added that the body and the weapons must
+`src/models/creatures/warrior.ts`. While it ran the user added that the body and the gear must
 be separate models.
 
 ### Before opening Blender
@@ -180,16 +180,16 @@ be separate models.
 The agent read the sheet, then each of its four panels as a full-size PNG, the approved render, the
 turnaround, the sprite frame (`bun scripts/rig-sheet.ts s_skeleton_stand --bare --scale 4`) and the
 rig JSON. It also read the old code model for the sword and shield dimensions someone had already
-traced from the sprite, and the sheep GLB to confirm the unit (1 unit = 1 sprite pixel).
+traced from the sprite, and the sheep GLB to confirm the scale (1 GLB unit = 1 game pixel).
 
 The numbers it built from:
 
-| Part   | Value (sprite px)                                                  | From                                   |
+| Part   | Value (game px)                                                    | From                                   |
 | ------ | ------------------------------------------------------------------ | -------------------------------------- |
-| Leg    | 31.8 + 32.07, feet 7 out from the centre line                      | rig stand frame                        |
-| Spine  | 28.5 + 26.28                                                       | rig stand frame                        |
-| Arm    | 41.05 + 25.22                                                      | rig stand frame                        |
-| Head   | centre 15 above and 6.5 ahead of the chest                         | rig stand frame                        |
+| Leg    | 31.8 + 32.07, feet 7 out from the centre line                      | rig idle frame                         |
+| Spine  | 28.5 + 26.28                                                       | rig idle frame                         |
+| Arm    | 41.05 + 25.22                                                      | rig idle frame                         |
+| Head   | centre 15 above and 6.5 ahead of the chest                         | rig idle frame                         |
 | Rods   | radius 2                                                           | sprite strokes                         |
 | Skull  | about 36 deep, 37 wide, 39 tall                                    | sprite head disc, sheet for the ratios |
 | Sword  | guard 9 above the grip, blade tip 87 above it, blade 10 to 24 wide | sprite                                 |
@@ -340,7 +340,7 @@ were:
 
 | Character | Triangles | Largest parts                                             |
 | --------- | --------: | --------------------------------------------------------- |
-| Warrior   |    48,002 | skull 14,000, chest 8,756, shield 5,280, hands 2,400 each |
+| Skeleton  |    48,002 | skull 14,000, chest 8,756, shield 5,280, hands 2,400 each |
 | Sheep     |    10,316 | fleece 5,600                                              |
 | Stickman  |     9,176 | head 2,440, face 2,112, 400 per limb segment              |
 | Bean      |     9,132 | lower body 2,936, upper body 2,304                        |
@@ -348,7 +348,7 @@ were:
 
 The agent judged the other four to be inside a normal mobile budget (a hero 10k to 20k, an ordinary
 enemy 3k to 10k), all the more because they are drawn small under an orthographic camera. The user
-agreed that end-user optimisation has not started, and asked for the warrior only. The warrior had
+agreed that end-user optimisation has not started, and asked for the Skeleton only. The Skeleton had
 more triangles than the other four together, and its skull alone more than any other character.
 
 ### What was done
@@ -363,8 +363,8 @@ Two rounds, each asked for by the user:
 | Pelvis      |  2,198 |   878 |   0.4 | yes       |
 | Lower spine |  2,168 |   864 |   0.4 | yes       |
 
-The body went from 41,242 to 20,684 triangles and the warrior with gear from 48,002 to 27,444.
-`warrior-body.glb` went from 890 KB to 479 KB. The sword and shield were not touched.
+The body went from 41,242 to 20,684 triangles and the Skeleton with gear from 48,002 to 27,444.
+`skeleton-body.glb` went from 890 KB to 479 KB. The sword and shield were not touched.
 
 - **Collapse decimate, applied as a modifier.** On the parts that cross the centre line the
   modifier's symmetry was on, about the left-right axis (Y in Blender), so the skull and ribs stay
@@ -394,7 +394,7 @@ The body went from 41,242 to 20,684 triangles and the warrior with gear from 48,
 The close-up helper adds a camera and a light to the scene and changes the active camera, the
 render engine and the resolution. The agent had not recorded the original values, so it did not
 try to restore them. It wrote the decimated meshes to a scratch `.blend` with
-`bpy.data.libraries.write`, reopened `warrior.blend` from disk, loaded the meshes back in, swapped
+`bpy.data.libraries.write`, reopened `skeleton.blend` from disk, loaded the meshes back in, swapped
 them onto their objects with the original materials, and saved. The `.blend1` backup that Blender
 writes on save was deleted.
 
@@ -416,22 +416,22 @@ in Blender 5.3 the vertex colour option is an enum, not a boolean.
 
 Thread: "Warrior animation: pose solver". A first run of about 14 minutes, then five rounds of the
 user's feedback over the next hour, about 27 minutes of work in all. Nothing is committed: the
-work is `src/anim/warrior.ts`, `src/anim/warrior.test.ts`, small additions to `src/anim/clip.ts`
-and `ANIMATION.md`, and a new neck in `warrior.blend` and `warrior-body.glb`.
+work is `src/anim/skeleton.ts`, `src/anim/skeleton.test.ts`, small additions to `src/anim/clip.ts`
+and `ANIMATION.md`, and a new neck in `skeleton.blend` and `skeleton-body.glb`.
 
 ### The brief
 
 An orchestrating thread sent the same job for the octopus, the sheep and the bean to three other
-threads, all in this checkout at the same time. The warrior's job: write its `RigSpec`, register
+threads, all in this checkout at the same time. The Skeleton's job: write its `RigSpec`, register
 it, pass the shared test in `src/anim/solve.test.ts` (the model passes through the rig points on
 every frame), and look at every animation in the animation widget. The rules: keep
-warrior-specific code in `warrior.ts`, add to shared files only as optional fields, don't change
+Skeleton-specific code in `skeleton.ts`, add to shared files only as optional fields, don't change
 the rig data or the model, stay out of Blender (the four threads would share one scene), and don't
 commit.
 
 The brief named the hard parts in advance: twist and facing show on a ribcage, a skull and fists
 where they did not on the stickman's rods; the sword and shield hang on sockets under parts that
-get stretched; the death uses loose debris with its own skeleton; and the drawings change limb
+get stretched; the death uses loose debris with its own rig; and the drawings change limb
 lengths a lot from frame to frame.
 
 ### First version: every part on its own rig point
@@ -447,12 +447,12 @@ lengths a lot from frame to frame.
   sprite draws the shield about 25 px wide upright and 40 px wide when swung, so its face turns
   toward the camera as it leans: 35° from edge-on upright, 65° swung.
 - **The skull** faces the game camera and rolls with the `neck` point, with −105° as level. The
-  drawing's level frames read −97° in the run and −114° in stand, so the roll can be up to about 9°
+  drawing's level frames read −97° in the run and −114° in idle, so the roll can be up to about 9°
   off the sprite's eye line.
 - **Depth order is fixed,** taken from the stab frames: body, then shield, then the sword arm
   nearest the camera.
-- **The death** uses the debris skeleton directly. A loose piece whose points are all below the
-  frame's bottom edge shrinks to nothing.
+- **The death** uses the debris rig (`skeletonDebris`) directly. A loose piece whose points are all
+  below the frame's bottom edge shrinks to nothing.
 - **Limbs and torso were stretched to fit,** as on the stickman. Most parts stayed within 0.8 to 1.2
   of their length; the far upper arm was always 0.5 to 0.7, because the drawing shows it only 24 px
   long where it reaches forward in depth.
@@ -485,14 +485,14 @@ The brief forbade Blender, so the agent stopped and asked, with three options: a
 Blender, a solver-only compromise (shoulders lowered less), or a lower skull. The user chose a
 neck and a lower skull, and asked for the neck to be very subtle.
 
-- **Before touching Blender** the agent checked that it held only `warrior.blend`, with no unsaved
+- **Before touching Blender** the agent checked that it held only `skeleton.blend`, with no unsaved
   changes, since the other threads had been told to stay out.
 - **The neck** is a thin rod with four small vertebrae, 940 triangles, a child of `chest` with the
   chest's `bone` material and white `Color` attribute. Its origin is on the shoulder line and it
-  runs 26 units up into the skull, hidden at rest. It was checked by lifting the skull 12 units to
-  mimic the posed gap, looking close up, and putting the skull back.
+  runs 26 game pixels up into the skull, hidden at rest. It was checked by lifting the skull 12 game
+  pixels to mimic the posed gap, looking close up, and putting the skull back.
 - **The export went to the scratchpad first** and was compared with the committed GLB: only the
-  neck differed. Then it replaced the file. The body is now 21,624 triangles and the warrior with
+  neck differed. Then it replaced the file. The body is now 21,624 triangles and the Skeleton with
   gear 28,384 (compare "3 December, evening: the triangle budget").
 - **The skull dropped 4 px** and the shoulders moved from 28 to 30 px below it. The skull no longer
   sits exactly on the sprite's head disc while the body is in one piece.
@@ -515,9 +515,9 @@ The user: the torso and limbs are too elastic for a 3D model.
   drawn shorter, which reads as tumbling.
 - **A little stretch is left:** up to 6% in a leg (`MAX_STRETCH`) on run frames 0 and 7 and attack
   frame 5. Without it the planted foot lifts off the ground.
-- **The shared test no longer checks the warrior.** It requires the model to pass through every rig
-  point, which a rigid body cannot do. The warrior lists all its joints as `offRig`, and
-  `warrior.test.ts` checks the rest: fixed lengths, joints that meet, fists, feet, sword and shield
+- **The shared test no longer checks the Skeleton.** It requires the model to pass through every rig
+  point, which a rigid body cannot do. The Skeleton lists all its joints as `offRig`, and
+  `skeleton.test.ts` checks the rest: fixed lengths, joints that meet, fists, feet, sword and shield
   on their points, and how far the elbows, knees and skull are from the drawing.
 
 ### Rounds 5 and 6: shaky legs
@@ -526,7 +526,7 @@ The user: the legs are shaky and noisy now.
 
 - **The cause was a choice the camera cannot see.** A knee bent toward the camera and the same knee
   bent away look the same from the game view, so both were equally good answers, and the solver
-  flipped between them from one in-between to the next: depth jumps of about 20 units several
+  flipped between them from one in-between to the next: depth jumps of about 20 game pixels several
   times per step. Now a limb only ever bends to one side (`outward`): the near knee toward the
   camera, the far one away. The largest knee move between in-betweens dropped to 6.
 - **Run frame 7** straightens a leg within one frame, so the knee snapped straight. The leg now
@@ -549,7 +549,7 @@ The user: still a bit shaky.
   to 2.8 px from the drawing (0.8 on average) and a planted foot can lift 1 px. The strength is
   one number. Whether it fits the "one pose per original frame" rule in `AGENTS.md` is the user's
   call; the run has no hit frames.
-- A test fails if a knee moves more than 4 units between in-betweens; it moves at most 2.6.
+- A test fails if a knee moves more than 4 game pixels between in-betweens; it moves at most 2.6.
 
 ### Working beside three other threads
 
@@ -557,7 +557,7 @@ The user: still a bit shaky.
   thread's import line in `clip.ts`; it was put back.
 - `bun test` and `tsc` failed twice because of other threads: the bean thread mid-edit, which broke
   every import of the model registry, and a music script. The agent waited and ran them again.
-- Each addition to shared code is an optional field that only the warrior sets (`smooth`, `held`,
+- Each addition to shared code is an optional field that only the Skeleton sets (`smooth`, `held`,
   `settle`), with a line in `ANIMATION.md`, so the other models bake exactly as before.
 
 ### How it was checked
@@ -579,7 +579,7 @@ The user: still a bit shaky.
   legs look slightly bowed from the front; from the game view they look straight. The near elbow
   sticks out toward the camera in the three-quarter view for the same reason.
 - **The shoulders and the jaw.** After round 3 the top of the near shoulder touched the bottom of
-  the teeth in stand and run. The rigid torso of round 4 changed the shoulder line again, and this
+  the teeth in idle and run. The rigid torso of round 4 changed the shoulder line again, and this
   was not reported on afterwards.
 - **Nothing hides what sinks below the ground** in the death: the skull and shield sink through the
   floor line in view (frames 3 to 16). That needs a floor in the renderer.

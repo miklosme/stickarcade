@@ -150,7 +150,7 @@ function tentacleLine(f: Frame, frame: number): P[] | undefined {
     return d;
   };
   const ends = sk.filter((p) => deg(p) === 1);
-  // the root is the skeleton end nearest the ground, leftmost (nearest the body) when several lie on the ground
+  // the root is the centre-line end nearest the ground, leftmost (nearest the body) when several lie on the ground
   const low = ends.filter((p) => p[1] >= f.h - 15);
   const start = (low.length ? low.sort((a, b) => a[0] - b[0]) : ends.sort((a, b) => b[1] - a[1]))[0]!;
   // the tip: the tentacle pixel geodesically farthest from the root
@@ -181,15 +181,15 @@ function tentacleLine(f: Frame, frame: number): P[] | undefined {
 
 const rig: {
   character: string;
-  skeleton: string;
-  skeletonFor: Record<string, string>;
+  rig: string;
+  rigFor: Record<string, string>;
   animations: Record<string, Pose[]>;
   frameMeta: Record<string, Record<string, { inferred?: string[] }>>;
   notes: Record<string, string>;
 } = {
   character: 'octopus',
-  skeleton: 'octopusBody',
-  skeletonFor: { s_oct_attack: 'octopus' },
+  rig: 'octopusBody',
+  rigFor: { s_oct_attack: 'octopus' },
   animations: {},
   frameMeta: {},
   notes: {},
@@ -203,7 +203,7 @@ const inferred = (sprite: string, frame: number, ids: string[]) => {
   fm[frame] = { inferred: [...(fm[frame]?.inferred ?? []), ...ids] };
 };
 
-// --- stand, run: upright body, both eyes drawn
+// --- idle, run: upright body, both eyes drawn
 for (const sprite of ['s_oct_stand', 's_oct_run']) {
   const fs = frames(sprite);
   rig.animations[sprite] = measure(sprite).map((m, i) => ({ ...body(fs[i]!, m), ...uprightEyes(m) }));
@@ -259,7 +259,7 @@ for (const sprite of ['s_oct_stand', 's_oct_run']) {
   });
 }
 
-// --- create: emerging from the ground, eyes peek at ground level
+// --- spawn: emerging from the ground, eyes peek at ground level
 {
   const sprite = 's_oct_create';
   const fs = frames(sprite);
@@ -316,10 +316,10 @@ for (const sprite of ['s_oct_stand', 's_oct_run']) {
       farEye = pt(r.x, r.y);
     } else {
       // 50-57: stretched / squashed with the eyes squeezed shut and not drawn
-      // 59-60: open again (ring + shine, as in the stand pose)
+      // 59-60: open again (ring + shine, as in the idle pose)
       if (i >= 59) ({ nearEye, farEye } = uprightEyes(m) as { nearEye: P; farEye: P });
       else {
-        // eyes shut and not drawn: keep them where the stand pose has them
+        // eyes shut and not drawn: keep them where the idle pose has them
         // relative to the cross-section (near eye 0.42 of the half width behind
         // mid, far eye 0.87 in front); their height eases from where they shut
         // (y 77, frame 49) to where they open (y 67.5, frame 58)
@@ -362,8 +362,8 @@ const notes = Object.entries(rig.notes)
   .join(',\n');
 const text = `{
   "character": "octopus",
-  "skeleton": "${rig.skeleton}",
-  "skeletonFor": ${J(rig.skeletonFor).replace(/^\{/, '{ ').replace(/\}$/, ' }')},
+  "rig": "${rig.rig}",
+  "rigFor": ${J(rig.rigFor).replace(/^\{/, '{ ').replace(/\}$/, ' }')},
   "animations": {
 ${anims}
   },

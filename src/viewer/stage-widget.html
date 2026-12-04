@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>Scene: environment</title>
+<html><head><meta charset="utf-8"><title>Stage</title>
 <style>
   .sw { font-family: var(--font-sans); color: var(--foreground); }
   .sw-stage { position: relative; aspect-ratio: __ASPECT__; border-radius: var(--radius); overflow: hidden;
@@ -31,7 +31,7 @@
   </div>
 </div>
 <script>
-  // for scripts/scene-render.ts: report a failure instead of waiting for a still that never comes
+  // for scripts/stage-render.ts: report a failure instead of waiting for a still that never comes
   addEventListener('error', (e) => (window.__shotError = String(e.message)));
   addEventListener('unhandledrejection', (e) => (window.__shotError = String(e.reason)));
 </script>
@@ -40,9 +40,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-// Filled in by scripts/scene-widget.ts: the recorded draw calls of drawWorld + drawGround, their
+// Filled in by scripts/stage-widget.ts: the recorded draw calls of drawWorld + drawGround, their
 // images, and the GLBs of the props.
-const S = __SCENE__;
+const S = __STAGE__;
 const W = S.width, H = S.height, GY = H - S.ground; // world: x = screen x, y = H - screen y, +z to the camera
 const canvas = document.getElementById('sw-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -52,7 +52,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
 scene.environmentIntensity = Number(new URLSearchParams(location.search).get('env') ?? 0.25);
-// The concept's haze is not a function of depth alone: the far poplars and the hedge band are pale,
+// The concept's haze is not a function of depth alone: the far cypresses and the hedge band are pale,
 // the windmill between them keeps its colour, and everything fades a little more toward the ground,
 // where the mist lies. So each layer has its own amount (HAZE_OF, below), mixed into its materials
 // with a share that grows toward the ground line. The depth fog is left for the flat concept
@@ -83,7 +83,7 @@ function hazed(material, amount) {
   };
   material.customProgramCacheKey = () => 'haze';
 }
-// The game's camera: orthographic, straight from the side, one unit per screen pixel.
+// The game's camera: orthographic, straight from the side, one game pixel per screen pixel.
 const camera = new THREE.OrthographicCamera(0, W, H, 0, 1, 8000);
 camera.position.set(0, 0, 1500);
 
@@ -296,7 +296,7 @@ const turnWheel = () => {
   wheel.rotation.z = (wheelAngle * Math.PI) / 180;
   for (const p of sprites2d.s_windmill_wheel) p.rotation.z = (wheelAngle * Math.PI) / 180;
 };
-// Shot mode, for scripts/scene-render.ts: ?shot=WxH draws one still of the stage at W x H pixels,
+// Shot mode, for scripts/stage-render.ts: ?shot=WxH draws one still of the stage at W x H pixels,
 // with the wheel at the game's starting angle, and leaves it in window.__shot as a PNG data URL.
 // mode=2d, plants=concept and haze=0 set the buttons of the same names.
 const Q = new URLSearchParams(location.search);

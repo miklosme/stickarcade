@@ -1,8 +1,8 @@
 // Canvas drawing for the rig review page. Every position is converted from
-// original sprite pixels; a pixel index x covers [x, x+1), so its centre is
+// game pixels; a pixel index x covers [x, x+1), so its centre is
 // x + 0.5, matching scripts/rig-sheet.ts.
 import type { Sprite } from '../game/types';
-import { sideColor, type FrameMeta, type Pose, type SkeletonDef } from './skeletons';
+import { sideColor, type FrameMeta, type Pose, type RigDef } from './rigs';
 import type { Box } from './timing';
 
 export interface View {
@@ -13,13 +13,13 @@ export interface View {
   mirror: boolean;
 }
 
-/** Sprite pixel (relative to the sprite's top-left) → screen. */
+/** Game pixel (relative to the sprite's top-left) → screen. */
 export const toScreen = (v: View, sprite: Sprite, x: number, y: number): [number, number] => [
   v.ox + (v.mirror ? -1 : 1) * (x + 0.5 - sprite.originX) * v.zoom,
   v.oy + (y + 0.5 - sprite.originY) * v.zoom,
 ];
 
-/** Screen → sprite pixel (continuous). */
+/** Screen → game pixel (continuous). */
 export const toSprite = (v: View, sprite: Sprite, sx: number, sy: number): [number, number] => [
   ((sx - v.ox) / v.zoom) * (v.mirror ? -1 : 1) + sprite.originX - 0.5,
   (sy - v.oy) / v.zoom + sprite.originY - 0.5,
@@ -124,7 +124,7 @@ export function drawOrigin(ctx: CanvasRenderingContext2D, v: View, width: number
   ctx.restore();
 }
 
-/** Maps a sprite pixel (top-left = 0,0) to the screen, and gives the on-screen size of one pixel. */
+/** Maps a game pixel (top-left = 0,0) to the screen, and gives the on-screen size of one pixel. */
 export interface Projector {
   point: (x: number, y: number) => [number, number];
   /** Screen px per sprite px (line widths, joint dots). */
@@ -140,7 +140,7 @@ export const viewProjector = (v: View, sprite: Sprite): Projector => ({
   zoom: v.zoom,
 });
 
-export interface SkeletonStyle {
+export interface RigStyle {
   alpha?: number;
   /** Override every colour (onion-skin ghosts). */
   tint?: string;
@@ -150,14 +150,14 @@ export interface SkeletonStyle {
   joints?: boolean;
 }
 
-export function drawSkeleton(
+export function drawRig(
   ctx: CanvasRenderingContext2D,
-  skeleton: SkeletonDef,
+  def: RigDef,
   pose: Pose,
   proj: Projector,
-  style: SkeletonStyle = {},
+  style: RigStyle = {},
 ) {
-  const side = new Map(skeleton.joints.map((j) => [j.id, j.side]));
+  const side = new Map(def.joints.map((j) => [j.id, j.side]));
   const inferred = new Set(style.meta?.inferred ?? []);
   const colour = (id: string) => style.tint ?? sideColor[side.get(id) ?? 'center'];
   const at = (id: string) => {
@@ -170,7 +170,7 @@ export function drawSkeleton(
   ctx.lineCap = 'round';
   // far side first so the near side draws on top, as the camera would see it
   const order = (id: string) => (side.get(id) === 'far' ? 0 : side.get(id) === 'center' ? 1 : 2);
-  const bones = [...skeleton.bones].sort((a, b) => order(a[1]) - order(b[1]));
+  const bones = [...def.bones].sort((a, b) => order(a[1]) - order(b[1]));
   for (const [a, b] of bones) {
     const p = at(a),
       q = at(b);
@@ -191,7 +191,7 @@ export function drawSkeleton(
     ctx.stroke();
   }
   ctx.setLineDash([]);
-  for (const [id, r] of Object.entries(skeleton.circles ?? {})) {
+  for (const [id, r] of Object.entries(def.circles ?? {})) {
     const p = at(id);
     if (!p) continue;
     const [sx, sy] = style.meta?.scale?.[id] ?? [1, 1];
@@ -207,7 +207,7 @@ export function drawSkeleton(
   }
   if (style.joints !== false) {
     const radius = Math.max(2.5, proj.zoom * 1.5);
-    for (const j of skeleton.joints) {
+    for (const j of def.joints) {
       const p = at(j.id);
       if (!p) continue;
       const hot = style.highlight === j.id;
@@ -231,7 +231,7 @@ export function drawSkeleton(
   if (style.labels) {
     ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textBaseline = 'middle';
-    for (const j of skeleton.joints) {
+    for (const j of def.joints) {
       const p = at(j.id);
       if (!p) continue;
       const text = j.id;

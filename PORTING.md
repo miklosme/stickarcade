@@ -6,10 +6,10 @@ editor or compiled runner is needed to build or run this port.
 
 ## Coordinate contracts
 
-All gameplay runs in original GameMaker units: positive X right, positive Y down.
-The renderer uses an orthographic camera. CSS sizing, device pixel ratio, and
-canvas resolution do not enter the simulation. The fixed simulation rate is
-30 steps per second; rendering may run at any refresh rate.
+All gameplay runs in game pixels (the original GameMaker units): positive X
+right, positive Y down. The renderer uses an orthographic camera. CSS sizing,
+device pixel ratio, and canvas resolution do not enter the simulation. The fixed
+simulation rate is 30 steps per second; rendering may run at any refresh rate.
 
 | Contract                 | Original value                                                                        | Source inside GMZ                                                     |
 | ------------------------ | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -28,7 +28,7 @@ canvas resolution do not enter the simulation. The fixed simulation rate is
 | Bean                     | Speed 6 + random(3), range 50, hit frame 6                                            | `objects/o_bean.object.gmx`                                           |
 | Sheep                    | Integer speed 7..10, jump range 190, damage range 40, jump velocity −10, gravity +0.6 | `objects/o_sheep.object.gmx`                                          |
 | Octopus                  | Speed 5 + random(2), range 95..105, hit frame 13, mask switch at frame 47             | `objects/o_oct.object.gmx`                                            |
-| Warrior                  | Speed 5 + round(random(4)), range 75..85, hit frame 6, immune to kicks                | `objects/o_warrior.object.gmx`                                        |
+| Skeleton                 | Speed 5 + round(random(4)), range 75..85, hit frame 6, immune to kicks                | `objects/o_warrior.object.gmx`                                        |
 | Crates                   | Y = 0, initial vertical speed 10, gravity +1, margin 300                              | `scripts/drop_box.gml`, `objects/o_box.object.gmx`                    |
 | Projectiles              | Horizontal speed 30 when kicked; sheep ricochet −15 / −15                             | `objects/o_wheel.object.gmx`, `objects/o_sheepball.object.gmx`        |
 | Lives                    | 10 initially, +3 health only at 7 or fewer                                            | `objects/OP.object.gmx`, `objects/o_powerup_hp.object.gmx`            |
@@ -38,7 +38,7 @@ canvas resolution do not enter the simulation. The fixed simulation rate is
 
 The complete wave string is imported directly, including `A` group markers and
 the `B` loop back to index 317. Sprites retain all 488 frames, their origins, and
-their stored bounding boxes; actor masks remain independent of visible animations.
+their stored bounding boxes; collision masks remain independent of visible animations.
 Crate placement uses the original diagonal collision-line probe. Hit instances
 are placed during Step and resolved after motion, matching the documented
 [GameMaker event order](https://manual.gamemaker.io/lts/en/The_Asset_Editors/Object_Properties/Event_Order.htm).

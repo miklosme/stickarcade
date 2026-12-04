@@ -1,12 +1,12 @@
 // The bean enemy. Poses: src/rig/data/bean.json. Timing: src/game/engine.ts
 // (spawnEnemy, enemyStep, enemyEnd, kill, the mud step) and PORTING.md.
 //
-// Skeleton design. The bean is a filled black bean-shaped body with stubby
+// Rig design. The bean is a filled black bean-shaped body with stubby
 // line limbs, drawn in a three-quarter view (both arms and legs show, the near
 // ones on the -x side like the stickman's):
 // - Body: a centre line crown → belly → base (lean and squash/stretch of the
 //   height) plus back and front, the body edges at belly height (its width).
-//   In stand/run the drawn body is rigid (37 × 23 px); it squashes into a ball
+//   In idle/run the drawn body is rigid (37 × 23 px); it squashes into a ball
 //   only while chewing in the bite.
 // - Mouth: hinge (the corner of the mouth) and the upperJaw/lowerJaw tips. The
 //   mouth is only drawn in bite frames 4–5; elsewhere it is closed: both tips
@@ -21,10 +21,10 @@
 //   splat's centre and extents plus three secondary blobs.
 import type { Character } from '../character';
 import rig from '../data/bean.json';
-import type { RigFile, SkeletonDef } from '../skeletons';
+import type { RigFile, RigDef } from '../rigs';
 import { spriteMask, type AnimTiming } from '../timing';
 
-const bean: SkeletonDef = {
+const bean: RigDef = {
   id: 'bean',
   label: 'Bean body',
   joints: [
@@ -81,7 +81,7 @@ const bean: SkeletonDef = {
   ],
 };
 
-const blobJoints = (part: string, name: string): SkeletonDef['joints'] => [
+const blobJoints = (part: string, name: string): RigDef['joints'] => [
   { id: `${part}Centre`, side: 'center', label: `${name}: centre` },
   { id: `${part}Back`, side: 'center', label: `${name}: back (-x) end` },
   { id: `${part}Front`, side: 'center', label: `${name}: front (+x) end` },
@@ -98,7 +98,7 @@ const burstBones: [string, string][] = [
   ['lowerBottom', 'nearFoot'],
   ['lowerBottom', 'farFoot'],
 ];
-const burst: SkeletonDef = {
+const burst: RigDef = {
   id: 'burst',
   label: 'Bean bursting in two',
   joints: [
@@ -117,7 +117,7 @@ const splatBones: [string, string][] = [
   ['backBlob', 'farBackBlob'],
   ['splatFront', 'frontBlob'],
 ];
-const splat: SkeletonDef = {
+const splat: RigDef = {
   id: 'splat',
   label: 'Mud stain on the ground',
   joints: [
@@ -171,7 +171,7 @@ const beanCharacter: Character = {
   id: 'bean',
   label: 'Bean (s_bean_*)',
   rig: rig as unknown as RigFile,
-  skeletons: { bean, burst, splat },
+  rigs: { bean, burst, splat },
   timing,
 };
 

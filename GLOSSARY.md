@@ -63,7 +63,8 @@ The Player's character.
 A character the Player fights: the Skeleton, the Octopus, the Sheep or the Bean.
 
 **Skeleton**:
-The Enemy with a sword and a shield. "Skeleton Warrior" in full.
+The Enemy with a sword and a shield. "Skeleton Warrior" in full. Its id in code is `skeleton`, except
+in the frozen engine, which keeps the Original's `warrior`.
 _Avoid_: warrior
 
 **Octopus**:
@@ -122,7 +123,7 @@ _Avoid_: box
 ## Rigging
 
 **Rig**:
-A character's Poses, one per Frame of each of its Sprites.
+A character's Joints and Bones, and its Poses, one per Frame of each of its Sprites.
 _Avoid_: skeleton
 
 **Pose**:

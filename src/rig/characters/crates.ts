@@ -2,7 +2,7 @@
 // Timing: src/game/engine.ts (dropBox(), the box Step, hit(), breakBox(),
 // animate()) and PORTING.md (scripts/drop_box.gml, o_box).
 //
-// Skeleton design: every crate sprite draws the same crate (≈86 px square
+// Rig design: every crate sprite draws the same crate (≈86 px square
 // front face, diagonal brace, same art) as ONE rigid piece. No lid, loose
 // plank or fragment is ever drawn: breaking removes the crate actor and
 // spawns separate s_plank / s_smoke actors (s_plank's 4 frames are random
@@ -14,10 +14,10 @@
 // position, rotation (and any squash) straight from them.
 import type { Character } from '../character';
 import rig from '../data/crates.json';
-import type { RigFile, SkeletonDef } from '../skeletons';
+import type { RigFile, RigDef } from '../rigs';
 import { spriteMask, type AnimTiming } from '../timing';
 
-const crate: SkeletonDef = {
+const crate: RigDef = {
   id: 'crate',
   label: 'Crate (rigid block, front face)',
   joints: [
@@ -59,7 +59,7 @@ const landing = (extra: AnimTiming['events'] = []): AnimTiming => ({
 // hit() (a punch or kick hitbox on a resting, unkicked crate) picks roll1 or
 // roll2, frame 0, image_speed 0.5, facing the player. Each step hitX moves
 // 10 px and an enemy on the ground there breaks the crate early (and dies,
-// unless a warrior). Otherwise the Step breaks it once image_index > 11,
+// unless a skeleton). Otherwise the Step breaks it once image_index > 11,
 // moving x by 210: frames 12–23 are never shown in play.
 const roll: AnimTiming = {
   speed: 0.5,
@@ -79,7 +79,7 @@ const crates: Character = {
   id: 'crates',
   label: 'Crates (s_box*)',
   rig: rig as unknown as RigFile,
-  skeletons: { crate },
+  rigs: { crate },
   timing: {
     s_box1: landing(),
     s_box2: landing([{ frame: 9, kind: 'sound', label: 'impact (lands from the tumble)' }]),

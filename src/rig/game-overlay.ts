@@ -1,13 +1,13 @@
-// Dev-only: draws each actor's rig over the running game, so the skeletons
+// Dev-only: draws each Cast member's and Crate's rig over the running game, so the rigs
 // can be checked in real gameplay (facing, spin, tilt, fades, timing).
 // Loaded by App.tsx only when import.meta.env.DEV; production never includes it.
 // R toggles clean mode for recording footage: no rigs and no game UI (HUD,
 // immortal glow, floating scores, prompts). Every load starts with rigs on.
 import type { Actor, Game } from '../game/engine';
-import { skeletonOf, type Character } from './character';
+import { rigOf, type Character } from './character';
 import { characters } from './characters';
-import { drawSkeleton, type Projector } from './draw';
-import { poseOnLoop } from './skeletons';
+import { drawRig, type Projector } from './draw';
+import { poseOnLoop } from './rigs';
 import { assets } from '../game/assets';
 
 export interface RigOverlay {
@@ -68,15 +68,15 @@ export function createRigOverlay(stage: HTMLElement): RigOverlay {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     if (clean) return;
 
-    // logical game units → canvas pixels (the WebGL camera spans game.width × HEIGHT)
+    // game pixels → canvas pixels (the WebGL camera spans game.width × HEIGHT)
     const scale = (w / game.width) * dpr;
     const live = new Set<number>();
     for (const e of [...game.actors].sort((a, b) => b.depth - a.depth || a.id - b.id)) {
       if (!e.alive || !e.visible || !e.sprite) continue;
       const c = owner.get(e.sprite);
-      const skeleton = c && skeletonOf(c, e.sprite);
+      const def = c && rigOf(c, e.sprite);
       const sprite = assets.sprites[e.sprite];
-      if (!c || !skeleton || !sprite) continue;
+      if (!c || !def || !sprite) continue;
       live.add(e.id);
       const frame = Math.floor(Math.max(0, e.frame)) % sprite.frames.length;
       const pose = poseOnLoop(c.rig, e.sprite, frame, loopOf(e, frame));
@@ -97,7 +97,7 @@ export function createRigOverlay(stage: HTMLElement): RigOverlay {
         sy: e.sy,
         angle: -a,
       };
-      drawSkeleton(ctx, skeleton, pose, proj, {
+      drawRig(ctx, def, pose, proj, {
         alpha: Math.min(1, e.alpha) * 0.9,
         meta: c.rig.frameMeta?.[e.sprite]?.[frame],
       });

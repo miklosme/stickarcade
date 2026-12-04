@@ -1,6 +1,6 @@
 // Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
-exports[`warrior: bone-length flags are only the documented drawing stretches 1`] = `
+exports[`skeleton: bone-length flags are only the documented drawing stretches 1`] = `
 [
   "s_skeleton_attack#3 nearElbow→nearHand",
   "s_skeleton_die#8 nearForearmElbow→nearHand",

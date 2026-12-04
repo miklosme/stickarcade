@@ -1,10 +1,10 @@
-// Render the composed environment to a PNG the size of the concept frame
+// Render the composed stage to a PNG the size of the concept frame
 // (concept-art/renders/04-scenes/scene-environment, 1376 x 768), for side-by-side comparison.
 //
-//   bun run scene:render [out.png] [--2d] [--concept-plants] [--no-haze] [--size WxH] [--q key=value ...]
+//   bun run stage:render [out.png] [--2d] [--concept-plants] [--no-haze] [--size WxH] [--q key=value ...]
 //
-// It builds the scene widget (scripts/scene-widget.ts), opens it in headless Chrome in shot mode
-// (?shot=WxH, see src/viewer/scene-widget.html) and saves the still the page draws, so the picture is
+// It builds the stage widget (scripts/stage-widget.ts), opens it in headless Chrome in shot mode
+// (?shot=WxH, see src/viewer/stage-widget.html) and saves the still the page draws, so the picture is
 // exactly what the widget shows: the game's camera, the props, the greenery, the lights and the haze.
 // Like the widget, the page loads three.js from jsDelivr, so it needs the network.
 import { PNG } from 'pngjs';
@@ -22,7 +22,7 @@ const opt = (f: string) => {
 const sizeArg = opt('--size');
 const out = resolve(
   args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--size' && args[i - 1] !== '--q') ??
-    `${root}/.cache/viewer/scene-environment.png`,
+    `${root}/.cache/viewer/stage.png`,
 );
 
 // The concept frame's size, unless asked for another.
@@ -37,9 +37,9 @@ if (!(w! > 0 && h! > 0)) throw new Error(`bad --size ${size}, want WxH`);
 
 // 1. The widget page.
 // its own page per run, so that several renders can run at once
-const page = `${root}/.cache/viewer/scene-render-${process.pid}.html`;
-const built = Bun.spawnSync(['bun', `${root}/scripts/scene-widget.ts`, page], { stderr: 'inherit' });
-if (built.exitCode !== 0) throw new Error('scene-widget.ts failed');
+const page = `${root}/.cache/viewer/stage-render-${process.pid}.html`;
+const built = Bun.spawnSync(['bun', `${root}/scripts/stage-widget.ts`, page], { stderr: 'inherit' });
+if (built.exitCode !== 0) throw new Error('stage-widget.ts failed');
 
 // 2. Headless Chrome with the DevTools protocol on a free port.
 const chrome =
@@ -49,7 +49,7 @@ const chrome =
   Bun.which('chromium');
 if (!chrome) throw new Error('no Chrome found; set CHROME to a Chrome or Chromium binary');
 // Chrome puts a socket in its profile folder, and a socket path over 108 bytes fails
-const profile = await mkdtemp(join(tmpdir().length > 60 ? '/tmp' : tmpdir(), 'scene-render-'));
+const profile = await mkdtemp(join(tmpdir().length > 60 ? '/tmp' : tmpdir(), 'stage-render-'));
 const proc = Bun.spawn(
   [
     chrome,

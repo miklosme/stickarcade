@@ -3,10 +3,10 @@
 A 2009 stick-figure arcade game, rebuilt with 3D graphics. The gameplay stays frame-for-frame the
 original's; only the characters and props are redrawn as 3D models.
 
-![The cast as 3D concept art: bean, sheep, stickman (the player), warrior, octopus and crate](concept-art/renders/02-cast/cast--hero-ring-head.webp)
+![The cast as 3D concept art: bean, sheep, stickman (the player), Skeleton, octopus and crate](concept-art/renders/02-cast/cast--hero-ring-head.webp)
 
-_The target look: concept renders of the cast at their true relative sizes, made by an image model
-from the original sprites. Left to right: bean, sheep, stickman (the player), warrior, octopus,
+_The target look: concept art of the cast at their true relative sizes, made by an image model
+from the original sprites. Left to right: bean, sheep, stickman (the player), Skeleton, octopus,
 crate. More in [`concept-art/`](concept-art/README.md)._
 
 [StickArcade](https://github.com/miklosme/stickarcade) is an arcade game I made in highschool. The
@@ -30,24 +30,24 @@ It stays the same 2D game. Only the graphics change.
 - **Stays exactly as it is:** the gameplay. The simulation, coordinate system, collision masks,
   hitboxes, hit frames, timers and animation frame counts are the original's, because the game is
   balanced around them. The menus, HUD and other UI also stay as the original 2D artwork.
-- **Becomes 3D:** the characters (stickman, warrior, octopus, sheep, bean) and the props, drawn with
+- **Becomes 3D:** the characters (stickman, Skeleton, octopus, sheep, bean) and the props, drawn with
   WebGL. They play the original animations pose for pose.
 - **Target look:** the polished 3D look of a top-earning mobile game.
 
 ## Roadmap
 
 Turning 2D drawings straight into 3D animation tends to come out unfaithful, so the animations go
-through skeletons that a human checks first.
+through rigs that a human checks first.
 
-1. **Skeletons: done.** Every animated sprite (400 frames across the five characters and the crates)
-   has one skeleton pose per original frame.
+1. **Rigs: done.** Every animated sprite (400 frames across the five characters and the crates)
+   has a rig: one pose per original frame.
 2. **Review: done.** I checked each pose over the original art in the rig review page and reported
    problems in words; an AI agent fixed the data. See [RIGGING.md](RIGGING.md).
-3. **Concept art: done.** Image-model renders of every object set the look. See
+3. **Concept art: done.** Image-model pictures of every object set the look. See
    [concept-art/](concept-art/README.md).
 4. **Static 3D models: in progress.** Models are made in Blender by an AI agent through the Blender
-   MCP server. The warrior is done, in a T-pose with its sword and shield as separate models
-   (`blender/models/warrior/`); the rest of the cast comes next. See [MODELS.md](MODELS.md).
+   MCP server. The Skeleton is done, in a T-pose with its sword and shield as separate models
+   (`blender/models/skeleton/`); the rest of the cast comes next. See [MODELS.md](MODELS.md).
 5. **Rigged 3D in the game: not started.** The models will be driven by the reviewed poses, one per
    original frame, so gameplay timing can't drift.
 
@@ -63,9 +63,9 @@ bun run viewer   # the viewer for the models made in Blender (/viewer.html)
 Open the local URL printed by Vite. To play on a phone on the same Wi-Fi, open
 the Network URL printed by Vite. The server listens on all interfaces for this.
 
-In dev builds the game draws every character's skeleton over its sprite. Press **R** to hide the
-skeletons and the game UI (for recording footage), and **R** again to bring them back. Production
-builds never include the skeletons.
+In dev builds the game draws every character's rig over its sprite. Press **R** to hide the
+rigs and the game UI (for recording footage), and **R** again to bring them back. Production
+builds never include the rigs.
 
 ```sh
 bun test
@@ -85,7 +85,7 @@ bun run preview
   `GROUND_LEVEL - 70`). Movement and attacks support simultaneous touches.
 
 The original tutorial automatically plays when the best score is below 3,000.
-Move more than 400 world units in both directions to complete the movement
+Move more than 400 game pixels in both directions to complete the movement
 lesson. The original tutorial artwork says “swipe”; keyboard players use the
 arrow keys. The separate tutorial button always starts the tutorial.
 

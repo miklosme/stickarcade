@@ -1,7 +1,7 @@
 {
   "character": "sheep",
-  "skeleton": "quadruped",
-  "skeletonFor": { "s_sheep_dead": "fleeceBall" },
+  "rig": "quadruped",
+  "rigFor": { "s_sheep_dead": "fleeceBall" },
   "animations": {
     "s_sheep_run": [
       { "body": [71, 106], "hips": [54, 120], "shoulders": [89.5, 123], "neck": [100.5, 112], "head": [105, 114], "snout": [111, 114], "jaw": [110, 120.5], "nearBackKnee": [52.5, 134], "nearBackHoof": [46.5, 146.5], "nearFrontKnee": [90, 135], "nearFrontHoof": [91.5, 146.5], "farBackKnee": [44, 133], "farBackHoof": [37.5, 142.5], "farFrontKnee": [98, 133], "farFrontHoof": [98.5, 146.5] },

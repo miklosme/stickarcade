@@ -1,6 +1,6 @@
 {
   "character": "stickman",
-  "skeleton": "humanoid",
+  "rig": "humanoid",
   "animations": {
     "s_stickman_stand": [
       { "head": [108.6, 48.5], "neck": [103.3, 63.6], "chest": [101, 70], "spine": [101, 100.5], "pelvis": [101, 131], "nearElbow": [77, 95], "nearHand": [85, 111], "farElbow": [117, 97], "farHand": [118, 108], "nearKnee": [95, 164], "nearFoot": [93, 197], "farKnee": [104, 164], "farFoot": [107, 197] }

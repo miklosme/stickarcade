@@ -79,7 +79,7 @@ def uv_cylindrical_bark(obj, size=96.0, offset=(0.0, 0.0)):
     for loop in me.loops:
         co = me.vertices[loop.vertex_index].co
         ang = math.atan2(co.y, co.x)
-        # circumference ~ 75 units at typical trunk width; keeps brushwork proportions clean
+        # circumference ~ 75 px at typical trunk width; keeps brushwork proportions clean
         u = (ang / (2.0 * math.pi)) * 0.85 + offset[0]
         v = (co.z + offset[1]) / size
         uv[loop.index].uv = (u, v)

@@ -1,6 +1,6 @@
-# Rigging: 2D animations → skeletons
+# Rigging: 2D animations → rigs
 
-Before any 3D modelling, every animated sprite gets one skeleton pose per original frame. A human
+Before any 3D modelling, every animated sprite gets a rig: one pose per original frame. A human
 reviews those poses over the original art. Gameplay is untouched: frame counts, frame timing, origins,
 masks and hit frames stay exactly as in the original. The 3D models will play these poses frame for
 frame.
@@ -12,7 +12,7 @@ bun run rig        # opens http://localhost:5173/rig.html
 ```
 
 The page plays each animation at true game speed (30 steps/s × the original `image_speed`) with the
-skeleton drawn over the sprite.
+rig drawn over the sprite.
 
 - **Colours.** Red = near side (the character's right, toward the camera when facing right), blue =
   far side (behind the body), yellow = centre line. Hollow joints and dashed bones are **inferred**:
@@ -27,9 +27,9 @@ skeleton drawn over the sprite.
 - **Clicking the stage** copies a reference such as
   `stickman s_stickman_punch frame 6: nearHand (now at 192, 63)` for feedback.
 
-**In gameplay:** `bun run dev` draws every actor's rig over the running game (dev builds only;
+**In gameplay:** `bun run dev` draws the rig of every rigged sprite over the running game (dev builds only;
 production never includes it). It uses the same transform as each sprite (position, facing,
-scale, rotation and fade), so you can see the skeletons in real play. The rigs are on at every
+scale, rotation and fade), so you can see the rigs in real play. The rigs are on at every
 load. Press **R** for clean mode, to record footage: no rigs and no game UI (HUD, lives, the immortal
 glow, flashes, floating scores, tutorial prompts); menus and the pause screen stay. Press **R** again
 to bring both back.
@@ -43,8 +43,8 @@ Each character owns four files, and nothing else needs to change to rig it:
 
 | File                                       | Holds                                                   |
 | ------------------------------------------ | ------------------------------------------------------- |
-| `src/rig/characters/<id>.ts`               | `Character`: label, skeleton topologies, game timing    |
-| `src/rig/data/<id>.json`                   | `RigFile`: the poses (schema in `src/rig/skeletons.ts`) |
+| `src/rig/characters/<id>.ts`               | `Character`: label, rig topologies, game timing         |
+| `src/rig/data/<id>.json`                   | `RigFile`: the poses (schema in `src/rig/rigs.ts`)      |
 | `src/rig/characters/<id>.test.ts`          | runs the shared checks in `src/rig/rig-suite.ts`        |
 | `src/rig/characters/__snapshots__/<id>...` | the expected bone-length flags                          |
 
@@ -54,7 +54,7 @@ character once its JSON has at least one animation.
 In the pose file:
 
 - `animations[sprite][frame]` holds one pose per original frame, in the same order. A pose maps joint
-  id → `[x, y]` in **original sprite pixels**: `(0, 0)` is the top-left of the sprite frame, +Y is
+  id → `[x, y]` in **game pixels**: `(0, 0)` is the top-left of the sprite frame, +Y is
   down, and pixel `x` covers `[x, x+1)`. Every sprite is authored facing right.
 - Paired limbs keep their identity across frames: `near*` is always the same physical arm or leg.
 - `frameMeta[sprite][frame].inferred` lists hidden joints, and `.scale` records squash and stretch
@@ -62,13 +62,13 @@ In the pose file:
 - `alternate[sprite]` lists joint pairs that swap on every second loop. It's used for animations drawn
   as half a cycle, such as the 4-frame run, which is one step.
 - `notes[sprite]` records known quirks of the original art.
-- `skeleton` names the default topology, and `skeletonFor[sprite]` overrides it for animations that
+- `rig` names the default topology, and `rigFor[sprite]` overrides it for animations that
   need a different one (for example each crate type).
 
 Playback timing and gameplay events (`image_speed`, loop/once/hold, hit frames and hitboxes, mask
 switches, sounds) go in the character's `timing`, copied from `src/game/engine.ts`. The helpers are
 in `src/rig/timing.ts`: `hitBox(dx, dy)` for `m_hit` and `spriteMask(name)` for a sprite's collision
-box.
+mask.
 
 ## Rigging a new character (for agents)
 
@@ -76,8 +76,8 @@ box.
    what the animation does in play. Look at every frame with `bun scripts/rig-sheet.ts <sprite>
 --bare --scale 3` and with `bun scripts/rig-trace.ts <sprite>`. The tracer is built for line art;
    filled shapes need your own measurements.
-2. Design the skeleton so a 3D model can be driven from it: the joints a modeller would rig, near
-   and far limbs kept separate, rigid props (weapons, crate pieces) as two or more points so their
+2. Design the rig so a 3D model can be driven from it: the joints a modeller would rig, near
+   and far limbs kept separate, rigid parts (gear, crate pieces) as two or more points so their
    rotation is known. Joint ids are camelCase; sides use the `near`/`far` prefix convention.
 3. Place every joint on every frame, reading coordinates off the art, not guessing. Mark hidden joints
    as `inferred`. Put the art's quirks (stretches, smears, half cycles, offsets) in `notes`.
@@ -94,7 +94,7 @@ box.
    (hands, feet), junctions (neck, hips) and bends (elbows, knees).
 3. Check the edit visually before reporting it done:
    `bun scripts/rig-sheet.ts s_stickman_punch --frames 4-6 --scale 4` writes
-   `.cache/rig/s_stickman_punch.png` with the skeleton over the frames and a 10 px grid (thick lines
+   `.cache/rig/s_stickman_punch.png` with the rig over the frames and a 10 px grid (thick lines
    every 50 px). Add `--bare` to see the art alone.
 4. Run `bun test`. The bone-flag snapshot fails when a flag appears or disappears. Update it with
    `bun test -u` only when the change is intended, and keep the animation's note in step.
@@ -108,10 +108,10 @@ legs). Inferred joints follow the visible limb on the same side of the body.
 Every animated character and prop is rigged and **approved** by the user on 2026-11-29. The 3D
 models and rendering phase is open.
 
-| Character         | Sprites (frames)                               | Skeleton                                                          |
+| Character         | Sprites (frames)                               | Rig                                                               |
 | ----------------- | ---------------------------------------------- | ----------------------------------------------------------------- |
 | Stickman (player) | stand, run, punch, kick, headup, die (62)      | humanoid                                                          |
-| Warrior           | `s_skeleton_` stand, run, attack, die (49)     | humanoid + sword and shield; the death uses loose debris pieces   |
+| Skeleton          | `s_skeleton_` stand, run, attack, die (49)     | humanoid + sword and shield; the death uses loose debris pieces   |
 | Octopus           | `s_oct_` stand, create, run, attack, die (113) | soft dome body with two eyes; 7-point tentacle in the attack      |
 | Sheep             | `s_sheep_` run, jump, dead (16)                | quadruped; the dead sheep is a spinning fleece ball               |
 | Bean              | `s_bean_` stand, run, bite, die, mud (55)      | body, jaw and limbs; the death is two halves; the mud is a splat  |
@@ -119,6 +119,6 @@ models and rendering phase is open.
 
 Each character's `notes` (shown in the review page) list the judgment calls to check. Measuring
 scripts that rebuild a character's poses from the pixels live in `scripts/rig-<id>-*.ts`; the
-warrior's were not kept, so its JSON is the source.
+Skeleton's were not kept, so its JSON is the source.
 
 UI, HUD and menus stay 2D and are out of scope.

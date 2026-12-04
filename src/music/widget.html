@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
-<!-- The music widget: plays one track's rendered stems in sync, with a fader per stem. Built by
-     scripts/music-widget.ts, which puts the track's code and its stem audio (public/music/<track>/)
-     into the scripts below. MUSIC.md has the steps and the track contract. -->
+<!-- The music widget: plays one song's rendered stems in sync, with a fader per stem. Built by
+     scripts/music-widget.ts, which puts the song's code and its stem audio (public/music/<song>/)
+     into the scripts below. MUSIC.md has the steps and the song contract. -->
 <style>
   :root { color-scheme: light dark; }
   body { margin: 0; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); font-size: 14px; }
@@ -87,22 +87,22 @@
 </div>
 
 <script>
-// The track's code runs in its own scope; only its `track` object comes out.
-const track = (() => {
-__TRACK__
-return track;
+// The song's code runs in its own scope; only its `song` object comes out.
+const song = (() => {
+__SONG__
+return song;
 })();
-// Each stem's Ogg file from public/music/<track>/, base64.
+// Each stem's Ogg file from public/music/<song>/, base64.
 const STEM_AUDIO = __STEM_AUDIO__;
 </script>
 <script>
 // ---------------------------------------------------------------------------
-// Player. Everything track-specific comes from `track` and STEM_AUDIO (see MUSIC.md).
+// Player. Everything song-specific comes from `song` and STEM_AUDIO (see MUSIC.md).
 // ---------------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
-const SPB = track.stepsPerBar, TOTAL = SPB * track.bars;
-const STEP = 60 / track.bpm / 4, LOOP = TOTAL * STEP;
-const STEM_IDS = track.stems.map((s) => s.id);
+const SPB = song.stepsPerBar, TOTAL = SPB * song.bars;
+const STEP = 60 / song.bpm / 4, LOOP = TOTAL * STEP;
+const STEM_IDS = song.stems.map((s) => s.id);
 const levels = {};                 // fader positions
 let solo = null;                   // id of the soloed stem, or null
 let ctx = null, out = null, gains = {}, meters = {}, sources = [], t0 = 0;
@@ -134,14 +134,14 @@ function toggleSolo(id) {
     $('row-' + s).classList.toggle('solo', s === solo);
     $('b-' + s).setAttribute('aria-pressed', String(s === solo));
   }
-  $('stemsNote').textContent = solo ? `solo: ${track.stems.find((s) => s.id === solo).label} · click it again for all` : 'click a name to solo it';
+  $('stemsNote').textContent = solo ? `solo: ${song.stems.find((s) => s.id === solo).label} · click it again for all` : 'click a name to solo it';
   applyLevels();
 }
 
 function setIntensity(i) {
   $('intensityNum').textContent = Math.round(i * 100);
-  $('ilabel').textContent = track.intensity.label(i);
-  const target = track.intensity.levels(i);
+  $('ilabel').textContent = song.intensity.label(i);
+  const target = song.intensity.levels(i);
   for (const id of STEM_IDS) setStem(id, Math.round(target[id] * 100) / 100);
 }
 
@@ -204,13 +204,13 @@ function draw() {
 
 function showPosition(step) {
   const bar = Math.floor(step / SPB), s = step % SPB;
-  $('pos').textContent = `Bar ${bar + 1}/${track.bars} · ${track.chords[bar]}`;
+  $('pos').textContent = `Bar ${bar + 1}/${song.bars} · ${song.chords[bar]}`;
   [...$('steps').children].forEach((dot, i) => dot.classList.toggle('on', i === s && ctx !== null));
 }
 
 // --- build the page ---------------------------------------------------------
-$('title').textContent = track.title;
-$('subtitle').textContent = track.subtitle;
+$('title').textContent = song.title;
+$('subtitle').textContent = song.subtitle;
 $('steps').style.setProperty('--spb', SPB);
 for (let i = 0; i < SPB; i++) {
   const dot = document.createElement('i');
@@ -219,7 +219,7 @@ for (let i = 0; i < SPB; i++) {
 }
 showPosition(0);
 
-track.stems.forEach(({ id, label, hint }, i) => {
+song.stems.forEach(({ id, label, hint }, i) => {
   const color = `var(--chart-${(i % 6) + 1}, hsl(${i * 70 + 250} 70% 60%))`;
   const el = document.createElement('div');
   el.className = 'stem';
@@ -238,7 +238,7 @@ track.stems.forEach(({ id, label, hint }, i) => {
 });
 $('stemsNote').textContent = 'click a name to solo it';
 
-$('intensity').value = track.intensity.value;
+$('intensity').value = song.intensity.value;
 $('play').addEventListener('click', () => (ctx ? stop() : start()));
 $('intensity').addEventListener('input', (e) => setIntensity(Number(e.target.value)));
 $('volume').addEventListener('input', () => {
@@ -247,7 +247,7 @@ $('volume').addEventListener('input', () => {
   if (ctx) out.gain.setTargetAtTime(v, ctx.currentTime, 0.03);
 });
 $('volumeNum').textContent = Math.round(Number($('volume').value) * 100);
-setIntensity(track.intensity.value);
+setIntensity(song.intensity.value);
 </script>
 </body>
 </html>

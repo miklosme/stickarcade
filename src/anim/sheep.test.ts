@@ -8,7 +8,7 @@ import sheep, { spec } from './sheep';
 import type { DepthMode } from './solve';
 
 const { character } = sheep;
-const NEUTRAL = character.rig.animations.s_sheep_run![1]!;
+const REST = character.rig.animations.s_sheep_run![1]!;
 const LEGS = ['nearBack', 'farBack', 'nearFront', 'farFront'];
 
 async function load() {
@@ -75,7 +75,7 @@ for (const mode of ['flat', 'foreshorten'] as DepthMode[])
   });
 
 test('sheep: the chin is on the rig while the mouth is open, and the mouth is shut on every other frame', async () => {
-  const chin = new THREE.Vector3(NEUTRAL.jaw![0] - NEUTRAL.neck![0], NEUTRAL.neck![1] - NEUTRAL.jaw![1], 0);
+  const chin = new THREE.Vector3(REST.jaw![0] - REST.neck![0], REST.neck![1] - REST.jaw![1], 0);
   const open: string[] = [];
   let shutOff = 0;
   let frameOfJaw = new THREE.Quaternion();
@@ -115,7 +115,7 @@ test('sheep: the body turns with the fleece, and the fleece with the body', asyn
     turns[`${name} ${frame}`] = Math.round(THREE.MathUtils.radToDeg(Math.atan2(ahead.y, ahead.x)) * 10) / 10;
   });
   // The rig's notes: nose up 8.5 degrees on take-off (run 4), nose down 11, 19.5 and 14.5 on
-  // landing (run 8 to 10), level while standing. The rig's pivots are rounded to half a pixel.
+  // landing (run 8 to 10), level while idle. The rig's pivots are rounded to half a pixel.
   expect(turns).toMatchSnapshot();
   expect(turns['s_sheep_run 1']).toBe(0);
   expect(Math.abs(turns['s_sheep_run 4']! - 8.5)).toBeLessThan(1);

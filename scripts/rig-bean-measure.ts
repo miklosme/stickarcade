@@ -23,7 +23,7 @@ const page = async (p: number) => {
   return pages.get(p)!;
 };
 
-/** Opaque-pixel mask of one frame, in sprite pixels. */
+/** Opaque-pixel mask of one frame, in game pixels. */
 export async function frameMask(f: number) {
   const fr = meta.frames[f];
   const img = await page(fr.page);

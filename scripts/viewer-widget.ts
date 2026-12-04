@@ -3,8 +3,8 @@
 //
 //   bun scripts/viewer-widget.ts <model> [out.html]
 //
-// <model> is a folder under blender/ that holds GLBs: `warrior`, `models/warrior` or
-// `blender/models/warrior` (a bare name is looked up in blender/models/). Default output:
+// <model> is a folder under blender/ that holds GLBs: `skeleton`, `models/skeleton` or
+// `blender/models/skeleton` (a bare name is looked up in blender/models/). Default output:
 // .cache/viewer/<name>.html. The files follow the viewer's naming rule (src/viewer/catalog.ts):
 // `body`, or the only file, is the base; every other part hangs on the base's socket_<part> node.
 //

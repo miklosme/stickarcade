@@ -1,5 +1,5 @@
 // Render sprite frames as an enlarged contact sheet with a pixel grid and,
-// optionally, the rig skeleton drawn on top. Made for agents authoring or
+// optionally, the rig drawn on top. Made for agents authoring or
 // fixing rig points: open the PNG, read coordinates off the grid.
 //
 //   bun scripts/rig-sheet.ts <sprite> [--bare]
@@ -9,9 +9,9 @@
 // as white ticks above each cell (one per frame number; a long tick = 5).
 import { PNG } from 'pngjs';
 import { resolve } from 'node:path';
-import { skeletonOf } from '../src/rig/character';
+import { rigOf } from '../src/rig/character';
 import { characters } from '../src/rig/characters';
-import { sideColor } from '../src/rig/skeletons';
+import { sideColor } from '../src/rig/rigs';
 
 const root = resolve(import.meta.dir, '..');
 const args = process.argv.slice(2);
@@ -34,9 +34,9 @@ const pages: PNG[] = [];
 for (const p of original.pages as string[])
   pages.push(PNG.sync.read(Buffer.from(await Bun.file(`${root}/public/${p}`).arrayBuffer())));
 
-// The skeleton comes from whichever character rigs this sprite (unless --bare).
+// The rig comes from whichever character rigs this sprite (unless --bare).
 const owner = args.includes('--bare') ? undefined : characters.find((c) => c.rig.animations[sprite]);
-const skeleton = owner ? skeletonOf(owner, sprite) : undefined;
+const def = owner ? rigOf(owner, sprite) : undefined;
 const poses = owner?.rig.animations[sprite];
 
 const total = meta.frames.length as number;
@@ -122,21 +122,21 @@ frames.forEach((frame, n) => {
     for (let x = ox; x < ox + cw! * scale; x++)
       put(x, y, major ? [0, 255, 160] : [0, 0, 0], major ? 0.55 : 0.22);
   }
-  // skeleton
+  // rig
   const pose = poses?.[frame];
-  if (pose && skeleton) {
+  if (pose && def) {
     const at = ([x, y]: [number, number]) =>
       [ox + (x - cx! + 0.5) * scale, oy + (y - cy! + 0.5) * scale] as const;
-    for (const [a, b] of skeleton.bones) {
+    for (const [a, b] of def.bones) {
       const p = pose[a],
         q = pose[b];
       if (!p || !q) continue;
-      const side = skeleton.joints.find((j) => j.id === b)!.side;
+      const side = def.joints.find((j) => j.id === b)!.side;
       const [x0, y0] = at(p),
         [x1, y1] = at(q);
       line(x0, y0, x1, y1, hex(sideColor[side]), 2);
     }
-    for (const j of skeleton.joints) {
+    for (const j of def.joints) {
       const p = pose[j.id];
       if (p) disc(...at(p), 3, hex(sideColor[j.side]));
     }

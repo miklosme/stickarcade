@@ -9,7 +9,7 @@ YF = 0.0          # front cut face
 YB = 200.0        # back edge of the top surface
 ZB = -112.0       # bottom of the soil
 
-# Palette calibrated for scene-widget.html lighting (warm sun 3.4, flat fill 1.4, hemi 0.5, env 0.25)
+# Palette calibrated for stage-widget.html lighting (warm sun 3.4, flat fill 1.4, hemi 0.5, env 0.25)
 # and multiplied by our neutral-grey painted textures (~0.82-0.88 mean value).
 # Targets from DESIGN.md / scene-environment.png:
 #   Grass blades: #d8cc4e light, #beb72a body
@@ -589,7 +589,7 @@ def build():
     build_grass_lip_tiers(bm, groups, smooth_vs)
 
     # 5. Dense bright yellow grass blades on top: 3 seamless alpha-cutout ribbons
-    # Front row strictly <= 5.2 tall so fighters' feet are never hidden
+    # Front row strictly <= 5.2 tall so the cast's feet are never hidden
     build_grass_blade_ribbon(bm, groups, smooth_vs, y_pos=1.6,  height=5.2,  u_repeat=5.0, u_off=0.00, col='#e4dea8')
     build_grass_blade_ribbon(bm, groups, smooth_vs, y_pos=10.0, height=8.4,  u_repeat=5.0, u_off=0.33, col='#dcd69c')
     build_grass_blade_ribbon(bm, groups, smooth_vs, y_pos=22.0, height=11.4, u_repeat=5.0, u_off=0.67, col='#d0ca8e')

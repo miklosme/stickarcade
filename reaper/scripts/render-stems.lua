@@ -1,19 +1,19 @@
 -- Render the open music project's loop: the full mix and one stem per top-level track.
 --
 -- Run through the reaper MCP server: script_run("stickarcade/render-stems.lua"). The project must
--- be saved as reaper/music/<track>/<track>.RPP and have a region named "loop" (the bars to keep:
+-- be saved as reaper/music/<song>/<song>.RPP and have a region named "loop" (the bars to keep:
 -- the score plays one extra loop before it, so delay and reverb tails from the loop's end are
 -- already sounding at its start, and the rendered loop joins without a gap).
 --
--- Writes 48 kHz 24-bit WAVs to .cache/music/<track>/: mix.wav and <stem>.wav, named after each
--- top-level track (a folder track renders with its children). Then `bun run music:stems <track>`
+-- Writes 48 kHz 24-bit WAVs to .cache/music/<song>/: mix.wav and <stem>.wav, named after each
+-- top-level track (a folder track renders with its children). Then `bun run music:stems <song>`
 -- encodes them for the game.
 
 local function result(msg) reaper.SetExtState("reaper_mcp_script_result", "last_result", msg, false) end
 
 local _, projfile = reaper.EnumProjects(-1, "")
 local name = projfile:match("reaper/music/([^/]+)/[^/]+%.[Rr][Pp][Pp]$")
-if not name then return result("error: project is not saved as reaper/music/<track>/<track>.RPP: " .. projfile) end
+if not name then return result("error: project is not saved as reaper/music/<song>/<song>.RPP: " .. projfile) end
 local root = projfile:match("^(.*)/reaper/music/")
 local outdir = root .. "/.cache/music/" .. name
 

@@ -11,9 +11,9 @@
 //      that only turned would miss its points.
 //
 // Model space is the GLB's: +X is the facing direction, +Y is up, +Z points at the game camera,
-// 1 unit is 1 sprite pixel and the origin is the sprite origin.
+// 1 unit is 1 game pixel and the origin is the sprite origin.
 import * as THREE from 'three';
-import type { FrameMeta, Pose } from '../rig/skeletons';
+import type { FrameMeta, Pose } from '../rig/rigs';
 
 export type Vec3 = [x: number, y: number, z: number];
 
@@ -66,7 +66,7 @@ export interface RigSpec {
     meta?: FrameMeta,
   ) => SolvedPose;
   /**
-   * Animations whose drawing moves unevenly (the warrior's run), played on a smooth curve through
+   * Animations whose drawing moves unevenly (the skeleton's run), played on a smooth curve through
    * the drawn points instead of a straight blend between frames: `steps` keyframes per frame, each
    * solved from the rig points on that curve. Whole frames keep their drawn pose, except `held`
    * ones: a frame that repeats the one before it in the drawing is played as the in-between of its

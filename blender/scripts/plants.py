@@ -8,7 +8,7 @@
 # at the ground. The 2D half (masks, distances, packing) needs only numpy and OpenImageIO, so it
 # can be tried in Blender's bundled Python outside Blender.
 #
-# Layer coordinates: px, py are sprite pixels (y down). A model's origin is the layer's left edge on
+# Layer coordinates: px, py are game pixels (y down). A model's origin is the layer's left edge on
 # the ground line (py = 380): x = px, z = 380 - py, -y toward the game camera.
 import math, random
 import numpy as np

@@ -2,7 +2,7 @@
 // arms or legs, so there is no T-pose: its neutral pose is the dome of
 // s_oct_stand, upright on the ground, and the tentacle alone, straight and
 // upright. The image models keep a drawn guide better than a described one
-// (docs/DEVLOG_WARRIOR_MODEL.md), so each panel of the sheet gets a diagram:
+// (docs/DEVLOG_SKELETON_MODEL.md), so each panel of the sheet gets a diagram:
 //   bun concept-art/tools/tpose-octopus.ts
 //     -> inputs/pose-octopus-body.png      the dome from the front, three-quarter, side and back
 //     -> inputs/pose-octopus-eyes.png      the dome from above, and one eye enlarged

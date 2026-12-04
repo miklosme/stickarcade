@@ -2,7 +2,7 @@
 // (attack(), animate(), the player Step) and PORTING.md.
 import type { Character } from '../character';
 import rig from '../data/stickman.json';
-import { humanoid, type RigFile } from '../skeletons';
+import { humanoid, type RigFile } from '../rigs';
 import { hitBox, spriteMask } from '../timing';
 
 // The player always collides with the stand mask, whatever animation plays.
@@ -12,7 +12,7 @@ const stickman: Character = {
   id: 'stickman',
   label: 'Stickman (player)',
   rig: rig as unknown as RigFile,
-  skeletons: { humanoid },
+  rigs: { humanoid },
   timing: {
     s_stickman_stand: { speed: 0.5, mode: 'loop', mask },
     s_stickman_run: {

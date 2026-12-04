@@ -8,7 +8,7 @@
 #   exec(open('/home/miklosme/github/stickarcade-3D/blender/scripts/build.py').read())
 #
 # SHOTS are orthographic pictures (lib.render): direction points from the model to the camera, so
-# (0, -1, 0) is the game's view; scale is the picture's width in model units; add res=(w, h).
+# (0, -1, 0) is the game's view; scale is the picture's width in game pixels; add res=(w, h).
 # EXPORT = False builds and takes the pictures only (to iterate without touching the GLBs).
 _model = MODEL
 _shots = dict(globals().get('SHOTS') or {})

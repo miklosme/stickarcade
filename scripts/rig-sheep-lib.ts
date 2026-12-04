@@ -1,6 +1,6 @@
 // Pixel measurements of the sheep sprites, shared by the sheep rig helper
 // scripts. The sheep is a white fleece blob with a 4 px black outline, a
-// filled black head and thin black legs. Coordinates are sprite pixels;
+// filled black head and thin black legs. Coordinates are game pixels;
 // values are pixel centres (pixel x covers [x, x+1)), as in the rig.
 import { PNG } from 'pngjs';
 import { resolve } from 'node:path';
