@@ -1,0 +1,212 @@
+# StickArcade 3D
+
+The 3D graphics version of a 2009 arcade fighting game: the same frozen gameplay, drawn with 3D models
+in place of the sprites.
+
+## The original game
+
+**Original**:
+The 2009 GameMaker game this project reproduces.
+
+**2D port**:
+The faithful browser copy of the Original, which this project started from.
+
+**Gameplay**:
+The game's rules and numbers: coordinates, timers, collision, animation speeds and frame counts. Frozen.
+_Avoid_: game logic, mechanics
+
+**Sprite**:
+One 2D animation from the Original, made of Frames.
+
+**Frame**:
+One image of a Sprite, and the matching Pose of its Rig.
+
+**Collision mask**:
+The area of a Sprite the Gameplay uses to test contact.
+
+**Hitbox**:
+The area where an attack lands, active only on its Hit frame.
+
+**Hit frame**:
+The Frame of an attack on which its Hitbox is active.
+
+**Facing**:
+Which way a character looks; facing left is the mirror image of facing right.
+
+**Game pixel**:
+One pixel of the Original's view and its Sprites; also the unit of the 3D Models.
+_Avoid_: sprite pixel, unit
+
+## Animation states
+
+**Idle**:
+The state in which a character does nothing; may be a single still Frame.
+_Avoid_: stand
+
+**Spawn**:
+The animation of an Enemy appearing on screen, as the Octopus rises from the ground.
+_Avoid_: create
+
+## The cast
+
+**Cast**:
+The five characters: the Player and the four Enemies.
+_Avoid_: fighters, actors
+
+**Player**:
+The character the person controls, the Stickman.
+
+**Stickman**:
+The Player's character.
+
+**Enemy**:
+A character the Player fights: the Skeleton, the Octopus, the Sheep or the Bean.
+
+**Skeleton**:
+The Enemy with a sword and a shield. "Skeleton Warrior" in full.
+_Avoid_: warrior
+
+**Octopus**:
+The Enemy with a soft dome body and a single Tentacle.
+
+**Tentacle**:
+The Octopus's attacking limb, which comes out of the ground in front of it.
+
+**Sheep**:
+The Enemy with a fleece, which jumps.
+
+**Bean**:
+The Enemy with a body made of two halves hinged at the mouth, which bites.
+
+**Gear**:
+An object a character holds, such as the Skeleton's sword and shield.
+_Avoid_: weapon (for the shield), equipment
+
+## The stage
+
+**Stage**:
+The painted backdrop the Cast fights in front of, and the ground they stand on.
+_Avoid_: environment, scene, background
+
+**Layer**:
+One depth band of the Stage; farther Layers are paler and hazier.
+
+**Haze**:
+The pale sky colour laid over a Layer to push it back in depth.
+
+**Cypress**:
+A tall soft column-shaped tree in the far Layers of the Stage.
+_Avoid_: poplar, thuja
+
+**Hedge**:
+The continuous band of soft mounds across the middle of the Stage.
+_Avoid_: bushes
+
+**Bush**:
+A low scalloped mound near the camera.
+_Avoid_: hedge, shrub
+
+**Tree**:
+A near tree with a trunk and a round crown.
+
+**Barn**, **Windmill**, **Ground**:
+The named pieces of the Stage.
+
+**Prop**:
+A moving object that is not part of the Cast: Crates, planks, smoke and power-ups.
+
+**Crate**:
+A Prop that falls or rolls into the Cast.
+_Avoid_: box
+
+## Rigging
+
+**Rig**:
+A character's Poses, one per Frame of each of its Sprites.
+_Avoid_: skeleton
+
+**Pose**:
+Where each Joint of a Rig sits on one Frame.
+
+**Joint**:
+A point of a Rig; **inferred** when it is hidden in the Sprite and placed by judgement.
+
+**Bone**:
+The link between two Joints.
+
+**Review**:
+The user's check of the Poses against the Sprites; a Rig that passes is **approved**.
+
+## Animation
+
+**Rest pose**:
+The pose a Model is built in; a T-pose for the Stickman, the Skeleton and the Bean.
+_Avoid_: neutral pose, bind pose
+
+**Pose solver**:
+The step that turns a Model's parts to match a Pose.
+_Avoid_: retargeting
+
+**Lift**:
+Giving a Joint of the flat Pose a depth.
+
+**Fit**:
+Turning and stretching a part so it runs from its Joint to the next.
+
+**Clip**:
+One animation of a Model, made of Tracks.
+
+**Track**:
+The changes of one property of one part across a Clip.
+
+**Socket**:
+The point on a Model where Gear or a separate part attaches.
+
+## Art references
+
+**Look**:
+The art direction: a smooth, toy-like Cast in front of a hand-painted Stage.
+
+**Concept art**:
+An image-model picture that sets the Look of an object or of the whole Stage.
+_Avoid_: character sheet
+
+**Concept frame**:
+The Concept art of the whole Stage at the game's framing.
+
+**Character sheet**:
+One character in its Rest pose seen from several sides, with close-ups of its parts.
+_Avoid_: concept art, model sheet
+
+**Model**:
+A 3D object made in Blender that replaces a Sprite or a piece of the Stage.
+
+## Showing work
+
+**HTML preview**:
+The feature of T3 Code that shows a page inline in a thread.
+
+**Widget**:
+A small page template an agent fills in to show something through the HTML preview.
+
+**Preview**:
+A Widget shown inline in the thread: the model, animation or music preview.
+_Avoid_: viewer, render
+
+**Viewer**:
+The dev page that shows Models outside a thread.
+
+**Rig review page**:
+The dev page for Reviewing Poses.
+
+**Stage render**:
+A still picture of the composed Stage at the size of the Concept frame.
+
+## Music
+
+**Background music**:
+The music under Gameplay; one piece of it is a **Song**.
+_Avoid_: track
+
+**Stem**:
+One layer of a Song, such as drums or bass, faded in and out with Gameplay.
