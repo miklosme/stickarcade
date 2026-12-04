@@ -46,3 +46,6 @@ concept-art/renders/**/*.png
 reaper/**/Backups/
 reaper/**/Media/
 *.rpp-bak
+
+# textures: the image model's untouched output, kept locally beside the finished texture
+blender/textures/**/*.raw.png

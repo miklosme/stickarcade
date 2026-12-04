@@ -16,11 +16,11 @@ foliage = material('foliage', vcol=True, rough=0.78)
 bark = material('bark', vcol=True, rough=0.7)
 root = empty('trees', coll=coll, size=40)
 
-LEAF = srgb('#927928')      # muted ochre / olive-gold canopy
-LEAF_TOP = srgb('#ae9238')  # soft sunlit ochre on top
+LEAF = srgb('#9c8230')      # muted ochre / olive-gold canopy
+LEAF_TOP = srgb('#c2a23e')  # soft sunlit ochre on top
 LEAF_LOW = srgb('#423911')  # dark olive-umber underneath
-BARK = srgb('#7d614e')      # weathered grey-brown trunk
-BARK_FOOT = srgb('#543f32') # darker grey-brown foot
+BARK = srgb('#96603f')      # weathered grey-brown trunk
+BARK_FOOT = srgb('#6a4129') # darker grey-brown foot
 BARK_BRANCH = srgb('#443227') # dark umber-brown branches under canopy
 HOLE = srgb('#261d17')
 

@@ -75,13 +75,21 @@ the trees, hedges and cypresses back to their concept renders
 (`concept-art/renders/03-objects/{trees,hedges,cypresses}`), cut out of the studio backdrop and laid
 on the layers' plants one by one, each scaled to its plant's height (`scripts/greenery-cutout.ts`).
 The hedge render is one stretch of the band; mirrored copies fill the rest. The page is `src/viewer/scene-widget.html`; show it with `html_preview` and
-`html_render` like the model widget. The lighting and haze are a first guess for review, not the
-game's renderer.
+`html_render` like the model widget. The lighting and haze were tuned against the concept frame on
+2026-12-04; they are still this page's, not the game's renderer.
+
+- **Light:** a strong sun from the upper right (5.0) over a low fill (sky 0.65, room environment
+  0.25), so shadow sides go dark as in the concept.
+- **Haze is set per layer**, not by depth (`HAZE_OF` in the page): the poplars 0.4, the hedge 0.24,
+  the windmill 0.1, everything nearer none, each a little stronger toward the ground. The concept
+  keeps the windmill's colour between the pale poplars and the pale hedge, which no depth fog does.
+  A model's colours are chosen for its layer's haze; `--no-haze` shows them bare.
+- A material named `outline` (the bushes' and hedge's rim) casts and takes no shadows.
 
 ### Rendering the stage to a PNG
 
 ```sh
-bun run scene:render [out.png] [--2d] [--concept-plants] [--no-haze] [--size WxH]
+bun run scene:render [out.png] [--2d] [--concept-plants] [--no-haze] [--size WxH] [--q key=value ...]
 ```
 
 Writes the composed environment, exactly as the scene widget draws it, to a PNG the size of the concept
@@ -93,6 +101,9 @@ both images), or to check a change to a prop or plant in its place in the stage.
   (`?shot=WxH`, at the end of `src/viewer/scene-widget.html`) and saves the still the page draws. The
   options set the widget's buttons: `--2d` is **Original 2D**, `--concept-plants` and `--no-haze` turn
   on **Concept plants** and turn off **Haze**. The wheel stands at the game's starting angle.
+  `--q key=5 --q hemi=0.65 --q env=0.25 --q sun=0.62,0.74,0.5` tries another lighting without
+  changing the page (the sun, the sky fill, the room environment, the sun's direction).
+- Several renders can run at once; each builds its own page.
 - The frame is the game's 853 × 480 view stretched to 1376 × 768 (1.6 × 1.6 would be 1365 wide), the
   same stretch the widget uses to lay the concept render over the stage, so the two line up pixel for
   pixel. `--size` gives any other size, stretched the same way.
@@ -156,7 +167,7 @@ model in Blender and exports it again.
 | Windmill | `blender/models/windmill/` | rigid; the wheel turns on `socket_wheel`             | awaiting review |
 | Ground   | `blender/models/ground/`   | one seamless tile, 504 wide                          | awaiting review |
 | Trees    | `blender/models/trees/`    | rigid; the five trees of `bg_trees`                  | awaiting review |
-| Cypresses| `blender/models/cypresses/`| rigid; the eight cypresses of `bg_thujas`            | awaiting review |
+| Cypresses| `blender/models/cypresses/`| rigid; twelve poplars, placed from the concept frame | awaiting review |
 | Hedges   | `blender/models/hedges/`   | rigid; the hedge band of `bg_bigbushes`              | awaiting review |
 | Bushes   | `blender/models/bushes/`   | rigid; the five near bushes of `bg_smallbushes`      | awaiting review |
 
@@ -402,22 +413,24 @@ MODEL = 'barn'; exec(open('<repo>/blender/scripts/export.py').read())   # call 2
 
 `lib.py` holds the shared pieces (bevelled boards and prisms, clipping, materials, preview renders).
 All four use one material per model whose base colour is the `Color` vertex colours: each board,
-beam and tuft has its own shade. No textures yet; the concept's broad painted grain is not modelled.
+beam and tuft has its own shade. Textures multiply into them (see Textures below).
 
 - **Crate.** One rigid mesh, 86 units on a side (the rig's corners), origin at its centre, so it sits
   43 above the ground at rest. Every face has the same design: a frame of 12 rounded beams 11 wide,
   three upright boards and an X brace, with the board from bottom left to top right in front
   (`crates.json`: the brace always runs bottomLeft → topRight). The rig's four corners drive it.
   6,276 triangles.
-- **Barn.** Origin is the sprite origin (151, 245) on the ground, centred in depth (130 deep): x =
-  px − 151, z = 245 − py. The sprite is drawn in perspective, which the game's orthographic camera
-  cannot show, so the model reads it as a **saltbox barn** facing the camera: an uneven gable roof,
-  steep on the left over the bay with the hay window and shallow on the right over the X door, with
-  the ridge running away from the camera. Seen from the game view its outline is the sprite's (roof
-  line, walls, lean-to). The red band the sprite draws under the right-hand roof is red board infill
-  above the white trim, on both bays. White corner and middle posts, trims and X brace; a lean-to
-  shed on the right stands in front of the X door; hay under the window and at the foot of the door.
-  The window is a gap in the boards over a near-black core. 19,276 triangles.
+- **Barn.** Rebuilt on 2026-12-04. Origin is the sprite origin (151, 245) on the ground, centred in
+  depth: x = px − 151, z = 245 − py. The sprite and the concept draw the barn in a three-quarter
+  perspective view, which the game's orthographic camera cannot show. So the model is a real gabled
+  barn (205 long, 128 wide, eaves at 180) turned 43° about the vertical, with **the perspective
+  baked into the geometry**: `warp_point` scales every vertex toward a virtual camera 1580 away, so
+  the far end is really smaller and the ridge and eaves descend to the right. The base stays on the
+  ground and the depth is kept, so the sun lights the long wall and the roof and leaves the gable end
+  in shadow. Bevelled planks over a near-black core, white posts, beams and X brace, a lean-to shed
+  on the right, a window cut through the gable planks, a tuft of hay under it and a pile at the
+  foot. Textures: `barn/wood-planks.jpg` on the wood and `barn/roof-panels.jpg` on the roof, both
+  grey and multiplied into the pieces' colours. 7,316 triangles.
 - **Windmill.** Origin is the tower sprite's origin (50, 246), on the ground, centred in depth. The
   tower is an eight-sided frustum, apothem 48 at the ground and 38.5 at 194, of vertical boards, with
   two ledges, two arched windows, a planked cap and a low crown; from the game view it is the sprite's
@@ -426,19 +439,24 @@ beam and tuft has its own shade. No textures yet; the concept's broad painted gr
   facing the camera. **It is the sprite mirrored**, because the game draws `s_windmill_wheel` with
   `xscale −1`: the spars stand at 57.5° + k·90° and each sail is on the spar's clockwise side, as seen
   in the game. The renderer only turns it about its axle by `g.windmill`, without mirroring it again.
-  Spars taper from 13 to 29 wide over 141; the sails are two or three pieces of pink cloth with patches
-  and rope lashings. Tower 7,060 triangles, wheel 5,784.
+  Spars taper from 13 to 29 wide over 141, with chipped ends and the shared wood grain. The four sails
+  are four different pieces of torn cloth, a gap away from their spars and tied to them with pairs
+  of rope: the tears, notches, raised patches and stitches are geometry (they show against the sky
+  at every angle of the wheel), the weave and fading are `windmill/cloth.jpg`. Tower 7,060
+  triangles, wheel 5,392.
 - **Ground.** One tile of `bg_ground`, 504 wide (four tiles make the 2016 px strip; the game draws it
   at x = −8). Origin is the tile's left end, on the ground line (`GROUND` = 380), on the front cut face:
   z = 380 − py, so the screen bottom is z = −100; the soil goes to −112. The cut face faces the camera
   and the top runs 200 back. Three soil layers with wavy boundaries, dark angular rocks in the lowest
   one and a few pebbles and clods, as in the sprite; no pools of water (`concept-art/README.md`). The
   boundaries repeat with the tile, and the tile ends are not bevelled, so tiles join without a seam.
-  The grass is a lobed lip over the cut face and rows of rounded blade clumps. **The front row is at
-  most 5.5 tall, so it never hides the fighters' feet**; the rows behind are up to 18, the sprite's
-  grass height, so the grass line still reads from the game view. Where the fighters stand in depth
-  (in front of or behind the cut face) is the renderer's choice. 47,528 triangles, which is a lot for
-  four tiles; the clumps are the place to cut if needed.
+  The grass is a rounded shelf with two rows of broad scalloped lobes hanging over the cut face,
+  and three ribbons of fine blades on top, cut out of `ground/grass-blades.png`. **The front ribbon
+  is 5.2 tall, so it never hides the fighters' feet**; the two behind are 8.8 and 11.8. The soil and
+  rock take their strata, speckles and brushwork from `ground/soil-rock.jpg`, projected along the
+  camera over the whole tile, so it wraps. The rocks are large bevelled slabs. Where the fighters
+  stand in depth (in front of or behind the cut face) is the renderer's choice. 8,350 triangles
+  (47,528 before 2026-12-04).
 
 ### Greenery: trees, cypresses, hedges, bushes
 
@@ -464,13 +482,84 @@ numpy and OpenImageIO, so it runs in Blender's bundled Python outside Blender to
   toward and away from the camera; a knot hole with a lip where the layer draws one (trees 3 and 5).
   The layer cuts tree 5 at its right edge; the model is whole, its crown and branches mirrored from
   the left half. 33,608 triangles.
-- **Cypresses.** A smooth core of the column's row widths, with soft bulges stacked irregularly
-  around it, kept inside the outline: the clipped topiary of the concept. 1,800 triangles each,
-  14,400 in all.
-- **Hedges and bushes** read the layer's two tones as two rows (`plants.two_rows`): light clumps
-  behind, packed in the whole outline, and darker clumps in front, packed in the dark band. The hedge
-  is one 1,250-wide object, 76 deep, 18,000 triangles; the five bushes are 12,374. The near bushes
-  have no concept render; their yellow-green is the one in `scene-environment`.
+- **Cypresses (the poplars).** Since 2026-12-04 these do **not** follow the layer's pixels: the
+  user had their size, number and place taken from the concept frame. Twelve tall tapered columns
+  (`cypress1`…`cypress12`), eight where the concept frame shows them and four filling the rest of
+  the 1000 px layer, up to 197 tall. Each is a lofted column with gently wavy sides and a rounded
+  tip, shallow in depth so the light wraps softly, in a pale blue-green chosen for the layer's haze,
+  with `cypresses/foliage-brush.jpg` for the brushwork. 1,152 triangles each, 13,824 in all.
+- **Hedges and bushes** have the concept's cartoon edge since 2026-12-04. The outline is a chain of
+  rounded leaf lobes around a flattened core (wide bushes are split into two or three clumps at
+  their valleys), still within the layer's outline. **The dark rim is an outline shell**: a copy of
+  the mesh pushed 2 units out (1.25 on the hedge) with flipped normals and a single-sided, unlit
+  `outline` material, so only its back faces show; the orthographic camera keeps the rim's width
+  constant. The tone steps and the lighter rim on the sunny side are vertex colours; the bushes
+  also take `bushes/foliage-paint.jpg`. Bushes 18,507 triangles, hedge 21,703, about half of each
+  in the shell. The near bushes have no concept render; their look is the one in
+  `scene-environment`.
+
+### Textures
+
+A model can carry image textures since 2026-12-04. They are embedded in the GLB, and the viewer, the
+widgets and the stage draw them with no extra step. `blender/textures/shared/wood-grain.jpg` is the
+first one, a grey painted grain to tint with a board's own colour.
+
+**Geometry or texture?** Decide it for each feature before building it:
+
+- **Geometry (model or sculpt it)** for whatever changes the outline from the game view, catches the
+  sun or casts a shadow at game size: the shape of a roof, a board's bevel, the lobes of a crown, a
+  rock's facets, a torn edge of cloth that shows against the sky.
+- **Texture** for what is painted on a surface and has no depth worth lighting: wood grain, brush
+  strokes, speckles and stains in soil, the weave and dirt of cloth, colour that drifts across one
+  surface, a painted dark rim just inside a shape's edge.
+- **Texture with alpha** (a cut-out) for an edge too ragged or too fine to model, on a thin part:
+  frayed cloth, a fringe of leaves.
+- **Vertex colours** stay the way to give each board, clump or lobe its own shade. A texture
+  multiplies them, so one grey texture serves every colour.
+- Don't paint light and shadow into a texture (the renderer lights the model), and don't use a
+  texture to fake a shape the camera would see in outline.
+
+**Making a texture.** `bun run texture` (`scripts/texture.ts`, the options are at its head)
+generates one with a Google image model through AI Gateway, or post-processes a picture given with
+`--from`: it cuts it to size, makes it tile (`--seamless x|y|xy`) and turns a flat backdrop into
+alpha (`--cutout`; ask the model for a plain magenta backdrop).
+
+```sh
+bun run texture blender/textures/<model>/<name>.jpg "<prompt>" [-i <reference picture>] --seamless xy --size 512
+```
+
+- **Only Google image models make textures.** There is no OpenAI fallback here (the user's decision,
+  2026-12-04); the tool refuses other models.
+- Textures live in `blender/textures/<model>/` (or `shared/`), each with the `.prompt.txt` the tool
+  writes beside it. Opaque ones are `.jpg`, cut-outs `.png`. Keep them at 512 or 1024: every GLB of
+  the stage is inlined in the widget page.
+- Ask for flat, even lighting, no shadows, no perspective, and the surface filling the frame. A
+  crop of a concept render passed with `-i` carries the look. Read the result before using it.
+
+**Using it in a build script** (`lib.py`):
+
+- `material(name, vcol=True, tex='<model>/<name>.jpg')` multiplies the texture into the vertex
+  colours. `alpha='CLIP'` cuts the mesh where a `.png` is transparent; `double_sided=True` for thin
+  cloth and leaves.
+- The mesh needs UVs. `uv_boards(obj, size)` runs the grain down every loose board with a random
+  offset each; `uv_planar(obj, size)` projects along the game camera's view, with no seams from
+  there; `uv_box(obj, size)` is for soil, rock and foliage; `uv_fit(obj)` stretches one picture over
+  one part. `size` is the model units one copy of the texture covers.
+
+### Building in one call
+
+`blender/scripts/build.py` builds a scripted model, takes check pictures and exports it in one
+`execute_blender_code` call. Use it whenever another agent may be using the same Blender: between
+two calls another agent can replace the scene.
+
+```python
+MODEL = 'barn'
+SHOTS = {'/abs/path/front.png': dict(center=(0, 0, 110), direction=(0, -1, 0), scale=320)}
+exec(open('<repo>/blender/scripts/build.py').read())
+```
+
+`direction` points from the model to the camera, so `(0, -1, 0)` is the game's view; `scale` is the
+picture's width in model units. `EXPORT = False` leaves the GLBs alone.
 
 ### Exporting
 

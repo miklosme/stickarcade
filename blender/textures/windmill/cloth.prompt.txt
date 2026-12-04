@@ -1,0 +1,7 @@
+model: google/gemini-nano-banana-2.1
+
+Stylized hand-painted weathered coarse linen sailcloth texture for a polished mobile game, neutral bright off-white and pale light grey tones (high brightness, low contrast, no strong color tint) so it can be tinted by vertex color. Broad readable hand-painted woven fabric texture with subtle uneven sun-faded patches, faint weathered stains and soft worn cloth grain, no tiny noisy photo fibers. Flat even studio lighting, completely orthographic top-down view, no shadows, no highlights, no perspective, seamless surface filling the entire frame.
+
+refs: /home/miklosme/github/stickarcade-3D/concept-art/renders/03-objects/windmill.webp
+
+options: size 512, seamless xy

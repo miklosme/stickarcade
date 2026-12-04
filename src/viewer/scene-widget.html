@@ -51,9 +51,35 @@ renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
-scene.environmentIntensity = 0.6;
+scene.environmentIntensity = Number(new URLSearchParams(location.search).get('env') ?? 0.25);
+// The concept's haze is not a function of depth alone: the far poplars and the hedge band are pale,
+// the windmill between them keeps its colour, and everything fades a little more toward the ground,
+// where the mist lies. So each layer has its own amount (HAZE_OF, below), mixed into its materials
+// with a share that grows toward the ground line. The depth fog is left for the flat concept
+// cut-outs (Concept plants) only.
 const HAZE = new THREE.Fog(0xdbeae9, 1500, 7000);
 scene.fog = HAZE;
+const HAZE_COLOR = new THREE.Vector3(0.859, 0.918, 0.914); // #dbeae9, as drawn (after tone mapping)
+const hazeOn = { value: 1 };
+const HAZE_OF = { bg_thujas: 0.4, s_windmill: 0.1, bg_bigbushes: 0.24, s_barn: 0.0, bg_trees: 0.0, bg_smallbushes: 0.0, bg_ground: 0.0 };
+function hazed(material, amount) {
+  material.fog = false;
+  material.onBeforeCompile = (sh) => {
+    sh.uniforms.uHaze = { value: amount };
+    sh.uniforms.uHazeOn = hazeOn;
+    sh.uniforms.uHazeColor = { value: HAZE_COLOR };
+    sh.uniforms.uHazeGround = { value: GY };
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vHazeY;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvHazeY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vHazeY;\nuniform float uHaze, uHazeOn, uHazeGround;\nuniform vec3 uHazeColor;')
+      .replace('#include <fog_fragment>',
+        // full amount at the ground line, 0.55 of it from 260 px up
+        'gl_FragColor.rgb = mix(gl_FragColor.rgb, uHazeColor, uHazeOn * uHaze * mix(1.3, 0.75, smoothstep(0.0, 260.0, vHazeY - uHazeGround)));');
+  };
+  material.customProgramCacheKey = () => 'haze';
+}
 // The game's camera: orthographic, straight from the side, one unit per screen pixel.
 const camera = new THREE.OrthographicCamera(0, W, H, 0, 1, 8000);
 camera.position.set(0, 0, 1500);
@@ -116,11 +142,17 @@ const greenery = await Promise.all(GREENERY.map((n) => load(S.models[n])));
 const props = [];
 const plantModels = [];
 let tris = 0;
-function place(obj, x, z) {
+function place(obj, x, z, layer) {
   obj.position.set(x, GY, z);
   obj.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = true;
+    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+      if (m.map) m.map.anisotropy = 8; // textures are seen small and side-on: keep them sharp
+      hazed(m, HAZE_OF[layer] ?? 0);
+      // an outline shell (the bushes' and hedge's dark rim) is a drawn line: no shadows on or from it
+      if (m.name === 'outline') { o.castShadow = false; o.receiveShadow = false; }
+    }
     tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
   });
   scene.add(obj); props.push(obj);
@@ -179,33 +211,37 @@ const iw = at('s_windmill'), ib = at('s_barn'), ig = at('bg_ground'), isky = at(
   props.push(skyMesh);
 }
 (windmill.getObjectByName('socket_wheel') ?? windmill).add(wheel);
-place(windmill, S.calls[iw].x, zOf(iw));
-place(barn, S.calls[ib].x, zOf(ib));
+place(windmill, S.calls[iw].x, zOf(iw), 's_windmill');
+place(barn, S.calls[ib].x, zOf(ib), 's_barn');
 // bg_ground is one 2016 px strip; the model is a 504 px tile, laid end to end from the strip's left edge
 for (let k = 0; k < 4; k++) {
   const x0 = S.calls[ig].x + 504 * k;
   if (x0 > W || x0 + 504 < 0) continue;
-  place(k === 0 ? groundTile : groundTile.clone(), x0, 0);
+  place(k === 0 ? groundTile : groundTile.clone(), x0, 0, 'bg_ground');
 }
 // each greenery model's origin is its layer's left edge on the ground line
 GREENERY.forEach((n, k) => {
   const i = at(n);
   if (i < 0) return;
-  place(greenery[k], S.calls[i].x, zOf(i));
+  place(greenery[k], S.calls[i].x, zOf(i), n);
   plantModels.push(greenery[k]);
 });
 document.getElementById('sw-stat').textContent = `${Math.round(tris).toLocaleString('en-US')} tris`;
 let wheelAngle = S.windmill;
 
-// Light: the sun is up and to the right of the stage, as in the concept frame.
-const key = new THREE.DirectionalLight(0xfff0da, 2.4);
+// Light: the sun is up and to the right of the stage, as in the concept frame. A strong key over a
+// low fill: the concept's shadow sides are dark (the barn's gable end), and the room environment
+// lights every side alike, so it is kept low.
+const QL = new URLSearchParams(location.search); // ?key=&hemi=&env=&sun=x,y,z try a lighting without a rebuild
+const key = new THREE.DirectionalLight(0xfff0da, Number(QL.get('key') ?? 5.0));
 const target = new THREE.Vector3(W / 2, GY, -800);
-key.position.copy(target).add(new THREE.Vector3(0.55, 0.75, 0.6).normalize().multiplyScalar(3500));
+const sunDir = (QL.get('sun') ?? '0.62,0.74,0.5').split(',').map(Number);
+key.position.copy(target).add(new THREE.Vector3(...sunDir).normalize().multiplyScalar(3500));
 key.target.position.copy(target); scene.add(key.target);
 key.castShadow = true; key.shadow.mapSize.set(4096, 4096);
 Object.assign(key.shadow.camera, { left: -1100, right: 1100, top: 900, bottom: -900, near: 100, far: 7500 });
-key.shadow.bias = -0.0004; key.shadow.normalBias = 1.2;
-scene.add(key, new THREE.HemisphereLight(0xd6e8ff, 0x7a5a3e, 0.7));
+key.shadow.bias = -0.0003; key.shadow.normalBias = 0.6;
+scene.add(key, new THREE.HemisphereLight(0xd6e8ff, 0x7a5a3e, Number(QL.get('hemi') ?? 0.65)));
 
 const conceptImg = document.getElementById('sw-concept');
 conceptImg.src = S.concept;
@@ -231,6 +267,7 @@ document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('clic
 document.getElementById('sw-haze').addEventListener('click', (e) => {
   const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; press(e.currentTarget, on);
   scene.fog = on ? HAZE : null;
+  hazeOn.value = on ? 1 : 0;
 });
 document.getElementById('sw-plants').addEventListener('click', (e) => {
   conceptPlants = !conceptPlants; press(e.currentTarget, conceptPlants);
@@ -259,7 +296,7 @@ if (Q.has('shot')) {
   document.querySelector('.sw-bar').hidden = true;
   mode = Q.get('mode') === '2d' ? '2d' : '3d';
   conceptPlants = Q.get('plants') === 'concept';
-  if (Q.get('haze') === '0') scene.fog = null;
+  if (Q.get('haze') === '0') { scene.fog = null; hazeOn.value = 0; }
   update();
   await Promise.all(texReady);
   turnWheel();

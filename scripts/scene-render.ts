@@ -1,7 +1,7 @@
 // Render the composed environment to a PNG the size of the concept frame
 // (concept-art/renders/04-scenes/scene-environment, 1376 x 768), for side-by-side comparison.
 //
-//   bun run scene:render [out.png] [--2d] [--concept-plants] [--no-haze] [--size WxH]
+//   bun run scene:render [out.png] [--2d] [--concept-plants] [--no-haze] [--size WxH] [--q key=value ...]
 //
 // It builds the scene widget (scripts/scene-widget.ts), opens it in headless Chrome in shot mode
 // (?shot=WxH, see src/viewer/scene-widget.html) and saves the still the page draws, so the picture is
@@ -20,7 +20,10 @@ const opt = (f: string) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 const sizeArg = opt('--size');
-const out = resolve(args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--size') ?? `${root}/.cache/viewer/scene-environment.png`);
+const out = resolve(
+  args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--size' && args[i - 1] !== '--q') ??
+    `${root}/.cache/viewer/scene-environment.png`,
+);
 
 // The concept frame's size, unless asked for another.
 let size = sizeArg;
@@ -33,15 +36,20 @@ const [w, h] = size.split('x').map(Number);
 if (!(w! > 0 && h! > 0)) throw new Error(`bad --size ${size}, want WxH`);
 
 // 1. The widget page.
-const page = `${root}/.cache/viewer/scene-render.html`;
+// its own page per run, so that several renders can run at once
+const page = `${root}/.cache/viewer/scene-render-${process.pid}.html`;
 const built = Bun.spawnSync(['bun', `${root}/scripts/scene-widget.ts`, page], { stderr: 'inherit' });
 if (built.exitCode !== 0) throw new Error('scene-widget.ts failed');
 
 // 2. Headless Chrome with the DevTools protocol on a free port.
 const chrome =
-  process.env.CHROME ?? Bun.which('google-chrome') ?? Bun.which('google-chrome-stable') ?? Bun.which('chromium');
+  process.env.CHROME ??
+  Bun.which('google-chrome') ??
+  Bun.which('google-chrome-stable') ??
+  Bun.which('chromium');
 if (!chrome) throw new Error('no Chrome found; set CHROME to a Chrome or Chromium binary');
-const profile = await mkdtemp(join(tmpdir(), 'scene-render-'));
+// Chrome puts a socket in its profile folder, and a socket path over 108 bytes fails
+const profile = await mkdtemp(join(tmpdir().length > 60 ? '/tmp' : tmpdir(), 'scene-render-'));
 const proc = Bun.spawn(
   [
     chrome,
@@ -79,7 +87,9 @@ try {
     else if (m.method === 'Runtime.consoleAPICalled')
       log.push(`${m.params.type}: ${m.params.args.map((a: any) => a.value ?? a.description).join(' ')}`);
     else if (m.method === 'Runtime.exceptionThrown')
-      log.push(`exception: ${m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text}`);
+      log.push(
+        `exception: ${m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text}`,
+      );
   };
   const send = (method: string, params: object = {}) =>
     new Promise<any>((res) => {
@@ -93,17 +103,27 @@ try {
   if (flag('--2d')) q.set('mode', '2d');
   if (flag('--concept-plants')) q.set('plants', 'concept');
   if (flag('--no-haze')) q.set('haze', '0');
+  // --q key=value (repeatable): any other parameter of the page, e.g. the lighting trials
+  args.forEach((a, i) => {
+    if (a !== '--q') return;
+    const [k, v] = (args[i + 1] ?? '').split('=');
+    if (k && v !== undefined) q.set(k, v);
+  });
   await send('Runtime.enable');
   await send('Page.navigate', { url: `file://${page}?${q}` });
-  const shot: string = await waitFor(async () => {
-    const r = await send('Runtime.evaluate', {
-      expression: 'window.__shotError ? "error:" + window.__shotError : (window.__shot || "")',
-      returnByValue: true,
-    });
-    const v = r.result?.result?.value as string | undefined;
-    if (v?.startsWith('error:')) throw new Error(`the page failed: ${v.slice(6)}`);
-    return v || undefined;
-  }, 'the still', Number(process.env.SHOT_TIMEOUT ?? 180_000)).catch((e) => {
+  const shot: string = await waitFor(
+    async () => {
+      const r = await send('Runtime.evaluate', {
+        expression: 'window.__shotError ? "error:" + window.__shotError : (window.__shot || "")',
+        returnByValue: true,
+      });
+      const v = r.result?.result?.value as string | undefined;
+      if (v?.startsWith('error:')) throw new Error(`the page failed: ${v.slice(6)}`);
+      return v || undefined;
+    },
+    'the still',
+    Number(process.env.SHOT_TIMEOUT ?? 180_000),
+  ).catch((e) => {
     if (log.length) console.error(log.join('\n'));
     throw e;
   });
@@ -113,6 +133,7 @@ try {
 } finally {
   proc.kill();
   await proc.exited;
+  await rm(page, { force: true });
   await rm(profile, { recursive: true, force: true });
 }
 

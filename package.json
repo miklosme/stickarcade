@@ -35,6 +35,7 @@
     "anim:widget": "bun scripts/anim-widget.ts",
     "scene:widget": "bun scripts/scene-widget.ts",
     "scene:render": "bun scripts/scene-render.ts",
+    "texture": "bun scripts/texture.ts",
     "music:widget": "bun scripts/music-widget.ts",
     "music:stems": "bun scripts/music-stems.ts"
   }

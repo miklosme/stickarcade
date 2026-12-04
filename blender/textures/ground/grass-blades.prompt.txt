@@ -1,0 +1,7 @@
+model: google/gemini-nano-banana-2.1
+
+Stylized hand-painted mobile game fringe of fine short slender grass blades growing densely along the very bottom edge across the full width of the frame, rising 30% to 75% up the frame with varied gentle leans and delicate tapered tips, like the fine short grass line on top of the ground in image 1. Painted in clean bright lime-green (#9ec232 to #c4d848) with flat even lighting and no shadows. Strictly isolated on a completely flat uniform pure magenta (#FF00FF) background with crisp clean edges, no ground or soil below, no text.
+
+refs: /home/miklosme/github/stickarcade-3D/.cache/agents/ground/ref-blades.png
+
+options: size 1024, seamless x, cutout

@@ -1,0 +1,7 @@
+model: google/gemini-nano-banana-2.1
+
+Hand-painted stylized mobile game surface detail map in neutral light warm-grey tones (values mostly 75% to 95% light grey so it tints cleanly when multiplied), filling the entire frame edge to edge. Flat completely even lighting, no cast shadows, no 3D cracks, no cliff edges, no grass, no perspective. Upper 45% of the frame has gentle soft horizontal painted soil strata streaks and a few tiny subtle darker speckles and small pebble marks. Lower 55% of the frame has broad smooth painterly brush strokes and a few scattered soft irregular darker blotches and stains like painted clay rock. Clean stylized painterly surface matching the brush texture style of image 1, no fine photographic grain or noise.
+
+refs: /home/miklosme/github/stickarcade-3D/.cache/agents/ground/ref-soil-rock.png
+
+options: size 1024, seamless x

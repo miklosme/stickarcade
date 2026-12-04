@@ -1,0 +1,7 @@
+model: google/gemini-nano-banana-2.1
+
+Seamless stylized hand-painted 2D game foliage surface texture, very soft low-contrast painterly leaf brushwork and gentle organic vertical foliage dabs, pale neutral light grey and off-white tones only (no harsh darks, no black, no shadows, no directional lighting, no sky, no tree outlines), flat even illumination, edge-to-edge full frame texture inspired by the soft distant poplar foliage brushwork in the reference image
+
+refs: /home/miklosme/github/stickarcade-3D/.cache/agents/poplars/ref_poplars.png
+
+options: size 512, seamless xy
