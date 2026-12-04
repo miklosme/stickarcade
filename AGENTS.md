@@ -86,8 +86,9 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   showing music to the user. It holds the REAPER workflow, the track format and the widget that
   plays a track inline in a T3 Code thread.
 - `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,
-  or showing a model to the user. It holds the conventions, the viewer (`bun run viewer`) and the
-  widget that shows a model inline in a T3 Code thread.
+  or showing a model to the user. It holds the conventions, the viewer (`bun run viewer`), the
+  widget that shows a model inline in a T3 Code thread, and `bun run scene:render`, which renders
+  the composed stage to a PNG the size of the concept frame.
 - `ANIMATION.md`: read it before touching `src/anim/`, giving a model a pose solver, changing how a
   model is posed from its rig, or showing an animation to the user. It holds the solver's rules, the
   animation controls of the viewer and the widget that plays an animation inline in a T3 Code thread.

@@ -25,11 +25,16 @@
       <button data-mode="3d" aria-pressed="true">3D props</button>
       <button data-mode="2d" aria-pressed="false">Original 2D</button>
       <button data-mode="concept" aria-pressed="false">Concept</button></div>
-    <div class="sw-group"><button id="sw-plants" aria-pressed="true">Concept plants</button>
+    <div class="sw-group"><button id="sw-plants" aria-pressed="false">Concept plants</button>
       <button id="sw-haze" aria-pressed="true">Haze</button>
       <button id="sw-spin" aria-pressed="true">Wheel turning</button></div>
   </div>
 </div>
+<script>
+  // for scripts/scene-render.ts: report a failure instead of waiting for a still that never comes
+  addEventListener('error', (e) => (window.__shotError = String(e.message)));
+  addEventListener('unhandledrejection', (e) => (window.__shotError = String(e.reason)));
+</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from 'three';
@@ -60,20 +65,26 @@ const depth = S.calls.map((c) => (c.name !== last ? (last = c.name, ++group) : g
 const zOf = (i) => (depth[i] - group) * 250;
 
 const loader = new THREE.TextureLoader();
+const texReady = []; // a still must wait for every image
+const loadTex = (url) => {
+  let t;
+  texReady.push(new Promise((res, rej) => (t = loader.load(url, res, undefined, rej))));
+  return t;
+};
 const tex = {};
 for (const [name, im] of Object.entries(S.images)) {
-  const t = loader.load(im.url);
+  const t = loadTex(im.url);
   t.colorSpace = THREE.SRGBColorSpace;
   tex[name] = t;
 }
 const ptex = {};
 for (const [name, im] of Object.entries(S.plants)) {
-  const t = loader.load(im.url);
+  const t = loadTex(im.url);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   ptex[name] = t;
 }
-const plantPlanes = [];
+const plantPlanes = []; // the greenery layers' planes, shown in 2D or as the concept cutouts
 const sprites2d = { s_windmill: [], s_windmill_wheel: [], s_barn: [], bg_ground: [] };
 const planes = [];
 S.calls.forEach((c, i) => {
@@ -91,7 +102,7 @@ S.calls.forEach((c, i) => {
   scene.add(pivot);
   planes.push(pivot);
   sprites2d[c.name]?.push(pivot);
-  if (ptex[c.name]) plantPlanes.push({ name: c.name, mat: m.material });
+  if (ptex[c.name]) plantPlanes.push({ name: c.name, mat: m.material, pivot });
 });
 
 // The props, on the spots of the sprites they replace.
@@ -100,7 +111,10 @@ const gltf = new GLTFLoader();
 const load = (b64) => new Promise((res, rej) => gltf.parse(buf(b64), '', (r) => res(r.scene), rej));
 const [windmill, wheel, barn, groundTile] = await Promise.all(
   [S.models.windmill, S.models.wheel, S.models.barn, S.models.ground].map(load));
+const GREENERY = ['bg_thujas', 'bg_bigbushes', 'bg_trees', 'bg_smallbushes'];
+const greenery = await Promise.all(GREENERY.map((n) => load(S.models[n])));
 const props = [];
+const plantModels = [];
 let tris = 0;
 function place(obj, x, z) {
   obj.position.set(x, GY, z);
@@ -122,6 +136,13 @@ for (let k = 0; k < 4; k++) {
   if (x0 > W || x0 + 504 < 0) continue;
   place(k === 0 ? groundTile : groundTile.clone(), x0, 0);
 }
+// each greenery model's origin is its layer's left edge on the ground line
+GREENERY.forEach((n, k) => {
+  const i = at(n);
+  if (i < 0) return;
+  place(greenery[k], S.calls[i].x, zOf(i));
+  plantModels.push(greenery[k]);
+});
 document.getElementById('sw-stat').textContent = `${Math.round(tris).toLocaleString('en-US')} tris`;
 let wheelAngle = S.windmill;
 
@@ -138,32 +159,33 @@ scene.add(key, new THREE.HemisphereLight(0xd6e8ff, 0x7a5a3e, 0.7));
 const conceptImg = document.getElementById('sw-concept');
 conceptImg.src = S.concept;
 const press = (b, on) => b.setAttribute('aria-pressed', String(on));
-function setMode(mode) {
-  document.querySelectorAll('[data-mode]').forEach((b) => press(b, b.dataset.mode === mode));
+let mode = '3d', conceptPlants = false;
+function update() {
   const three = mode === '3d';
+  document.querySelectorAll('[data-mode]').forEach((b) => press(b, b.dataset.mode === mode));
   props.forEach((p) => (p.visible = three));
   Object.values(sprites2d).flat().forEach((p) => (p.visible = !three));
+  // the greenery: the 3D models, or (Concept plants) the concept cutouts, or in 2D the layers
+  plantModels.forEach((p) => (p.visible = three && !conceptPlants));
+  for (const p of plantPlanes) {
+    const cut = three && conceptPlants;
+    p.pivot.visible = !three || cut;
+    p.mat.map = cut ? ptex[p.name] : tex[p.name];
+    p.mat.fog = cut; // full colour, so the haze applies to them like to the props
+    p.mat.needsUpdate = true;
+  }
   conceptImg.hidden = mode !== 'concept';
 }
-setMode('3d');
-document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; update(); }));
 document.getElementById('sw-haze').addEventListener('click', (e) => {
   const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; press(e.currentTarget, on);
   scene.fog = on ? HAZE : null;
 });
-// The plants as their concept renders: full colour, so the haze applies to them like to the props.
-function setPlants(on) {
-  for (const p of plantPlanes) {
-    p.mat.map = on ? ptex[p.name] : tex[p.name];
-    p.mat.fog = on;
-    p.mat.needsUpdate = true;
-  }
-}
-setPlants(true);
 document.getElementById('sw-plants').addEventListener('click', (e) => {
-  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; press(e.currentTarget, on);
-  setPlants(on);
+  conceptPlants = !conceptPlants; press(e.currentTarget, conceptPlants);
+  update();
 });
+update();
 let spin = true;
 document.getElementById('sw-spin').addEventListener('click', (e) => {
   spin = !spin; press(e.currentTarget, spin);
@@ -173,15 +195,37 @@ function resize() {
   if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio()))
     renderer.setSize(w, h, false);
 }
-let prev = performance.now();
-renderer.setAnimationLoop((now) => {
-  // g.windmill grows 0.1 a step at 30 steps a second; the sprite turns by it as a GameMaker angle
-  if (spin) wheelAngle = (wheelAngle + 0.1 * 30 * (now - prev) / 1000) % 360;
-  prev = now;
+const turnWheel = () => {
   wheel.rotation.z = (wheelAngle * Math.PI) / 180;
   for (const p of sprites2d.s_windmill_wheel) p.rotation.z = (wheelAngle * Math.PI) / 180;
-  resize();
+};
+// Shot mode, for scripts/scene-render.ts: ?shot=WxH draws one still of the stage at W x H pixels,
+// with the wheel at the game's starting angle, and leaves it in window.__shot as a PNG data URL.
+// mode=2d, plants=concept and haze=0 set the buttons of the same names.
+const Q = new URLSearchParams(location.search);
+if (Q.has('shot')) {
+  const [sw, sh] = Q.get('shot').split('x').map(Number);
+  document.querySelector('.sw-bar').hidden = true;
+  mode = Q.get('mode') === '2d' ? '2d' : '3d';
+  conceptPlants = Q.get('plants') === 'concept';
+  if (Q.get('haze') === '0') scene.fog = null;
+  update();
+  await Promise.all(texReady);
+  turnWheel();
+  renderer.setPixelRatio(1);
+  renderer.setSize(sw, sh, false);
   renderer.render(scene, camera);
-});
+  window.__shot = canvas.toDataURL('image/png');
+} else {
+  let prev = performance.now();
+  renderer.setAnimationLoop((now) => {
+    // g.windmill grows 0.1 a step at 30 steps a second; the sprite turns by it as a GameMaker angle
+    if (spin) wheelAngle = (wheelAngle + 0.1 * 30 * (now - prev) / 1000) % 360;
+    prev = now;
+    turnWheel();
+    resize();
+    renderer.render(scene, camera);
+  });
+}
 </script>
 </body></html>

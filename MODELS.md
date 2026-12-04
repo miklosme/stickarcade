@@ -69,13 +69,37 @@ fresh `Game` into a batch that records each call, every sprite and background be
 and the props take the place of `s_barn`, `s_windmill`, `s_windmill_wheel` and `bg_ground`. The
 camera is the game's: orthographic, side-on, one unit per screen pixel. Buttons switch to the original
 2D frame and to the concept render, turn the haze (a fog that pales the far props) on and off, and
-stop the wheel. **Concept plants** swaps the trees, hedges and cypresses for their concept renders
+stop the wheel. The greenery layers (`bg_thujas`, `bg_bigbushes`, `bg_trees`, `bg_smallbushes`) are
+the cypresses, hedges, trees and bushes models, each at its layer's spot. **Concept plants** swaps
+the trees, hedges and cypresses back to their concept renders
 (`concept-art/renders/03-objects/{trees,hedges,cypresses}`), cut out of the studio backdrop and laid
 on the layers' plants one by one, each scaled to its plant's height (`scripts/greenery-cutout.ts`).
-The hedge render is one stretch of the band; mirrored copies fill the rest. This tries out the idea
-that background plants stay flat images and are not modelled. The page is `src/viewer/scene-widget.html`; show it with `html_preview` and
+The hedge render is one stretch of the band; mirrored copies fill the rest. The page is `src/viewer/scene-widget.html`; show it with `html_preview` and
 `html_render` like the model widget. The lighting and haze are a first guess for review, not the
 game's renderer.
+
+### Rendering the stage to a PNG
+
+```sh
+bun run scene:render [out.png] [--2d] [--concept-plants] [--no-haze] [--size WxH]
+```
+
+Writes the composed environment, exactly as the scene widget draws it, to a PNG the size of the concept
+frame `concept-art/renders/04-scenes/scene-environment.png` (1376 × 768). The default output is
+`.cache/viewer/scene-environment.png`. Use it to compare the 3D stage with the concept frame (Read
+both images), or to check a change to a prop or plant in its place in the stage.
+
+- It builds the widget page (`scripts/scene-widget.ts`), opens it in headless Chrome in shot mode
+  (`?shot=WxH`, at the end of `src/viewer/scene-widget.html`) and saves the still the page draws. The
+  options set the widget's buttons: `--2d` is **Original 2D**, `--concept-plants` and `--no-haze` turn
+  on **Concept plants** and turn off **Haze**. The wheel stands at the game's starting angle.
+- The frame is the game's 853 × 480 view stretched to 1376 × 768 (1.6 × 1.6 would be 1365 wide), the
+  same stretch the widget uses to lay the concept render over the stage, so the two line up pixel for
+  pixel. `--size` gives any other size, stretched the same way.
+- It takes about 3 seconds. WebGL runs in software (SwiftShader), so the picture is the same on every
+  machine. Like the widget, the page loads three.js from jsDelivr and needs the network.
+- Chrome is `google-chrome` on the path, or the binary in `$CHROME`. If the still never comes, the
+  script prints the page's console and fails after 180 s (`SHOT_TIMEOUT` in ms).
 
 ## The viewer
 
@@ -131,6 +155,10 @@ model in Blender and exports it again.
 | Barn     | `blender/models/barn/`     | rigid                                                | awaiting review |
 | Windmill | `blender/models/windmill/` | rigid; the wheel turns on `socket_wheel`             | awaiting review |
 | Ground   | `blender/models/ground/`   | one seamless tile, 504 wide                          | awaiting review |
+| Trees    | `blender/models/trees/`    | rigid; the five trees of `bg_trees`                  | awaiting review |
+| Cypresses| `blender/models/cypresses/`| rigid; the eight cypresses of `bg_thujas`            | awaiting review |
+| Hedges   | `blender/models/hedges/`   | rigid; the hedge band of `bg_bigbushes`              | awaiting review |
+| Bushes   | `blender/models/bushes/`   | rigid; the five near bushes of `bg_smallbushes`      | awaiting review |
 
 The warrior follows `concept-art/renders/06-charsheets/charsheet-warrior-skeleton.webp`: a body of
 bones and a symmetric shield.
@@ -411,6 +439,38 @@ beam and tuft has its own shade. No textures yet; the concept's broad painted gr
   grass height, so the grass line still reads from the game view. Where the fighters stand in depth
   (in front of or behind the cut face) is the renderer's choice. 47,528 triangles, which is a lot for
   four tiles; the clumps are the place to cut if needed.
+
+### Greenery: trees, cypresses, hedges, bushes
+
+One model per background layer, built by `blender/scripts/{trees,cypresses,hedges,bushes}.py` from
+the layer's pixels (`concept-art/sprites/bg_*.png`) and exported with `export.py` like the props. The
+shared pieces are in `blender/scripts/plants.py`; its 2D half (masks, distances, packing) needs only
+numpy and OpenImageIO, so it runs in Blender's bundled Python outside Blender too.
+
+- **Layout.** Each model is one root empty named after it, at the layer's left edge on the ground
+  line (`x = px`, `z = 380 − py`), with one child per plant (`tree1`…`tree5`, `cypress1`…`cypress8`,
+  `hedge`, `bush1`…`bush5`), each with its origin at its foot. The renderer puts the root where the
+  game draws the layer. Everything under the ground line is cut off; the ground strip covers it.
+- **Foliage is a union of spheres packed in the plant's outline**: a sphere's centre is a pixel
+  inside the outline and its radius that pixel's distance to the outline, so from the game view the
+  plant never leaves the sprite's outline. The spheres are capped in size and copied in depth, so a
+  crown is as deep as it is wide and its surface is big soft lobes; smaller bumps sit on top. The
+  union is voxel-remeshed, smoothed, given a faint noise and decimated.
+- **Colours** are vertex colours on one `foliage` material (and `bark` on the trees): each lobe has
+  its own shade, blended softly into its neighbours, with a lighter top and a darker foot. No
+  shading is baked in.
+- **Trees.** The crown as above; the trunk a round tube through the trunk's rows of the layer; one
+  branch each side through the brown pixels beside the trunk top, plus three hidden in the crown,
+  toward and away from the camera; a knot hole with a lip where the layer draws one (trees 3 and 5).
+  The layer cuts tree 5 at its right edge; the model is whole, its crown and branches mirrored from
+  the left half. 33,608 triangles.
+- **Cypresses.** A smooth core of the column's row widths, with soft bulges stacked irregularly
+  around it, kept inside the outline: the clipped topiary of the concept. 1,800 triangles each,
+  14,400 in all.
+- **Hedges and bushes** read the layer's two tones as two rows (`plants.two_rows`): light clumps
+  behind, packed in the whole outline, and darker clumps in front, packed in the dark band. The hedge
+  is one 1,250-wide object, 76 deep, 18,000 triangles; the five bushes are 12,374. The near bushes
+  have no concept render; their yellow-green is the one in `scene-environment`.
 
 ### Exporting
 

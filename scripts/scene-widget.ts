@@ -7,9 +7,11 @@
 // The layout is not copied: the game's own drawWorld/drawGround run on a fresh Game (the state the
 // concept frame was made from, concept-art/tools/scene.ts) into a batch that records every call.
 // Each recorded sprite or background becomes a flat plane; s_windmill, s_windmill_wheel, s_barn and
-// bg_ground are swapped for blender/models/{windmill,barn,ground}. The page can switch back to the
-// 2D frame and to the concept render. The trees, hedges and cypresses can be shown as their concept
-// renders, cut out and laid on the layers' plants (scripts/greenery-cutout.ts).
+// bg_ground are swapped for blender/models/{windmill,barn,ground}, and the greenery layers bg_thujas,
+// bg_bigbushes, bg_trees and bg_smallbushes for blender/models/{cypresses,hedges,trees,bushes}. The
+// page can switch back to the 2D frame and to the concept render. The trees, hedges and cypresses
+// can also be shown as their concept renders, cut out and laid on the layers' plants
+// (scripts/greenery-cutout.ts).
 import { PNG } from 'pngjs';
 import { resolve } from 'node:path';
 import { Game } from '../src/game/engine';
@@ -69,6 +71,11 @@ const models = {
   wheel: await glb('windmill/windmill-wheel.glb'),
   barn: await glb('barn/barn-body.glb'),
   ground: await glb('ground/ground-body.glb'),
+  // the greenery, one model per background layer
+  bg_thujas: await glb('cypresses/cypresses-body.glb'),
+  bg_bigbushes: await glb('hedges/hedges-body.glb'),
+  bg_trees: await glb('trees/trees-body.glb'),
+  bg_smallbushes: await glb('bushes/bushes-body.glb'),
 };
 const concept =
   'data:image/webp;base64,' +

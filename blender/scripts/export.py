@@ -7,6 +7,10 @@ if MODEL == 'windmill':
     tower, sock, wheel = (bpy.data.objects[n] for n in ('tower', 'socket_wheel', 'wheel'))
     export_glb(f'{d}/windmill-body.glb', [tower, sock])
     export_part_alone(f'{d}/windmill-wheel.glb', wheel)
+elif MODEL in ('trees', 'cypresses', 'hedges', 'bushes'):
+    # greenery: one root empty at the layer's origin with one child per plant
+    root = bpy.data.objects[MODEL]
+    export_glb(f'{d}/{MODEL}-body.glb', [root] + list(root.children_recursive))
 else:
     export_glb(f'{d}/{MODEL}-body.glb', [bpy.data.objects[MODEL]])
 bpy.ops.wm.save_mainfile()
