@@ -3,7 +3,7 @@
 <style>
   .sw { font-family: var(--font-sans); color: var(--foreground); }
   .sw-stage { position: relative; aspect-ratio: __ASPECT__; border-radius: var(--radius); overflow: hidden;
-    border: 1px solid var(--border); background: #9fc3e6; }
+    border: 1px solid var(--border); background: #9dc4e0; }
   .sw-stage canvas, .sw-stage img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   .sw-stage img { object-fit: fill; }
   .sw-stage img[hidden] { display: none; }
@@ -52,7 +52,7 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
 scene.environmentIntensity = 0.6;
-const HAZE = new THREE.Fog(0xcfe0ee, 1500, 7000);
+const HAZE = new THREE.Fog(0xdbeae9, 1500, 7000);
 scene.fog = HAZE;
 // The game's camera: orthographic, straight from the side, one unit per screen pixel.
 const camera = new THREE.OrthographicCamera(0, W, H, 0, 1, 8000);
@@ -85,7 +85,7 @@ for (const [name, im] of Object.entries(S.plants)) {
   ptex[name] = t;
 }
 const plantPlanes = []; // the greenery layers' planes, shown in 2D or as the concept cutouts
-const sprites2d = { s_windmill: [], s_windmill_wheel: [], s_barn: [], bg_ground: [] };
+const sprites2d = { bg_sky: [], s_sun: [], s_windmill: [], s_windmill_wheel: [], s_barn: [], bg_ground: [] };
 const planes = [];
 S.calls.forEach((c, i) => {
   const im = S.images[c.name];
@@ -126,7 +126,58 @@ function place(obj, x, z) {
   scene.add(obj); props.push(obj);
 }
 const at = (name) => S.calls.findIndex((c) => c.name === name);
-const iw = at('s_windmill'), ib = at('s_barn'), ig = at('bg_ground');
+const iw = at('s_windmill'), ib = at('s_barn'), ig = at('bg_ground'), isky = at('bg_sky'), isun = at('s_sun');
+// Sky & sun (3D mode): pale cyan gradient with a soft warm diffuse sun halo, matching the concept.
+{
+  const sunX = isun >= 0 ? S.calls[isun].x - 10 : W * 0.686;
+  const sunY = H - 140;
+  const skyMat = new THREE.ShaderMaterial({
+    depthWrite: false,
+    fog: false,
+    toneMapped: false,
+    uniforms: {
+      uSize: { value: new THREE.Vector2(W, H) },
+      uSun: { value: new THREE.Vector2(sunX, sunY) },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+    `,
+    fragmentShader: `
+      uniform vec2 uSize;
+      uniform vec2 uSun;
+      varying vec2 vUv;
+      void main() {
+        // Pale cyan sky gradient: #9dc4e0 at top -> #b2d2e4 -> #cde0e7 -> #e3eee9 near horizon
+        float y = vUv.y;
+        vec3 cTop = vec3(0.616, 0.769, 0.878);
+        vec3 cUp  = vec3(0.698, 0.824, 0.894);
+        vec3 cMid = vec3(0.804, 0.878, 0.906);
+        vec3 cHor = vec3(0.890, 0.933, 0.914);
+        vec3 sky = mix(cHor, cMid, smoothstep(0.32, 0.56, y));
+        sky = mix(sky, cUp, smoothstep(0.56, 0.78, y));
+        sky = mix(sky, cTop, smoothstep(0.78, 1.0, y));
+
+        // Soft warm diffuse sun core + wide atmospheric halo
+        vec2 p = vUv * uSize;
+        float d = length(p - uSun);
+        float core = smoothstep(46.0, 24.0, d);
+        float innerGlow = exp(-pow(d / 58.0, 1.7)) * 0.80;
+        float outerGlow = exp(-pow(d / 136.0, 1.4)) * 0.36;
+        vec3 warmHalo = vec3(1.0, 0.972, 0.898);
+        vec3 sunCore  = vec3(1.0, 0.998, 0.955);
+        vec3 col = mix(sky, warmHalo, clamp(outerGlow + innerGlow, 0.0, 1.0));
+        col = mix(col, sunCore, core);
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  });
+  const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), skyMat);
+  skyMesh.position.set(W / 2, H / 2, isky >= 0 ? zOf(isky) : -2500);
+  skyMesh.renderOrder = -1;
+  scene.add(skyMesh);
+  props.push(skyMesh);
+}
 (windmill.getObjectByName('socket_wheel') ?? windmill).add(wheel);
 place(windmill, S.calls[iw].x, zOf(iw));
 place(barn, S.calls[ib].x, zOf(ib));

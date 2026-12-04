@@ -42,13 +42,13 @@ if (trackStart < 0 || vst < 0 || (nextTrack > 0 && vst > nextTrack)) {
   process.exit(1);
 }
 const close = lines.findIndex((l, i) => i > vst && l.trim() === '>');
-const indent = lines[vst + 1].match(/^\s*/)![0];
-const header = Buffer.from(lines[vst + 1].trim(), 'base64');
+const indent = lines[vst + 1]!.match(/^\s*/)![0];
+const header = Buffer.from(lines[vst + 1]!.trim(), 'base64');
 header.writeUInt32LE(comp.length, 20 * 4);       // the component state's size
 const b64 = Buffer.from(comp).toString('base64');
 const body = [header.toString('base64')];
 for (let i = 0; i < b64.length; i += 128) body.push(b64.slice(i, i + 128));
-body.push(lines[close - 1].trim());               // controller state, unchanged
+body.push(lines[close - 1]!.trim());               // controller state, unchanged
 lines.splice(vst + 1, close - vst - 1, ...body.map((l) => indent + l));
 await Bun.write(rppPath, lines.join('\n'));
 const name = new TextDecoder().decode(fxp.subarray(0x1c, 0x1c + 28)).replace(/\0.*$/s, '');
