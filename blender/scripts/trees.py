@@ -16,12 +16,13 @@ foliage = material('foliage', vcol=True, rough=0.78)
 bark = material('bark', vcol=True, rough=0.7)
 root = empty('trees', coll=coll, size=40)
 
-LEAF = srgb('#c79c22')      # golden ochre, the concept's crown
-LEAF_TOP = srgb('#e8c446')  # sunlit gold on top
-LEAF_LOW = srgb('#8a7418')  # olive gold underneath, as the layer draws it
-BARK = srgb('#a8472a')
-BARK_FOOT = srgb('#6f2b1b')
-HOLE = srgb('#2a120b')
+LEAF = srgb('#927928')      # muted ochre / olive-gold canopy
+LEAF_TOP = srgb('#ae9238')  # soft sunlit ochre on top
+LEAF_LOW = srgb('#423911')  # dark olive-umber underneath
+BARK = srgb('#7d614e')      # weathered grey-brown trunk
+BARK_FOOT = srgb('#543f32') # darker grey-brown foot
+BARK_BRANCH = srgb('#443227') # dark umber-brown branches under canopy
+HOLE = srgb('#261d17')
 
 rgb = load_layer('bg_trees')
 mask = plant_mask(rgb)
@@ -84,12 +85,106 @@ def build_tree(idx, x0, x1):
                 ext[:, x] = lmask[:, m]
         lmask = ext
     dist, _ = distance_to_outline(lmask)
-    cap = float(dist.max()) * 0.55
-    balls = pack(lmask, dist, rmin=5, rmax=cap, seed=idx)
-    cr = [(px + 0.5 - cx, y, GROUND_PY - pyy, r) for (px, pyy, r, y) in layers(balls, rng)]
-    crown = blob_object(f'tree{idx}Crown', cr, coll, voxel=1.3, smooth=6, depth=0.95, noise=1.2,
-                        noise_size=14, tris=6000 if dist.max() > 70 else 3600, clip_ground=False)
-    color_lobes(crown, cr, LEAF, rng, jitter=0.1, top=LEAF_TOP, top_from=0.5, low=LEAF_LOW, low_to=0.45, k=9.0)
+    cap = float(dist.max()) * 0.36
+    balls = pack(lmask, dist, rmin=4.0, rmax=cap, cover=0.998, seed=idx)
+    cr_raw = layers(balls, rng, spread=0.42, jitter=0.12)
+    # add smaller leafy tufts near the perimeter to break up the smooth silhouette
+    ey, ex = np.nonzero((dist >= 3.0) & (dist <= 9.5))
+    if len(ex):
+        order = list(range(len(ex)))
+        rng.shuffle(order)
+        tufts = []
+        min_sep2 = 9.5 ** 2
+        for k in order:
+            px, pyy = int(ex[k]), int(ey[k])
+            if any((px - tx) ** 2 + (pyy - ty) ** 2 < min_sep2 for (tx, ty) in tufts):
+                continue
+            tufts.append((px, pyy))
+            r = min(float(dist[pyy, px]) * rng.uniform(0.95, 1.15), 8.5)
+            y_off = rng.uniform(-cap * 0.42, cap * 0.42)
+            cr_raw.append((px, pyy, r, y_off))
+            if len(tufts) >= 50:
+                break
+    cr = [(px + 0.5 - cx, y, GROUND_PY - pyy, r) for (px, pyy, r, y) in cr_raw]
+
+    # build flattened, irregular leafy clumps instead of round spheres
+    bm_c = bmesh.new()
+    for (x, y, z, r) in cr:
+        t = bmesh.new()
+        bmesh.ops.create_icosphere(t, subdivisions=2, radius=r)
+        sx = rng.uniform(0.98, 1.12)
+        sy = rng.uniform(0.54, 0.68)
+        sz = rng.uniform(0.68, 0.84)
+        bmesh.ops.scale(t, vec=(sx, sy, sz), verts=t.verts)
+        rot = Matrix.Rotation(rng.uniform(-0.18, 0.18), 3, 'Y') @ Matrix.Rotation(rng.uniform(-0.15, 0.15), 3, 'X')
+        bmesh.ops.rotate(t, cent=(0, 0, 0), matrix=rot, verts=t.verts)
+        bmesh.ops.translate(t, vec=(x, y, z), verts=t.verts)
+        me_t = bpy.data.meshes.new('_tc')
+        t.to_mesh(me_t)
+        t.free()
+        bm_c.from_mesh(me_t)
+        bpy.data.meshes.remove(me_t)
+    me_c = bpy.data.meshes.new(f'tree{idx}Crown')
+    bm_c.to_mesh(me_c)
+    bm_c.free()
+    crown = bpy.data.objects.new(f'tree{idx}Crown', me_c)
+    coll.objects.link(crown)
+    rm = crown.modifiers.new('remesh', 'REMESH')
+    rm.mode = 'VOXEL'
+    rm.voxel_size = 1.25
+    rm.adaptivity = 0
+    sm = crown.modifiers.new('smooth', 'LAPLACIANSMOOTH')
+    sm.iterations = 3
+    sm.lambda_factor = 0.55
+    sm.use_volume_preserve = True
+    sm.use_normalized = True
+    # two-scale leafy displacement for broken edges and organic clump texture
+    tex1 = bpy.data.textures.new(f'tree{idx}_n1', 'CLOUDS')
+    tex1.noise_scale = 13.0
+    tex1.noise_depth = 2
+    d1 = crown.modifiers.new('noise1', 'DISPLACE')
+    d1.texture = tex1
+    d1.strength = 2.0
+    d1.mid_level = 0.5
+    d1.texture_coords = 'GLOBAL'
+    tex2 = bpy.data.textures.new(f'tree{idx}_n2', 'CLOUDS')
+    tex2.noise_scale = 5.5
+    tex2.noise_depth = 2
+    d2 = crown.modifiers.new('noise2', 'DISPLACE')
+    d2.texture = tex2
+    d2.strength = 1.9
+    d2.mid_level = 0.5
+    d2.texture_coords = 'GLOBAL'
+    apply_modifiers(crown)
+    bpy.data.textures.remove(tex1)
+    bpy.data.textures.remove(tex2)
+    target_tris = 6800 if dist.max() > 70 else 4200
+    have = sum(len(p.vertices) - 2 for p in crown.data.polygons)
+    if have > target_tris:
+        dc = crown.modifiers.new('decimate', 'DECIMATE')
+        dc.ratio = target_tris / have
+        apply_modifiers(crown)
+    crown.data.validate()
+    for p in crown.data.polygons:
+        p.use_smooth = True
+    color_lobes(crown, cr, LEAF, rng, jitter=0.11, top=LEAF_TOP, top_from=0.45, low=LEAF_LOW, low_to=0.48, k=8.0)
+    # darken downward-facing surfaces so clump undersides and canopy bottom have deeper shading
+    me_cr = crown.data
+    nv = len(me_cr.vertices)
+    nrm = np.empty(nv * 3, np.float32)
+    me_cr.vertices.foreach_get('normal', nrm)
+    nz = nrm.reshape(nv, 3)[:, 2]
+    ca = me_cr.color_attributes['Color']
+    nl = len(me_cr.loops)
+    vi = np.empty(nl, np.int32)
+    me_cr.loops.foreach_get('vertex_index', vi)
+    lc = np.empty(nl * 4, np.float32)
+    ca.data.foreach_get('color', lc)
+    lc = lc.reshape(nl, 4)
+    under = np.clip((0.20 - nz[vi]) / 0.85, 0.0, 1.0) ** 1.3 * 0.68
+    low_rgb = np.array(LEAF_LOW[:3], np.float32)[None]
+    lc[:, :3] = lc[:, :3] * (1.0 - under[:, None]) + low_rgb * under[:, None]
+    ca.data.foreach_set('color', np.clip(lc, 0.0, 1.0).ravel())
     for p in crown.data.polygons:
         p.material_index = 0
     crown_top_z = max(z + r for (_, _, z, r) in cr)
@@ -139,7 +234,9 @@ def build_tree(idx, x0, x1):
         for j, (x, y, c) in enumerate(chosen):
             t = (j + 1) / len(chosen)
             rad = max(1.4, min(top_r * 0.5, c / 2.2) * (1 - 0.55 * t))
-            path.append((Vector((x - cx, side * 0 + rng.uniform(-3, 3) * t, GROUND_PY - y)), rad))
+            # curve outer branch tips slightly upward into the underside of the canopy
+            lift = 8.0 * (t ** 2)
+            path.append((Vector((x - cx, side * 0 + rng.uniform(-3, 3) * t, GROUND_PY - y + lift)), rad))
         arms.append(path)
     if whole:
         arms.append([(Vector((-p.x, p.y, p.z)), r) for (p, r) in arms[0]])
@@ -205,8 +302,10 @@ def build_tree(idx, x0, x1):
     ang = np.arctan2(co[:, 1], co[:, 0])
     zz = co[:, 2] / max(1.0, crown_low_z)
     foot = np.clip(1 - zz / 0.45, 0, 1) ** 1.6
+    upper = np.clip((zz - 0.72) / 0.35, 0, 1) ** 1.3
     stripe = 1 + 0.07 * np.sin(ang * 5 + co[:, 2] * 0.035) + 0.04 * np.sin(ang * 11 - co[:, 2] * 0.02)
     col = np.array(BARK[:3])[None] * stripe[:, None] * (1 - foot[:, None]) + np.array(BARK_FOOT[:3])[None] * foot[:, None]
+    col = col * (1 - upper[:, None] * 0.75) + np.array(BARK_BRANCH[:3])[None] * (upper[:, None] * 0.75)
     for i in hole_set:
         col[i] = HOLE[:3]
     write_vcol(wood, np.clip(col, 0, 1))

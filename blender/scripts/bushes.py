@@ -16,11 +16,11 @@ coll = collection('body')
 foliage = material('foliage', vcol=True, rough=0.78)
 root = empty('bushes', coll=coll, size=40)
 
-LIGHT = srgb('#93bd2c')
-LIGHT_TOP = srgb('#c3dc4c')
-DARK = srgb('#5f8a22')
-DARK_TOP = srgb('#76a02a')
-FOOT = srgb('#456a1c')
+LIGHT = srgb('#63731d')
+LIGHT_TOP = srgb('#86962a')
+DARK = srgb('#415215')
+DARK_TOP = srgb('#54661b')
+FOOT = srgb('#26350d')
 
 rgb = load_layer('bg_smallbushes')
 mask = plant_mask(rgb)
@@ -35,10 +35,27 @@ for i, (x0, x1) in enumerate(components(mask)):
     cx = (xs.min() + xs.max() + 1) / 2
     balls, front = two_rows(full, dark, rng, cx=cx, cap_frac=0.75, spread=0.6, front_push=0.7, rmin=3,
                             pad=40, seed=10 * i, bump_frac=0.5, dark_cap_frac=1.0)
-    o = blob_object(f'bush{i + 1}', balls, coll, voxel=1.0, smooth=6, noise=0.8, noise_size=10,
+    o = blob_object(f'bush{i + 1}', balls, coll, voxel=1.0, smooth=3, noise=1.8, noise_size=6.5,
                     tris=int(9 * (x1 - x0)))
-    color_lobes(o, balls, LIGHT, rng, jitter=0.08, top_from=0.4, low=FOOT, low_to=0.3, k=8.0,
+    color_lobes(o, balls, LIGHT, rng, jitter=0.09, top_from=0.38, low=FOOT, low_to=0.35, k=8.0,
                 bases=[DARK if f else LIGHT for f in front], tops=[DARK_TOP if f else LIGHT_TOP for f in front])
+    # darken downward-facing surfaces for shaded undersides
+    me_b = o.data
+    nv = len(me_b.vertices)
+    nrm = np.empty(nv * 3, np.float32)
+    me_b.vertices.foreach_get('normal', nrm)
+    nz = nrm.reshape(nv, 3)[:, 2]
+    ca = me_b.color_attributes['Color']
+    nl = len(me_b.loops)
+    vi = np.empty(nl, np.int32)
+    me_b.loops.foreach_get('vertex_index', vi)
+    lc = np.empty(nl * 4, np.float32)
+    ca.data.foreach_get('color', lc)
+    lc = lc.reshape(nl, 4)
+    under = np.clip((0.12 - nz[vi]) / 0.85, 0.0, 1.0) ** 1.3 * 0.55
+    foot_rgb = np.array(FOOT[:3], np.float32)[None]
+    lc[:, :3] = lc[:, :3] * (1.0 - under[:, None]) + foot_rgb * under[:, None]
+    ca.data.foreach_set('color', np.clip(lc, 0.0, 1.0).ravel())
     o.data.materials.append(foliage)
     o.parent = root
     o.location = (cx, 0, 0)

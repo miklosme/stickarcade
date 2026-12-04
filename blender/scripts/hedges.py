@@ -15,11 +15,11 @@ coll = collection('body')
 foliage = material('foliage', vcol=True, rough=0.8)
 root = empty('hedges', coll=coll, size=40)
 
-LIGHT = srgb('#7fb23e')
-LIGHT_TOP = srgb('#b4d660')
-DARK = srgb('#3c7a45')
-DARK_TOP = srgb('#4f9150')
-FOOT = srgb('#2a5530')
+LIGHT = srgb('#587853')
+LIGHT_TOP = srgb('#6f9062')
+DARK = srgb('#2b4c42')
+DARK_TOP = srgb('#395d50')
+FOOT = srgb('#1d352f')
 
 rgb = load_layer('bg_bigbushes')
 full = plant_mask(rgb)
@@ -28,7 +28,7 @@ dark = full & (rgb[..., 1] < 110)
 dark[GROUND_PY + 1:] = False
 balls, front = two_rows(full, dark, rng, cx=0.0, cap_frac=0.62, spread=0.6, front_push=0.75, rmin=4, seed=3,
                        dark_cap_frac=0.9)
-o = blob_object('hedge', balls, coll, voxel=1.3, smooth=6, noise=1.0, noise_size=14, tris=18000)
+o = blob_object('hedge', balls, coll, voxel=1.3, smooth=3, noise=1.8, noise_size=8.0, tris=18000)
 color_lobes(o, balls, LIGHT, rng, jitter=0.08, top_from=0.45, low=FOOT, low_to=0.3, k=8.0,
             bases=[DARK if f else LIGHT for f in front], tops=[DARK_TOP if f else LIGHT_TOP for f in front])
 o.data.materials.append(foliage)
