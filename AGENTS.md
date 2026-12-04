@@ -78,7 +78,7 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
 
 ## Where to read more
 
-- `GLOSSARY.md`: the project's words. Use them when naming things or talking to the user.
+- `GLOSSARY.md`: the project's words. Use them when naming things or talking to the user. Feel free to point out when the user uses an incorrect term. When a term is resolved, update `GLOSSARY.md` right there. Don't batch these up: capture them as they happen.
 - `DESIGN.md`: read it before making or changing a model, a texture, a light or an effect, and
   before judging how one looks. It holds the art direction: the target look, shape, line, colour
   (with the stage's palette), light, surface, depth, and a description of each piece of the stage.
