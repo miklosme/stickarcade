@@ -115,7 +115,7 @@ function draw(dst: PNG, src: PNG, a: Float32Array, box: Box, dx: number, dy: num
         const si = (box.y0 + vv) * src.width + box.x0 + uu;
         const al = a[si]! * w;
         A += al;
-        for (let c = 0; c < 3; c++) C[c] += src.data[si * 4 + c]! * al;
+        for (let c = 0; c < 3; c++) C[c] = C[c]! + src.data[si * 4 + c]! * al;
       }
       if (A <= 0.001) continue;
       const di = (y * dst.width + x) * 4,
