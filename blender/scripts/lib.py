@@ -82,6 +82,66 @@ def material(name, color='#ffffff', rough=0.6, metal=0.0, vcol=False, coat=0.0, 
     return m
 
 
+# ---------------------------------------------------------------- the drawn edge (DESIGN.md, "The line")
+
+def ink_material(name, hex_color):
+    """Material of an outline shell: single-sided and unlit, so the line has one flat colour.
+    Name it 'outline' or 'outline<something>' (outline_bark): the stage gives materials with that
+    prefix no shadows. The colour is a darker shade of the thing it surrounds, never black."""
+    m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
+    m.use_nodes = True
+    p = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    p.inputs['Base Color'].default_value = (0.0, 0.0, 0.0, 1.0)
+    p.inputs['Roughness'].default_value = 1.0
+    p.inputs['Metallic'].default_value = 0.0
+    if 'Specular IOR Level' in p.inputs:
+        p.inputs['Specular IOR Level'].default_value = 0.0
+    p.inputs['Emission Color'].default_value = srgb(hex_color)
+    p.inputs['Emission Strength'].default_value = 1.0
+    m.use_backface_culling = True
+    return m
+
+
+def outline_shell(obj, width, ink, back=1.0, depth=0.45, floor=None, skip=None):
+    """Give obj a drawn edge: a copy of its faces pushed `width` out along the normals, flipped and
+    put in the `ink` material (ink_material), in the same mesh. Only the copy's back faces show, so
+    it reads as a line of constant width around the outline as the game's orthographic camera sees
+    it, and inside the shape wherever one part stands in front of another.
+    width: the line's width in model units (1 = 1 game pixel; 1.2 to 2 is the range in use).
+    back:  the copy is moved this far away from the camera (+Y) so it never pokes through creases.
+    depth: how much of the push is applied in depth; less than 1 keeps the shell flat.
+    floor: keep the copy at or above this height (0 for a plant that stands on the ground line).
+    skip:  f(face) -> True for faces that get no line (the underside, a face against another part).
+    Call it last, after the vertex colours and UVs are set. The mesh should be smooth or bevelled:
+    on a hard-edged box the normals of a corner pull the copy apart."""
+    me = obj.data
+    if ink.name not in [m.name for m in me.materials if m]:
+        me.materials.append(ink)
+    idx = [m.name if m else '' for m in me.materials].index(ink.name)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    src = [f for f in bm.faces if not (skip and skip(f))]
+    dup = bmesh.ops.duplicate(bm, geom=src)['geom']
+    faces = [g for g in dup if isinstance(g, bmesh.types.BMFace)]
+    verts = [g for g in dup if isinstance(g, bmesh.types.BMVert)]
+    bm.normal_update()
+    moves = [(v, v.normal.copy()) for v in verts]
+    for v, n in moves:
+        v.co.x += n.x * width
+        v.co.z += n.z * width
+        v.co.y += n.y * width * depth + back
+        if floor is not None:
+            v.co.z = max(floor, v.co.z)
+    bmesh.ops.reverse_faces(bm, faces=faces)
+    for f in faces:
+        f.material_index = idx
+        f.smooth = True
+    bm.to_mesh(me)
+    bm.free()
+    me.update()
+    return obj
+
+
 # ---------------------------------------------------------------- UVs (for textured materials)
 # Sizes are in model units (sprite pixels): size=128 lays one copy of the texture over 128 x 128.
 

@@ -62,6 +62,9 @@ scene.fog = HAZE;
 const HAZE_COLOR = new THREE.Vector3(0.859, 0.918, 0.914); // #dbeae9, as drawn (after tone mapping)
 const hazeOn = { value: 1 };
 const HAZE_OF = { bg_thujas: 0.4, s_windmill: 0.1, bg_bigbushes: 0.24, s_barn: 0.0, bg_trees: 0.0, bg_smallbushes: 0.0, bg_ground: 0.0 };
+// A part can have its own amount: the two small trees of the tree layer stand farther back in the
+// concept and are paler than the big ones.
+const HAZE_PART = { tree2: 0.2, tree4: 0.2 };
 function hazed(material, amount) {
   material.fog = false;
   material.onBeforeCompile = (sh) => {
@@ -147,11 +150,14 @@ function place(obj, x, z, layer) {
   obj.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = true;
+    let part = null;
+    for (let p = o; p && p !== obj.parent; p = p.parent) if (p.name in HAZE_PART) { part = HAZE_PART[p.name]; break; }
+    if (part !== null) o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
     for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
       if (m.map) m.map.anisotropy = 8; // textures are seen small and side-on: keep them sharp
-      hazed(m, HAZE_OF[layer] ?? 0);
+      hazed(m, part ?? HAZE_OF[layer] ?? 0);
       // an outline shell (the bushes' and hedge's dark rim) is a drawn line: no shadows on or from it
-      if (m.name === 'outline') { o.castShadow = false; o.receiveShadow = false; }
+      if (m.name.startsWith('outline')) { o.castShadow = false; o.receiveShadow = false; }
     }
     tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
   });
@@ -229,11 +235,11 @@ GREENERY.forEach((n, k) => {
 document.getElementById('sw-stat').textContent = `${Math.round(tris).toLocaleString('en-US')} tris`;
 let wheelAngle = S.windmill;
 
-// Light: the sun is up and to the right of the stage, as in the concept frame. A strong key over a
-// low fill: the concept's shadow sides are dark (the barn's gable end), and the room environment
-// lights every side alike, so it is kept low.
-const QL = new URLSearchParams(location.search); // ?key=&hemi=&env=&sun=x,y,z try a lighting without a rebuild
-const key = new THREE.DirectionalLight(0xfff0da, Number(QL.get('key') ?? 5.0));
+// Light: the sun is up and to the right of the stage, as in the concept frame. A warm key over a
+// flat cool fill, about three to one: the concept's shadow sides are a darker shade of the same
+// colour, never black (DESIGN.md, "Light").
+const QL = new URLSearchParams(location.search); // ?key=&amb=&hemi=&env=&sun=x,y,z try a lighting without a rebuild
+const key = new THREE.DirectionalLight(0xfff0da, Number(QL.get('key') ?? 3.4));
 const target = new THREE.Vector3(W / 2, GY, -800);
 const sunDir = (QL.get('sun') ?? '0.62,0.74,0.5').split(',').map(Number);
 key.position.copy(target).add(new THREE.Vector3(...sunDir).normalize().multiplyScalar(3500));
@@ -241,7 +247,10 @@ key.target.position.copy(target); scene.add(key.target);
 key.castShadow = true; key.shadow.mapSize.set(4096, 4096);
 Object.assign(key.shadow.camera, { left: -1100, right: 1100, top: 900, bottom: -900, near: 100, far: 7500 });
 key.shadow.bias = -0.0003; key.shadow.normalBias = 0.6;
-scene.add(key, new THREE.HemisphereLight(0xd6e8ff, 0x7a5a3e, Number(QL.get('hemi') ?? 0.65)));
+scene.add(key, new THREE.HemisphereLight(0xd6e8ff, 0x7a5a3e, Number(QL.get('hemi') ?? 0.5)));
+// A flat fill on every side alike: it lifts the shadow sides to a darker shade of the same colour
+// (DESIGN.md: shadows stay coloured), which the sky and room fills do not do for faces that look down.
+scene.add(new THREE.AmbientLight(0xe4e9ff, Number(QL.get('amb') ?? 1.4)));
 
 const conceptImg = document.getElementById('sw-concept');
 conceptImg.src = S.concept;

@@ -61,9 +61,9 @@ The current phase is in the Status section of `RIGGING.md`.
   is visual only.
 - **Facing left is a mirror image** of the model, the same as the sprite flip (`image_xscale = -1`).
   The warrior's sword switches hands; silhouettes and hitboxes keep matching.
-- **Target look:** the polished 3D look of a top-earning mobile game. The details are worked out
-  with the user in the session, not in this file. Concept renders of every object are in
-  `concept-art/`; read its README before modelling.
+- **The look is defined in `DESIGN.md`:** the polished look of a top-earning stylized mobile game,
+  with a clean toy-like cast in front of a hand-painted cartoon stage. Read it before making or
+  changing anything that is seen. The concept renders it is drawn from are in `concept-art/`.
 
 ## Image models
 
@@ -78,6 +78,9 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
 
 ## Where to read more
 
+- `DESIGN.md`: read it before making or changing a model, a texture, a light or an effect, and
+  before judging how one looks. It holds the art direction: the target look, shape, line, colour
+  (with the stage's palette), light, surface, depth, and a description of each piece of the stage.
 - `RIGGING.md`: read it before touching `src/rig/`, fixing a pose from review feedback, or rigging a
   sprite. It holds the data format, the tools and the conventions.
 - `PORTING.md`: read it before touching `src/game/`, or when you need an original value or its GML
@@ -86,7 +89,8 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   showing music to the user. It holds the REAPER workflow, the track format and the widget that
   plays a track inline in a T3 Code thread.
 - `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,
-  or showing a model to the user. It holds the conventions, the viewer (`bun run viewer`), the
+  or showing a model to the user. It holds the build conventions, textures (`bun run texture`), the
+  viewer (`bun run viewer`), the
   widget that shows a model inline in a T3 Code thread, and `bun run scene:render`, which renders
   the composed stage to a PNG the size of the concept frame.
 - `ANIMATION.md`: read it before touching `src/anim/`, giving a model a pose solver, changing how a

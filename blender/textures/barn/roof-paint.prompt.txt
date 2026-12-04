@@ -1,0 +1,7 @@
+model: google/gemini-nano-banana-2.1
+
+Hand-painted stylized 2D cartoon game texture of matte painted barn roof panels, orthographic straight-on flat view filling the entire frame, light neutral greyscale values (average 85 percent brightness) for colour tinting. Broad soft vertical painterly brushstrokes, gentle chalky tonal blotches a step lighter and darker, and four soft hand-painted vertical panel seam lines of slightly uneven spacing and gentle weight. Completely flat even lighting, no cast shadows, no 3D bevels, no perspective, no shingles, no photo detail, clean cartoon mobile game art style.
+
+refs: /home/miklosme/github/stickarcade-3D/.cache/agents/round2/barn/concept-crop.png
+
+options: size 512, seamless xy

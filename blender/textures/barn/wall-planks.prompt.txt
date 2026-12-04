@@ -1,0 +1,7 @@
+model: google/gemini-nano-banana-2.1
+
+Hand-painted stylized 2D cartoon game texture of upright vertical wooden barn planks, orthographic straight-on flat view filling the entire frame, light neutral greyscale values (average 82 percent brightness) for colour tinting. Five to six vertical boards of noticeably uneven widths with gently hand-drawn, slightly bowed dark grey ink divider lines of varying weight between planks. Broad painterly vertical brushstrokes, subtle value variation from plank to plank, and a few soft painterly blotches. Completely flat even lighting, no cast shadows, no 3D shading, no perspective, no nails, no photo grain, clean cartoon mobile game art style.
+
+refs: /home/miklosme/github/stickarcade-3D/.cache/agents/round2/barn/concept-crop.png
+
+options: size 512, seamless xy

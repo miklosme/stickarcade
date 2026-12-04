@@ -1,0 +1,7 @@
+model: google/gemini-nano-banana-2.1
+
+Flat, even-lit, tileable stylized cartoon gouache paint surface texture in very light neutral monochrome grey and off-white (#d2d2d2 to #ffffff, mostly #eaeaea). Mostly smooth matte painted surface with subtle, low-contrast broad soft gouache brush blotches with slightly ragged painterly edges (#dcdcdc to #f4f4f4), scattered unevenly with a few sparse tiny bright white paint flecks (#ffffff) and a few sparse small simple stylized leaf-shaped dab marks (#b4b4b4). No flowers, no starbursts, no radial clusters, no dark shadows, no strong contrast, no 3D shading, no perspective, filling the entire frame evenly.
+
+refs: /home/miklosme/github/stickarcade-3D/.cache/agents/round2/trees/ref-crown-patch.png, /home/miklosme/github/stickarcade-3D/blender/textures/bushes/foliage-paint.jpg
+
+options: size 512, seamless xy

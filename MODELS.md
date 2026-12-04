@@ -1,6 +1,7 @@
 # Models: 3D models of the sprites
 
 The next step of the concept art: each game object as a 3D model in the look of `concept-art/`.
+**What that look is, is in `DESIGN.md`; read it first.** This file is how to build it.
 Nothing here is drawn by the game yet. `ANIMATION.md` covers driving the models with the rig
 (`RIGGING.md`).
 
@@ -25,7 +26,7 @@ desktop. Nothing has to be done to get headless mode; calling the tools is enoug
 
 ## Making or changing a model (for agents)
 
-1. Read `concept-art/README.md`, the model's concept renders, the sprite frame
+1. Read `DESIGN.md`, `concept-art/README.md`, the model's concept renders, the sprite frame
    (`bun scripts/rig-sheet.ts <sprite> --bare --scale 4`) and its rig notes in
    `src/rig/data/<id>.json`.
 2. Build or change the model in Blender through the MCP server. Open the model's `.blend` from
@@ -78,13 +79,16 @@ The hedge render is one stretch of the band; mirrored copies fill the rest. The 
 `html_render` like the model widget. The lighting and haze were tuned against the concept frame on
 2026-12-04; they are still this page's, not the game's renderer.
 
-- **Light:** a strong sun from the upper right (5.0) over a low fill (sky 0.65, room environment
-  0.25), so shadow sides go dark as in the concept.
+- **Light:** a warm sun from the upper right (3.4) over a flat cool fill (ambient 1.4, sky 0.5, room
+  environment 0.25), about three to one, so a shadow side is a darker shade of the same colour and
+  never black (`DESIGN.md`, "Light"). Build scripts choose their colours for this light.
 - **Haze is set per layer**, not by depth (`HAZE_OF` in the page): the poplars 0.4, the hedge 0.24,
   the windmill 0.1, everything nearer none, each a little stronger toward the ground. The concept
   keeps the windmill's colour between the pale poplars and the pale hedge, which no depth fog does.
-  A model's colours are chosen for its layer's haze; `--no-haze` shows them bare.
-- A material named `outline` (the bushes' and hedge's rim) casts and takes no shadows.
+  A model's colours are chosen for its layer's haze; `--no-haze` shows them bare. A part can have
+  its own amount (`HAZE_PART`): the two small trees are paler than the big ones.
+- A material whose name starts with `outline` (the drawn edge of the bushes, the hedge and whatever
+  else has one) casts and takes no shadows.
 
 ### Rendering the stage to a PNG
 
@@ -101,8 +105,9 @@ both images), or to check a change to a prop or plant in its place in the stage.
   (`?shot=WxH`, at the end of `src/viewer/scene-widget.html`) and saves the still the page draws. The
   options set the widget's buttons: `--2d` is **Original 2D**, `--concept-plants` and `--no-haze` turn
   on **Concept plants** and turn off **Haze**. The wheel stands at the game's starting angle.
-  `--q key=5 --q hemi=0.65 --q env=0.25 --q sun=0.62,0.74,0.5` tries another lighting without
-  changing the page (the sun, the sky fill, the room environment, the sun's direction).
+  `--q key=3.4 --q amb=1.4 --q hemi=0.5 --q env=0.25 --q sun=0.62,0.74,0.5` tries another lighting
+  without changing the page (the sun, the flat fill, the sky fill, the room environment, the sun's
+  direction).
 - Several renders can run at once; each builds its own page.
 - The frame is the game's 853 × 480 view stretched to 1376 × 768 (1.6 × 1.6 would be 1365 wide), the
   same stretch the widget uses to lay the concept render over the stage, so the two line up pixel for
@@ -412,51 +417,67 @@ MODEL = 'barn'; exec(open('<repo>/blender/scripts/export.py').read())   # call 2
 ```
 
 `lib.py` holds the shared pieces (bevelled boards and prisms, clipping, materials, preview renders).
-All four use one material per model whose base colour is the `Color` vertex colours: each board,
-beam and tuft has its own shade. Textures multiply into them (see Textures below).
+Their materials take their base colour from the `Color` vertex colours (each board, beam and tuft
+has its own shade) and multiply a painted texture into it (see Textures below). The stage props
+also carry drawn edges in `outline…` materials.
 
 - **Crate.** One rigid mesh, 86 units on a side (the rig's corners), origin at its centre, so it sits
   43 above the ground at rest. Every face has the same design: a frame of 12 rounded beams 11 wide,
   three upright boards and an X brace, with the board from bottom left to top right in front
   (`crates.json`: the brace always runs bottomLeft → topRight). The rig's four corners drive it.
   6,276 triangles.
-- **Barn.** Rebuilt on 2026-12-04. Origin is the sprite origin (151, 245) on the ground, centred in
-  depth: x = px − 151, z = 245 − py. The sprite and the concept draw the barn in a three-quarter
-  perspective view, which the game's orthographic camera cannot show. So the model is a real gabled
-  barn (205 long, 128 wide, eaves at 180) turned 43° about the vertical, with **the perspective
-  baked into the geometry**: `warp_point` scales every vertex toward a virtual camera 1580 away, so
-  the far end is really smaller and the ridge and eaves descend to the right. The base stays on the
-  ground and the depth is kept, so the sun lights the long wall and the roof and leaves the gable end
-  in shadow. Bevelled planks over a near-black core, white posts, beams and X brace, a lean-to shed
-  on the right, a window cut through the gable planks, a tuft of hay under it and a pile at the
-  foot. Textures: `barn/wood-planks.jpg` on the wood and `barn/roof-panels.jpg` on the roof, both
-  grey and multiplied into the pieces' colours. 7,316 triangles.
+- **Barn.** Origin is the sprite origin (151, 245) on the ground, centred in depth: x = px − 151,
+  z = 245 − py. The sprite and the concept draw the barn in a three-quarter perspective view, which
+  the game's orthographic camera cannot show. So the model is a real gabled barn (205 long, 128
+  wide, eaves at 180) turned 43° about the vertical, with **the perspective baked into the
+  geometry**: `warp_point` scales every vertex toward a virtual camera 1580 away, so the far end is
+  really smaller and the ridge and eaves descend to the right. The base stays on the ground and the
+  depth is kept, so the sun lights the long wall and the roof and leaves the gable end in shade.
+  The walls are continuous bevelled slabs whose planks are paint (`barn/wall-planks.jpg`: uneven
+  widths, bowed dark lines, brushwork), with a window cut through the gable. **The gable wall's
+  own colour is graded** (darker toward the foot) so that in shade it stays an even red-brown and
+  never goes black. Thick, gently bowed posts, beams and X brace (`barn/wood-planks.jpg`), cream on
+  their lit faces and blue-grey on their shaded ones. Two roof slopes and a lean-to roof with
+  painted panel lines (`barn/roof-paint.jpg`), a pale lower edge and a burgundy underside. A chunky
+  bunch of hay in the window and a pile at the foot. Drawn edges: `outline_barn`, `outline_trim`,
+  `outline_hay`. 7,453 triangles.
 - **Windmill.** Origin is the tower sprite's origin (50, 246), on the ground, centred in depth. The
-  tower is an eight-sided frustum, apothem 48 at the ground and 38.5 at 194, of vertical boards, with
-  two ledges, two arched windows, a planked cap and a low crown; from the game view it is the sprite's
-  outline. `socket_wheel` sits on the axle at 170 above the ground (the game draws the wheel at
-  `GROUND − 170`), 19 units in front of the tower face. The wheel is its own GLB, origin on the hub,
-  facing the camera. **It is the sprite mirrored**, because the game draws `s_windmill_wheel` with
-  `xscale −1`: the spars stand at 57.5° + k·90° and each sail is on the spar's clockwise side, as seen
-  in the game. The renderer only turns it about its axle by `g.windmill`, without mirroring it again.
-  Spars taper from 13 to 29 wide over 141, with chipped ends and the shared wood grain. The four sails
-  are four different pieces of torn cloth, a gap away from their spars and tied to them with pairs
-  of rope: the tears, notches, raised patches and stitches are geometry (they show against the sky
-  at every angle of the wheel), the weave and fading are `windmill/cloth.jpg`. Tower 7,060
-  triangles, wheel 5,392.
+  tower is one bevelled eight-sided frustum, apothem 48 at the ground and 38.5 at 194, with a cap of
+  the same kind, two ledges, an arched window and door (dark blue-grey) and a low crown; from the
+  game view it is the sprite's outline. **Its planks are paint** (`windmill/tower-planks.jpg`), over
+  a colour that runs from a crimson cap through a dusty body to a paler foot. `socket_wheel` sits on
+  the axle at 170 above the ground (the game draws the wheel at `GROUND − 170`), 19 units in front
+  of the tower face. The wheel is its own GLB, origin on the hub, facing the camera. **It is the
+  sprite mirrored**, because the game draws `s_windmill_wheel` with `xscale −1`: the spars stand at
+  57.5° + k·90° and each sail is on the spar's clockwise side, as seen in the game. The renderer only
+  turns it about its axle by `g.windmill`, without mirroring it again. Spars taper from 13 to 29 wide
+  over 141, with chipped ends, a pale bevel edge all round (so it reads at every angle of the wheel)
+  and `windmill/spar-wood.jpg`. The four sails are four different pieces of torn cloth, a gap away
+  from their spars and tied to them with pairs of rope. Their tears and notches are geometry (they
+  show against the sky). Their patches are flush faces in another colour, their stitches cut-out
+  strips of `windmill/stitch-line.png` along the seams, and the cloth is `windmill/sail-cloth.jpg`.
+  Soft drawn edges for a far layer: `outline_tower`, `outline_spar`, `outline_sail`. Tower 2,322
+  triangles, wheel 5,220 (7,060 and 5,392 before the planks, patches and stitches became paint).
 - **Ground.** One tile of `bg_ground`, 504 wide (four tiles make the 2016 px strip; the game draws it
   at x = −8). Origin is the tile's left end, on the ground line (`GROUND` = 380), on the front cut face:
   z = 380 − py, so the screen bottom is z = −100; the soil goes to −112. The cut face faces the camera
-  and the top runs 200 back. Three soil layers with wavy boundaries, dark angular rocks in the lowest
-  one and a few pebbles and clods, as in the sprite; no pools of water (`concept-art/README.md`). The
-  boundaries repeat with the tile, and the tile ends are not bevelled, so tiles join without a seam.
-  The grass is a rounded shelf with two rows of broad scalloped lobes hanging over the cut face,
-  and three ribbons of fine blades on top, cut out of `ground/grass-blades.png`. **The front ribbon
-  is 5.2 tall, so it never hides the fighters' feet**; the two behind are 8.8 and 11.8. The soil and
-  rock take their strata, speckles and brushwork from `ground/soil-rock.jpg`, projected along the
-  camera over the whole tile, so it wraps. The rocks are large bevelled slabs. Where the fighters
-  stand in depth (in front of or behind the cut face) is the renderer's choice. 8,350 triangles
-  (47,528 before 2026-12-04).
+  and the top runs 200 back. No pools of water (`concept-art/README.md`). Everything repeats with
+  the tile (wave functions, textures, the lobes cut at the ends), so tiles join without a seam.
+  - **Grass blades:** three ribbons of fine bright blades on top, cut out of
+    `ground/grass-blades.png` and tilted back a little to catch the sun. **The front ribbon is 5.2
+    tall, so it never hides the fighters' feet**; the two behind are 8.4 and 11.4.
+  - **Grass lip:** three overlapping rows (24, 30 and 34 to the tile) of flat-fronted hanging
+    lobes like leaves, 12 to 31 long, each lighter on top and darker below, with
+    `ground/grass-lip.jpg` and an olive drawn edge (`outline_grass`). They hang over the cut face in
+    real depth and cast their shadow on the soil; a darker band in the soil's colours under them
+    deepens it.
+  - **Soil:** two smooth bands divided by a wavy recessed crack with a lit lower edge, painted with
+    `ground/soil-upper.jpg` (level brushwork, blotches, specks).
+  - **Rocks:** seven large bevelled slabs with flat fronts, a bright top bevel and angled sides
+    that leave crevices, plus two low ledges and one slab across the tile's seam, painted with
+    `ground/rock-slab.jpg`.
+  - Where the fighters stand in depth (in front of or behind the cut face) is the renderer's
+    choice. 9,696 triangles.
 
 ### Greenery: trees, cypresses, hedges, bushes
 
@@ -477,18 +498,24 @@ numpy and OpenImageIO, so it runs in Blender's bundled Python outside Blender to
 - **Colours** are vertex colours on one `foliage` material (and `bark` on the trees): each lobe has
   its own shade, blended softly into its neighbours, with a lighter top and a darker foot. No
   shading is baked in.
-- **Trees.** The crown as above; the trunk a round tube through the trunk's rows of the layer; one
-  branch each side through the brown pixels beside the trunk top, plus three hidden in the crown,
-  toward and away from the camera; a knot hole with a lip where the layer draws one (trees 3 and 5).
-  The layer cuts tree 5 at its right edge; the model is whole, its crown and branches mirrored from
-  the left half. 33,608 triangles.
+- **Trees.** Rebuilt on 2026-12-04 in the way of the bushes; they no longer use the sphere packing
+  with noise described above. Each crown is a few large flattened lumps inside the layer's outline,
+  with broad lobes along the top and a chain of small leaf scallops along the lower edge. Its tones
+  are vertex colours in ragged steps (gold on top, ochre in the body, olive below and on the side
+  away from the sun, a pale rim inside the sunny edge), under `trees/crown-paint.jpg` (brushwork,
+  flecks, leaf marks). The trunk is a smooth tapering tube through the trunk's rows with a flare at
+  the foot, the layer's branches plus a spray of thin twigs under the crown and three branches in
+  depth, a knot hole where the layer draws one (trees 3 and 5), and `trees/bark-paint.jpg` on
+  cylindrical UVs so the strokes stay upright. Drawn edges: `outline_crown` and `outline_bark`. The
+  layer cuts tree 5 at its right edge; the model is whole, mirrored from the left half. In the
+  stage the two small trees (`tree2`, `tree4`) get a light haze of their own. 21,308 triangles.
 - **Cypresses (the poplars).** Since 2026-12-04 these do **not** follow the layer's pixels: the
   user had their size, number and place taken from the concept frame. Twelve tall tapered columns
   (`cypress1`…`cypress12`), eight where the concept frame shows them and four filling the rest of
   the 1000 px layer, up to 197 tall. Each is a lofted column with gently wavy sides and a rounded
   tip, shallow in depth so the light wraps softly, in a pale blue-green chosen for the layer's haze,
   with `cypresses/foliage-brush.jpg` for the brushwork. 1,152 triangles each, 13,824 in all.
-- **Hedges and bushes** have the concept's cartoon edge since 2026-12-04. The outline is a chain of
+- **Hedges and bushes** have the concept's cartoon edge since 2026-12-04, and the trees follow them. The outline is a chain of
   rounded leaf lobes around a flattened core (wide bushes are split into two or three clumps at
   their valleys), still within the layer's outline. **The dark rim is an outline shell**: a copy of
   the mesh pushed 2 units out (1.25 on the hedge) with flipped normals and a single-sided, unlit
@@ -501,8 +528,16 @@ numpy and OpenImageIO, so it runs in Blender's bundled Python outside Blender to
 ### Textures
 
 A model can carry image textures since 2026-12-04. They are embedded in the GLB, and the viewer, the
-widgets and the stage draw them with no extra step. `blender/textures/shared/wood-grain.jpg` is the
-first one, a grey painted grain to tint with a board's own colour.
+widgets and the stage draw them with no extra step. `blender/textures/shared/wood-grain.jpg` was the
+first one, a grey painted grain to tint with a board's own colour; every stage model has its own
+folder of them now.
+
+**The drawn edge** of a stage model (`DESIGN.md`, "The line") is an outline shell:
+`outline_shell(obj, width, ink_material('outline', '#5f650d'))` in `lib.py` copies the mesh, pushes
+the copy `width` units out, flips it and gives it a flat unlit colour, so only its back faces show
+as a line of constant width. Call it last, on a smooth or bevelled mesh. A material whose name
+starts with `outline` gets no shadows in the stage. Lines inside a surface (plank gaps, stitches)
+are paint or real gaps, not shells.
 
 **Geometry or texture?** Decide it for each feature before building it:
 

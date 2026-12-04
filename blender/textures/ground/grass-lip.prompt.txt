@@ -1,0 +1,6 @@
+model: google/gemini-nano-banana-2.1
+
+Seamless abstract hand-painted gouache brushwork canvas texture in very light neutral warm-grey tones (values 82% to 98% light grey), filling the entire frame edge to edge. Soft broad painterly matte brushstrokes and gentle subtle tonal variation, completely flat and even. NO shapes, NO leaves, NO petals, NO clusters, NO outlines, NO shadows, NO 3D shading, NO photographic noise or canvas weave.
+
+
+options: size 512, seamless xy
