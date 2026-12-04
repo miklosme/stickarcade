@@ -69,7 +69,11 @@ fresh `Game` into a batch that records each call, every sprite and background be
 and the props take the place of `s_barn`, `s_windmill`, `s_windmill_wheel` and `bg_ground`. The
 camera is the game's: orthographic, side-on, one unit per screen pixel. Buttons switch to the original
 2D frame and to the concept render, turn the haze (a fog that pales the far props) on and off, and
-stop the wheel. The page is `src/viewer/scene-widget.html`; show it with `html_preview` and
+stop the wheel. **Concept plants** swaps the trees, hedges and cypresses for their concept renders
+(`concept-art/renders/03-objects/{trees,hedges,cypresses}`), cut out of the studio backdrop and laid
+on the layers' plants one by one, each scaled to its plant's height (`scripts/greenery-cutout.ts`).
+The hedge render is one stretch of the band; mirrored copies fill the rest. This tries out the idea
+that background plants stay flat images and are not modelled. The page is `src/viewer/scene-widget.html`; show it with `html_preview` and
 `html_render` like the model widget. The lighting and haze are a first guess for review, not the
 game's renderer.
 

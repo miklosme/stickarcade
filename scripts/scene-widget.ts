@@ -8,12 +8,14 @@
 // concept frame was made from, concept-art/tools/scene.ts) into a batch that records every call.
 // Each recorded sprite or background becomes a flat plane; s_windmill, s_windmill_wheel, s_barn and
 // bg_ground are swapped for blender/models/{windmill,barn,ground}. The page can switch back to the
-// 2D frame and to the concept render.
+// 2D frame and to the concept render. The trees, hedges and cypresses can be shown as their concept
+// renders, cut out and laid on the layers' plants (scripts/greenery-cutout.ts).
 import { PNG } from 'pngjs';
 import { resolve } from 'node:path';
 import { Game } from '../src/game/engine';
 import { drawGround, drawWorld, type Batch } from '../src/game/render';
 import { GROUND, HEIGHT } from '../src/game/assets';
+import { conceptLayers } from './greenery-cutout';
 
 const root = resolve(import.meta.dir, '..');
 const out = resolve(process.argv[2] ?? `${root}/.cache/viewer/scene-environment.html`);
@@ -73,7 +75,9 @@ const concept =
   Buffer.from(await Bun.file(`${root}/concept-art/renders/04-scenes/scene-environment.webp`).arrayBuffer()).toString(
     'base64',
   );
-const data = { width: g.width, height: HEIGHT, ground: GROUND, windmill: g.windmill, calls, images, models, concept };
+// The greenery layers cut from their concept renders (concept-art/renders/03-objects), as stand-ins.
+const plants = await conceptLayers(original, pages);
+const data = { width: g.width, height: HEIGHT, ground: GROUND, windmill: g.windmill, calls, images, plants, models, concept };
 
 const html = (await Bun.file(`${root}/src/viewer/scene-widget.html`).text())
   .replace('__ASPECT__', `${g.width} / ${HEIGHT}`)

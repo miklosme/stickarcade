@@ -25,7 +25,8 @@
       <button data-mode="3d" aria-pressed="true">3D props</button>
       <button data-mode="2d" aria-pressed="false">Original 2D</button>
       <button data-mode="concept" aria-pressed="false">Concept</button></div>
-    <div class="sw-group"><button id="sw-haze" aria-pressed="true">Haze</button>
+    <div class="sw-group"><button id="sw-plants" aria-pressed="true">Concept plants</button>
+      <button id="sw-haze" aria-pressed="true">Haze</button>
       <button id="sw-spin" aria-pressed="true">Wheel turning</button></div>
   </div>
 </div>
@@ -65,6 +66,14 @@ for (const [name, im] of Object.entries(S.images)) {
   t.colorSpace = THREE.SRGBColorSpace;
   tex[name] = t;
 }
+const ptex = {};
+for (const [name, im] of Object.entries(S.plants)) {
+  const t = loader.load(im.url);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  ptex[name] = t;
+}
+const plantPlanes = [];
 const sprites2d = { s_windmill: [], s_windmill_wheel: [], s_barn: [], bg_ground: [] };
 const planes = [];
 S.calls.forEach((c, i) => {
@@ -82,6 +91,7 @@ S.calls.forEach((c, i) => {
   scene.add(pivot);
   planes.push(pivot);
   sprites2d[c.name]?.push(pivot);
+  if (ptex[c.name]) plantPlanes.push({ name: c.name, mat: m.material });
 });
 
 // The props, on the spots of the sprites they replace.
@@ -140,6 +150,19 @@ document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('clic
 document.getElementById('sw-haze').addEventListener('click', (e) => {
   const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; press(e.currentTarget, on);
   scene.fog = on ? HAZE : null;
+});
+// The plants as their concept renders: full colour, so the haze applies to them like to the props.
+function setPlants(on) {
+  for (const p of plantPlanes) {
+    p.mat.map = on ? ptex[p.name] : tex[p.name];
+    p.mat.fog = on;
+    p.mat.needsUpdate = true;
+  }
+}
+setPlants(true);
+document.getElementById('sw-plants').addEventListener('click', (e) => {
+  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; press(e.currentTarget, on);
+  setPlants(on);
 });
 let spin = true;
 document.getElementById('sw-spin').addEventListener('click', (e) => {
