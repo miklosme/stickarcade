@@ -7,322 +7,83 @@
   .sw-stage canvas, .sw-stage img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   .sw-stage img { object-fit: fill; }
   .sw-stage img[hidden] { display: none; }
-  .sw-stat { position: absolute; right: 10px; bottom: 8px; font-size: 12px; color: #fff; opacity: .85;
-    font-family: var(--font-mono); text-shadow: 0 1px 2px #0008; pointer-events: none; }
   .sw-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 10px; font-size: 13px; }
   .sw-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sw-grow { flex: 1 1 220px; }
+  .sw-grow input { flex: 1; min-width: 120px; accent-color: var(--primary); }
   .sw-label { color: var(--muted-foreground); margin-right: 2px; }
+  .sw-value { font-family: var(--font-mono); font-size: 12px; color: var(--muted-foreground); min-width: 4ch; text-align: right; }
   .sw button { font: inherit; color: var(--foreground); background: var(--secondary); border: 1px solid var(--border);
     border-radius: calc(var(--radius) - 2px); padding: 4px 10px; cursor: pointer; }
   .sw button[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
   .sw button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 </style></head><body>
 <div class="sw">
-  <div class="sw-stage"><canvas id="sw-canvas"></canvas><img id="sw-concept" alt="Concept render" hidden>
-    <div class="sw-stat" id="sw-stat"></div></div>
+  <div class="sw-stage"><canvas id="sw-canvas"></canvas><img id="sw-concept" alt="Concept frame" hidden></div>
   <div class="sw-bar">
     <div class="sw-group"><span class="sw-label">Show</span>
-      <button data-mode="3d" aria-pressed="true">3D props</button>
-      <button data-mode="2d" aria-pressed="false">Original 2D</button>
-      <button data-mode="concept" aria-pressed="false">Concept</button></div>
-    <div class="sw-group"><button id="sw-plants" aria-pressed="false">Concept plants</button>
-      <button id="sw-haze" aria-pressed="true">Haze</button>
-      <button id="sw-spin" aria-pressed="true">Wheel turning</button></div>
+      <button data-mode="painted" aria-pressed="true">Painted stage</button>
+      <button data-mode="concept" aria-pressed="false">Concept frame</button></div>
+    <div class="sw-group sw-grow"><label class="sw-label" for="sw-view">Camera</label>
+      <input id="sw-view" type="range" min="0" max="__MAX_VIEW__" step="1" value="__FRAME_VIEW__">
+      <span class="sw-value" id="sw-view-value"></span></div>
+    <div class="sw-group"><button id="sw-spin" aria-pressed="true">Wheel turning</button></div>
   </div>
 </div>
 <script>
-  // for scripts/stage-render.ts: report a failure instead of waiting for a still that never comes
-  addEventListener('error', (e) => (window.__shotError = String(e.message)));
-  addEventListener('unhandledrejection', (e) => (window.__shotError = String(e.reason)));
-</script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
-<script type="module">
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-// Filled in by scripts/stage-widget.ts: the recorded draw calls of drawWorld + drawGround, their
-// images, and the GLBs of the props.
-const S = __STAGE__;
-const W = S.width, H = S.height, GY = H - S.ground; // world: x = screen x, y = H - screen y, +z to the camera
+// Filled in by scripts/stage-widget.ts: the game's own placement of the layers (src/game/stage.ts,
+// bundled: window.STAGE) and the pictures.
+__PLACEMENT__
+const D = __DATA__;
+const { stage, stageBack, stageGround } = window.STAGE;
+const W = D.width, H = D.height, K = stage.scale;
 const canvas = document.getElementById('sw-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene();
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.03).texture;
-scene.environmentIntensity = Number(new URLSearchParams(location.search).get('env') ?? 0.25);
-// The concept's haze is not a function of depth alone: the far cypresses and the hedge band are pale,
-// the windmill between them keeps its colour, and everything fades a little more toward the ground,
-// where the mist lies. So each layer has its own amount (HAZE_OF, below), mixed into its materials
-// with a share that grows toward the ground line. The depth fog is left for the flat concept
-// cut-outs (Concept plants) only.
-const HAZE = new THREE.Fog(0xdbeae9, 1500, 7000);
-scene.fog = HAZE;
-const HAZE_COLOR = new THREE.Vector3(0.859, 0.918, 0.914); // #dbeae9, as drawn (after tone mapping)
-const hazeOn = { value: 1 };
-const HAZE_OF = { bg_thujas: 0.4, s_windmill: 0.1, bg_bigbushes: 0.24, s_barn: 0.0, bg_trees: 0.0, bg_smallbushes: 0.0, bg_ground: 0.0 };
-// A part can have its own amount: the two small trees of the tree layer stand farther back in the
-// concept and are paler than the big ones.
-const HAZE_PART = { tree2: 0.2, tree4: 0.2 };
-function hazed(material, amount) {
-  material.fog = false;
-  material.onBeforeCompile = (sh) => {
-    sh.uniforms.uHaze = { value: amount };
-    sh.uniforms.uHazeOn = hazeOn;
-    sh.uniforms.uHazeColor = { value: HAZE_COLOR };
-    sh.uniforms.uHazeGround = { value: GY };
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vHazeY;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvHazeY = (modelMatrix * vec4(transformed, 1.0)).y;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vHazeY;\nuniform float uHaze, uHazeOn, uHazeGround;\nuniform vec3 uHazeColor;')
-      .replace('#include <fog_fragment>',
-        // full amount at the ground line, 0.55 of it from 260 px up
-        'gl_FragColor.rgb = mix(gl_FragColor.rgb, uHazeColor, uHazeOn * uHaze * mix(1.3, 0.75, smoothstep(0.0, 260.0, vHazeY - uHazeGround)));');
-  };
-  material.customProgramCacheKey = () => 'haze';
-}
-// The game's camera: orthographic, straight from the side, one game pixel per screen pixel.
-const camera = new THREE.OrthographicCamera(0, W, H, 0, 1, 8000);
-camera.position.set(0, 0, 1500);
-
-// Layers: consecutive calls of one image share a depth; each later layer is 250 nearer the camera,
-// and the last one (the ground strip) is at z = 0.
-let group = -1, last = null;
-const depth = S.calls.map((c) => (c.name !== last ? (last = c.name, ++group) : group));
-const zOf = (i) => (depth[i] - group) * 250;
-
-const loader = new THREE.TextureLoader();
-const texReady = []; // a still must wait for every image
-const loadTex = (url) => {
-  let t;
-  texReady.push(new Promise((res, rej) => (t = loader.load(url, res, undefined, rej))));
-  return t;
-};
-const tex = {};
-for (const [name, im] of Object.entries(S.images)) {
-  const t = loadTex(im.url);
-  t.colorSpace = THREE.SRGBColorSpace;
-  tex[name] = t;
-}
-const ptex = {};
-for (const [name, im] of Object.entries(S.plants)) {
-  const t = loadTex(im.url);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  ptex[name] = t;
-}
-const plantPlanes = []; // the greenery layers' planes, shown in 2D or as the concept cutouts
-const sprites2d = { bg_sky: [], s_sun: [], s_windmill: [], s_windmill_wheel: [], s_barn: [], bg_ground: [] };
-const planes = [];
-S.calls.forEach((c, i) => {
-  const im = S.images[c.name];
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(im.w, im.h),
-    new THREE.MeshBasicMaterial({ map: tex[c.name], transparent: true, depthWrite: false, toneMapped: false, fog: false }));
-  // the quad's origin (ox, oy) sits on (x, y), scaled by (sx, sy) and turned by angle about it
-  const pivot = new THREE.Group();
-  pivot.position.set(c.x, H - c.y, zOf(i));
-  pivot.rotation.z = (c.angle * Math.PI) / 180;
-  pivot.scale.set(c.sx, c.sy, 1);
-  m.position.set(im.w / 2 - c.ox, -(im.h / 2 - c.oy), 0);
-  pivot.add(m);
-  pivot.renderOrder = i; m.renderOrder = i;
-  scene.add(pivot);
-  planes.push(pivot);
-  sprites2d[c.name]?.push(pivot);
-  if (ptex[c.name]) plantPlanes.push({ name: c.name, mat: m.material, pivot });
-});
-
-// The props, on the spots of the sprites they replace.
-const buf = (s) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0)).buffer;
-const gltf = new GLTFLoader();
-const load = (b64) => new Promise((res, rej) => gltf.parse(buf(b64), '', (r) => res(r.scene), rej));
-const [windmill, wheel, barn, groundTile] = await Promise.all(
-  [S.models.windmill, S.models.wheel, S.models.barn, S.models.ground].map(load));
-const GREENERY = ['bg_thujas', 'bg_bigbushes', 'bg_trees', 'bg_smallbushes'];
-const greenery = await Promise.all(GREENERY.map((n) => load(S.models[n])));
-const props = [];
-const plantModels = [];
-let tris = 0;
-function place(obj, x, z, layer) {
-  obj.position.set(x, GY, z);
-  obj.traverse((o) => {
-    if (!o.isMesh) return;
-    o.castShadow = true; o.receiveShadow = true;
-    let part = null;
-    for (let p = o; p && p !== obj.parent; p = p.parent) if (p.name in HAZE_PART) { part = HAZE_PART[p.name]; break; }
-    if (part !== null) o.material = Array.isArray(o.material) ? o.material.map((m) => m.clone()) : o.material.clone();
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-      if (m.map) m.map.anisotropy = 8; // textures are seen small and side-on: keep them sharp
-      hazed(m, part ?? HAZE_OF[layer] ?? 0);
-      // an outline shell (the bushes' and hedge's dark rim) is a drawn line: no shadows on or from it
-      if (m.name.startsWith('outline')) { o.castShadow = false; o.receiveShadow = false; }
-    }
-    tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
-  });
-  scene.add(obj); props.push(obj);
-}
-const at = (name) => S.calls.findIndex((c) => c.name === name);
-const iw = at('s_windmill'), ib = at('s_barn'), ig = at('bg_ground'), isky = at('bg_sky'), isun = at('s_sun');
-// Sky & sun (3D mode): pale cyan gradient with a soft warm diffuse sun halo, matching the concept.
-{
-  const sunX = isun >= 0 ? S.calls[isun].x - 10 : W * 0.686;
-  const sunY = H - 140;
-  const skyMat = new THREE.ShaderMaterial({
-    depthWrite: false,
-    fog: false,
-    toneMapped: false,
-    uniforms: {
-      uSize: { value: new THREE.Vector2(W, H) },
-      uSun: { value: new THREE.Vector2(sunX, sunY) },
-    },
-    vertexShader: `
-      varying vec2 vUv;
-      void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
-    `,
-    fragmentShader: `
-      uniform vec2 uSize;
-      uniform vec2 uSun;
-      varying vec2 vUv;
-      void main() {
-        // Pale cyan sky gradient: #9dc4e0 at top -> #b2d2e4 -> #cde0e7 -> #e3eee9 near horizon
-        float y = vUv.y;
-        vec3 cTop = vec3(0.616, 0.769, 0.878);
-        vec3 cUp  = vec3(0.698, 0.824, 0.894);
-        vec3 cMid = vec3(0.804, 0.878, 0.906);
-        vec3 cHor = vec3(0.890, 0.933, 0.914);
-        vec3 sky = mix(cHor, cMid, smoothstep(0.32, 0.56, y));
-        sky = mix(sky, cUp, smoothstep(0.56, 0.78, y));
-        sky = mix(sky, cTop, smoothstep(0.78, 1.0, y));
-
-        // Soft warm diffuse sun core + wide atmospheric halo
-        vec2 p = vUv * uSize;
-        float d = length(p - uSun);
-        float core = smoothstep(46.0, 24.0, d);
-        float innerGlow = exp(-pow(d / 58.0, 1.7)) * 0.80;
-        float outerGlow = exp(-pow(d / 136.0, 1.4)) * 0.36;
-        vec3 warmHalo = vec3(1.0, 0.972, 0.898);
-        vec3 sunCore  = vec3(1.0, 0.998, 0.955);
-        vec3 col = mix(sky, warmHalo, clamp(outerGlow + innerGlow, 0.0, 1.0));
-        col = mix(col, sunCore, core);
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
-  });
-  const skyMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, H), skyMat);
-  skyMesh.position.set(W / 2, H / 2, isky >= 0 ? zOf(isky) : -2500);
-  skyMesh.renderOrder = -1;
-  scene.add(skyMesh);
-  props.push(skyMesh);
-}
-(windmill.getObjectByName('socket_wheel') ?? windmill).add(wheel);
-place(windmill, S.calls[iw].x, zOf(iw), 's_windmill');
-place(barn, S.calls[ib].x, zOf(ib), 's_barn');
-// bg_ground is one 2016 px strip; the model is a 504 px tile, laid end to end from the strip's left edge
-for (let k = 0; k < 4; k++) {
-  const x0 = S.calls[ig].x + 504 * k;
-  if (x0 > W || x0 + 504 < 0) continue;
-  place(k === 0 ? groundTile : groundTile.clone(), x0, 0, 'bg_ground');
-}
-// each greenery model's origin is its layer's left edge on the ground line
-GREENERY.forEach((n, k) => {
-  const i = at(n);
-  if (i < 0) return;
-  place(greenery[k], S.calls[i].x, zOf(i), n);
-  plantModels.push(greenery[k]);
-});
-document.getElementById('sw-stat').textContent = `${Math.round(tris).toLocaleString('en-US')} tris`;
-let wheelAngle = S.windmill;
-
-// Light: the sun is up and to the right of the stage, as in the concept frame. A warm key over a
-// flat cool fill, about three to one: the concept's shadow sides are a darker shade of the same
-// colour, never black (DESIGN.md, "Light").
-const QL = new URLSearchParams(location.search); // ?key=&amb=&hemi=&env=&sun=x,y,z try a lighting without a rebuild
-const key = new THREE.DirectionalLight(0xfff0da, Number(QL.get('key') ?? 3.4));
-const target = new THREE.Vector3(W / 2, GY, -800);
-const sunDir = (QL.get('sun') ?? '0.62,0.74,0.5').split(',').map(Number);
-key.position.copy(target).add(new THREE.Vector3(...sunDir).normalize().multiplyScalar(3500));
-key.target.position.copy(target); scene.add(key.target);
-key.castShadow = true; key.shadow.mapSize.set(4096, 4096);
-Object.assign(key.shadow.camera, { left: -1100, right: 1100, top: 900, bottom: -900, near: 100, far: 7500 });
-key.shadow.bias = -0.0003; key.shadow.normalBias = 0.6;
-scene.add(key, new THREE.HemisphereLight(0xd6e8ff, 0x7a5a3e, Number(QL.get('hemi') ?? 0.5)));
-// A flat fill on every side alike: it lifts the shadow sides to a darker shade of the same colour
-// (DESIGN.md: shadows stay coloured), which the sky and room fills do not do for faces that look down.
-scene.add(new THREE.AmbientLight(0xe4e9ff, Number(QL.get('amb') ?? 1.4)));
-
+canvas.width = W * K; canvas.height = H * K;
+const ctx = canvas.getContext('2d');
+const images = {};
+const ready = Promise.all(Object.entries(D.images).map(([name, url]) => new Promise((res, rej) => {
+  const im = new Image();
+  im.onload = res; im.onerror = rej; im.src = url;
+  images[name] = im;
+})));
+const view = document.getElementById('sw-view'), viewValue = document.getElementById('sw-view-value');
 const conceptImg = document.getElementById('sw-concept');
-conceptImg.src = S.concept;
-const press = (b, on) => b.setAttribute('aria-pressed', String(on));
-let mode = '3d', conceptPlants = false;
-function update() {
-  const three = mode === '3d';
-  document.querySelectorAll('[data-mode]').forEach((b) => press(b, b.dataset.mode === mode));
-  props.forEach((p) => (p.visible = three));
-  Object.values(sprites2d).flat().forEach((p) => (p.visible = !three));
-  // the greenery: the 3D models, or (Concept plants) the concept cutouts, or in 2D the layers
-  plantModels.forEach((p) => (p.visible = three && !conceptPlants));
-  for (const p of plantPlanes) {
-    const cut = three && conceptPlants;
-    p.pivot.visible = !three || cut;
-    p.mat.map = cut ? ptex[p.name] : tex[p.name];
-    p.mat.fog = cut; // full colour, so the haze applies to them like to the props
-    p.mat.needsUpdate = true;
+conceptImg.src = D.concept;
+let wheel = D.windmill, spin = true, mode = 'painted';
+function draw() {
+  const viewX = Number(view.value);
+  viewValue.textContent = viewX;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const d of [...stageBack(viewX, W, wheel), stageGround(viewX)]) {
+    const l = stage.layers[d.name];
+    // the pivot on screen, turned by a GameMaker angle (counter-clockwise), then the picture about it
+    ctx.setTransform(K, 0, 0, K, d.x * K, d.y * K);
+    ctx.rotate((-d.angle * Math.PI) / 180);
+    ctx.drawImage(images[d.name], -d.ox, -d.oy, d.w, d.h);
   }
+}
+const press = (b, on) => b.setAttribute('aria-pressed', String(on));
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('[data-mode]').forEach((b) => press(b, b.dataset.mode === mode));
+  // the Concept frame is one camera position: go there, so the two can be compared
+  if (mode === 'concept') view.value = D.frameView;
   conceptImg.hidden = mode !== 'concept';
 }
-document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; update(); }));
-document.getElementById('sw-haze').addEventListener('click', (e) => {
-  const on = e.currentTarget.getAttribute('aria-pressed') !== 'true'; press(e.currentTarget, on);
-  scene.fog = on ? HAZE : null;
-  hazeOn.value = on ? 1 : 0;
-});
-document.getElementById('sw-plants').addEventListener('click', (e) => {
-  conceptPlants = !conceptPlants; press(e.currentTarget, conceptPlants);
-  update();
-});
-update();
-let spin = true;
-document.getElementById('sw-spin').addEventListener('click', (e) => {
-  spin = !spin; press(e.currentTarget, spin);
-});
-function resize() {
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio()))
-    renderer.setSize(w, h, false);
-}
-const turnWheel = () => {
-  wheel.rotation.z = (wheelAngle * Math.PI) / 180;
-  for (const p of sprites2d.s_windmill_wheel) p.rotation.z = (wheelAngle * Math.PI) / 180;
-};
-// Shot mode, for scripts/stage-render.ts: ?shot=WxH draws one still of the stage at W x H pixels,
-// with the wheel at the game's starting angle, and leaves it in window.__shot as a PNG data URL.
-// mode=2d, plants=concept and haze=0 set the buttons of the same names.
-const Q = new URLSearchParams(location.search);
-if (Q.has('shot')) {
-  const [sw, sh] = Q.get('shot').split('x').map(Number);
-  document.querySelector('.sw-bar').hidden = true;
-  mode = Q.get('mode') === '2d' ? '2d' : '3d';
-  conceptPlants = Q.get('plants') === 'concept';
-  if (Q.get('haze') === '0') { scene.fog = null; hazeOn.value = 0; }
-  update();
-  await Promise.all(texReady);
-  turnWheel();
-  renderer.setPixelRatio(1);
-  renderer.setSize(sw, sh, false);
-  renderer.render(scene, camera);
-  window.__shot = canvas.toDataURL('image/png');
-} else {
+document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
+view.addEventListener('input', () => { if (mode === 'concept') setMode('painted'); });
+document.getElementById('sw-spin').addEventListener('click', (e) => { spin = !spin; press(e.currentTarget, spin); });
+ready.then(() => {
   let prev = performance.now();
-  renderer.setAnimationLoop((now) => {
-    // g.windmill grows 0.1 a step at 30 steps a second; the sprite turns by it as a GameMaker angle
-    if (spin) wheelAngle = (wheelAngle + 0.1 * 30 * (now - prev) / 1000) % 360;
+  const frame = (now) => {
+    // g.windmill grows 0.1 a step at 30 steps a second
+    if (spin) wheel = (wheel + 0.1 * 30 * (now - prev) / 1000) % 360;
     prev = now;
-    turnWheel();
-    resize();
-    renderer.render(scene, camera);
-  });
-}
+    draw();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+});
 </script>
 </body></html>

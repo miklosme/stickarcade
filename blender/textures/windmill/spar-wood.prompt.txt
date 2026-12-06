@@ -1,7 +1,0 @@
-model: google/gemini-nano-banana-2.1
-
-Hand-painted 2D cartoon game texture of weathered wooden timber grain running vertically, matching the painterly style of the windmill spars in the reference image. Neutral mid-light warm grey tones so it can be tinted, with sparse long tapering dark painted grain strokes and broad soft vertical brush marks. Flat even front-on lighting, no shadows, no specular highlights, no perspective, no photorealistic wood grain, fills the entire frame.
-
-refs: /home/miklosme/github/stickarcade-3D/.cache/agents/round2/windmill/concept-crop.png
-
-options: size 512, seamless xy

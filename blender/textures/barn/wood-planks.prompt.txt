@@ -1,7 +1,0 @@
-model: google/gemini-nano-banana-2.1
-
-Seamless tileable greyscale hand-painted stylized wood grain texture for a polished mobile game, vertical broad painterly brush strokes and subtle weathered wood grain, light neutral grey base around 80 percent brightness with gentle darker grey grain streaks, flat even lighting, no shadows, no perspective, no planks or gaps, filling the entire frame
-
-refs: /home/miklosme/github/stickarcade-3D/.cache/agents/barn/concept-crop.png
-
-options: size 512, seamless xy

@@ -1,5 +1,9 @@
 # Dev log: the Stage's art pass
 
+> **History.** The 3D Stage this log describes was dropped on 2026-12-07: the Stage is 2D now, painted
+> Layers cut out of the Concept frame (`STAGE.md`). The Models, `stage:render` as described here and
+> the rules this log points to in `MODELS.md` are gone. The loop itself may still be useful.
+
 How the Stage went from smooth untextured Models to painted ones with a drawn line, in two rounds
 on 4 December 2026. Each round was the same loop: the user judged the Stage render against the
 Concept frame, the parent agent prepared what every piece would need, one agent per piece rebuilt

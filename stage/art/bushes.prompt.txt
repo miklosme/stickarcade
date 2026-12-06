@@ -1,0 +1,6 @@
+Edit this image. Keep only the near row of bright yellow-green bushes with the dark olive outline, the ones that stand just behind the grass. They are not the pale hazy hedge band farther back: remove that. Where a bush is hidden behind the barn or a tree trunk, complete it. Where the grass hides the foot of a bush, complete the bush downward in its darker lower-band colour to one straight horizontal base line at the level where the grass begins.
+
+Replace everything else in the image (sky, sun, cypresses, windmill, the pale hedge band, trees, barn, grass, soil) with one flat, uniform pure magenta (#ff00ff): no gradient, no shadow, no texture, no outline around what is kept. Do not move, resize, restyle or repaint what is kept: same place, same size, same colours, same brushwork, same drawn lines.
+
+refs: concept-art/renders/04-scenes/scene-environment.png
+model: google/gemini-nano-banana-2.1, 16:9, 2K

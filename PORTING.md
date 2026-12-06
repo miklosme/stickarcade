@@ -44,7 +44,9 @@ are placed during Step and resolved after motion, matching the documented
 [GameMaker event order](https://manual.gamemaker.io/lts/en/The_Asset_Editors/Object_Properties/Event_Order.htm).
 
 The renderer uses original parallax rates (0.9, 0.8, 0.7, 0.6, 0.5, 0.3), original
-layer offsets, and original depth values. It adapts the active water reflection
+layer offsets, and original depth values. In this repo the stage's pictures are repainted
+(`STAGE.md`); they are drawn at the original layers' places, and the ground is opaque, so the
+water reflection no longer shows through it. It adapts the active water reflection
 and grayscale shaders to Three.js render targets. The noise/blur shaders present
 in the archive are not active in the original gameplay path. Bitmap font glyphs
 come from the original font sheets; score digits preserve proportional spacing.

@@ -91,8 +91,8 @@ async function scene(file: string, actors: Place[], player?: Partial<Actor>) {
   Object.assign(g.player, { visible: !!player, ...player });
   for (const a of actors) Object.assign(g.create(a.kind, a.x, a.y ?? GROUND, a.sprite), a);
   const b = new Soft(g.width);
-  drawWorld(b as unknown as Batch, g, true);
-  drawGround(b as unknown as Batch, g);
+  drawWorld(b as unknown as Batch, g, true, false); // the Original's stage, not the painted one
+  drawGround(b as unknown as Batch, g, false);
   // Mud splats are the one actor the game draws on top of the ground strip.
   for (const e of g.actors) if (e.kind === 'mud') b.sprite(e.sprite, e.frame, e.x - g.viewX, e.y, e.sx, e.sy);
   await save(b.img, `${out}/inputs/${file}.png`);

@@ -1,7 +1,0 @@
-model: google/gemini-nano-banana-2.1
-
-Hand-painted 2D cartoon game texture of smooth matte painted cloth, matching the flat stylized pink sails in the reference image. Very pale neutral off-white with subtle broad soft painterly brush strokes and faint gentle value blotches, clean stylized cartoon look. No woven burlap grid, no fine fabric fibres, no folds, no shadows, no perspective, flat even lighting, fills the entire frame.
-
-refs: /home/miklosme/github/stickarcade-3D/.cache/agents/round2/windmill/concept-crop.png
-
-options: size 512, seamless xy

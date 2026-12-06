@@ -2,6 +2,10 @@ import * as THREE from 'three';
 import { assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
 import type { Region } from './types';
 import { Game, type Actor } from './engine';
+import { stageBack, stageGround, stageNames, type StageDraw } from './stage';
+
+// The batch's textures: the Original's atlas pages, then the painted Stage's layers (stage.ts).
+const TEXTURES = assets.pages.length + stageNames.length;
 
 const vertexShader = `
 attribute float page;
@@ -12,13 +16,13 @@ varying vec4 color;
 void main(){ texcoord=uv; texpage=page; color=tint; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }
 `;
 const fragmentShader = `
-uniform sampler2D atlas[${assets.pages.length}];
+uniform sampler2D atlas[${TEXTURES}];
 varying vec2 texcoord;
 varying float texpage;
 varying vec4 color;
 void main(){
   vec4 pixel=vec4(1.);
-  ${assets.pages.map((_, i) => `${i ? 'else ' : ''}if(texpage > ${i - 0.5} && texpage < ${i + 0.5}) pixel=texture2D(atlas[${i}],texcoord);`).join('\n')}
+  ${Array.from({ length: TEXTURES }, (_, i) => `${i ? 'else ' : ''}if(texpage > ${i - 0.5} && texpage < ${i + 0.5}) pixel=texture2D(atlas[${i}],texcoord);`).join('\n')}
   gl_FragColor=pixel*color;
 }
 `;
@@ -126,6 +130,29 @@ export class Batch {
     if (!s) throw new Error(`Missing sprite ${name}`);
     const region = s.frames[Math.floor(Math.max(0, frame)) % s.frames.length]!;
     this.quad(region, x, y, s.width, s.height, s.originX, s.originY, sx, sy, angle, color, alpha);
+  }
+  /** One layer of the painted Stage: a whole texture, placed and turned about its pivot. */
+  stage(d: StageDraw) {
+    if (this.count + 6 > this.capacity) throw new Error('Sprite batch capacity exceeded');
+    const c = Math.cos((d.angle * Math.PI) / 180),
+      s = Math.sin((d.angle * Math.PI) / 180),
+      page = assets.pages.length + stageNames.indexOf(d.name);
+    for (const [xx, yy] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [0, 1],
+      [1, 0],
+      [1, 1],
+    ]) {
+      const px = xx! * d.w - d.ox,
+        py = yy! * d.h - d.oy,
+        i = this.count++;
+      this.position.set([d.x + px * c + py * s, d.y - px * s + py * c, 0], i * 3);
+      this.uv.set([xx!, 1 - yy!], i * 2);
+      this.page[i] = page;
+      this.tint.set([1, 1, 1, 1], i * 4);
+    }
   }
   background(name: string, x: number, y = 0) {
     const r = assets.backgrounds[name]!;
@@ -257,20 +284,32 @@ function drawActor(b: Batch, e: Actor, g: Game) {
   if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y);
   b.sprite(e.sprite, e.frame, (e.x | 0) - g.viewX, e.y, e.sx, e.sy, e.angle, e.color, e.alpha);
 }
-export function drawWorld(b: Batch, g: Game, hideUI = false) {
+/**
+ * `painted`: draw the painted Stage (STAGE.md). Without it the Original's background layers and
+ * sprites are drawn, which the concept-art tools use to make their reference frames.
+ */
+export function drawWorld(b: Batch, g: Game, hideUI = false, painted = true) {
   b.begin();
-  for (let i = 0; i < g.width; i += 400) b.background('bg_sky', i);
-  b.sprite('s_sun', 0, Math.floor(g.width / 2) + 169, 0);
   const layer = (rate: number) => ((g.viewX * rate - 8) | 0) - g.viewX;
-  b.background('bg_thujas', layer(0.9));
-  const windmill = 480 + layer(0.8);
-  b.sprite('s_windmill', 0, windmill, GROUND);
-  b.sprite('s_windmill_wheel', 0, windmill, GROUND - 170, -1, 1, g.windmill);
-  b.background('bg_bigbushes', layer(0.7));
-  b.sprite('s_barn', 0, 1000 + layer(0.6), GROUND);
-  b.background('bg_trees', layer(0.5));
-  for (let i = 0; i <= g.width; i += 25) b.sprite('s_hero_highlight', 0, i, 0);
-  b.background('bg_smallbushes', layer(0.3));
+  if (painted) {
+    // every layer but the near bushes; the hero highlight goes between
+    const back = stageBack(g.viewX, g.width, g.windmill);
+    for (const d of back.slice(0, -1)) b.stage(d);
+    for (let i = 0; i <= g.width; i += 25) b.sprite('s_hero_highlight', 0, i, 0);
+    b.stage(back.at(-1)!);
+  } else {
+    for (let i = 0; i < g.width; i += 400) b.background('bg_sky', i);
+    b.sprite('s_sun', 0, Math.floor(g.width / 2) + 169, 0);
+    b.background('bg_thujas', layer(0.9));
+    const windmill = 480 + layer(0.8);
+    b.sprite('s_windmill', 0, windmill, GROUND);
+    b.sprite('s_windmill_wheel', 0, windmill, GROUND - 170, -1, 1, g.windmill);
+    b.background('bg_bigbushes', layer(0.7));
+    b.sprite('s_barn', 0, 1000 + layer(0.6), GROUND);
+    b.background('bg_trees', layer(0.5));
+    for (let i = 0; i <= g.width; i += 25) b.sprite('s_hero_highlight', 0, i, 0);
+    b.background('bg_smallbushes', layer(0.3));
+  }
   if (g.bonus > 0 && g.player.visible) {
     // Cosmetic noise must not consume the gameplay RNG stream.
     b.sprite(
@@ -289,9 +328,10 @@ export function drawWorld(b: Batch, g: Game, hideUI = false) {
     if (e.kind !== 'skull' && e.kind !== 'mud' && !(hideUI && e.kind === 'float')) drawActor(b, e, g);
   b.end();
 }
-export function drawGround(b: Batch, g: Game) {
+export function drawGround(b: Batch, g: Game, painted = true) {
   b.begin();
-  b.background('bg_ground', -8 - g.viewX);
+  if (painted) b.stage(stageGround(g.viewX));
+  else b.background('bg_ground', -8 - g.viewX);
   b.end();
 }
 // In-game HUD and prompts: score, lives, shield/bonus timers, the immortal

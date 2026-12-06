@@ -2,8 +2,8 @@
 
 This repo is the **3D graphics version** of
 [`miklosme/stickarcade`](https://github.com/miklosme/stickarcade), the faithful browser port of a
-2009 GameMaker arcade game. It started as a copy of that port. The goal is the same 2D game, drawn
-with 3D models in place of the character and prop sprites.
+2009 GameMaker arcade game. It started as a copy of that port. The goal is the same 2D game, with
+3D models in place of the character and prop sprites, in front of a repainted 2D stage.
 
 "Faithful" means the gameplay: it stays exactly as in the original. Everything else is open to
 improvement, such as the graphics and the music.
@@ -15,17 +15,20 @@ is identical to the 2D port's and stays that way: coordinates, collision masks, 
 timers, animation speeds and frame counts. `PORTING.md` lists each number and its source in the
 original.
 
-3D work is rendering only: it reads the `Game` state the engine produces and draws it. The sprites
-are drawn today by `drawActor` in `src/game/render.ts` (a Three.js sprite batch under an orthographic
-camera); that is the part 3D replaces. When a graphics change seems to need a gameplay change, stop
+Graphics work is rendering only: it reads the `Game` state the engine produces and draws it. The
+sprites are drawn today by `drawActor` in `src/game/render.ts` (a Three.js sprite batch under an
+orthographic camera); that is the part 3D replaces. The stage is already repainted: `drawWorld` and
+`drawGround` draw its painted layers. When a graphics change seems to need a gameplay change, stop
 and ask the user.
 
 ## Scope
 
 - **3D, driven by rigs:** stickman (player), Skeleton, octopus, sheep, bean, and the falling and
   rolling crates.
-- **3D, without rigs:** planks, smoke, power-ups and the windmill, as rigid objects or effects.
-- **Stays 2D:** menus, HUD, buttons, prompts and fonts.
+- **3D, without rigs:** planks, smoke and power-ups, as rigid objects or effects.
+- **2D, repainted:** the stage (sky, sun, cypresses, windmill, hedge, barn, trees, bushes, ground),
+  as painted parallax layers taken from the concept art.
+- **Stays 2D, as in the original:** menus, HUD, buttons, prompts and fonts.
 
 ## Order of work
 
@@ -43,6 +46,12 @@ The current phase is in the Status section of `RIGGING.md`.
 
 ## Decisions already made
 
+- **The stage is 2D, not 3D** (the user's decision, 2026-12-07). The game's camera is orthographic
+  and only scrolls sideways, so a 3D stage shows nothing a painted layer does not, and the target
+  look is a painting. Its layers are cut out of the concept frame with the image model
+  (`bun run stage:art`, `bun run stage:build`). Don't model a piece of the stage in Blender. After a
+  stage change, show the user the stage preview inline in the thread without being asked
+  (`bun run stage:widget`, then `html_preview` and `html_render`). `STAGE.md` has the steps.
 - **3D models are made in Blender, through the `blender` MCP server**, which runs headless. After a
   model change, show the user the model preview inline in the thread without being asked
   (`bun run viewer:widget <model>`, then `html_preview` and `html_render`). `MODELS.md` has the steps.
@@ -79,8 +88,8 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
 ## Where to read more
 
 - `GLOSSARY.md`: the project's words. Use them when naming things or talking to the user. Feel free to point out when the user uses an incorrect term. When a term is resolved, update `GLOSSARY.md` right there. Don't batch these up: capture them as they happen.
-- `DESIGN.md`: read it before making or changing a model, a texture, a light or an effect, and
-  before judging how one looks. It holds the art direction: the target look, shape, line, colour
+- `DESIGN.md`: read it before making or changing a model, a texture, a light, an effect or a piece
+  of the stage, and before judging how one looks. It holds the art direction: the target look, shape, line, colour
   (with the stage's palette), light, surface, depth, and a description of each piece of the stage.
 - `RIGGING.md`: read it before touching `src/rig/`, fixing a pose from review feedback, or rigging a
   sprite. It holds the data format, the tools and the conventions.
@@ -89,11 +98,13 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
 - `MUSIC.md`: read it before touching `src/music/` or `reaper/`, making or changing a song, or
   showing music to the user. It holds the REAPER workflow, the song format and the widget that
   plays a song inline in a T3 Code thread.
+- `STAGE.md`: read it before touching `stage/`, `public/assets/stage/` or `src/game/stage.ts`,
+  changing a piece of the stage, or showing the stage to the user. It holds the layers, the
+  pipeline from the concept frame to the game, the widget that shows the stage inline in a T3 Code
+  thread, and `bun run stage:render`, which renders the stage to a PNG the size of the concept frame.
 - `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,
   or showing a model to the user. It holds the build conventions, textures (`bun run texture`), the
-  viewer (`bun run viewer`), the
-  widget that shows a model inline in a T3 Code thread, and `bun run stage:render`, which renders
-  the composed stage to a PNG the size of the concept frame.
+  viewer (`bun run viewer`) and the widget that shows a model inline in a T3 Code thread.
 - `ANIMATION.md`: read it before touching `src/anim/`, giving a model a pose solver, changing how a
   model is posed from its rig, or showing an animation to the user. It holds the solver's rules, the
   animation controls of the viewer and the widget that plays an animation inline in a T3 Code thread.

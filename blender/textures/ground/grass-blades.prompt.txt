@@ -1,7 +1,0 @@
-model: google/gemini-nano-banana-2.1
-
-Stylized hand-painted cartoon mobile game fringe of dense bright sunny yellow-lime grass blades standing upright along the entire bottom edge from left to right, like the bright yellow grass fringe on top of the ground in image 1. Very dense lush overlapping clusters of fine slender blades of uneven heights (ranging from 35% to 85% of the frame height) with soft pointed tips and gentle varied tilts. Painted in bright luminous warm yellow-green (#eee668 tips to #d4c83a mid to #bab028 base), flat even lighting, NO dark shadows, NO dark outlines, NO soil below. Isolated strictly on a solid flat uniform pure magenta (#FF00FF) background with crisp clean edges.
-
-refs: /home/miklosme/github/stickarcade-3D/.cache/agents/round2/ground/ref-blades.png
-
-options: size 1024, seamless x, cutout

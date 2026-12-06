@@ -1,0 +1,8 @@
+Image 1 is a layout card: the barn sprite of a 2D side-scrolling game on a flat blue backdrop. Image 2 is an approved frame of the same game in its new hand-painted look; its right side shows this same barn, cut off by the edge of the frame.
+
+Paint the whole barn of image 1 in exactly the look of the barn in image 2: the same colours, the same broad brushwork, the same dark maroon drawn lines, the same cream posts, beams and X brace, the coral-red roof with a light lower edge, the dark gable end in shade at the left with its black window and the bunch of yellow hay hanging out of it, the lit long wall at the right, the small lean-to roof at the right end, and the hay at its foot. Keep the barn's outline, size and position exactly as in image 1, and complete the part that image 2 cuts off.
+
+The backdrop is one flat, uniform pure blue (#0000ff) everywhere around the barn: no gradient, no ground, no grass, no shadow, no sky, no outline around the barn. Nothing else in the picture.
+
+refs: card:barn, concept-art/renders/04-scenes/scene-environment.png
+model: google/gemini-nano-banana-2.1, 16:9, 2K

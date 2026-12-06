@@ -1,0 +1,151 @@
+# Stage: the painted 2D stage
+
+The Stage is 2D: a stack of painted pictures that scroll at different speeds (parallax), with the
+3D Cast in front of them. It is drawn by the game today. **What it should look like is in
+`DESIGN.md`; read it first.** This file is how it is built.
+
+## Why it is not 3D
+
+The Stage was built as Blender Models first (barn, windmill, ground, trees, cypresses, hedge,
+bushes). That was dropped on 2026-12-07, and the Models, their build scripts and their textures
+were deleted. Don't bring them back.
+
+- **The game cannot show what 3D geometry gives.** Its camera is orthographic and only scrolls
+  sideways, so each Layer slides as a flat card. There is one fixed sun and one viewing angle.
+- **The target is a painting.** The Concept frame shows a hand-painted cartoon Stage with drawn
+  lines. Models needed outline shells, painted textures and tuned lights to imitate it, and still
+  looked like clay.
+- **The Concept frame is already that painting.** Taking the Layers from it is the short way to
+  its look.
+
+3D stays for what the player watches closely or what moves through the play plane: the Cast and
+the Props (`AGENTS.md`, "Scope").
+
+## How it is put together
+
+Nine pictures, back to front. The game draws each at the place the Original draws the layer or
+sprite it replaces, so the parallax is the Original's.
+
+| Layer       | Replaces           | Parallax rate | Source art                                   |
+| ----------- | ------------------ | ------------- | -------------------------------------------- |
+| `sky`       | `bg_sky`, `s_sun`  | fixed         | drawn by the build: a gradient and the sun   |
+| `cypresses` | `bg_thujas`        | 0.9           | isolated from the Concept frame              |
+| `tower`     | `s_windmill`       | 0.8           | isolated from the Concept frame              |
+| `wheel`     | `s_windmill_wheel` | 0.8           | isolated from the Concept frame              |
+| `hedge`     | `bg_bigbushes`     | 0.7           | isolated from the Concept frame              |
+| `barn`      | `s_barn`           | 0.6           | painted from the sprite, in the frame's look |
+| `trees`     | `bg_trees`         | 0.5           | isolated from the Concept frame              |
+| `bushes`    | `bg_smallbushes`   | 0.3           | isolated from the Concept frame              |
+| `ground`    | `bg_ground`        | 0 (the world) | isolated from the Concept frame              |
+
+- The wheel is its own picture and turns about its hub by `g.windmill`, as the sprite does.
+- The ground is drawn after the Cast, like `bg_ground`, so its grass stands in front of their feet.
+  It is opaque: the Original's pools of water are gone (`concept-art/README.md`).
+- The Haze of a far Layer is painted into its picture. The renderer adds none.
+- `s_hero_highlight` is still the Original's sprite, between the trees and the bushes.
+
+## The pipeline
+
+```sh
+bun run stage:art [name ...] [--force]   # 1. paint the source art with the image model
+bun run stage:build                      # 2. cut it to alpha and assemble the layers
+bun run stage:widget                     # 3. the preview, to show the user
+bun run stage:render [out.png]           #    or a still, to compare with the Concept frame
+```
+
+### 1. Source art (`stage/`)
+
+`stage/jobs.ts` holds one job per piece; `bun run stage:art` runs them and writes
+`stage/art/<name>.webp` (lossless) with its `.prompt.txt`. A finished piece is skipped without
+`--force`.
+
+- **A piece is an isolation edit of the Concept frame**
+  (`concept-art/renders/04-scenes/scene-environment`): the image model keeps one Layer of the
+  frame, completes what other Layers hid, and paints everything else in one flat key colour. So the
+  piece has the frame's look, and most pieces stay where the frame has them.
+- **The key is magenta for green and gold things, blue for red and pink things** (the windmill,
+  the barn, and the cypresses, whose first render on magenta came back with a pink gradient).
+- **The barn is not an isolation edit.** The frame cuts it at the right edge. It is painted from a
+  card of the sprite on a blue backdrop, with the frame as the look.
+- The model is the default Google image model at 16:9 and 2K (2752 × 1536, about 3.2 picture pixels
+  to a game pixel). `AGENTS.md`, "Image models" applies. The run needs the `ai` CLI, the gateway
+  key and ImageMagick, as in `concept-art/README.md`, "Regenerating".
+- **Read every new piece before building with it.** What the image model got wrong so far:
+  - It moved and enlarged the tower, the hedge and the bushes. The build puts them back (below).
+  - It changed colours: the bushes came back yellow, the hedge and cypresses greyer, the tower at
+    full colour. The build matches them to the frame again.
+  - It painted a row of grass under the bushes and thin trunks under the cypresses. The build cuts
+    the grass row off; the hedge hides the trunks.
+
+### 2. The build (`scripts/stage-build.ts`)
+
+Reads the source art, writes the layers to `public/assets/stage/<layer>.webp` at twice game size
+and their places to `src/game/stage.json`. Both are checked in. It takes about 20 seconds. The
+numbers that place things are in `LAYOUT` at the top of the script.
+
+- **Key to alpha.** The backdrop's colour is read from the picture's corners. An edge pixel has
+  the backdrop's share taken out again, and the colour under transparent pixels is filled from the
+  nearest paint, so a filtered edge has no fringe.
+- **Frame to layer.** The Concept frame is the game's view at its starting camera (`viewX` 574).
+  A kept pixel's column in its layer follows from that layer's parallax rate.
+- **Past the frame.** The frame shows 853 of a layer's 1000 to 2000 game pixels.
+  - Cypresses, hedge, bushes and ground continue to both sides as mirrored copies of the strip.
+  - Trees are placed one by one: the frame's two trees stay, and copies of them stand where
+    `bg_trees` has its other three, scaled to those trees' heights.
+- **Put back.** The hedge and the bushes are scaled as a whole to stand between the rows the frame
+  has them in. The tower is scaled to the height of `s_windmill` and centred on its origin. The barn
+  is scaled to the frame's barn and set where the frame has its left edge.
+- **Colours.** Cypresses, hedge and bushes are matched to the frame: the mean and spread of each
+  colour channel are moved onto those of rectangles of the frame where that Layer shows unhidden
+  (`REFERENCE`). The tower gets a light Haze instead. Trees, wheel, barn and ground keep the
+  colours they came with.
+
+### 3. In the game (`src/game/`)
+
+- `stage.ts` says where each layer goes for a camera position: `stageBack` for everything behind
+  the Cast, `stageGround` for the ground. The widget and the Stage render use the same functions.
+- `render.ts` draws them: `drawWorld` and `drawGround` take `painted` (default on). With it off
+  they draw the Original's layers, which `concept-art/tools/scene.ts` needs for its reference
+  frames.
+- `App.tsx` loads the layers as textures after the atlas pages. There are nine layers and six atlas
+  pages in one batch, and a WebGL 2 fragment shader is only sure of 16 textures: a tenth layer has
+  to share a picture with another one.
+- This is rendering only. Nothing in `engine.ts` changed (`AGENTS.md`, "Gameplay is frozen").
+
+## Showing the Stage to the user
+
+```sh
+bun run stage:widget     # writes .cache/stage/stage.html
+```
+
+Pass the file to T3's `html_preview`, then to `html_render` with the `contentHeight` the preview
+returned. Show it without being asked after every change the user should judge. The preview draws
+the layers as the game does, with a slider for the camera (so the parallax shows), a button that
+stops the wheel, and a button that lays the Concept frame over the Stage at the frame's camera
+position. It is a snapshot: build and show it again after a layer changes.
+
+```sh
+bun run stage:render [out.png] [--view X] [--wheel DEG] [--size WxH]
+```
+
+Writes a Stage render: the Stage alone, 1376 × 768 like the Concept frame, at the frame's camera by
+default (`.cache/stage/stage.png`). Read it beside the Concept frame to judge a change, and render
+`--view 0` and `--view 1147` too: the ends of the world show the mirrored and copied parts.
+
+## Changing the Stage
+
+- **A piece looks wrong:** change its prompt in `stage/jobs.ts`, run `bun run stage:art <name>
+--force`, read the new picture, then build. A new render may sit elsewhere or have other colours,
+  so check `LAYOUT` and `REFERENCE` against it.
+- **A piece sits wrong or has the wrong size or colour:** change `LAYOUT` or `REFERENCE` in
+  `scripts/stage-build.ts` and build.
+- **Don't paint over a layer by hand** in `public/assets/stage/`: the next build overwrites it.
+
+## Known faults
+
+- The barn's gable end is a dark purple-brown; the frame's is red-brown. Its drawing is also a
+  little more detailed than the rest of the Stage.
+- The tower's foot is wider than the frame's.
+- The hedge and the bushes repeat as mirrored copies. The joins are at the edges of the Concept
+  frame's view, and a mound that the edge cut is symmetric there.
+- The ground repeats the same way, every 853 game pixels.

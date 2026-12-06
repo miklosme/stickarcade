@@ -1,6 +1,0 @@
-model: google/gemini-nano-banana-2.1
-
-Seamless tileable greyscale hand-painted matte acrylic paint surface texture, uniform flat painted wall with very subtle broad soft vertical brushstrokes and faint chalky tonal mottling, light neutral grey around 85 percent brightness, completely flat even lighting, no tiles, no bricks, no patterns, no borders, no shadows, filling the entire frame
-
-
-options: size 512, seamless xy

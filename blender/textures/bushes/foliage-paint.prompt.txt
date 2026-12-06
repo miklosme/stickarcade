@@ -1,6 +1,0 @@
-model: google/gemini-nano-banana-2.1
-
-Flat, even-lit, tileable stylized cartoon gouache paint texture for a bush surface, in very light neutral monochrome grey and white (#eaeaea to #ffffff). Almost completely smooth flat off-white paint with very subtle soft brush grain and a few sparse, small stylized cartoon leaf-notch accent marks in soft light grey (#cfcfcf). No dark shadows, no strong contrast, no perspective, no 3D shading, filling the entire frame evenly.
-
-
-options: size 512, seamless xy

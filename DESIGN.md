@@ -1,8 +1,9 @@
 # Design: the look of StickArcade 3D
 
-Read this before making or changing anything that is seen: a model, a texture, a light, an effect.
-It says what the game should look like and why. `MODELS.md` says how to build it, and
-`concept-art/README.md` lists what each concept render gets wrong.
+Read this before making or changing anything that is seen: a model, a texture, a light, an effect,
+a piece of the stage. It says what the game should look like and why. `MODELS.md` says how to build
+the 3D cast, `STAGE.md` how to build the 2D stage, and `concept-art/README.md` lists what each
+concept render gets wrong.
 
 The pictures behind it are in `concept-art/renders/`. Open them; words do not replace them.
 
@@ -30,7 +31,8 @@ The concept art holds two looks, and the game uses both on purpose.
 |         | The cast                                                                    | The stage                                                         |
 | ------- | --------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | What    | Stickman, Skeleton, octopus, sheep, bean, crates, planks, pick-ups, effects | Sky, sun, cypresses, windmill, hedge, barn, trees, bushes, ground |
-| Look    | Clean premium 3D, like a well-made toy                                      | A hand-painted cartoon diorama                                    |
+| Look    | Clean premium 3D, like a well-made toy                                      | A hand-painted cartoon backdrop                                   |
+| Made as | 3D models in Blender                                                        | 2D painted layers, cut out of the concept frame                   |
 | Surface | Smooth, one distinct material each, soft shading                            | Painted brushwork, two or three tone steps                        |
 | Edge    | No drawn line: light, bevels and a bright rim                               | A drawn line in a darker shade of the thing's own colour          |
 | Source  | `02-cast`, `03-objects`, `05-sheets`, `06-charsheets`                       | `04-scenes`, first of all `scene-environment`                     |
@@ -42,18 +44,27 @@ The concept art holds two looks, and the game uses both on purpose.
   the `04-scenes` frames win.** The user chose that on 2026-12-04, when the near bushes with the
   drawn line became the model for the rest of the stage.
 - The object renders of stage things (`03-objects/windmill`, `barn`, `trees`, `hedges`,
-  `cypresses`, `05-sheets/ground-section`) are smooth and at full colour. Use them to see how a
-  thing is put together and what it looks like from the sides. Take its surface, colour and line
-  from the concept frame.
+  `cypresses`, `05-sheets/ground-section`) are smooth and at full colour. They are not the look of
+  the stage. The stage's layers are taken from the concept frame itself (`STAGE.md`).
+- **The stage is flat on purpose.** The game's camera is orthographic and only scrolls sideways, so
+  depth comes from parallax, haze and overlap, not from geometry.
 
 ### Which picture wins
 
-1. **The game's own sprite or layer** for outline, size and place. Gameplay depends on it. One
-   exception: the cypresses are placed from the concept frame, by the user's decision.
-2. **`04-scenes/scene-environment`** for the look of the stage: colour, line, texture, light, haze.
+For the cast and the props:
+
+1. **The game's own sprite** for outline, size and place. Gameplay depends on it.
+2. **The object render or character sheet** for construction, materials and the third dimension.
+3. **This file** where the pictures are silent.
+
+For the stage:
+
+1. **`04-scenes/scene-environment`, the concept frame,** for everything that is seen: shape, colour,
+   line, texture, light, haze, and the size and place of each piece in the frame.
    `bun run stage:render` draws the stage at the same size, so the two compare pixel for pixel.
-3. **The object render** for construction and the third dimension.
-4. **This file** where the pictures are silent.
+2. **The game's own layer** for where a piece stands outside the frame, and for its parallax.
+   Nothing in the stage touches gameplay, so a piece need not keep its sprite's outline.
+3. **This file** where the frame is silent.
 
 ## Shape
 
@@ -91,8 +102,7 @@ where one part stands in front of another: lobe over lobe, spar over tower, the 
   crown, light yellow-green on a bush, a pale edge on the top of a spar, a roof panel or a rock.
   The dark line and the light rim together are what makes an edge look painted.
 - **The cast has no line.** It is dark already and gets a rim of light.
-- How to build it is in `MODELS.md` ("Textures" and the greenery section): an outline shell for
-  the silhouette (`outline_shell` in `blender/scripts/lib.py`), paint or real gaps for inner lines.
+- The line is paint. It comes with a layer from the concept frame; nothing draws it afterwards.
 
 ## Colour
 
@@ -113,8 +123,9 @@ where one part stands in front of another: lobe over lobe, spar over tower, the 
 
 ### Palette of the stage
 
-Measured from `scene-environment`, as seen there (with the haze of each layer). A model's own
-colours are chosen so that it comes out like this in the stage render.
+Measured from `scene-environment`, as seen there (with the haze of each layer). A layer should
+come out like this in the stage render; the build matches the far layers to the frame
+(`STAGE.md`, "The build").
 
 | Thing          | Light                         | Body                 | Shadow                  | Notes                                               |
 | -------------- | ----------------------------- | -------------------- | ----------------------- | --------------------------------------------------- |
@@ -146,16 +157,15 @@ colours are chosen so that it comes out like this in the stage render.
   bands.
 - **Every thing sits on the ground:** a soft contact shadow under a character, a dark ragged shadow
   under the grass lip, a darker foot on a bush.
-- **A model carries no baked light.** The tone steps of a crown or a bush are its local colour
-  (lighter top, darker underside) and stay right when the sun moves a little. The cast shadows and
-  the sun side come from the renderer.
+- **The stage's light is painted into its layers.** Every piece is lit from the same sun, up and
+  to the right, as the concept frame has it. A piece lit from another side is wrong.
+- **A model of the cast carries no baked light.** The renderer lights it, from the stage's sun.
 - **The cast gets a clear light rim** on the sun side, so black limbs separate from what is behind
   them.
 
 ## Surface
 
-Stage surfaces are painted. A surface without paint on it looks like clay, and that was the main
-fault of the first 3D stage.
+Stage surfaces are painted. A surface without paint on it looks like clay.
 
 - **Broad brushwork.** Strokes follow the form: down a plank, along a spar, around a lump of
   foliage, level along a soil layer.
@@ -165,11 +175,10 @@ fault of the first 3D stage.
 - **Low contrast inside a shape, high contrast at its edge.** The paint must not compete with the
   line or break the big tone steps.
 - **Never** photo textures, procedural noise, tiling that shows its repeat, fine fibres, scratches,
-  rivets or nails. Never light and shadow painted into a texture.
-- **Geometry or texture?** Geometry for what changes the outline, catches the sun or casts a
-  shadow at game size. Texture for what is painted on a surface. An alpha cut-out for an edge too
-  fine to model on a thin part. The full rule and the tools are in `MODELS.md`, "Textures".
-  Modelling what should be paint is a fault too: it costs triangles and looks busy.
+  rivets or nails.
+- **On a model of the cast: geometry or texture?** Geometry for what changes the outline, catches
+  the light or casts a shadow at game size. Texture for what is painted on a surface, never light
+  and shadow. The full rule and the tools are in `MODELS.md`, "Textures".
 - **The cast is the opposite:** smooth, one material each, and each material unmistakable. Satin
   charcoal-black rubber (stick figures, bean), matte ivory bone, semi-gloss cool steel with a
   bright bevel, matte wool in a few large lobes, opaque glossy blue jelly, glossy red (pick-ups),
@@ -177,7 +186,8 @@ fault of the first 3D stage.
 
 ## Depth
 
-The stage is a row of flat layers, like a paper theatre, each paler than the one in front.
+The stage is a row of flat layers, like a paper theatre, each paler than the one in front. They
+are flat pictures in the game too, and each scrolls a little slower than the one in front of it.
 
 | Layer, back to front | Haze                           | Line             | Paint               |
 | -------------------- | ------------------------------ | ---------------- | ------------------- |
@@ -191,7 +201,7 @@ The stage is a row of flat layers, like a paper theatre, each paler than the one
 | Grass and soil       | none, the most saturated       | clear            | clear               |
 | Cast                 | none                           | none (rim light) | none                |
 
-- The haze is the renderer's, set per layer. A model is built at full colour for its layer.
+- The haze is painted into each layer's picture. The renderer adds none.
 - Haze is a pale blue-green mist (`#dbeae9`), thicker near the ground. It lowers contrast and
   saturation; it is not grey.
 - The grass in front must never hide the cast's feet.
@@ -223,8 +233,7 @@ What `scene-environment` shows. Sizes and places come from the game's layers.
   painted edges. Its lower edge is a row of small leaf scallops. Light flecks on top, a few dark
   leaf-shaped marks in the body, a pale rim along the sunny edge, an olive line underneath.
 - **Near bushes.** Low mounds with a scalloped outline, a strong olive line, a light rim inside it
-  and a darker lower band. **These are approved (2026-12-04) and are the reference for how foliage
-  is built and painted.**
+  and a darker lower band.
 - **Grass.** On top, a thin fringe of fine, bright yellow blades of uneven height. Over the edge,
   two or three rows of chunky rounded tufts like hanging leaves, each with a lighter top and a
   darker lower edge, casting a dark ragged shadow on the soil.
@@ -240,8 +249,11 @@ What `scene-environment` shows. Sizes and places come from the game's layers.
 3. **Side by side.** The render next to `scene-environment`, the piece cropped out of both at the
    same place. Compare shape, line, colour and paint one at a time, and sample colours instead of
    trusting the eye.
-4. **Turned.** In the model widget it holds up from every side: no holes, no flat cut-outs where
-   depth is expected, no paint stretched along a side.
+4. **Turned** (a model). In the model widget it holds up from every side: no holes, no flat
+   cut-outs where depth is expected, no paint stretched along a side.
+   **Scrolled** (a piece of the stage). In the stage preview, with the camera moved from one end of
+   the world to the other: no seam, no cut edge, no fringe of the key colour, and no copy that
+   reads as a copy.
 5. **In its place.** It does not pull the eye from where the cast stands, and it is no stronger
    than the layer in front of it.
 

@@ -1,7 +1,0 @@
-model: google/gemini-nano-banana-2.1
-
-Hand-painted stylized cartoon mobile game clay-rock slab surface detail texture in neutral light warm-grey tones (values 58% to 98% grey, mostly around 84% light grey so it tints cleanly when multiplied), filling the entire frame edge to edge. Broad smooth painterly brush strokes, several scattered soft irregular darker painted blotches and mottled patches (like the darker painted rock patches in image 1), and a few sparse tiny dark specks. Flat completely even lighting, NO cast shadows, NO 3D cracks, NO crevices, NO bevel highlights, NO perspective, NO photographic stone grain.
-
-refs: /home/miklosme/github/stickarcade-3D/.cache/agents/round2/ground/ref-rocks.png
-
-options: size 1024, seamless xy

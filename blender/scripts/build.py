@@ -2,8 +2,8 @@
 # call. Use this instead of running <model>.py and export.py in two calls whenever other agents may
 # be using the same Blender: between two calls another agent can replace the scene.
 #
-#   MODEL = 'barn'
-#   SHOTS = {'/abs/path/front.png': dict(center=(0, 0, 110), direction=(0, -1, 0), scale=320)}   # optional
+#   MODEL = 'crate'
+#   SHOTS = {'/abs/path/front.png': dict(center=(0, 0, 0), direction=(0, -1, 0), scale=140)}   # optional
 #   EXPORT = True                                                                             # optional
 #   exec(open('/home/miklosme/github/stickarcade-3D/blender/scripts/build.py').read())
 #

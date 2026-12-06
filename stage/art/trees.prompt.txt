@@ -1,0 +1,6 @@
+Edit this image. Keep only the two trees with golden crowns and brown trunks: the small one at the left and the large one in the middle. Complete each trunk straight down to the ground where bushes hide its foot, ending at the level where the grass begins.
+
+Replace everything else in the image (sky, sun, cypresses, windmill, hedges, bushes, barn, grass, soil) with one flat, uniform pure magenta (#ff00ff): no gradient, no shadow, no texture, no outline around what is kept. Do not move, resize, restyle or repaint what is kept: same place, same size, same colours, same brushwork, same drawn lines.
+
+refs: concept-art/renders/04-scenes/scene-environment.png
+model: google/gemini-nano-banana-2.1, 16:9, 2K

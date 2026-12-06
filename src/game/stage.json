@@ -1,0 +1,68 @@
+{
+  "scale": 2,
+  "layers": {
+    "sky": {
+      "file": "assets/stage/sky.webp",
+      "x": 0,
+      "y": 0,
+      "w": 853,
+      "h": 480
+    },
+    "cypresses": {
+      "file": "assets/stage/cypresses.webp",
+      "x": 0,
+      "y": 146,
+      "w": 964,
+      "h": 227
+    },
+    "tower": {
+      "file": "assets/stage/tower.webp",
+      "x": -57,
+      "y": -250,
+      "w": 114,
+      "h": 250
+    },
+    "wheel": {
+      "file": "assets/stage/wheel.webp",
+      "x": -124,
+      "y": -131,
+      "w": 255,
+      "h": 261
+    },
+    "hedge": {
+      "file": "assets/stage/hedge.webp",
+      "x": 0,
+      "y": 304,
+      "w": 1250,
+      "h": 80
+    },
+    "barn": {
+      "file": "assets/stage/barn.webp",
+      "x": -114,
+      "y": -222,
+      "w": 259,
+      "h": 222
+    },
+    "trees": {
+      "file": "assets/stage/trees.webp",
+      "x": 51,
+      "y": 11,
+      "w": 1393,
+      "h": 362
+    },
+    "bushes": {
+      "file": "assets/stage/bushes.webp",
+      "x": 0,
+      "y": 322,
+      "w": 1700,
+      "h": 50
+    },
+    "ground": {
+      "file": "assets/stage/ground.webp",
+      "x": 0,
+      "y": 361,
+      "w": 2000,
+      "h": 119
+    }
+  }
+}

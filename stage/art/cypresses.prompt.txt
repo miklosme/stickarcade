@@ -1,0 +1,6 @@
+Edit this image. Keep only the far row of tall, pale, hazy grey-green cypress columns, exactly as many as there are, exactly as pale and soft as they are, each with its own shape. Where a cypress is hidden behind the windmill, a tree, the hedge or the barn, complete it in the same pale colour, so every column is whole and runs straight down, at its full width and without a trunk, to the level where the grass begins. A cypress cut by the edge of the image stays cut by it. The haze belongs to the cypresses only: the backdrop is exactly the same blue at the top, in the middle and at the bottom.
+
+Replace everything else in the image (sky, sun, windmill, hedges, trees, bushes, barn, grass, soil) with one flat, uniform pure blue (#0000ff): no gradient, no shadow, no texture, no outline around what is kept. Do not move, resize, restyle or repaint what is kept: same place, same size, same colours, same brushwork, same drawn lines.
+
+refs: concept-art/renders/04-scenes/scene-environment.png
+model: google/gemini-nano-banana-2.1, 16:9, 2K

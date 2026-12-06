@@ -33,6 +33,8 @@
     "viewer": "vite --open /viewer.html",
     "viewer:widget": "bun scripts/viewer-widget.ts",
     "anim:widget": "bun scripts/anim-widget.ts",
+    "stage:art": "bun scripts/stage-art.ts",
+    "stage:build": "bun scripts/stage-build.ts",
     "stage:widget": "bun scripts/stage-widget.ts",
     "stage:render": "bun scripts/stage-render.ts",
     "texture": "bun scripts/texture.ts",

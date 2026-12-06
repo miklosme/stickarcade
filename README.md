@@ -1,7 +1,7 @@
 # StickArcade 3D
 
 A 2009 stick-figure arcade game, rebuilt with 3D graphics. The gameplay stays frame-for-frame the
-original's; only the characters and props are redrawn as 3D models.
+original's; the characters and props are redrawn as 3D models, in front of a repainted 2D stage.
 
 ![The cast as 3D concept art: bean, sheep, stickman (the player), Skeleton, octopus and crate](concept-art/renders/02-cast/cast--hero-ring-head.webp)
 
@@ -20,8 +20,8 @@ good test case because it is small, its art and gameplay are fixed, and the 3D r
 checked against the original frame by frame. The workflow docs ([RIGGING.md](RIGGING.md),
 [MODELS.md](MODELS.md), [AGENTS.md](AGENTS.md)) record what has worked so far.
 
-**Work in progress.** Today the game still plays and looks like the 2D port. The 3D models exist
-but are not in the game yet; see [Roadmap](#roadmap).
+**Work in progress.** Today the game plays like the 2D port, with the original sprites in front of
+the new painted stage. The 3D models exist but are not in the game yet; see [Roadmap](#roadmap).
 
 ## The idea
 
@@ -32,6 +32,9 @@ It stays the same 2D game. Only the graphics change.
   balanced around them. The menus, HUD and other UI also stay as the original 2D artwork.
 - **Becomes 3D:** the characters (stickman, Skeleton, octopus, sheep, bean) and the props, drawn with
   WebGL. They play the original animations pose for pose.
+- **Is repainted, in 2D:** the stage. The camera only scrolls sideways, so a 3D stage would show
+  nothing a painting does not. Its parallax layers are cut out of the concept art with an image
+  model. See [STAGE.md](STAGE.md).
 - **Target look:** the polished 3D look of a top-earning mobile game.
 
 ## Roadmap

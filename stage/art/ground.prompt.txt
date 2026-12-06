@@ -1,0 +1,6 @@
+Edit this image. Keep only the ground: the fringe of fine bright yellow grass blades, the rows of chunky hanging yellow-green grass tufts, the orange-red soil bands and the rock slabs at the bottom, from the left edge to the right edge of the image. Remove everything that stands on or behind the grass, so that above the tips of the grass blades there is nothing.
+
+Replace everything else in the image (sky, sun, cypresses, windmill, hedges, trees, bushes, barn) with one flat, uniform pure magenta (#ff00ff): no gradient, no shadow, no texture, no outline around what is kept. Do not move, resize, restyle or repaint what is kept: same place, same size, same colours, same brushwork, same drawn lines.
+
+refs: concept-art/renders/04-scenes/scene-environment.png
+model: google/gemini-nano-banana-2.1, 16:9, 2K

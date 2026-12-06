@@ -1,7 +1,0 @@
-model: google/gemini-nano-banana-2.1
-
-Hand-painted stylized cartoon mobile game soil surface detail texture in neutral light warm-grey tones (values 60% to 98% grey, mostly around 82% light grey so it tints cleanly when multiplied), filling the entire frame edge to edge. Broad level horizontal painted brush strokes, distinct soft irregular blotches one step darker and one step lighter than the body, a few sparse small dark paint specks, and subtle thin tapering horizontal crack lines like painted terracotta earth in image 1. Flat completely even lighting, NO cast shadows, NO 3D depth, NO grass, NO perspective, NO photographic noise or fine grain.
-
-refs: /home/miklosme/github/stickarcade-3D/.cache/agents/round2/ground/ref-soil.png
-
-options: size 1024, seamless x

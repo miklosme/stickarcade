@@ -1,0 +1,601 @@
+// Build the painted Stage: cut the source art of stage/art/ to alpha and assemble the game's
+// layers from it.
+//
+//   bun run stage:build
+//
+// Writes public/assets/stage/<layer>.webp and src/game/stage.json, which the game's renderer and the
+// stage widget read. STAGE.md explains the layers; the numbers that place them are in LAYOUT below.
+//
+// Almost every piece of source art is the Concept frame with one Layer kept and the rest painted in
+// a key colour (stage/jobs.ts). The Concept frame is the game's view at its starting camera, so a
+// kept pixel is already in its place: frame x maps to a column of the game's layer through that
+// layer's parallax rate. The frame shows 853 of a layer's 1000 to 2000 game pixels; the rest is
+// filled with mirrored copies of the strip, or, for the trees, with copies of the two trees.
+import { PNG } from 'pngjs';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { FRAME, KEYS, jobs } from '../stage/jobs';
+
+const root = resolve(import.meta.dir, '..');
+const art = `${root}/stage/art`;
+const cache = `${root}/.cache/stage`;
+const outDir = `${root}/public/assets/stage`;
+await mkdir(cache, { recursive: true });
+await mkdir(outDir, { recursive: true });
+
+/** Picture pixels per game pixel in the layers that are written. */
+const K = 2;
+const VIEW = { w: 853, h: 480 };
+const GROUND = 380;
+/** The camera of the Concept frame: a fresh Game's viewX (WORLD_WIDTH / 2 - floor(853 / 2)). */
+const FRAME_VIEW_X = 574;
+/** The layer column at the frame's left edge, for a layer the game draws at `(viewX * rate - 8) | 0`. */
+const frameX = (rate: number) => FRAME_VIEW_X - ((FRAME_VIEW_X * rate - 8) | 0);
+
+const LAYOUT = {
+  // strips: [layer width, parallax rate, lowest row kept]
+  cypresses: { width: 1000, rate: 0.9, bottom: 384 },
+  // top: the image model painted the hedge taller and higher than the frame has it, so the strip is
+  // scaled down until it stands between the frame's rows (its highest mound reaches about 300)
+  hedge: { width: 1250, rate: 0.7, bottom: 384, top: 304 },
+  // the bushes came back taller too; 322 is the top of the frame's highest bush
+  // cut: the art has a row of grass under the bushes, from frame row 364 down; it is dropped
+  bushes: { width: 1700, rate: 0.3, bottom: 372, top: 322, cut: 364 },
+  trees: { width: 1440, rate: 0.5, bottom: 384 },
+  // the ground is in world coordinates: the frame shows world x 574..1427
+  ground: { width: 2000, x0: FRAME_VIEW_X },
+  // the windmill's origin on the frame: 480 + layer(0.8), on the ground line; the hub is 170 above
+  // tower: the height of s_windmill, which the Concept frame keeps
+  windmill: { x: 480 + ((FRAME_VIEW_X * 0.8 - 8) | 0) - FRAME_VIEW_X, hub: 170, tower: 246 },
+  // The trees outside the frame, where bg_trees has them: [centre x, height, which tree, mirrored].
+  // The frame's two trees are bg_trees' second (179 tall) and third (249 tall).
+  trees_extra: [
+    { x: 169, height: 361, of: 1, flip: false },
+    { x: 1232, height: 145, of: 0, flip: true },
+    { x: 1371, height: 224, of: 1, flip: true },
+  ],
+  // The barn: 222 tall with its foot 5 below the ground line (the ground strip hides it), its left
+  // edge 114 left of the sprite origin, where the frame has it.
+  barn: { height: 222, foot: 5, left: -114 },
+  // the sun's centre and the sky's colours, top to horizon, measured from the Concept frame
+  sun: { x: 592, y: 156 },
+};
+
+type Img = { w: number; h: number; rgb: Float32Array; a: Float32Array }; // straight colour, alpha 0..1
+
+async function source(name: string): Promise<PNG> {
+  const png = `${cache}/${name}.png`;
+  await Bun.$`magick ${art}/${name}.webp ${png}`.quiet();
+  return PNG.sync.read(Buffer.from(await Bun.file(png).arrayBuffer()));
+}
+
+/** Key colour to alpha. The backdrop's real colour is read from the picture's corners. */
+function keyed(src: PNG, name: string): Img {
+  const { width: w, height: h, data } = src;
+  const job = jobs.find((j) => j.name === name)!;
+  const nominal = KEYS[job.key].rgb;
+  // the backdrop: the median of the corner patches that are near the nominal key
+  const samples: number[][] = [[], [], []];
+  for (const [cx, cy] of [
+    [0, 0],
+    [w - 40, 0],
+    [0, h - 40],
+    [w - 40, h - 40],
+  ] as const)
+    for (let y = cy; y < cy + 40; y += 4)
+      for (let x = cx; x < cx + 40; x += 4) {
+        const i = (y * w + x) * 4;
+        if (Math.hypot(data[i]! - nominal[0], data[i + 1]! - nominal[1], data[i + 2]! - nominal[2]) < 110)
+          for (let c = 0; c < 3; c++) samples[c]!.push(data[i + c]!);
+      }
+  const bg = samples.map((s, c) => (s.length ? s.sort((p, q) => p - q)[s.length >> 1]! : nominal[c]!));
+  const rgb = new Float32Array(w * h * 3),
+    a = new Float32Array(w * h);
+  const LO = 45,
+    HI = 130;
+  for (let i = 0; i < w * h; i++) {
+    const p = [data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!];
+    // the nearer of the measured and the nominal key: a backdrop is never perfectly flat
+    const d = Math.min(
+      Math.hypot(p[0]! - bg[0]!, p[1]! - bg[1]!, p[2]! - bg[2]!),
+      Math.hypot(p[0]! - nominal[0], p[1]! - nominal[1], p[2]! - nominal[2]),
+    );
+    // How much of the key's own tint a pixel has: magenta is red and blue over green, blue is blue
+    // over red and green. No paint of the Stage has it, so it is backdrop showing through, also
+    // where the image model blended a fine edge (a grass blade's tip) into the backdrop.
+    const tint = job.key === 'magenta' ? Math.min(p[0]!, p[2]!) - p[1]! : p[2]! - Math.max(p[0]!, p[1]!) - 30;
+    const al = Math.min(1, Math.max(0, (d - LO) / (HI - LO)), Math.max(0, 1 - Math.max(0, tint) / 150));
+    a[i] = al;
+    // an edge pixel is paint over backdrop: take the backdrop's share out again
+    for (let c = 0; c < 3; c++)
+      rgb[i * 3 + c] = al > 0 ? Math.min(255, Math.max(0, (p[c]! - (1 - al) * bg[c]!) / al)) : 0;
+    // and what tint is left
+    const r = rgb[i * 3]!,
+      g = rgb[i * 3 + 1]!,
+      b = rgb[i * 3 + 2]!;
+    if (job.key === 'magenta') {
+      const m = Math.min(r, b) - g;
+      if (m > 0) ((rgb[i * 3] = r - m), (rgb[i * 3 + 2] = b - m));
+    } else {
+      const m = b - Math.max(r, g) - 30;
+      if (m > 0) rgb[i * 3 + 2] = b - m;
+    }
+  }
+  return { w, h, rgb, a };
+}
+
+type Box = { x0: number; y0: number; x1: number; y1: number; n: number };
+/** Connected pieces of an image's alpha, left to right, without specks. */
+function blobs(img: Img, min = 2000): Box[] {
+  const { w, h, a } = img;
+  const seen = new Uint8Array(w * h);
+  const out: Box[] = [];
+  for (let i = 0; i < w * h; i++) {
+    if (seen[i] || a[i]! < 0.5) continue;
+    const b: Box = { x0: w, y0: h, x1: -1, y1: -1, n: 0 };
+    const stack = [i];
+    seen[i] = 1;
+    while (stack.length) {
+      const j = stack.pop()!;
+      const x = j % w,
+        y = (j / w) | 0;
+      b.n++;
+      if (x < b.x0) b.x0 = x;
+      if (x > b.x1) b.x1 = x;
+      if (y < b.y0) b.y0 = y;
+      if (y > b.y1) b.y1 = y;
+      for (const k of [j - 1, j + 1, j - w, j + w]) {
+        if (k < 0 || k >= w * h || seen[k] || a[k]! < 0.5) continue;
+        if ((k === j - 1 && x === 0) || (k === j + 1 && x === w - 1)) continue;
+        seen[k] = 1;
+        stack.push(k);
+      }
+    }
+    if (b.n >= min) out.push(b);
+  }
+  return out.sort((p, q) => p.x0 - q.x0);
+}
+
+/** Remove everything that is not in one of the boxes (specks the key left behind). */
+function keepOnly(img: Img, boxes: Box[]) {
+  for (let y = 0; y < img.h; y++)
+    for (let x = 0; x < img.w; x++)
+      if (!boxes.some((b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1)) img.a[y * img.w + x] = 0;
+}
+
+const canvas = (w: number, h: number): Img => ({
+  w,
+  h,
+  rgb: new Float32Array(w * h * 3),
+  a: new Float32Array(w * h),
+});
+
+/**
+ * Draw the source rectangle (sx, sy, sw, sh) of `src` into `dst` at (dx, dy, dw, dh), over what is
+ * there. Each destination pixel averages the source under it (3 x 3 taps), so shrinking stays smooth.
+ */
+function draw(
+  dst: Img,
+  src: Img,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+  flip = false,
+) {
+  const T = 3;
+  for (let y = Math.max(0, Math.floor(dy)); y < Math.min(dst.h, Math.ceil(dy + dh)); y++)
+    for (let x = Math.max(0, Math.floor(dx)); x < Math.min(dst.w, Math.ceil(dx + dw)); x++) {
+      let A = 0,
+        n = 0;
+      const C = [0, 0, 0];
+      for (let ty = 0; ty < T; ty++)
+        for (let tx = 0; tx < T; tx++) {
+          let u = (x + (tx + 0.5) / T - dx) / dw;
+          const v = (y + (ty + 0.5) / T - dy) / dh;
+          if (u < 0 || u >= 1 || v < 0 || v >= 1) continue;
+          if (flip) u = 1 - u;
+          const px = Math.min(src.w - 1, Math.max(0, Math.floor(sx + u * sw))),
+            py = Math.min(src.h - 1, Math.max(0, Math.floor(sy + v * sh)));
+          n++;
+          if (px < sx - 0.5 || px > sx + sw || py < sy - 0.5 || py > sy + sh) continue;
+          const si = py * src.w + px,
+            al = src.a[si]!;
+          A += al;
+          for (let c = 0; c < 3; c++) C[c]! += src.rgb[si * 3 + c]! * al;
+        }
+      if (!n || A <= 0) continue;
+      const al = A / (T * T),
+        di = y * dst.w + x,
+        da = dst.a[di]!,
+        oa = al + da * (1 - al);
+      for (let c = 0; c < 3; c++)
+        dst.rgb[di * 3 + c] = (C[c]! / (T * T) + dst.rgb[di * 3 + c]! * da * (1 - al)) / oa;
+      dst.a[di] = oa;
+    }
+}
+
+// The image model keeps a Layer's shapes better than its colours: an isolated Layer can come back
+// brighter or greyer than it is in the Concept frame. So each Layer's colours are matched to the
+// frame again: the mean and spread of each channel over the Layer's paint are moved onto those of
+// the rectangles of the frame (in its own 1376 x 768 pixels) where that Layer shows unhidden.
+const REFERENCE: Record<string, [number, number, number, number][]> = {
+  cypresses: [
+    [268, 330, 325, 480],
+    [50, 330, 100, 480],
+  ],
+  hedge: [
+    [340, 525, 540, 545],
+    [780, 490, 990, 540],
+  ],
+  bushes: [
+    [40, 555, 140, 585],
+    [560, 560, 690, 585],
+    [960, 535, 1150, 585],
+  ],
+};
+/** Mix the Haze into an image: the pale blue-green of the sky near the ground (DESIGN.md, "Depth"). */
+function haze(img: Img, amount: number, colour = [219, 234, 233]) {
+  for (let i = 0; i < img.w * img.h; i++)
+    for (let c = 0; c < 3; c++) img.rgb[i * 3 + c] = img.rgb[i * 3 + c]! * (1 - amount) + colour[c]! * amount;
+}
+let framePng: PNG | undefined;
+async function frame() {
+  if (framePng) return framePng;
+  const png = `${cache}/frame.png`;
+  const src = `${root}/${FRAME}`;
+  await Bun.$`magick ${(await Bun.file(src).exists()) ? src : src.replace(/\.png$/, '.webp')} -resize 1376x768! ${png}`.quiet();
+  return (framePng = PNG.sync.read(Buffer.from(await Bun.file(png).arrayBuffer())));
+}
+function stats(get: (visit: (r: number, g: number, b: number) => void) => void) {
+  const sum = [0, 0, 0],
+    sq = [0, 0, 0];
+  let n = 0;
+  get((r, g, b) => {
+    n++;
+    [r, g, b].forEach((v, c) => ((sum[c]! += v), (sq[c]! += v * v)));
+  });
+  const mean = sum.map((v) => v / n);
+  return { mean, dev: sq.map((v, c) => Math.sqrt(Math.max(1, v / n - mean[c]! ** 2))) };
+}
+/** `part`: the part of the art's painted box to measure, as fractions (x0, y0, x1, y1). */
+async function matchColours(img: Img, name: string, part: [number, number, number, number] = [0, 0, 1, 1]) {
+  const f = await frame();
+  const ref = stats((visit) => {
+    for (const [x0, y0, x1, y1] of REFERENCE[name]!)
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          const i = (y * f.width + x) * 4;
+          visit(f.data[i]!, f.data[i + 1]!, f.data[i + 2]!);
+        }
+  });
+  let bx0 = img.w,
+    by0 = img.h,
+    bx1 = 0,
+    by1 = 0;
+  for (let i = 0; i < img.w * img.h; i++)
+    if (img.a[i]! > 0.95) {
+      const x = i % img.w,
+        y = (i / img.w) | 0;
+      if (x < bx0) bx0 = x;
+      if (x > bx1) bx1 = x;
+      if (y < by0) by0 = y;
+      if (y > by1) by1 = y;
+    }
+  const own = stats((visit) => {
+    for (let y = Math.round(by0 + (by1 - by0) * part[1]); y < by0 + (by1 - by0) * part[3]; y++)
+      for (let x = Math.round(bx0 + (bx1 - bx0) * part[0]); x < bx0 + (bx1 - bx0) * part[2]; x++) {
+        const i = y * img.w + x;
+        if (img.a[i]! > 0.95) visit(img.rgb[i * 3]!, img.rgb[i * 3 + 1]!, img.rgb[i * 3 + 2]!);
+      }
+  });
+  for (let i = 0; i < img.w * img.h; i++)
+    for (let c = 0; c < 3; c++) {
+      const gain = Math.min(1.5, Math.max(0.5, ref.dev[c]! / own.dev[c]!));
+      img.rgb[i * 3 + c] = Math.min(
+        255,
+        Math.max(0, (img.rgb[i * 3 + c]! - own.mean[c]!) * gain + ref.mean[c]!),
+      );
+    }
+}
+
+type Entry = { file: string; x: number; y: number; w: number; h: number };
+const manifest: Record<string, Entry> = {};
+
+/**
+ * Save a layer cut to its painted box. `originX`, `originY`: the game pixel of the canvas's top-left,
+ * so the entry's x, y say where the picture goes relative to the layer's own origin.
+ */
+async function save(name: string, img: Img, originX = 0, originY = 0, opaque = false) {
+  let x0 = img.w,
+    y0 = img.h,
+    x1 = -1,
+    y1 = -1;
+  for (let y = 0; y < img.h; y++)
+    for (let x = 0; x < img.w; x++)
+      if (img.a[y * img.w + x]! > 0.01) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+  // whole game pixels, so a layer lands on the pixel grid
+  x0 = Math.floor(x0 / K) * K;
+  y0 = Math.floor(y0 / K) * K;
+  x1 = Math.ceil((x1 + 1) / K) * K;
+  y1 = Math.ceil((y1 + 1) / K) * K;
+  const w = x1 - x0,
+    h = y1 - y0;
+  const png = new PNG({ width: w, height: h });
+  // Colour under transparent pixels: spread the nearest paint outward, so that a filtered edge
+  // never mixes in black.
+  const rgb = new Float32Array(w * h * 3),
+    filled = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const si = (y + y0) * img.w + x + x0,
+        di = y * w + x;
+      if (img.a[si]! > 0.01) {
+        filled[di] = 1;
+        for (let c = 0; c < 3; c++) rgb[di * 3 + c] = img.rgb[si * 3 + c]!;
+      }
+    }
+  for (let pass = 0; pass < 8; pass++) {
+    const next = filled.slice();
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const di = y * w + x;
+        if (filled[di]) continue;
+        let n = 0;
+        const C = [0, 0, 0];
+        for (const [ox, oy] of [
+          [-1, 0],
+          [1, 0],
+          [0, -1],
+          [0, 1],
+        ] as const) {
+          const xx = x + ox,
+            yy = y + oy;
+          if (xx < 0 || yy < 0 || xx >= w || yy >= h || !filled[yy * w + xx]) continue;
+          n++;
+          for (let c = 0; c < 3; c++) C[c]! += rgb[(yy * w + xx) * 3 + c]!;
+        }
+        if (!n) continue;
+        next[di] = 1;
+        for (let c = 0; c < 3; c++) rgb[di * 3 + c] = C[c]! / n;
+      }
+    filled.set(next);
+  }
+  for (let i = 0; i < w * h; i++) {
+    const si = (((i / w) | 0) + y0) * img.w + (i % w) + x0;
+    png.data.set(
+      [
+        Math.round(rgb[i * 3]!),
+        Math.round(rgb[i * 3 + 1]!),
+        Math.round(rgb[i * 3 + 2]!),
+        opaque ? 255 : Math.round(img.a[si]! * 255),
+      ],
+      i * 4,
+    );
+  }
+  const tmp = `${cache}/${name}.layer.png`;
+  await Bun.write(tmp, PNG.sync.write(png));
+  // exact: keep the colour under transparent pixels
+  await Bun.$`magick ${tmp} -quality 92 -define webp:exact=true -define webp:alpha-quality=100 ${outDir}/${name}.webp`.quiet();
+  manifest[name] = {
+    file: `assets/stage/${name}.webp`,
+    x: x0 / K + originX,
+    y: y0 / K + originY,
+    w: w / K,
+    h: h / K,
+  };
+  console.log(name.padEnd(10), `${w} x ${h}`, `at ${manifest[name]!.x}, ${manifest[name]!.y}`);
+}
+
+/** A frame-aligned strip, continued to both ends of its layer with mirrored copies. */
+async function strip(name: 'cypresses' | 'hedge' | 'bushes', part?: [number, number, number, number]) {
+  const { width, rate, bottom } = LAYOUT[name];
+  const src = keyed(await source(name), name);
+  await matchColours(src, name, part);
+  const dst = canvas(width * K, bottom * K);
+  const x0 = frameX(rate);
+  const { top, cut } = LAYOUT[name] as { top?: number; cut?: number };
+  if (cut) src.a.fill(0, Math.round((cut / VIEW.h) * src.h) * src.w);
+  if (top === undefined) {
+    const rows = Math.round((bottom / VIEW.h) * src.h);
+    for (let k = -2; k <= 2; k++)
+      draw(dst, src, 0, 0, src.w, rows, (x0 + k * VIEW.w) * K, 0, VIEW.w * K, bottom * K, k % 2 !== 0);
+  } else {
+    // the strip's own painted rows, scaled as a whole to stand between `top` and `bottom`
+    let y0 = src.h,
+      y1 = 0;
+    for (let y = 0; y < src.h; y++) {
+      let n = 0;
+      for (let x = 0; x < src.w; x += 16) if (src.a[y * src.w + x]! > 0.5) n++;
+      if (n > 4) ((y0 = Math.min(y0, y)), (y1 = y));
+    }
+    const s = ((bottom - top) * K) / (y1 - y0 + 1);
+    const period = src.w * s;
+    for (let k = -Math.ceil((x0 * K) / period) - 1; x0 * K + k * period < dst.w; k++)
+      draw(
+        dst,
+        src,
+        0,
+        y0,
+        src.w,
+        y1 - y0 + 1,
+        x0 * K + k * period,
+        top * K,
+        period,
+        (bottom - top) * K,
+        k % 2 !== 0,
+      );
+  }
+  await save(name, dst);
+}
+
+async function trees() {
+  const { width, rate, bottom } = LAYOUT.trees;
+  const src = keyed(await source('trees'), 'trees');
+  const found = blobs(src);
+  if (found.length !== 2) throw new Error(`trees: ${found.length} trees in the art, expected 2`);
+  keepOnly(src, found);
+  const sx = src.w / VIEW.w,
+    sy = src.h / VIEW.h;
+  const pad = 200; // a tree may reach past the layer's ends
+  const dst = canvas((width + 2 * pad) * K, bottom * K);
+  const x0 = frameX(rate);
+  draw(dst, src, 0, 0, src.w, src.h, (x0 + pad) * K, 0, VIEW.w * K, VIEW.h * K);
+  for (const t of LAYOUT.trees_extra) {
+    const b = found[t.of]!;
+    const bw = (b.x1 - b.x0 + 1) / sx,
+      bh = (b.y1 - b.y0 + 1) / sy,
+      foot = (b.y1 + 1) / sy;
+    const s = t.height / bh;
+    draw(
+      dst,
+      src,
+      b.x0,
+      b.y0,
+      b.x1 - b.x0 + 1,
+      b.y1 - b.y0 + 1,
+      (t.x + pad - (bw * s) / 2) * K,
+      (foot - bh * s) * K,
+      bw * s * K,
+      bh * s * K,
+      t.flip,
+    );
+  }
+  await save('trees', dst, -pad);
+}
+
+async function ground() {
+  const { width, x0 } = LAYOUT.ground;
+  const src = keyed(await source('ground'), 'ground');
+  const dst = canvas(width * K, VIEW.h * K);
+  for (let k = -2; k <= 2; k++)
+    draw(dst, src, 0, 0, src.w, src.h, (x0 + k * VIEW.w) * K, 0, VIEW.w * K, VIEW.h * K, k % 2 !== 0);
+  await save('ground', dst);
+}
+
+/**
+ * One piece, cut to its box, placed relative to an anchor given in frame (game view) pixels.
+ * The image model does not always leave a piece where it was. With `fit`, a piece that stands on
+ * the ground is put back by its own box: `height` tall, its foot on the anchor's row, and either
+ * centred on the anchor or with its left edge `left` from it.
+ */
+async function piece(
+  name: string,
+  anchorX: number,
+  anchorY: number,
+  fit?: { height: number; left?: number },
+  hazeAmount = 0,
+) {
+  const src = keyed(await source(name), name);
+  const found = blobs(src);
+  const big = found.reduce((p, q) => (q.n > p.n ? q : p));
+  // what is joined to the biggest piece, and near it (a rope, a stalk of hay)
+  keepOnly(
+    src,
+    found.filter(
+      (b) =>
+        b === big || (b.x1 > big.x0 - 40 && b.x0 < big.x1 + 40 && b.y1 > big.y0 - 40 && b.y0 < big.y1 + 40),
+    ),
+  );
+  if (hazeAmount) haze(src, hazeAmount);
+  const pad = 300; // a piece may reach past the frame
+  const dst = canvas((VIEW.w + 2 * pad) * K, VIEW.h * K);
+  if (fit) {
+    const bw = big.x1 - big.x0 + 1,
+      bh = big.y1 - big.y0 + 1;
+    const s = fit.height / bh;
+    const left = fit.left === undefined ? anchorX - (bw * s) / 2 : anchorX + fit.left;
+    draw(
+      dst,
+      src,
+      big.x0,
+      big.y0,
+      bw,
+      bh,
+      (left + pad) * K,
+      (anchorY - fit.height) * K,
+      bw * s * K,
+      fit.height * K,
+    );
+  } else draw(dst, src, 0, 0, src.w, src.h, pad * K, 0, VIEW.w * K, VIEW.h * K);
+  await save(name, dst, -anchorX - pad, -anchorY);
+}
+
+/** The sky with the sun in it: a smooth gradient, so it is drawn, not painted by the image model. */
+async function sky() {
+  const dst = canvas(VIEW.w, VIEW.h);
+  const stops: [number, number[]][] = [
+    [0, [157, 196, 224]],
+    [0.22, [178, 210, 228]],
+    [0.44, [205, 224, 231]],
+    [0.68, [227, 238, 233]],
+    [1, [227, 238, 233]],
+  ];
+  const mix = (p: number[], q: number[], t: number) => p.map((v, c) => v + (q[c]! - v) * t);
+  const smooth = (e0: number, e1: number, v: number) => {
+    const t = Math.min(1, Math.max(0, (v - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  };
+  for (let y = 0; y < VIEW.h; y++)
+    for (let x = 0; x < VIEW.w; x++) {
+      const t = y / (VIEW.h - 1);
+      let k = 0;
+      while (k < stops.length - 2 && t > stops[k + 1]![0]) k++;
+      let col = mix(stops[k]![1], stops[k + 1]![1], smooth(stops[k]![0], stops[k + 1]![0], t));
+      const d = Math.hypot(x - LAYOUT.sun.x, y - LAYOUT.sun.y);
+      const glow = Math.exp(-Math.pow(d / 58, 1.7)) * 0.8 + Math.exp(-Math.pow(d / 136, 1.4)) * 0.36;
+      col = mix(col, [255, 248, 229], Math.min(1, glow));
+      col = mix(col, [255, 254, 244], smooth(46, 24, d));
+      // a little noise against banding
+      const n = ((Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1) * 1.2;
+      const i = y * VIEW.w + x;
+      for (let c = 0; c < 3; c++) dst.rgb[i * 3 + c] = Math.min(255, Math.max(0, col[c]! + n));
+      dst.a[i] = 1;
+    }
+  // painted at game size (it has no edge to keep sharp), saved at the size of the other layers
+  const png = new PNG({ width: VIEW.w, height: VIEW.h });
+  for (let i = 0; i < VIEW.w * VIEW.h; i++)
+    png.data.set(
+      [Math.round(dst.rgb[i * 3]!), Math.round(dst.rgb[i * 3 + 1]!), Math.round(dst.rgb[i * 3 + 2]!), 255],
+      i * 4,
+    );
+  const tmp = `${cache}/sky.layer.png`;
+  await Bun.write(tmp, PNG.sync.write(png));
+  await Bun.$`magick ${tmp} -resize ${K * 100}% -quality 95 ${outDir}/sky.webp`.quiet();
+  manifest.sky = { file: 'assets/stage/sky.webp', x: 0, y: 0, w: VIEW.w, h: VIEW.h };
+  console.log('sky'.padEnd(10), `${VIEW.w * K} x ${VIEW.h * K}`);
+}
+
+await sky();
+await strip('cypresses');
+// The tower came back at full colour. It stands in light Haze in the frame.
+await piece('tower', LAYOUT.windmill.x, GROUND + 4, { height: LAYOUT.windmill.tower + 4 }, 0.22);
+await piece('wheel', LAYOUT.windmill.x, GROUND - LAYOUT.windmill.hub);
+// the hedge and the bushes are measured on their upper part, which is what the frame shows of them
+await strip('hedge', [0, 0, 1, 0.45]);
+// the barn's anchor in the frame: 1000 + layer(0.6), on the ground line
+await piece('barn', 1000 + ((FRAME_VIEW_X * 0.6 - 8) | 0) - FRAME_VIEW_X, GROUND + LAYOUT.barn.foot, {
+  height: LAYOUT.barn.height,
+  left: LAYOUT.barn.left,
+});
+await trees();
+await strip('bushes', [0, 0, 1, 0.55]);
+await ground();
+
+// back to front, the order the game draws them in
+const order = ['sky', 'cypresses', 'tower', 'wheel', 'hedge', 'barn', 'trees', 'bushes', 'ground'];
+await Bun.write(
+  `${root}/src/game/stage.json`,
+  JSON.stringify({ scale: K, layers: Object.fromEntries(order.map((n) => [n, manifest[n]])) }, null, 2) +
+    '\n',
+);
+console.log('src/game/stage.json');

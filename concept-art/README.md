@@ -1,7 +1,8 @@
 # Concept art for the 3D graphics
 
 Image-model concept renders of every non-UI sprite, made image-to-image from the original art. They
-are the visual reference for the 3D modelling step.
+are the visual reference for the 3D models of the cast and the props. The stage is not modelled: its
+2D layers are cut out of `renders/04-scenes/scene-environment` (`STAGE.md`).
 
 ## What is here
 
@@ -13,7 +14,8 @@ are the visual reference for the 3D modelling step.
   `hedges` and `trees` are the greenery of the stage, one render per stage layer (`bg_thujas`,
   a stretch of `bg_bigbushes`, `bg_trees`), made from the layer as the game draws it with the
   approved `scene-environment` frame for the look (`prompts/jobs-greenery.ts`). They are shown at
-  full colour, without the haze of the stage. The near bushes (`bg_smallbushes`) have no render yet.
+  full colour, without the haze of the stage. They were made as references for 3D models of the
+  greenery, which are gone; the game's greenery comes from the concept frame.
 - `renders/04-scenes/`: three gameplay frames re-rendered.
 - `renders/05-sheets/`: turnarounds for the rig-driven characters and the crate, the ground
   cross-section, the material board.
@@ -67,7 +69,7 @@ These came out of the reviews and are not fixed in the images:
 - Greenery: the `trees` render spaces its five trees evenly and draws them larger than the layer,
   where the layer has two pairs close together on the right; its crowns are more orange than the
   layer's olive-gold. The `hedges` render stops with a straight cut at its right edge; the hedge is a
-  continuous band. Take each plant's outline and place from the layer, the look from the renders.
+  continuous band.
 - Character sheet of the Skeleton: the shield's face has a soft ridge down its middle and the sword
   ends in a symmetric point. The approved render has neither (smooth face, slanted blunt tip). The
   limbs are thicker in the gear panel than in the T-pose panel; the T-pose panel is right.

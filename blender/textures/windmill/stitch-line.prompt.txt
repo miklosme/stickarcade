@@ -1,4 +1,0 @@
-from: blender/textures/windmill/stitch-line.raw.png crop 0,315,1376,140
-
-
-options: size 512, cutout

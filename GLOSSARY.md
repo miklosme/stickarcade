@@ -1,7 +1,7 @@
 # StickArcade 3D
 
 The 3D graphics version of a 2009 arcade fighting game: the same frozen gameplay, drawn with 3D models
-in place of the sprites.
+in place of the character and prop sprites, in front of a repainted 2D Stage.
 
 ## The original game
 
@@ -86,14 +86,23 @@ _Avoid_: weapon (for the shield), equipment
 ## The stage
 
 **Stage**:
-The painted backdrop the Cast fights in front of, and the ground they stand on.
+The painted backdrop the Cast fights in front of, and the ground they stand on. It is 2D.
 _Avoid_: environment, scene, background
 
 **Layer**:
-One depth band of the Stage; farther Layers are paler and hazier.
+One depth band of the Stage, drawn as one flat picture; farther Layers are paler and hazier.
+
+**Parallax**:
+Layers scrolling at different speeds as the camera moves, the farther the slower.
+
+**Source art**:
+A picture of one Layer on a flat key colour, made by the image model from the Concept frame.
+
+**Key colour**:
+The flat backdrop colour of Source art, which the build turns transparent.
 
 **Haze**:
-The pale sky colour laid over a Layer to push it back in depth.
+The pale sky colour painted into a Layer to push it back in depth.
 
 **Cypress**:
 A tall soft column-shaped tree in the far Layers of the Stage.
@@ -180,7 +189,7 @@ One character in its Rest pose seen from several sides, with close-ups of its pa
 _Avoid_: concept art, model sheet
 
 **Model**:
-A 3D object made in Blender that replaces a Sprite or a piece of the Stage.
+A 3D object made in Blender that replaces a Sprite of the Cast or of a Prop.
 
 ## Showing work
 
@@ -191,7 +200,7 @@ The feature of T3 Code that shows a page inline in a thread.
 A small page template an agent fills in to show something through the HTML preview.
 
 **Preview**:
-A Widget shown inline in the thread: the model, animation or music preview.
+A Widget shown inline in the thread: the model, animation, stage or music preview.
 _Avoid_: viewer, render
 
 **Viewer**:
@@ -201,7 +210,7 @@ The dev page that shows Models outside a thread.
 The dev page for Reviewing Poses.
 
 **Stage render**:
-A still picture of the composed Stage at the size of the Concept frame.
+A still picture of the Stage alone, at the size of the Concept frame.
 
 ## Music
 
