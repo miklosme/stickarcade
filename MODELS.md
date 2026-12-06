@@ -159,23 +159,23 @@ model in Blender and exports it again.
   the body. A gear model's origin is its grip point.
 - **Lighting is not the model's job.** Don't add lights or bake shading in.
 
-## Status
+## The models
 
-| Model     | Files                       | Pose                                                   | Status          |
-| --------- | --------------------------- | ------------------------------------------------------ | --------------- |
-| Skeleton  | `blender/models/skeleton/`  | T-pose, from the character sheet                       | awaiting review |
-| Bean      | `blender/models/bean/`      | T-pose, from the character sheet                       | awaiting review |
-| Stickman  | `blender/models/stickman/`  | T-pose, from the character sheet                       | awaiting review |
-| Octopus   | `blender/models/octopus/`   | at rest, tentacle straight, from the character sheet   | awaiting review |
-| Sheep     | `blender/models/sheep/`     | standing square, from the character sheet              | awaiting review |
-| Crate     | `blender/models/crate/`     | rigid, upright                                         | awaiting review |
-| Barn      | `blender/models/barn/`      | rigid                                                  | awaiting review |
-| Windmill  | `blender/models/windmill/`  | rigid; the wheel turns on `socket_wheel`               | awaiting review |
-| Ground    | `blender/models/ground/`    | one seamless tile, 504 wide                            | awaiting review |
-| Trees     | `blender/models/trees/`     | rigid; the five trees of `bg_trees`                    | awaiting review |
-| Cypresses | `blender/models/cypresses/` | rigid; twelve cypresses, placed from the concept frame | awaiting review |
-| Hedges    | `blender/models/hedges/`    | rigid; the hedge band of `bg_bigbushes`                | awaiting review |
-| Bushes    | `blender/models/bushes/`    | rigid; the five near bushes of `bg_smallbushes`        | awaiting review |
+| Model     | Files                       | Pose                                                   |
+| --------- | --------------------------- | ------------------------------------------------------ |
+| Skeleton  | `blender/models/skeleton/`  | T-pose, from the character sheet                       |
+| Bean      | `blender/models/bean/`      | T-pose, from the character sheet                       |
+| Stickman  | `blender/models/stickman/`  | T-pose, from the character sheet                       |
+| Octopus   | `blender/models/octopus/`   | at rest, tentacle straight, from the character sheet   |
+| Sheep     | `blender/models/sheep/`     | standing square, from the character sheet              |
+| Crate     | `blender/models/crate/`     | rigid, upright                                         |
+| Barn      | `blender/models/barn/`      | rigid                                                  |
+| Windmill  | `blender/models/windmill/`  | rigid; the wheel turns on `socket_wheel`               |
+| Ground    | `blender/models/ground/`    | one seamless tile, 504 wide                            |
+| Trees     | `blender/models/trees/`     | rigid; the five trees of `bg_trees`                    |
+| Cypresses | `blender/models/cypresses/` | rigid; twelve cypresses, placed from the concept frame |
+| Hedges    | `blender/models/hedges/`    | rigid; the hedge band of `bg_bigbushes`                |
+| Bushes    | `blender/models/bushes/`    | rigid; the five near bushes of `bg_smallbushes`        |
 
 The Skeleton follows `concept-art/renders/06-charsheets/charsheet-warrior-skeleton.webp`: a body of
 bones and a symmetric shield.
