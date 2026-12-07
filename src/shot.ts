@@ -46,7 +46,6 @@ function seeded(seed: number) {
 }
 
 export function createShot(game: Game, shot: { current: Shot | null }): ShotHook {
-  let tick = -1;
   const set = (hud: boolean) => {
     shot.current = { sprites: shot.current?.sprites ?? false, hud, drawn: 0, ready: null };
   };
@@ -66,7 +65,6 @@ export function createShot(game: Game, shot: { current: Shot | null }): ShotHook
   const frame = () => new Promise((done) => requestAnimationFrame(done));
   return {
     stage(scene) {
-      tick = -1;
       game.reset();
       game.started = true;
       game.mode = 'playing';
@@ -76,16 +74,15 @@ export function createShot(game: Game, shot: { current: Shot | null }): ShotHook
       set(false);
     },
     live(to) {
-      if (tick < 0 || to < tick) {
-        game.random = seeded(1);
-        game.reset();
-        game.start();
-        // skip the tutorial, as a player with a high score does
-        game.tutorial = null;
-        game.guiVisible = game.canSpawn = true;
-        tick = 0;
-      }
-      for (; tick < to; tick++) {
+      // Always from the start, with new actors: the renderer keeps what it saw of an actor (which
+      // loop of its animation it is on), so a picture must not depend on the pictures before it.
+      game.random = seeded(1);
+      game.reset();
+      game.start();
+      // skip the tutorial, as a player with a high score does
+      game.tutorial = null;
+      game.guiVisible = game.canSpawn = true;
+      for (let tick = 0; tick < to; tick++) {
         input();
         game.accumulator = 0;
         game.advance(STEP);
