@@ -1,10 +1,10 @@
 // Rigid 3D prop definitions (the four power-ups) for the Cast layer.
 //
 // Unlike the rigged characters and crate in src/anim/index.ts, these props have no skeleton or
-// rig JSON; they load straight from blender/models/<id>/<id>-body.glb and receive a deterministic
-// render-only 3D tilt/rock driven purely by game state (the game's tickCount) so their
+// rig JSON; they load straight from blender/models/<id>/<id>-body.glb. Floating pick-ups receive a
+// deterministic render-only 3D rock driven purely by game state (the game's tickCount) so their
 // volume reads clearly under the orthographic game camera while staying inside each Original
-// sprite's silhouette.
+// sprite's silhouette; the saw wheel stays parallel to the camera and spins around its Z axle.
 import type { Actor } from './engine';
 
 export interface PropPose {
@@ -75,11 +75,10 @@ export const CAST_PROPS: readonly PropDef[] = [
     id: 'models/powerup-wheel',
     sprite: 's_powerup_wheel',
     pose() {
-      // Spins around its own local Z axle via the engine's `angle`; this slight fixed three-quarter
-      // tilt reveals the bevelled teeth, rim thickness, raised hub and protruding wooden bar.
+      // Disc stays parallel to the camera and spins purely around its Z axle from the engine's `angle`.
       return {
-        yaw: 20 * DEG,
-        pitch: -6 * DEG,
+        yaw: 0,
+        pitch: 0,
       };
     },
   },

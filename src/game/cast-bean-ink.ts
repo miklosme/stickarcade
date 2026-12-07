@@ -2,9 +2,9 @@
 //
 // Reads the deterministic blob field from `beanDeathField(frame)` (src/anim/bean.ts) and
 // raymarches a C2-smooth polynomial union (`smin`) of the ellipsoids in model space, clipped
-// smoothly at the ground plane (y = 0). This gives true liquid ink merging, concave necking
-// between the upper and lower spheres, organic pinch-off into beads, and glossy wet-ink highlights
-// lit by the Stage's upper-right sun — matching CastRenderer's linear HDR + NeutralToneMapping pass.
+// smoothly at the ground plane (y = 0). This gives liquid ink merging, concave necking between
+// the upper and lower spheres, and organic pinch-off into matte charcoal-black drops lit by the
+// Stage's upper-right sun — matching the living bean's matte rubber material in CastRenderer.
 import * as THREE from 'three';
 import { beanDeathField, INK_BLOBS } from '../anim/bean';
 
@@ -36,7 +36,7 @@ uniform int uCount;
 uniform int uTierSplit;
 uniform vec4 uBlobPos[${MAX_BLOBS}]; // xyz = center, w = cos(angle)
 uniform vec4 uBlobRad[${MAX_BLOBS}]; // xyz = semi-axes, w = sin(angle)
-uniform vec4 uBlend;                 // x = mainBlend, y = dropBlend, z = budBlend, w = roughness
+uniform vec3 uBlend;                 // x = mainBlend, y = dropBlend, z = budBlend
 uniform mat3 uNormalMat;
 uniform vec3 uTint;
 
@@ -158,10 +158,11 @@ void main() {
   vec3 N = normalize(uNormalMat * nLocal);
   vec3 V = vec3(0.0, 0.0, 1.0);
 
-  // Match CastRenderer's lighting rig (src/game/cast.ts):
+  // Match CastRenderer's lighting rig and models/bean matte rubber material (src/game/cast.ts):
   // - Warm sun key up and to the right: DirectionalLight(0xffe9c2, 2.32) at (220, 380, 300)
-  // - Hemisphere fill: sky 0xd8e8f4, ground 0x7c7b72, intensity 0.50
-  // - Crisp wet-ink specular + subtle stage-sky IBL + models/bean warm sun Fresnel rim
+  // - Hemisphere fill: sky 0xd8e8f4, ground 0x7c7b72, intensity 0.50 (plus soft ambient floor)
+  // - Soft broad matte-rubber response (no clearcoat glint, no sharp environment reflection)
+  //   and the same warm sun Fresnel rim as models/bean.
   vec3 L = normalize(vec3(220.0, 380.0, 300.0));
   vec3 H = normalize(L + V);
   float ndl = max(dot(N, L), 0.0);
@@ -169,7 +170,7 @@ void main() {
   float ndh = max(dot(N, H), 0.0);
   float vdh = clamp(dot(V, H), 0.0, 1.0);
 
-  // Charcoal-black liquid ink core (matches models/bean rubber albedo).
+  // Charcoal-black matte core (matches models/bean rubber albedo).
   vec3 albedo = vec3(0.011, 0.011, 0.010) * uTint;
   // Linear RGB of 0xffe9c2 * 2.32
   vec3 sunCol = vec3(1.0, 0.815, 0.541) * 2.32;
@@ -178,36 +179,24 @@ void main() {
   vec3 gndCol = vec3(0.201, 0.198, 0.168);
 
   vec3 diffuse = (albedo / 3.14159265) * sunCol * ndl;
-  diffuse += albedo * mix(gndCol, skyCol, N.y * 0.5 + 0.5) * 0.50;
+  diffuse += albedo * mix(gndCol, skyCol, N.y * 0.5 + 0.5) * 0.72;
+  // Subtle cool-neutral sky ambient floor matching models/bean's PMREM fill so shadows stay
+  // velvety dark charcoal like the living bean rather than crushing to jet black.
+  diffuse += mix(vec3(0.0025, 0.0026, 0.0024), vec3(0.0055, 0.0062, 0.0068), N.y * 0.5 + 0.5) * uTint;
 
-  // Wet ink GGX specular + subtle clearcoat glint so drops read as dense glossy India ink
-  // (matching the living bean's charcoal-black core without looking like bright glass marbles).
-  float rough = clamp(uBlend.w, 0.14, 0.45);
-  float a = rough * rough;
-  float a2 = a * a;
-  float k = ((rough + 1.0) * (rough + 1.0)) * 0.125;
-  float F0 = 0.045;
+  // Soft matte-rubber specular matching models/bean (no clearcoat glint, no mirror sky reflection)
+  // so the transition from the living bean to death frame 0 and trailing drops stays uniformly matte.
+  const float rough = 0.48;
+  const float a = rough * rough;
+  const float a2 = a * a;
+  const float k = ((rough + 1.0) * (rough + 1.0)) * 0.125;
+  const float F0 = 0.04;
   float F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
   float spec = (ggxD(ndh, a2) * ggxG1(ndl, k) * ggxG1(ndv, k) * F) / max(4.0 * ndl * ndv, 1e-4);
-  vec3 specular = sunCol * spec * ndl * 0.56;
+  vec3 specular = sunCol * spec * ndl * 0.28;
 
-  // Soft wet-ink glint aligned with the sun disc.
-  float coatA = 0.075;
-  float coatSpec = ggxD(ndh, coatA * coatA) * 0.032 * ndl;
-  specular += sunCol * coatSpec * 0.24;
-
-  // Soft stage environment reflection along R (sky gradient + upper-right warm sun disc).
-  vec3 R = reflect(-V, N);
-  vec3 env = R.y >= 0.0
-    ? mix(vec3(0.70, 0.73, 0.70), vec3(0.26, 0.44, 0.72), pow(clamp(R.y, 0.0, 1.0), 0.55))
-    : mix(vec3(0.70, 0.73, 0.70), vec3(0.22, 0.19, 0.13), pow(clamp(-R.y, 0.0, 1.0), 0.45));
-  float sunDot = dot(R, L);
-  env += vec3(1.0, 0.94, 0.80) * smoothstep(0.92, 0.992, sunDot) * 1.1;
-  float envF = F0 + (1.0 - F0) * pow(1.0 - ndv, 4.2);
-  vec3 ibl = env * envF * 0.20;
-
-  // Damp grazing sky/rim reflection on flattened puddles sitting low on the grass line
-  // (same flat-puddle treatment as jelly in cast.ts so flat ink stays rich black, not silver-grey).
+  // Damp grazing rim and sheen on flattened puddles sitting low on the grass line
+  // (same flat-puddle treatment as jelly in cast.ts so flat ink stays rich charcoal, not grey).
   float flatPuddle = (1.0 - smoothstep(7.2, 11.5, hitPos.y)) * smoothstep(0.62, 0.92, N.y);
   float flatDamp = 1.0 - 0.72 * flatPuddle;
 
@@ -216,7 +205,7 @@ void main() {
   float sunMask = smoothstep(0.14, 0.80, dot(N, normalize(vec3(0.42, 0.86, 0.28))));
   vec3 rim = vec3(0.85, 0.72, 0.46) * sunMask * rimFresnel * flatDamp;
 
-  vec3 color = diffuse + specular * mix(1.0, 0.65, flatPuddle) + ibl * flatDamp + rim;
+  vec3 color = diffuse + specular * mix(1.0, 0.65, flatPuddle) + rim;
   gl_FragColor = vec4(color, alpha);
 }
 `;
@@ -228,7 +217,7 @@ export class BeanInkRenderer {
   private material: THREE.ShaderMaterial;
   private blobPos: THREE.Vector4[];
   private blobRad: THREE.Vector4[];
-  private blendUniform = new THREE.Vector4();
+  private blendUniform = new THREE.Vector3();
   private normalMat = new THREE.Matrix3();
   private tintColor = new THREE.Color(0xffffff);
   private rect = new THREE.Vector4();
@@ -308,7 +297,7 @@ export class BeanInkRenderer {
 
     this.material.uniforms.uCount!.value = count;
     this.material.uniforms.uTierSplit!.value = tier0;
-    this.blendUniform.set(field.mainBlend, field.dropBlend, field.budBlend, field.roughness);
+    this.blendUniform.set(field.mainBlend, field.dropBlend, field.budBlend);
 
     if (colorHex === 0xffffff) this.tintColor.setRGB(1, 1, 1);
     else this.tintColor.setHex(colorHex);

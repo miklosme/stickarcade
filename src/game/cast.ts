@@ -828,7 +828,7 @@ export class CastRenderer {
     const target = this.castTarget!;
 
     // Bean death (`s_bean_die`): render the procedural two-sphere ink field through the 3D
-    // smooth-union metaball shader so the spheres merge, neck and disintegrate as glossy liquid.
+    // smooth-union metaball shader so the spheres merge, neck and disintegrate in the bean's matte look.
     if (draw.sprite === 's_bean_die') {
       const steppedFrame = Math.floor(pos);
       if (!this.beanInk.prepare(steppedFrame, draw.x, draw.y, draw.sx, draw.sy, draw.angle, draw.color))

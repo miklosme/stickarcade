@@ -51,8 +51,15 @@ export function isSmokeSprite(sprite: string): boolean {
 
 const PARTICLES_PER_ACTOR = 15;
 const MAX_PARTICLES = 2048;
+/** Two quads per particle: an outer contour pass behind all fills, then the shaded fill pass. */
+const MAX_QUADS = MAX_PARTICLES * 2;
 const QUAD_PAD = 1.38;
 const TAU = Math.PI * 2;
+
+/** Outer cartoon contour width in game pixels for a particle of radius `r` (DESIGN.md: 1.2–2 px). */
+export function smokeOutlinePx(radius: number): number {
+  return clamp(radius * 0.28, 0.85, 1.85);
+}
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smoothstep = (e0: number, e1: number, x: number) => {
@@ -268,10 +275,10 @@ export function emitSmokeActor(actor: SmokeActorInput, viewX: number, out: Smoke
 }
 
 const smokeVertexShader = /* glsl */ `
-attribute vec3 aUv;
+attribute vec4 aUv;
 attribute vec4 aShape;
 attribute vec4 aTint;
-varying vec3 vUv;
+varying vec4 vUv;
 varying vec4 vShape;
 varying vec4 vTint;
 void main() {
@@ -283,15 +290,17 @@ void main() {
 `;
 
 // Stylized cartoon puff shader:
-// - 5-lobe smooth-union silhouette in rotated local space (plump cauliflower billows for main puffs,
-//   soft round beads for tiny wisps), with crisp ~1.1 game-pixel anti-aliasing.
-// - Smooth paraboloid-smax 3D lobe height field for soft plush volume and subtle inter-lobe creases.
-// - World-locked upper-right sun lighting (+X right, -Y up in screen coords) with 3 soft tone steps
-//   matching DESIGN.md and concept-art/renders/04-scenes/scene-crate-burst.webp (warm cream crown,
-//   linen midtone, cool sage-blue shaded underside; never pure white, neutral grey, or black).
+// - Two passes per contiguous smoke batch, driven by aUv.w:
+//   * Outline pass (aUv.w > 0): expanded outer cartoon contour drawn behind all fills so only the
+//     outer boundary of a puff cluster gets a line (never interior overlap rings). Coloured in a
+//     darker cool-slate shade of the smoke's own shadow (DESIGN.md "The line"), slightly heavier
+//     on the underside.
+//   * Fill pass (aUv.w == 0): 5-lobe smooth-union silhouette in rotated local space, smooth
+//     paraboloid-smax 3D lobe height field, and world-locked upper-right sun lighting in soft
+//     warm-cream to cool-slate tone steps (DESIGN.md).
 const smokeFragmentShader = /* glsl */ `
 precision highp float;
-varying vec3 vUv;
+varying vec4 vUv;
 varying vec4 vShape;
 varying vec4 vTint;
 
@@ -365,6 +374,7 @@ vec3 evalPuff(vec2 q, float seed, float wisp) {
 void main() {
   vec2 p = vUv.xy;
   float aa = vUv.z;
+  float outlineSdf = vUv.w;
   float rot = vShape.x;
   float seed = vShape.y;
   float wisp = vShape.z;
@@ -377,6 +387,27 @@ void main() {
 
   vec3 center = evalPuff(q, seed, wisp);
   float sdf = center.x;
+
+  if (outlineSdf > 0.0) {
+    // Heavier, deeper cool-slate contour on the lower-left underside; lighter on the sunlit side.
+    float pLen = length(p);
+    vec2 pDir = pLen > 1e-4 ? p / pLen : vec2(0.0, 1.0);
+    float underBias = clamp(dot(pDir, normalize(vec2(-0.58, 0.66))) * 0.5 + 0.5, 0.0, 1.0);
+    float outerWidth = outlineSdf * mix(0.88, 1.16, underBias);
+    float outAa = aa * 0.65;
+    float outerCov = 1.0 - smoothstep(-outAa, outAa, sdf - outerWidth);
+    if (outerCov <= 0.004) discard;
+    // Draw solid inside when opaque so overlapping puffs erase interior outlines; switch to an
+    // outer ring as the puff fades so semi-transparent wisps never darken through their own outline.
+    float innerRing = smoothstep(-aa, aa, sdf);
+    float solidKeep = smoothstep(0.65, 0.98, vTint.a);
+    float cov = outerCov * max(innerRing, solidKeep);
+    if (cov <= 0.004) discard;
+    vec3 outlineCol = mix(vec3(0.27, 0.32, 0.37), vec3(0.18, 0.23, 0.28), underBias);
+    gl_FragColor = vec4(outlineCol * vTint.rgb, cov * vTint.a);
+    return;
+  }
+
   float cov = 1.0 - smoothstep(-aa, aa, sdf);
   if (cov <= 0.004) discard;
 
@@ -437,17 +468,17 @@ export class SmokeRenderer {
   private material: THREE.ShaderMaterial;
   private mesh: THREE.Mesh;
 
-  private positions = new Float32Array(MAX_PARTICLES * 4 * 3);
-  private uvs = new Float32Array(MAX_PARTICLES * 4 * 3);
-  private shapes = new Float32Array(MAX_PARTICLES * 4 * 4);
-  private tints = new Float32Array(MAX_PARTICLES * 4 * 4);
+  private positions = new Float32Array(MAX_QUADS * 4 * 3);
+  private uvs = new Float32Array(MAX_QUADS * 4 * 4);
+  private shapes = new Float32Array(MAX_QUADS * 4 * 4);
+  private tints = new Float32Array(MAX_QUADS * 4 * 4);
 
   private quadCount = 0;
   private staging: SmokeParticle[] = [];
 
   constructor() {
-    const indices = new Uint16Array(MAX_PARTICLES * 6);
-    for (let i = 0; i < MAX_PARTICLES; i++) {
+    const indices = new Uint16Array(MAX_QUADS * 6);
+    for (let i = 0; i < MAX_QUADS; i++) {
       const v = i * 4;
       const o = i * 6;
       indices[o] = v;
@@ -460,7 +491,7 @@ export class SmokeRenderer {
     this.geometry.setIndex(new THREE.BufferAttribute(indices, 1));
     for (const [name, data, itemSize] of [
       ['position', this.positions, 3],
-      ['aUv', this.uvs, 3],
+      ['aUv', this.uvs, 4],
       ['aShape', this.shapes, 4],
       ['aTint', this.tints, 4],
     ] as const) {
@@ -495,9 +526,73 @@ export class SmokeRenderer {
     emitSmokeActor(actor, viewX, this.staging);
   }
 
+  private writeQuad(p: SmokeParticle, outline: boolean): void {
+    const qi = this.quadCount++;
+    const safeR = Math.max(p.radius, 1);
+    const outlinePx = outline ? smokeOutlinePx(p.radius) : 0;
+    const outlineSdf = outline ? outlinePx / safeR : 0;
+    const half = outline ? p.radius * QUAD_PAD + outlinePx * 1.2 + 1.5 : p.radius * QUAD_PAD;
+    const uvMax = half / safeR;
+    const aa = clamp(1.15 / safeR, 0.02, 0.35);
+
+    const x0 = p.x - half;
+    const x1 = p.x + half;
+    const y0 = p.y - half;
+    const y1 = p.y + half;
+
+    const vBase = qi * 4;
+    const pOff = vBase * 3;
+    // 0: top-left, 1: top-right, 2: bottom-left, 3: bottom-right
+    this.positions[pOff] = x0;
+    this.positions[pOff + 1] = y0;
+    this.positions[pOff + 2] = 0;
+    this.positions[pOff + 3] = x1;
+    this.positions[pOff + 4] = y0;
+    this.positions[pOff + 5] = 0;
+    this.positions[pOff + 6] = x0;
+    this.positions[pOff + 7] = y1;
+    this.positions[pOff + 8] = 0;
+    this.positions[pOff + 9] = x1;
+    this.positions[pOff + 10] = y1;
+    this.positions[pOff + 11] = 0;
+
+    const uOff = vBase * 4;
+    this.uvs[uOff] = -uvMax;
+    this.uvs[uOff + 1] = -uvMax;
+    this.uvs[uOff + 2] = aa;
+    this.uvs[uOff + 3] = outlineSdf;
+    this.uvs[uOff + 4] = uvMax;
+    this.uvs[uOff + 5] = -uvMax;
+    this.uvs[uOff + 6] = aa;
+    this.uvs[uOff + 7] = outlineSdf;
+    this.uvs[uOff + 8] = -uvMax;
+    this.uvs[uOff + 9] = uvMax;
+    this.uvs[uOff + 10] = aa;
+    this.uvs[uOff + 11] = outlineSdf;
+    this.uvs[uOff + 12] = uvMax;
+    this.uvs[uOff + 13] = uvMax;
+    this.uvs[uOff + 14] = aa;
+    this.uvs[uOff + 15] = outlineSdf;
+
+    const sOff = vBase * 4;
+    for (let c = 0; c < 4; c++) {
+      const o = sOff + c * 4;
+      this.shapes[o] = p.rot;
+      this.shapes[o + 1] = p.seed;
+      this.shapes[o + 2] = p.wisp;
+      this.shapes[o + 3] = p.shade;
+
+      this.tints[o] = p.r;
+      this.tints[o + 1] = p.g;
+      this.tints[o + 2] = p.b;
+      this.tints[o + 3] = p.alpha;
+    }
+  }
+
   /**
-   * Flush all queued smoke particles for the current contiguous depth segment into the GPU buffer
-   * (sorted back-to-front by layer so adjacent emitters coalesce into one volumetric cloud).
+   * Flush all queued smoke particles for the current contiguous depth segment into the GPU buffer:
+   * first an expanded cartoon contour pass for every particle, then all shaded fills sorted
+   * back-to-front by layer so adjacent emitters coalesce into one outlined cloud cluster.
    * Returns the index range `{ start, count }` in index units, or `null` if empty.
    */
   flushSegment(): { start: number; count: number } | null {
@@ -509,63 +604,11 @@ export class SmokeRenderer {
     }
 
     const startQuad = this.quadCount;
-    const avail = MAX_PARTICLES - this.quadCount;
+    const avail = Math.floor((MAX_QUADS - this.quadCount) / 2);
     const take = Math.min(n, avail);
 
-    for (let i = 0; i < take; i++) {
-      const p = this.staging[i]!;
-      const qi = this.quadCount++;
-      const half = p.radius * QUAD_PAD;
-      const aa = clamp(1.15 / Math.max(p.radius, 1), 0.02, 0.35);
-
-      const x0 = p.x - half;
-      const x1 = p.x + half;
-      const y0 = p.y - half;
-      const y1 = p.y + half;
-
-      const vBase = qi * 4;
-      const pOff = vBase * 3;
-      // 0: top-left, 1: top-right, 2: bottom-left, 3: bottom-right
-      this.positions[pOff] = x0;
-      this.positions[pOff + 1] = y0;
-      this.positions[pOff + 2] = 0;
-      this.positions[pOff + 3] = x1;
-      this.positions[pOff + 4] = y0;
-      this.positions[pOff + 5] = 0;
-      this.positions[pOff + 6] = x0;
-      this.positions[pOff + 7] = y1;
-      this.positions[pOff + 8] = 0;
-      this.positions[pOff + 9] = x1;
-      this.positions[pOff + 10] = y1;
-      this.positions[pOff + 11] = 0;
-
-      this.uvs[pOff] = -QUAD_PAD;
-      this.uvs[pOff + 1] = -QUAD_PAD;
-      this.uvs[pOff + 2] = aa;
-      this.uvs[pOff + 3] = QUAD_PAD;
-      this.uvs[pOff + 4] = -QUAD_PAD;
-      this.uvs[pOff + 5] = aa;
-      this.uvs[pOff + 6] = -QUAD_PAD;
-      this.uvs[pOff + 7] = QUAD_PAD;
-      this.uvs[pOff + 8] = aa;
-      this.uvs[pOff + 9] = QUAD_PAD;
-      this.uvs[pOff + 10] = QUAD_PAD;
-      this.uvs[pOff + 11] = aa;
-
-      const sOff = vBase * 4;
-      for (let c = 0; c < 4; c++) {
-        const o = sOff + c * 4;
-        this.shapes[o] = p.rot;
-        this.shapes[o + 1] = p.seed;
-        this.shapes[o + 2] = p.wisp;
-        this.shapes[o + 3] = p.shade;
-
-        this.tints[o] = p.r;
-        this.tints[o + 1] = p.g;
-        this.tints[o + 2] = p.b;
-        this.tints[o + 3] = p.alpha;
-      }
-    }
+    for (let i = 0; i < take; i++) this.writeQuad(this.staging[i]!, true);
+    for (let i = 0; i < take; i++) this.writeQuad(this.staging[i]!, false);
 
     this.staging.length = 0;
     const drawn = this.quadCount - startQuad;

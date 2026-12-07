@@ -18,18 +18,19 @@ import { liftPose, type Rest, type RigSpec, type SolvedPose } from './solve';
 export const HALF_SIDE = 43;
 
 /**
- * Uniform scale applied to the 86 px cube so its three-quarter orthographic projection matches
- * the sprite's 86 px footprint closely (width ≈ 88 px, height ≈ 85 px at rest).
+ * Uniform scale applied to the 86 px cube so its subtle three-quarter orthographic projection
+ * matches the sprite's 86 px footprint closely (width ≈ 90 px, height ≈ 84 px at rest).
  */
-export const CRATE_SCALE = 0.81;
+export const CRATE_SCALE = 0.93;
 
 /**
  * Resting three-quarter viewing angles (degrees). Positive yaw turns the front face slightly
- * right toward the upper-right sun and reveals the shaded left face; positive pitch reveals the
- * sunlit top face. Mirroring (`sx = -1`) flips this to a sunlit right face and mid-lit front.
+ * right toward the upper-right sun and reveals a narrow shaded left face; positive pitch reveals
+ * only a thin sliver of the sunlit top face. Mirroring (`sx = -1`) flips this to a sunlit right
+ * face and mid-lit front.
  */
-export const BASE_YAW_DEG = 20;
-export const BASE_PITCH_DEG = 12;
+export const BASE_YAW_DEG = 9;
+export const BASE_PITCH_DEG = 3;
 
 /** Effective rounding inset of the outer cube bevels (crate.py: outer_bevel = 2.6). */
 const BEVEL_INSET = 1.4;
@@ -98,10 +99,10 @@ export function crateOrientation(angle: number, rigMinY: number): THREE.Quaterni
   const tilt2 = tilt * tilt; // C∞ smooth corner-balance factor
   const air = Math.min(1, Math.max(0, rigMinY) / 14);
 
-  // At ±45° corners, ease yaw slightly inward so the front face stays clearly dominant instead of
-  // splitting 50/50 with the upper-left side face, while pitch and airborne frames add 3D tumble.
-  const yaw = (BASE_YAW_DEG - tilt2 * 4 + air * 5) * DEG;
-  const pitch = (BASE_PITCH_DEG + tilt * 4 + air * 5) * DEG;
+  // At ±45° corners, ease yaw slightly inward so the front face stays clearly dominant while
+  // keeping pitch subtly positive (thin top sliver) and adding gentle 3D tilt on airborne frames.
+  const yaw = (BASE_YAW_DEG - tilt2 * 2 + air * 3) * DEG;
+  const pitch = (BASE_PITCH_DEG + tilt * 2 + air * 2.5) * DEG;
 
   const qZ = new THREE.Quaternion().setFromAxisAngle(CAMERA, angle);
   const qY = new THREE.Quaternion().setFromAxisAngle(AXIS_Y, yaw);
