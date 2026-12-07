@@ -32,8 +32,9 @@ It stays the same 2D game. Only the graphics change.
   hitboxes, hit frames, timers and animation frame counts are the original's, because the game is
   balanced around them. The menus, HUD and other UI also stay as the original 2D artwork.
 - **Becomes 3D:** the characters (stickman, Skeleton, octopus, sheep, bean) and the crates, drawn
-  with WebGL. They play the original animations pose for pose. Pick-ups and particles (smoke,
-  planks, mud, swing trail) are redrawn as new-style 2D sprites ([ART.md](ART.md)).
+  with WebGL. They play the original animations pose for pose. The pick-ups and the saw wheel are
+  3D models too, and smoke is a particle system ([RENDERING.md](RENDERING.md)). The pick-up glow,
+  planks, mud and the swing trail are redrawn as new-style 2D sprites ([ART.md](ART.md)).
 - **Is repainted, in 2D:** the stage. The camera only scrolls sideways, so a 3D stage would show
   nothing a painting does not. Its parallax layers are cut out of the concept art with an image
   model. See [STAGE.md](STAGE.md).

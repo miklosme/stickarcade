@@ -6,15 +6,19 @@
 // between the upper and lower spheres, organic pinch-off into beads, and glossy wet-ink highlights
 // lit by the Stage's upper-right sun — matching CastRenderer's linear HDR + NeutralToneMapping pass.
 import * as THREE from 'three';
-import { beanDeathField, INK_BLOBS, type InkBlob } from '../anim/bean';
+import { beanDeathField, INK_BLOBS } from '../anim/bean';
 
 const MAX_BLOBS = INK_BLOBS;
+/** Game pixels kept around the ink for its soft edge, whatever the screen's pixel density. */
+const EDGE_MARGIN = 4;
 
 const inkVertexShader = /* glsl */ `
+uniform vec4 uRect; // xy = lower left corner, zw = size, in model space
 varying vec2 vLocalPos;
 void main() {
-  vLocalPos = position.xy;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  // The quad is a unit square stretched over this frame's ink, so no pixel outside it is shaded.
+  vLocalPos = uRect.xy + (position.xy + 0.5) * uRect.zw;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(vLocalPos, 0.0, 1.0);
 }
 `;
 
@@ -78,12 +82,14 @@ float mapInk(vec3 p) {
 
 vec3 calcNormal(vec3 p) {
   const vec2 e = vec2(0.08, -0.08);
-  return normalize(
+  vec3 g =
     e.xyy * mapInk(p + e.xyy) +
     e.yyx * mapInk(p + e.yyx) +
     e.yxy * mapInk(p + e.yxy) +
-    e.xxx * mapInk(p + e.xxx)
-  );
+    e.xxx * mapInk(p + e.xxx);
+  // On a saddle between two necking blobs the gradient can vanish: face the camera there.
+  float len = length(g);
+  return len > 1e-5 ? g / len : vec3(0.0, 0.0, 1.0);
 }
 
 float ggxD(float ndh, float a2) {
@@ -136,7 +142,7 @@ void main() {
   if (!hit) {
     float aaWidth = pxSize * 0.9;
     if (minD > aaWidth) discard;
-    alpha = smoothstep(aaWidth, 0.0, minD);
+    alpha = 1.0 - smoothstep(0.0, aaWidth, minD);
     hitT = minT;
   }
 
@@ -195,7 +201,7 @@ void main() {
 
   // Damp grazing sky/rim reflection on flattened puddles sitting low on the grass line
   // (same flat-puddle treatment as jelly in cast.ts so flat ink stays rich black, not silver-grey).
-  float flatPuddle = smoothstep(11.5, 7.2, hitPos.y) * smoothstep(0.62, 0.92, N.y);
+  float flatPuddle = (1.0 - smoothstep(7.2, 11.5, hitPos.y)) * smoothstep(0.62, 0.92, N.y);
   float flatDamp = 1.0 - 0.72 * flatPuddle;
 
   // World-oriented warm sun Fresnel rim (identical parameters to models/bean in cast.ts).
@@ -218,13 +224,13 @@ export class BeanInkRenderer {
   private blendUniform = new THREE.Vector4();
   private normalMat = new THREE.Matrix3();
   private tintColor = new THREE.Color(0xffffff);
+  private rect = new THREE.Vector4();
 
   constructor() {
     this.blobPos = Array.from({ length: MAX_BLOBS }, () => new THREE.Vector4());
     this.blobRad = Array.from({ length: MAX_BLOBS }, () => new THREE.Vector4());
-    // Covers model x in [-118..36], y in [-2..64].
-    this.geometry = new THREE.PlaneGeometry(154, 66);
-    this.geometry.translate(-41, 31, 0);
+    // A unit square: `uRect` stretches it over the ink of the frame being drawn.
+    this.geometry = new THREE.PlaneGeometry(1, 1);
     this.material = new THREE.ShaderMaterial({
       vertexShader: inkVertexShader,
       fragmentShader: inkFragmentShader,
@@ -236,6 +242,7 @@ export class BeanInkRenderer {
         uBlend: { value: this.blendUniform },
         uNormalMat: { value: this.normalMat },
         uTint: { value: this.tintColor },
+        uRect: { value: this.rect },
       },
       transparent: true,
       premultipliedAlpha: false,
@@ -264,30 +271,36 @@ export class BeanInkRenderer {
     colorHex: number,
   ): boolean {
     const field = beanDeathField(frame);
-    const tier0: InkBlob[] = [];
-    const tier1: InkBlob[] = [];
-    for (const b of field.blobs) {
-      if (b.radius.x <= 0.1 || b.radius.y <= 0.1) continue;
-      if (b.tier === 0) tier0.push(b);
-      else tier1.push(b);
-    }
-    const count = tier0.length + tier1.length;
-    if (count === 0) return false;
-
+    // The shader blends the first `uTierSplit` blobs as the body and the rest as drops, so pack
+    // tier 0 first. The quad is fitted to what is packed.
     let idx = 0;
-    for (const b of tier0) {
-      this.blobPos[idx]!.set(b.position.x, b.position.y, b.position.z, Math.cos(b.angle));
-      this.blobRad[idx]!.set(b.radius.x, b.radius.y, b.radius.z, Math.sin(b.angle));
-      idx++;
+    let tier0 = 0;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const tier of [0, 1] as const) {
+      for (const b of field.blobs) {
+        if (b.tier !== tier || b.radius.x <= 0.1 || b.radius.y <= 0.1) continue;
+        this.blobPos[idx]!.set(b.position.x, b.position.y, b.position.z, Math.cos(b.angle));
+        this.blobRad[idx]!.set(b.radius.x, b.radius.y, b.radius.z, Math.sin(b.angle));
+        idx++;
+        const reach = Math.max(b.radius.x, b.radius.y);
+        minX = Math.min(minX, b.position.x - reach);
+        maxX = Math.max(maxX, b.position.x + reach);
+        minY = Math.min(minY, b.position.y - reach);
+        maxY = Math.max(maxY, b.position.y + reach);
+      }
+      if (tier === 0) tier0 = idx;
     }
-    for (const b of tier1) {
-      this.blobPos[idx]!.set(b.position.x, b.position.y, b.position.z, Math.cos(b.angle));
-      this.blobRad[idx]!.set(b.radius.x, b.radius.y, b.radius.z, Math.sin(b.angle));
-      idx++;
-    }
+    const count = idx;
+    if (count === 0) return false;
+    // Room for the smooth union's swell between blobs and for the anti-aliased edge.
+    const margin = Math.max(field.mainBlend, field.budBlend) * 0.55 + EDGE_MARGIN;
+    this.rect.set(minX - margin, minY - margin, maxX - minX + 2 * margin, maxY - minY + 2 * margin);
 
     this.material.uniforms.uCount!.value = count;
-    this.material.uniforms.uTierSplit!.value = tier0.length;
+    this.material.uniforms.uTierSplit!.value = tier0;
     this.blendUniform.set(field.mainBlend, field.dropBlend, field.budBlend, field.roughness);
 
     if (colorHex === 0xffffff) this.tintColor.setRGB(1, 1, 1);

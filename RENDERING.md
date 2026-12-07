@@ -1,8 +1,8 @@
 # Rendering: the 3D Cast layer, shadows and `game:shot`
 
 Read this before touching `src/game/render.ts`, `src/game/cast.ts`, `src/game/cast-load.ts`,
-`src/game/cast-crate.ts`, `src/game/cast-props.ts`, `src/game/shadow.ts`, `src/game/smoke.ts`,
-`src/shot.ts` or `scripts/game-shot.ts`.
+`src/game/cast-crate.ts`, `src/game/cast-props.ts`, `src/game/cast-bean-ink.ts`,
+`src/game/shadow.ts`, `src/game/smoke.ts`, `src/shot.ts` or `scripts/game-shot.ts`.
 `DESIGN.md` defines the target look; this file describes how the game renders it and how
 `bun run game:shot` verifies it.
 
@@ -95,6 +95,9 @@ in `src/game/cast-load.ts`:
   a raymarched 3D smooth-union (`smin`) metaball shader lit by the Stage's upper-right sun and
   composited through the same HDR tone-mapping pass. The upper and lower ink spheres merge on impact,
   pull apart with a concave liquid neck, and disintegrate into round glossy drops.
+  The quad it shades is fitted to the frame's ink, and the field of each whole frame is computed
+  once. The ink spheres in the bean's GLB play the death in the viewer and the animation preview
+  only: `loadCastLibrary()` hides them in the game's template.
 - **Appearance states (`applyAppearance`).**
   - **Normal Stickman (`color === 0`):** uses the model's authored materials untouched (the frozen
     engine tints the white Stickman sprite black).
@@ -189,11 +192,12 @@ texture. Its painted wood surface is added by a shader at load time:
 against its reference. Needs `google-chrome` and ImageMagick (`magick`).
 
 ```sh
-bun run game:shot [--out DIR] [view ...]
+bun run game:shot [--out DIR] [--all-frames] [view ...]
 ```
 
-Default output directory is `.cache/shot`. Omitting `view` runs all 39 views. A group name (`scenes`,
-`anim`, `live`) expands to every view in that group.
+Default output directory is `.cache/shot`. Omitting `view` runs all 40 views. A group name (`scenes`,
+`anim`, `live`) expands to every view in that group. `--all-frames` makes an `anim-<sprite>` view
+show every frame of its animation, not eight of them.
 
 | View | Group | What it shows | `<view>.png` |
 | --- | --- | --- | --- |

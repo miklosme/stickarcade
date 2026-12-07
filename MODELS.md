@@ -132,8 +132,9 @@ The sheep follows `concept-art/renders/06-charsheets/charsheet-sheep.webp`.
 
 The crate follows its renders in `concept-art/renders/03-objects/` and `05-sheets/`
 (`turnaround-crate`). The four power-ups follow `concept-art/renders/03-objects/powerup-*.webp`
-(with the shield's "!" emblem fix from `concept-art/README.md`). The pick-up glow, smoke, planks,
-mud and the swing trail are drawn as new-style 2D sprites (`ART.md`), not Blender models.
+(with the shield's "!" emblem fix from `concept-art/README.md`). The pick-up glow, planks,
+mud and the swing trail are drawn as new-style 2D sprites (`ART.md`), and smoke by the particle
+system in `src/game/smoke.ts` (`RENDERING.md`); none of them is a Blender model.
 `blender/experiments/sheep-mcp/` is an early test of the MCP server, not a model.
 
 ### Skeleton

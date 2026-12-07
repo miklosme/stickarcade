@@ -406,12 +406,7 @@ function findConnectedComponents(geometry: THREE.BufferGeometry): Component[] {
     } else if (maxDim > 80) {
       c.kind = CratePartKind.Frame;
     } else {
-      const faceAxis =
-        c.size[0] <= c.size[1] && c.size[0] <= c.size[2]
-          ? 0
-          : c.size[1] <= c.size[2]
-            ? 1
-            : 2;
+      const faceAxis = c.size[0] <= c.size[1] && c.size[0] <= c.size[2] ? 0 : c.size[1] <= c.size[2] ? 1 : 2;
       const faceSign = c.center[faceAxis]! >= 0 ? 1 : -1;
       c.faceAxis = faceAxis;
       c.faceSign = faceSign;
@@ -592,7 +587,7 @@ vec3 paintWoodBoard(vec3 baseCol, float along, float across, float halfW, float 
       float kAlong = shifted - (knotCell + 0.5) * knotPeriod;
       float kAcross = across - (crateHash(vec2(knotCell + 7.1, seed * 2.3)) - 0.5) * halfW * 0.85;
       float kDist = length(vec2(kAlong * 0.24, kAcross * 0.58));
-      float knotRing = smoothstep(2.5, 1.35, kDist) * (1.0 - smoothstep(1.05, 0.25, kDist));
+      float knotRing = (1.0 - smoothstep(1.35, 2.5, kDist)) * smoothstep(0.25, 1.05, kDist);
       float knotCore = 1.0 - smoothstep(0.6, 1.45, kDist);
       col = mix(col, uWoodGrainDark, clamp((knotCore * 0.52 + knotRing * 0.26) * uWoodWear.w, 0.0, 0.65));
     }
@@ -937,11 +932,7 @@ export function applyCrateSurface(
       if (c.kind === CratePartKind.Frame) {
         // Each mitered beam runs along its longest axis (`beamAxis`), with cross-section on (o0, o1).
         const beamAxis =
-          c.size[0] >= c.size[1] && c.size[0] >= c.size[2]
-            ? 0
-            : c.size[1] >= c.size[2]
-              ? 1
-              : 2;
+          c.size[0] >= c.size[1] && c.size[0] >= c.size[2] ? 0 : c.size[1] >= c.size[2] ? 1 : 2;
         const [o0, o1] = beamAxis === 0 ? [1, 2] : beamAxis === 1 ? [0, 2] : [0, 1];
         const s0 = c.center[o0]! >= 0 ? 1 : -1;
         const s1 = c.center[o1]! >= 0 ? 1 : -1;

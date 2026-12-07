@@ -357,7 +357,7 @@ function solveBody(rest: Rest, joints: Joints, pose: Pose): SolvedPose {
 //
 // `beanDeathField(frame)` is a pure, deterministic function of the frame (0..17) with fixed
 // constants and a seeded hash. It drives both:
-//   1. the cloned smooth `inkSphere` meshes (`ink0..ink35`) in the baked AnimationClip (used by
+//   1. the cloned smooth `inkSphere` meshes (`ink0..ink27`) in the baked AnimationClip (used by
 //      the viewer, animation widget and tests), and
 //   2. the 3D smooth-union metaball shader (`src/game/cast-bean-ink.ts`) in the game's CastLayer,
 //      which renders the same blobs with true liquid merging, concave necking and glossy wet shading.
@@ -464,7 +464,7 @@ function ballisticDrop(
     const vx = vel.x * Math.pow(drag, dt);
     const vy = vel.y - g * dt;
     const spd = Math.hypot(vx, vy);
-    const stretch = 1 + Math.min(0.60, spd * 0.030 * stretchStrength * 4);
+    const stretch = 1 + Math.min(0.6, spd * 0.03 * stretchStrength * 4);
     const squeeze = 1 / Math.sqrt(stretch);
     return {
       position: new THREE.Vector3(px, py, pz),
@@ -477,7 +477,7 @@ function ballisticDrop(
   // Landed: spread gently into an oblate glossy dome sitting on the grass line, then shrink away.
   const after = dt - landDt;
   const sLand = evalDrag(landDt);
-  const slide = 0.20 * (1 - Math.exp(-after * 0.75)) * vel.x * Math.pow(drag, landDt);
+  const slide = 0.2 * (1 - Math.exp(-after * 0.75)) * vel.x * Math.pow(drag, landDt);
   const spread = 1 + 0.42 * Math.min(1, after * 0.85);
   const flat = mix(0.68, 0.46, Math.min(1, after * 0.7));
   const rx = r * spread;
@@ -523,13 +523,27 @@ function lowerCorePos(t: number): THREE.Vector3 {
  *   12..13 : 2 Limb-dissolve beads (subtle back-side shoulder/hip droplets melting off on f0-5)
  *   14..27 : 14 Small spray & splash droplets (impact spray, upper trail, lower & landing splashes)
  */
+const fieldCache = new Map<number, BeanDeathField>();
+
+/**
+ * The ink field of one death frame. The game only asks for whole frames, twice a frame for each
+ * dying bean (the ink shader and the contact shadows), so those are computed once and shared:
+ * treat the result as read-only.
+ */
 export function beanDeathField(frame: number): BeanDeathField {
+  if (!Number.isInteger(frame)) return computeBeanDeathField(frame);
+  let field = fieldCache.get(frame);
+  if (!field) fieldCache.set(frame, (field = computeBeanDeathField(frame)));
+  return field;
+}
+
+function computeBeanDeathField(frame: number): BeanDeathField {
   const blobs: InkBlob[] = [];
   // Strong liquid merging on f0-2 for the bean body & hourglass neck; drops steadily as ink splits.
   const mainBlend = mix(7.8, 1.1, smooth(0.8, 5.4, frame));
   const budBlend = mix(2.6, 0.55, smooth(1.0, 5.5, frame));
   const dropBlend = mix(1.0, 0.45, smooth(2.0, 8.0, frame));
-  const roughness = mix(0.30, 0.18, smooth(0, 3.5, frame));
+  const roughness = mix(0.3, 0.18, smooth(0, 3.5, frame));
 
   if (frame >= BEAN_DISSOLVED) {
     for (let i = 0; i < INK_BLOBS; i++) blobs.push(hiddenBlob(i < 14 ? 0 : 1));
@@ -564,7 +578,7 @@ export function beanDeathField(frame: number): BeanDeathField {
       const landPos = upperCorePos(uLandT);
       const spread = 1.48 + 0.35 * Math.min(1, after * 0.7);
       const rx = baseR * spread;
-      const ry = Math.max(0.5, baseR * mix(0.62, 0.40, Math.min(1, after * 0.65)));
+      const ry = Math.max(0.5, baseR * mix(0.62, 0.4, Math.min(1, after * 0.65)));
       blobs.push({
         position: new THREE.Vector3(landPos.x - after * 1.5, GRASS_Y + ry * 0.55, 0),
         radius: new THREE.Vector3(rx, ry, rx),
@@ -590,7 +604,7 @@ export function beanDeathField(frame: number): BeanDeathField {
     blobs.push({
       position: new THREE.Vector3(lPos.x, y, 0),
       radius: new THREE.Vector3(rx, ry, rz),
-      angle: mix(0.10, 0, smooth(0, 2.5, frame)),
+      angle: mix(0.1, 0, smooth(0, 2.5, frame)),
       tier: 0,
     });
   } else {
@@ -631,11 +645,11 @@ export function beanDeathField(frame: number): BeanDeathField {
       });
     } else {
       const p0 = upperCorePos(d.peel).add(new THREE.Vector3(...d.off0));
-      const coreVel = upperCorePos(d.peel + 0.1).sub(upperCorePos(d.peel)).multiplyScalar(10);
+      const coreVel = upperCorePos(d.peel + 0.1)
+        .sub(upperCorePos(d.peel))
+        .multiplyScalar(10);
       const v = coreVel.add(new THREE.Vector3(...d.vel));
-      blobs.push(
-        ballisticDrop(frame, d.peel, p0, v, d.rMax, 1.85, 0.95, d.fadeStart, d.goneAt, 0, 0.36),
-      );
+      blobs.push(ballisticDrop(frame, d.peel, p0, v, d.rMax, 1.85, 0.95, d.fadeStart, d.goneAt, 0, 0.36));
     }
   }
 
@@ -673,7 +687,7 @@ export function beanDeathField(frame: number): BeanDeathField {
   // Form the concave hourglass neck between upper and lower spheres on f0..2.6, thinning in the
   // middle, then snapping cleanly at t = 2.6 into a beaded strand of 4 falling drops.
   const NECK_SNAP = 2.6;
-  const neckUs = [0.22, 0.42, 0.60, 0.78];
+  const neckUs = [0.22, 0.42, 0.6, 0.78];
   const neckBaseR = [6.5, 5.2, 5.0, 6.0];
   const neckSnapR = [2.9, 2.1, 2.0, 2.6];
   const neckAt = (t: number, idx: number) => {
@@ -681,7 +695,10 @@ export function beanDeathField(frame: number): BeanDeathField {
     const a = lowerCorePos(t);
     const b = upperCorePos(t);
     const sag = Math.sin(Math.PI * u) * mix(0, 2.0, smooth(0.6, NECK_SNAP, t));
-    return a.clone().lerp(b, u).add(new THREE.Vector3(-sag * 0.35, -sag * 0.85, (idx % 2 === 0 ? 0.6 : -0.6)));
+    return a
+      .clone()
+      .lerp(b, u)
+      .add(new THREE.Vector3(-sag * 0.35, -sag * 0.85, idx % 2 === 0 ? 0.6 : -0.6));
   };
   for (let i = 0; i < 4; i++) {
     const goneAt = 7.8 + i * 0.65;
@@ -706,7 +723,7 @@ export function beanDeathField(frame: number): BeanDeathField {
       const snapVel = neckAt(NECK_SNAP, i)
         .sub(neckAt(NECK_SNAP - 0.1, i))
         .multiplyScalar(5.8)
-        .add(new THREE.Vector3((i - 1.5) * -0.7, 1.0 + (i % 2) * 0.5, (i % 2 === 0 ? 0.5 : -0.5)));
+        .add(new THREE.Vector3((i - 1.5) * -0.7, 1.0 + (i % 2) * 0.5, i % 2 === 0 ? 0.5 : -0.5));
       blobs.push(
         ballisticDrop(
           frame,
@@ -730,11 +747,27 @@ export function beanDeathField(frame: number): BeanDeathField {
   // tails before turning into small trailing drops.
   for (let i = 0; i < 2; i++) {
     const born = 2.8 + i * 1.1;
-    const origin = upperCorePos(born).add(new THREE.Vector3(i === 0 ? 4.8 : -3.8, i === 0 ? -0.6 : 1.8, i === 0 ? 1.0 : -1.0));
-    const coreVel = upperCorePos(born + 0.1).sub(upperCorePos(born)).multiplyScalar(10);
+    const origin = upperCorePos(born).add(
+      new THREE.Vector3(i === 0 ? 4.8 : -3.8, i === 0 ? -0.6 : 1.8, i === 0 ? 1.0 : -1.0),
+    );
+    const coreVel = upperCorePos(born + 0.1)
+      .sub(upperCorePos(born))
+      .multiplyScalar(10);
     const vel = coreVel.add(new THREE.Vector3(i === 0 ? 2.6 : -2.0, 2.0 + i * 0.8, 0));
     blobs.push(
-      ballisticDrop(frame, born, origin, vel, 2.0 - i * 0.25, 1.85, 0.95, 7.8 + i * 0.9, 10.6 + i * 1.1, 0, 0.36),
+      ballisticDrop(
+        frame,
+        born,
+        origin,
+        vel,
+        2.0 - i * 0.25,
+        1.85,
+        0.95,
+        7.8 + i * 0.9,
+        10.6 + i * 1.1,
+        0,
+        0.36,
+      ),
     );
   }
 
@@ -773,7 +806,15 @@ export function beanDeathField(frame: number): BeanDeathField {
   // Varied fan angles & speeds so spray arcs organically rather than lining up straight.
 
   // Group A (14..17): 4 impact spray droplets fanning out backward on f0-1
-  const spraySpecs: [born: number, ox: number, oy: number, vx: number, vy: number, r: number, gone: number][] = [
+  const spraySpecs: [
+    born: number,
+    ox: number,
+    oy: number,
+    vx: number,
+    vy: number,
+    r: number,
+    gone: number,
+  ][] = [
     [0.5, -10, 34, -13.4, 3.6, 1.75, 8.2],
     [0.7, -11, 29, -11.2, 1.2, 1.95, 8.8],
     [1.1, -9, 34, -9.2, 4.2, 1.45, 9.4],
@@ -794,7 +835,7 @@ export function beanDeathField(frame: number): BeanDeathField {
         goneAt - 2.4,
         goneAt,
         1,
-        0.40,
+        0.4,
       ),
     );
   }
@@ -805,13 +846,13 @@ export function beanDeathField(frame: number): BeanDeathField {
     const born = 2.8 + i * 0.65;
     const base = upperCorePos(born);
     const origin = base.clone().add(new THREE.Vector3((r() - 0.3) * 6, 1.5 + 3.5 * r(), (r() - 0.5) * 6));
-    const coreVel = upperCorePos(born + 0.1).sub(base).multiplyScalar(10);
+    const coreVel = upperCorePos(born + 0.1)
+      .sub(base)
+      .multiplyScalar(10);
     const vel = coreVel.add(new THREE.Vector3((r() - 0.4) * 3.8, 1.8 + 2.4 * r(), (r() - 0.5) * 1.8));
     const baseR = 1.25 + 0.75 * r();
     const goneAt = 10.2 + 2.6 * r();
-    blobs.push(
-      ballisticDrop(frame, born, origin, vel, baseR, 1.8, 0.95, goneAt - 2.6, goneAt, 1, 0.34),
-    );
+    blobs.push(ballisticDrop(frame, born, origin, vel, baseR, 1.8, 0.95, goneAt - 2.6, goneAt, 1, 0.34));
   }
 
   // Group C (22..24): 3 lower-puddle splash drops popped up on f2.8-3.8 (visible above grass)
@@ -822,9 +863,7 @@ export function beanDeathField(frame: number): BeanDeathField {
     const vel = new THREE.Vector3(-2.0 + (i - 1) * 2.8, 5.4 + 2.0 * r(), (r() - 0.5) * 1.6);
     const baseR = 1.5 + 0.65 * r();
     const goneAt = 10.4 + 2.2 * r();
-    blobs.push(
-      ballisticDrop(frame, born, origin, vel, baseR, 1.75, 0.96, goneAt - 2.4, goneAt, 1, 0.30),
-    );
+    blobs.push(ballisticDrop(frame, born, origin, vel, baseR, 1.75, 0.96, goneAt - 2.4, goneAt, 1, 0.3));
   }
 
   // Group D (25..27): 3 upper-impact bounce drops popped up when the upper mass hits the grass
@@ -836,15 +875,13 @@ export function beanDeathField(frame: number): BeanDeathField {
     const vel = new THREE.Vector3(-2.2 + (i - 1) * 2.8, 4.8 + 1.8 * r(), (r() - 0.5) * 1.4);
     const baseR = 1.55 + 0.55 * r();
     const goneAt = 13.0 + i * 0.9; // last droplet vanishes cleanly before frame 15
-    blobs.push(
-      ballisticDrop(frame, born, origin, vel, baseR, 1.7, 0.95, goneAt - 2.6, goneAt, 1, 0.28),
-    );
+    blobs.push(ballisticDrop(frame, born, origin, vel, baseR, 1.7, 0.95, goneAt - 2.6, goneAt, 1, 0.28));
   }
 
   return { mainBlend, dropBlend, budBlend, roughness, blobs };
 }
 
-/** s_bean_die, procedural: hides the rigid body/limbs and drives the 36 ink blobs. */
+/** s_bean_die, procedural: hides the rigid body/limbs and drives the 28 ink blobs. */
 function solveBurst(rest: Rest, joints: Joints, frame: number): SolvedPose {
   const { parts, put, hide } = poser(rest);
   const field = beanDeathField(frame);
@@ -879,10 +916,7 @@ function solveBurst(rest: Rest, joints: Joints, frame: number): SolvedPose {
 /** The ink blobs' tracks: driven in s_bean_die, hidden (along with source `inkSphere`) elsewhere. */
 const ink: ExtraSpec = {
   setup: {
-    clone: Array.from({ length: INK_BLOBS }, (_, i): [string, string[]] => [
-      INK_NODE(i),
-      ['inkSphere'],
-    ]),
+    clone: Array.from({ length: INK_BLOBS }, (_, i): [string, string[]] => [INK_NODE(i), ['inkSphere']]),
   },
   measure: () => (at) => {
     const tracks: Record<string, number[]> = {

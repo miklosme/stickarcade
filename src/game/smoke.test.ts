@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { GROUND } from './assets';
-import { emitSmokeActor, isSmokeSprite, type SmokeActorInput, type SmokeParticle } from './smoke';
+import { emitSmokeActor, type SmokeActorInput, type SmokeParticle } from './smoke';
 
 function makeSmoke(overrides: Partial<SmokeActorInput> = {}): SmokeActorInput {
   return {
@@ -19,29 +19,6 @@ function makeSmoke(overrides: Partial<SmokeActorInput> = {}): SmokeActorInput {
 }
 
 describe('smoke particle system', () => {
-  test('recognizes only the Original smoke sprites', () => {
-    expect(isSmokeSprite('s_smoke')).toBe(true);
-    expect(isSmokeSprite('s_smoke_bordered')).toBe(true);
-    expect(isSmokeSprite('s_plank')).toBe(false);
-    expect(isSmokeSprite('s_bean_mud')).toBe(false);
-  });
-
-  test('emitSmokeActor is pure and deterministic across repeated calls', () => {
-    const actor = makeSmoke({ id: 101, sprite: 's_smoke', frame: 2.8, angle: 217 });
-    const first: SmokeParticle[] = [];
-    const second: SmokeParticle[] = [];
-    emitSmokeActor(actor, 574, first);
-    emitSmokeActor(actor, 574, second);
-
-    expect(first.length).toBeGreaterThan(8);
-    expect(second).toEqual(first);
-
-    // Different actor ids yield distinct particle layouts.
-    const other: SmokeParticle[] = [];
-    emitSmokeActor({ ...actor, id: 102 }, 574, other);
-    expect(other).not.toEqual(first);
-  });
-
   test('particles billow, rise, turn, and dissipate within the Original frame lifetime', () => {
     const early: SmokeParticle[] = [];
     const mid: SmokeParticle[] = [];

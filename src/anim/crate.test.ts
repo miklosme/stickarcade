@@ -72,7 +72,6 @@ test('crate: fitCrate recovers an exact 86 px square with zero error', () => {
 test('crate: stays uniformly scaled, turned in 3D, aligned to the rig footprint and front brace', async () => {
   let worstBottomErr = 0;
   let worstBottomWhere = '';
-  let minBraceDot = 1;
   const localBrace = new THREE.Vector3(1, 1, 0).normalize();
 
   await everyFrame(({ name, frame, crate, joints }) => {
@@ -105,14 +104,10 @@ test('crate: stays uniformly scaled, turned in 3D, aligned to the rig footprint 
     const modelBrace = localBrace.clone().applyQuaternion(q).setZ(0).normalize();
     const rigBrace = joints.topRight!.clone().sub(joints.bottomLeft!).setZ(0).normalize();
     const braceDot = modelBrace.x * rigBrace.x + modelBrace.y * rigBrace.y;
-    if (braceDot < minBraceDot) minBraceDot = braceDot;
     expect(braceDot, `${name} ${frame}`).toBeGreaterThan(0.95);
   });
 
-  console.log(
-    `crate 3D check: worst bottom error=${worstBottomErr.toFixed(3)} px (${worstBottomWhere}), min brace dot=${minBraceDot.toFixed(4)}`,
-  );
-  expect(worstBottomErr).toBeLessThan(0.05);
+  expect(worstBottomErr, worstBottomWhere).toBeLessThan(0.05);
 });
 
 test('crate: resting frames sit upright on the ground with a faithful 86 px screen footprint', async () => {
@@ -144,7 +139,9 @@ test('crate: resting frames sit upright on the ground with a faithful 86 px scre
     // Front face points slightly right (+X) and down (-Y) per BASE_YAW_DEG / BASE_PITCH_DEG.
     const front = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
     expect(front.x, `${name} ${frame}`).toBeCloseTo(Math.sin(THREE.MathUtils.degToRad(BASE_YAW_DEG)), 1);
-    expect(front.y, `${name} ${frame}`).toBeLessThan(-Math.sin(THREE.MathUtils.degToRad(BASE_PITCH_DEG)) * 0.7);
+    expect(front.y, `${name} ${frame}`).toBeLessThan(
+      -Math.sin(THREE.MathUtils.degToRad(BASE_PITCH_DEG)) * 0.7,
+    );
   });
 });
 

@@ -52,8 +52,13 @@ function disposeTemplate(root: THREE.Object3D) {
     if (mesh.geometry) geometries.add(mesh.geometry);
     for (const m of [mesh.material].flat()) if (m) materials.add(m);
   });
+  // A material does not dispose its maps; the saw wheel's bar carries an embedded wood texture.
+  const textures = new Set<THREE.Texture>();
+  for (const m of materials)
+    for (const value of Object.values(m)) if ((value as THREE.Texture | null)?.isTexture) textures.add(value);
   for (const g of geometries) g.dispose();
   for (const m of materials) m.dispose();
+  for (const t of textures) t.dispose();
 }
 
 async function loadOne(loader: GLTFLoader, id: string, parts: PartUrl[]): Promise<PreparedModel> {
@@ -77,6 +82,13 @@ async function loadOne(loader: GLTFLoader, id: string, parts: PartUrl[]): Promis
 
   const rest = prepareModel(template, model.spec);
   if (id === 'models/crate') applyCrateSurface(template);
+  // The game draws the bean's death with BeanInkRenderer, never with the ink spheres the viewer
+  // and the animation preview play. Scaled to nothing they would still be submitted every frame
+  // for every living bean, so the game's template hides them.
+  if (id === 'models/bean')
+    template.traverse((o) => {
+      if (/^ink(Sphere|\d+)$/.test(o.name)) o.visible = false;
+    });
   const clips = new Map<string, BakedAnimation>();
   for (const sprite of Object.keys(model.character.rig.animations))
     clips.set(sprite, bakeAnimation(model.character, rest, sprite, 'flat'));

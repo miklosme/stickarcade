@@ -283,7 +283,7 @@ void main() {
 `;
 
 // Stylized cartoon puff shader:
-// - 4-lobe smooth-union silhouette in rotated local space (plump cauliflower billows for main puffs,
+// - 5-lobe smooth-union silhouette in rotated local space (plump cauliflower billows for main puffs,
 //   soft round beads for tiny wisps), with crisp ~1.1 game-pixel anti-aliasing.
 // - Smooth paraboloid-smax 3D lobe height field for soft plush volume and subtle inter-lobe creases.
 // - World-locked upper-right sun lighting (+X right, -Y up in screen coords) with 3 soft tone steps
@@ -585,12 +585,7 @@ export class SmokeRenderer {
   }
 
   /** Draw one contiguous smoke segment into the active render target. */
-  renderRange(
-    gl: THREE.WebGLRenderer,
-    camera: THREE.OrthographicCamera,
-    start: number,
-    count: number,
-  ): void {
+  renderRange(gl: THREE.WebGLRenderer, camera: THREE.OrthographicCamera, start: number, count: number): void {
     if (count <= 0) return;
     this.geometry.setDrawRange(start, count);
     gl.render(this.scene, camera);

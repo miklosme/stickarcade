@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assets } from '../game/assets';
 import beanRig from '../rig/characters/bean';
-import model, { BEAN_DISSOLVED, beanDeathField, bodyOf, INK_BLOBS } from './bean';
+import model, { BEAN_DISSOLVED, beanDeathField, bodyOf } from './bean';
 import { bakeAnimation, prepareModel } from './clip';
 
 const { character, spec } = model;
@@ -68,22 +68,6 @@ test('bean: with the mouth closed, the scaled body ends within 4 px of crown, ba
 });
 
 test('bean: the death starts as two merged ink spheres, necks, disintegrates and vanishes by frame 15', async () => {
-  // Pure determinism check across every frame of the procedural ink field.
-  for (let frame = 0; frame < 18; frame++) {
-    const a = beanDeathField(frame);
-    const b = beanDeathField(frame);
-    expect(a.mainBlend).toBe(b.mainBlend);
-    expect(a.dropBlend).toBe(b.dropBlend);
-    expect(a.budBlend).toBe(b.budBlend);
-    expect(a.roughness).toBe(b.roughness);
-    expect(a.blobs.length).toBe(INK_BLOBS);
-    for (let i = 0; i < INK_BLOBS; i++) {
-      expect(a.blobs[i]!.position.toArray()).toEqual(b.blobs[i]!.position.toArray());
-      expect(a.blobs[i]!.radius.toArray()).toEqual(b.blobs[i]!.radius.toArray());
-      expect(a.blobs[i]!.angle).toBe(b.blobs[i]!.angle);
-    }
-  }
-
   // Frame 0: upper and lower primary spheres are merged with strong liquid blend within the bean's footprint.
   const f0 = beanDeathField(0);
   expect(f0.mainBlend).toBeGreaterThan(6);

@@ -1,7 +1,7 @@
 // Photograph the game in fixed states, with the game's own renderer in a headless Chrome, and put
 // each picture beside what it is compared with.
 //
-//   bun run game:shot [--out DIR] [view ...]
+//   bun run game:shot [--out DIR] [--all-frames] [view ...]
 //
 // Views (default: all of them; a group name stands for its views):
 //   action, burst    (group "scenes") the two gameplay frames of the concept art
@@ -9,10 +9,12 @@
 //   effects          (group "scenes") what those two leave out, with no concept frame: the swing
 //                    trail, the shielded player and the bonus ghost, a sheepball, a fading corpse;
 //                    below it, the player's death in the grey of the death fade
+//   powerups         (group "scenes") the four 3D power-ups at four ticks of their rock and spin
 //   crates           (group "scenes") every procedural crate surface variant side by side at rest
 //                    (facing right and left), plus falling and rolling crates
 //   anim-<sprite>    (group "anim") one animation of a rigged sprite: up to eight of its frames
-//                    in rows on the ground, left to right, then one more frame facing left
+//                    (every frame with --all-frames) in rows on the ground, left to right, then
+//                    one more frame facing left
 //   live-<tick>      (group "live") the scripted run of src/shot.ts at that tick, with the HUD
 //
 // Written to DIR (default .cache/shot), per view:
@@ -154,7 +156,14 @@ const powerupStates: StagedScene[] = [
       { kind: 'hp', depth: 150, sprite: 's_powerup_hp', x: viewX + 140, y: GROUND - 80 + bob, pulse },
       { kind: 'shield', depth: 150, sprite: 's_powerup_shield', x: viewX + 340, y: GROUND - 80 + bob, pulse },
       { kind: 'bonus', depth: 150, sprite: 's_powerup_bonus', x: viewX + 540, y: GROUND - 80 + bob, pulse },
-      { kind: 'wheel', depth: 150, sprite: 's_powerup_wheel', x: viewX + 720, y: GROUND - 45, angle: wheelAngle },
+      {
+        kind: 'wheel',
+        depth: 150,
+        sprite: 's_powerup_wheel',
+        x: viewX + 720,
+        y: GROUND - 45,
+        angle: wheelAngle,
+      },
     ],
   };
 });

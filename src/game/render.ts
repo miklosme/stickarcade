@@ -155,10 +155,7 @@ export class Batch {
         }),
       );
     }
-    this.mesh = new THREE.Mesh(
-      this.geometry,
-      this.materials.length > 1 ? this.materials : this.material,
-    );
+    this.mesh = new THREE.Mesh(this.geometry, this.materials.length > 1 ? this.materials : this.material);
     this.mesh.frustumCulled = false;
   }
   private useMaterial(materialIndex: number) {
@@ -545,53 +542,53 @@ function drawHud(b: Batch, g: Game, half: number) {
   b.original = true;
   try {
     if (!g.shield) {
-    b.sprite('s_hud_score', 0, 0, g.guiShift);
-    b.sprite('s_hud_monsters', 0, g.width, g.guiShift);
-    b.text(g.guiScore, 32, g.guiShift + 32, 'digits', 'left', g.bonus ? 0xbd1717 : 0xffffff);
-    b.text(g.killed, g.width - 12, g.guiShift + 12, 'digits', 'right');
-  } else b.sprite('s_glow_immortal', 0, 0, 0, g.width / 800);
-  if (g.shield) {
-    b.sprite('s_powerup_shield', 0, g.width - 135, HEIGHT - 30 - g.hudBonusPush);
-    b.text(Math.ceil(g.shield / 30), g.width - 10, HEIGHT - 50 - g.hudBonusPush, 'digits', 'right');
-  }
-  if (g.bonus) {
-    b.sprite('s_powerup_bonus_icon', 0, g.width - 135, HEIGHT + 30 - g.hudBonusPush);
-    b.text(Math.ceil(g.bonus / 30), g.width - 10, HEIGHT - g.hudBonusPush, 'digits', 'right', 0xbd1717);
-  }
-  if (g.guiVisible && !g.shield)
-    for (const e of g.actors)
-      if (e.kind === 'skull' && e.sx > 0) b.sprite(e.sprite, 0, e.x, e.y, e.sx, e.sy, e.angle);
-  if (g.bonusSign) b.sprite('s_bonus', 0, half, GROUND - 250, 1, 1, 0, 0xffffff, clamp(g.bonusSign, 0, 1));
-  if (g.hudFlash) b.rect(0, 0, g.width, HEIGHT, 0xffffff, g.hudFlash);
-  if (g.logoX < 2000) b.logo(g.logoX - g.viewX, 220);
-  if (g.started && g.menuAlpha > 0) {
-    b.sprite('s_button_play', 0, 1000 - 155 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
-    b.sprite('s_button_highscore', 0, 1000 + 125 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
-    b.sprite('s_button_tutorial', 0, 1000 - g.viewX, 70, 1, 1, 0, 0xffffff, g.menuAlpha);
-  }
-  const t = g.tutorial;
-  if (t && t.alpha > 0 && g.player.alive) {
-    b.sprite('s_tutorial_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, t.alpha);
-    if (!t.type) {
-      b.sprite('s_text_swipe', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
-      b.sprite(
-        Math.sin((t.pulse * Math.PI) / 180) < 0 ? 's_hand_swipe_left' : 's_hand_swipe_right',
-        0,
-        150 - Math.cos((t.pulse * Math.PI) / 180) * 15,
-        305,
-        1,
-        1,
-        0,
-        0xffffff,
-        Math.min(0.9, t.alpha),
-      );
-    } else if (t.type) {
-      const kick = t.type === 'bean' || t.type === 'oct';
-      b.sprite(kick ? 's_text_kick' : 's_text_punch', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
-      b.sprite('s_tutorial_line', 0, half, 310, 1, 1, 0, 0xffffff, t.alpha);
-      b.sprite('s_hand_tap', 0, g.width - 200, kick ? 345 : 245, 1, 1, 0, 0xffffff, Math.min(0.9, t.alpha));
+      b.sprite('s_hud_score', 0, 0, g.guiShift);
+      b.sprite('s_hud_monsters', 0, g.width, g.guiShift);
+      b.text(g.guiScore, 32, g.guiShift + 32, 'digits', 'left', g.bonus ? 0xbd1717 : 0xffffff);
+      b.text(g.killed, g.width - 12, g.guiShift + 12, 'digits', 'right');
+    } else b.sprite('s_glow_immortal', 0, 0, 0, g.width / 800);
+    if (g.shield) {
+      b.sprite('s_powerup_shield', 0, g.width - 135, HEIGHT - 30 - g.hudBonusPush);
+      b.text(Math.ceil(g.shield / 30), g.width - 10, HEIGHT - 50 - g.hudBonusPush, 'digits', 'right');
     }
-  }
+    if (g.bonus) {
+      b.sprite('s_powerup_bonus_icon', 0, g.width - 135, HEIGHT + 30 - g.hudBonusPush);
+      b.text(Math.ceil(g.bonus / 30), g.width - 10, HEIGHT - g.hudBonusPush, 'digits', 'right', 0xbd1717);
+    }
+    if (g.guiVisible && !g.shield)
+      for (const e of g.actors)
+        if (e.kind === 'skull' && e.sx > 0) b.sprite(e.sprite, 0, e.x, e.y, e.sx, e.sy, e.angle);
+    if (g.bonusSign) b.sprite('s_bonus', 0, half, GROUND - 250, 1, 1, 0, 0xffffff, clamp(g.bonusSign, 0, 1));
+    if (g.hudFlash) b.rect(0, 0, g.width, HEIGHT, 0xffffff, g.hudFlash);
+    if (g.logoX < 2000) b.logo(g.logoX - g.viewX, 220);
+    if (g.started && g.menuAlpha > 0) {
+      b.sprite('s_button_play', 0, 1000 - 155 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
+      b.sprite('s_button_highscore', 0, 1000 + 125 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
+      b.sprite('s_button_tutorial', 0, 1000 - g.viewX, 70, 1, 1, 0, 0xffffff, g.menuAlpha);
+    }
+    const t = g.tutorial;
+    if (t && t.alpha > 0 && g.player.alive) {
+      b.sprite('s_tutorial_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, t.alpha);
+      if (!t.type) {
+        b.sprite('s_text_swipe', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
+        b.sprite(
+          Math.sin((t.pulse * Math.PI) / 180) < 0 ? 's_hand_swipe_left' : 's_hand_swipe_right',
+          0,
+          150 - Math.cos((t.pulse * Math.PI) / 180) * 15,
+          305,
+          1,
+          1,
+          0,
+          0xffffff,
+          Math.min(0.9, t.alpha),
+        );
+      } else if (t.type) {
+        const kick = t.type === 'bean' || t.type === 'oct';
+        b.sprite(kick ? 's_text_kick' : 's_text_punch', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
+        b.sprite('s_tutorial_line', 0, half, 310, 1, 1, 0, 0xffffff, t.alpha);
+        b.sprite('s_hand_tap', 0, g.width - 200, kick ? 345 : 245, 1, 1, 0, 0xffffff, Math.min(0.9, t.alpha));
+      }
+    }
   } finally {
     b.original = prev;
   }

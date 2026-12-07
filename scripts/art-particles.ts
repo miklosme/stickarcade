@@ -278,8 +278,12 @@ function extractPlankCutouts(planksImg: PNG): PNG[] {
   // Order components to match s_plank frames 0..3:
   // 0: top-left, 1: top-right, 2: bottom-left (diagonal), 3: bottom-right (wide)
   const midY = h / 2;
-  const top = comps.filter((c) => (c.box.minY + c.box.maxY) / 2 < midY).sort((a, b) => a.box.minX - b.box.minX);
-  const bot = comps.filter((c) => (c.box.minY + c.box.maxY) / 2 >= midY).sort((a, b) => a.box.minX - b.box.minX);
+  const top = comps
+    .filter((c) => (c.box.minY + c.box.maxY) / 2 < midY)
+    .sort((a, b) => a.box.minX - b.box.minX);
+  const bot = comps
+    .filter((c) => (c.box.minY + c.box.maxY) / 2 >= midY)
+    .sort((a, b) => a.box.minX - b.box.minX);
   const ordered = [...top, ...bot];
 
   return ordered.map((comp) => {

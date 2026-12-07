@@ -45,7 +45,7 @@ const SUN_LEAN_X = -2.0;
 /** Height above GROUND at which an airborne actor's shadow fades to zero (game px). */
 const MAX_HEIGHT = 160;
 /** Cool-olive multiplier on yellow-green grass (DESIGN.md: shadows keep their colour). */
-const SHADOW_TINT = new THREE.Vector3(0.50, 0.62, 0.36);
+const SHADOW_TINT = new THREE.Vector3(0.5, 0.62, 0.36);
 
 /** Minimum per-axis scale for a solved part to count as visible (catches GONE / GONE_BONE / HIDDEN). */
 const VISIBLE_SCALE = 0.05;
@@ -124,11 +124,7 @@ function toScreen(
 function isPartVisible(pose: SolvedPose, partName: string): boolean {
   const part = pose.parts[partName];
   if (!part) return false;
-  return (
-    part.scale.x > VISIBLE_SCALE &&
-    part.scale.y > VISIBLE_SCALE &&
-    part.scale.z > VISIBLE_SCALE
-  );
+  return part.scale.x > VISIBLE_SCALE && part.scale.y > VISIBLE_SCALE && part.scale.z > VISIBLE_SCALE;
 }
 
 /** Smooth height fade & shrink as an actor leaves the ground. */
@@ -205,7 +201,7 @@ function collectCrateShadow(
   const maxX = flatOnGround ? lowMaxX + 1 : Math.max(lowMaxX, center + 18);
   // A grounded 3D crate casts a soft contact shadow along its base in the grass blades;
   // a tilted/rolling crate overhangs slightly on its raised side.
-  const baseStrength = flatOnGround ? 0.40 : 0.36;
+  const baseStrength = flatOnGround ? 0.4 : 0.36;
   makeShadow(minX, maxX, height, baseStrength, alpha, 12, out);
 }
 
@@ -367,7 +363,7 @@ function collectOctopusShadow(
   const baseScreen = toScreen(base.x, base.y, drawX, drawY, sx, sy, cos, sin);
   const height = Math.max(0, GROUND - baseScreen[1]);
   // Wide solid dome sitting directly in the grass creates strong ambient occlusion at its base.
-  makeShadow(minX - 1, maxX + 1, height, 0.60 * emergeFactor, alpha, 11, out);
+  makeShadow(minX - 1, maxX + 1, height, 0.6 * emergeFactor, alpha, 11, out);
 }
 
 function collectBeanShadow(
@@ -413,7 +409,7 @@ function collectBeanShadow(
       }
     }
     for (const c of clusters) {
-      makeShadow(c.minX, c.maxX, c.height, 0.60 * c.weight, alpha, 8, out);
+      makeShadow(c.minX, c.maxX, c.height, 0.6 * c.weight, alpha, 8, out);
     }
     return;
   }
@@ -477,12 +473,7 @@ function collectSheepShadow(
   makeShadow(minX - 2, maxX + 2, height, 0.22, alpha, 10, out);
 }
 
-function collectActorShadow(
-  e: Actor,
-  g: Game,
-  library: CastLibrary,
-  out: ContactShadow[],
-) {
+function collectActorShadow(e: Actor, g: Game, library: CastLibrary, out: ContactShadow[]) {
   if (!e.visible || !e.alive || e.alpha <= 0 || e.sx === 0 || e.sy === 0 || !e.sprite) return;
   const drawX = (e.x | 0) - g.viewX;
   if (drawX < -160 || drawX > g.width + 160) return;
@@ -492,7 +483,7 @@ function collectActorShadow(
     const radius = 45 * Math.abs(e.sy);
     const height = Math.max(0, GROUND - (e.y + radius));
     const halfW = 20 * Math.abs(e.sx);
-    makeShadow(drawX - halfW, drawX + halfW, height, 0.60, e.alpha, 13, out);
+    makeShadow(drawX - halfW, drawX + halfW, height, 0.6, e.alpha, 13, out);
     return;
   }
 
@@ -545,7 +536,12 @@ export class ShadowRenderer {
   private mesh: THREE.Mesh;
   private posUniforms: THREE.Vector4[];
   private optUniforms: THREE.Vector4[];
-  private groundRect = new THREE.Vector4(0, stage.layers.ground!.y, stage.layers.ground!.w, stage.layers.ground!.h);
+  private groundRect = new THREE.Vector4(
+    0,
+    stage.layers.ground!.y,
+    stage.layers.ground!.w,
+    stage.layers.ground!.h,
+  );
 
   constructor(groundTexture?: THREE.Texture) {
     this.posUniforms = Array.from({ length: MAX_SHADOWS }, () => new THREE.Vector4());
@@ -580,12 +576,7 @@ export class ShadowRenderer {
     this.scene.add(this.mesh);
   }
 
-  render(
-    gl: THREE.WebGLRenderer,
-    g: Game,
-    library: CastLibrary,
-    camera: THREE.OrthographicCamera,
-  ) {
+  render(gl: THREE.WebGLRenderer, g: Game, library: CastLibrary, camera: THREE.OrthographicCamera) {
     const shadows = collectShadows(g, library);
     const count = Math.min(shadows.length, MAX_SHADOWS);
     if (count === 0) return;
