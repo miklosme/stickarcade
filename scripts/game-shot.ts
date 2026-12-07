@@ -25,6 +25,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PNG } from 'pngjs';
+import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
 import { assets, GROUND, HEIGHT, VIEW_WIDTH, WORLD_WIDTH } from '../src/game/assets';
 import type { Place, StagedScene } from '../src/shot';
@@ -154,8 +155,12 @@ if (unknown.length || !chosen.length) {
 
 // --- the game, served and opened ---------------------------------------------------------------
 const scratch = await mkdtemp(join(tmpdir(), 'game-shot-'));
+// Not the project's vite.config.ts: merged with a config file, `watch: null` is dropped, and the
+// file watcher then runs out of handles when several of these servers run at once.
 const server = await createServer({
   root,
+  configFile: false,
+  plugins: [react()],
   cacheDir: `${scratch}/vite`,
   logLevel: 'error',
   server: { host: '127.0.0.1', port: 20000 + Math.floor(Math.random() * 20000), hmr: false, watch: null },
