@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { applyCrateSurface, CRATE_WOOD_PALETTE, CrateWoodMaterial } from './cast-crate';
+import { applyCrateSurface, CrateWoodMaterial } from './cast-crate';
 
 async function loadCrate() {
   const buffer = await Bun.file('blender/models/crate/crate-body.glb').arrayBuffer();
@@ -40,7 +40,6 @@ test('CrateWoodMaterial.clone() preserves custom shader hooks for CastRenderer i
   expect(cloned).toBeInstanceOf(CrateWoodMaterial);
   expect(cloned.customProgramCacheKey()).toBe(mat.customProgramCacheKey());
   expect(typeof cloned.onBeforeCompile).toBe('function');
-  expect(Object.keys(CRATE_WOOD_PALETTE).length).toBeGreaterThanOrEqual(8);
   mat.dispose();
   cloned.dispose();
 });

@@ -722,6 +722,8 @@ export class GameRenderer {
       this.ready = cast.then((library) => {
         if (!this.disposed) this.cast = library;
       });
+      // Without the models the game plays on with the sprites. `ready` still rejects for game:shot.
+      this.ready.catch(() => {});
     }
   }
   private planWorld(g: Game, library: CastLibrary): WorldStep[] {

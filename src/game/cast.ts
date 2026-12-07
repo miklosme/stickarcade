@@ -56,7 +56,6 @@ interface MaterialSlot {
   baseColor: THREE.Color;
   baseEmissive: THREE.Color;
   baseEmissiveIntensity: number;
-  baseRoughness: number;
   materialName: string;
   isStickmanEye: boolean;
   rimUniforms: RimUniforms;
@@ -411,6 +410,8 @@ function disposeObjectTree(object: THREE.Object3D, disposeGeometry: boolean) {
   object.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
+    // a cloned instance has its own skeleton, and with it its own bone texture
+    if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) (mesh as THREE.SkinnedMesh).skeleton.dispose();
     if (disposeGeometry && mesh.geometry) geometries.add(mesh.geometry);
     for (const m of [mesh.material].flat()) if (m) materials.add(m);
   });
@@ -450,7 +451,6 @@ function cloneInstance(model: PreparedModel): ModelInstance {
         baseColor: mat.color ? mat.color.clone() : new THREE.Color(0xffffff),
         baseEmissive: mat.emissive ? mat.emissive.clone() : new THREE.Color(0x000000),
         baseEmissiveIntensity: mat.emissiveIntensity ?? 1,
-        baseRoughness: mat.roughness ?? 0.5,
         materialName: mat.name,
         isStickmanEye,
         rimUniforms,
@@ -551,12 +551,22 @@ function applyAppearance(inst: ModelInstance, color: number, ghost: boolean) {
   }
 }
 
+/** Further than any model reaches from its origin, in game px at scale 1. */
+const OFFSCREEN_REACH = 320;
+
 export class CastRenderer {
   private scene = new THREE.Scene();
   // +X right, +Y up, +Z toward camera: game (x, y) maps to 3D (x, -y, 0).
   private camera = new THREE.OrthographicCamera(0, VIEW_WIDTH, 0, -HEIGHT, 1, 600);
   private castTarget: THREE.WebGLRenderTarget | null = null;
-  private env: THREE.Texture | null = null;
+  private envTarget: THREE.WebGLRenderTarget | null = null;
+  private canvas: HTMLCanvasElement | null = null;
+  /** The environment is baked into a render target, which a restored WebGL context comes back without. */
+  private dropEnvironment = () => {
+    this.envTarget?.dispose();
+    this.envTarget = null;
+    this.scene.environment = null;
+  };
   private compositeScene = new THREE.Scene();
   private compositeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private compositeGeometry = new THREE.PlaneGeometry(2, 2);
@@ -601,13 +611,17 @@ export class CastRenderer {
   }
 
   private ensureGpu(gl: THREE.WebGLRenderer, width: number, height: number) {
-    if (!this.env) {
+    if (!this.envTarget) {
       const pmrem = new THREE.PMREMGenerator(gl);
       const source = createStageEnvironment();
-      this.env = pmrem.fromScene(source, 0.05).texture;
+      this.envTarget = pmrem.fromScene(source, 0.05);
       disposeObjectTree(source, true);
       pmrem.dispose();
-      this.scene.environment = this.env;
+      this.scene.environment = this.envTarget.texture;
+      if (!this.canvas) {
+        this.canvas = gl.domElement;
+        this.canvas.addEventListener('webglcontextrestored', this.dropEnvironment);
+      }
     }
     if (!this.castTarget) {
       const supportsHalfFloat =
@@ -697,15 +711,19 @@ export class CastRenderer {
     const alpha = clamp(draw.alpha, 0, 1);
     if (alpha <= 0 || draw.sx === 0 || draw.sy === 0) return;
 
-    this.ensureGpu(gl, worldTarget.width, worldTarget.height);
-    const target = this.castTarget!;
-
     const { model, anim } = entry;
-    const inst = this.acquire(model, draw.actor, !!draw.ghost);
-
     // Sample the baked rig clip at the sprite's whole frame and loop count so 3D stays on the 2D pose.
+    // The loop is counted for an actor that is not drawn too, so it comes back on the right one.
     const pos = Math.max(0, draw.frame) % anim.count;
     const loop = this.loopOf(draw.loopSource, draw.sprite, pos);
+
+    // An actor wholly off the screen (a sheepball kicked away) would still cost a full-screen pass.
+    const reach = OFFSCREEN_REACH * Math.max(Math.abs(draw.sx), Math.abs(draw.sy));
+    if (draw.x < -reach || draw.x > logicalWidth + reach || draw.y < -reach || draw.y > HEIGHT + reach) return;
+
+    this.ensureGpu(gl, worldTarget.width, worldTarget.height);
+    const target = this.castTarget!;
+    const inst = this.acquire(model, draw.actor, !!draw.ghost);
     if (inst.activeSprite !== draw.sprite) {
       inst.activeAction?.stop();
       let action = inst.actions.get(draw.sprite);
@@ -765,9 +783,9 @@ export class CastRenderer {
     this.ghosts.clear();
     this.castTarget?.dispose();
     this.castTarget = null;
-    this.env?.dispose();
-    this.env = null;
-    this.scene.environment = null;
+    this.canvas?.removeEventListener('webglcontextrestored', this.dropEnvironment);
+    this.canvas = null;
+    this.dropEnvironment();
     this.compositeGeometry.dispose();
     this.compositeMaterial.dispose();
   }

@@ -35,7 +35,7 @@ const root = resolve(import.meta.dir, '..');
 const args = process.argv.slice(2);
 const outAt = args.indexOf('--out');
 const out = resolve(outAt < 0 ? `${root}/.cache/shot` : args[outAt + 1]!);
-const asked = args.filter((a, i) => !a.startsWith('--') && i !== outAt + 1);
+const asked = args.filter((a, i) => !a.startsWith('--') && (outAt < 0 || i !== outAt + 1));
 
 const DPR = 2; // screen pixels per game pixel
 const CONCEPT = '1376x768'; // the size of a concept frame
