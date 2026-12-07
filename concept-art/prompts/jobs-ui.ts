@@ -1,0 +1,202 @@
+// Source-art jobs for the remade 2D UI sprites (25 sprites, 34 frames across 6 sheets).
+// Run with `bun run ui:art [name ...] [--force]`, then pack with `bun run ui:build`.
+//
+// Each job passes the approved title logo (`concept-art/renders/07-logo/logo-graffiti-wood.webp`)
+// as Image 1 for the look (painted wood, glossy red with cream-white bevelled rim, charcoal sawn
+// wood with worn edges, matte ivory skull, warm upper-right sun, cool fill, no ink outlines), and
+// a layout card of the Original sprites on flat chroma-key green (#00ff00) as Image 2 so every
+// sprite keeps its exact words, proportions, silhouette and grid cell.
+//
+// Shared layout definitions (`CARD_W`, `CARD_H`, `slots`) are read by both `scripts/ui-art.ts`
+// (which draws the layout cards) and `scripts/ui-build.ts` (which keys and slices each cell).
+
+export const CARD_W = 1376;
+export const CARD_H = 768;
+export const KEY_RGB: [number, number, number] = [0, 255, 0];
+
+export interface CardSlot {
+  /** Exact sprite name in src/game/original.json. */
+  sprite: string;
+  /** Frame index (default 0). */
+  frame?: number;
+  /** Cell rectangle on the 1376x768 layout card (and 2x on the 2K output). */
+  cell: [x: number, y: number, w: number, h: number];
+  /** Scale of the Original sprite inside the cell on the layout card. */
+  cardScale: number;
+  /** Optional non-uniform Y scale multiplier on the card (used for thin strips like s_tutorial_line). */
+  cardScaleY?: number;
+  /**
+   * How scripts/ui-build.ts fits the sliced sprite onto the Original's 2x frame:
+   * - 'painted': scale to fit inside the Original sprite's non-transparent bounding box, centered on it.
+   * - 'width': scale to match the Original sprite's painted width, centered on its painted middle.
+   * - 'stretch': scale X and Y independently to match the Original's painted bbox (for thin lines/bars).
+   * - 'corner-tr': anchor top-right flush to the Original sprite's top-right corner (s_hud_monsters).
+   * - 'digit': fit inside digitMetrics[frame] horizontally and the Original digit's vertical band.
+   * - 'hand': align on the Original sprite's full painted bounding box preserving fingertip origin.
+   */
+  fit: 'painted' | 'width' | 'stretch' | 'corner-tr' | 'digit' | 'hand';
+  /** Optional extra padding (in game px) to inset inside the Original's painted box, default 0. */
+  inset?: number;
+}
+
+export interface UiJob {
+  name: string;
+  /** Extra repo-relative reference images after Image 1 (logo) and Image 2 (layout card). */
+  extraRefs?: string[];
+  slots: CardSlot[];
+  prompt: string;
+}
+
+const STYLE = `STYLE: UI assets for a top-earning stylized action game on a phone, matching the exact look and material family of Image 1 (the game's title logo). Chunky, confident, slightly exaggerated shapes with soft round corners and wide bevels, like a well-made wooden toy and hand-crafted arcade sign. Surfaces are smooth hand-painted materials: warm painted crate wood with subtle broad wood grain, bold painted red wood with raised cream-white bevelled rims, satin charcoal-black sawn wood with lighter warm worn edges, matte ivory bone/gloved shapes. Clean, saturated, warm colour; shadows are darker, cooler shades of the same hue, never muddy grey or black. One warm sun from the upper right, a cool soft fill from the sky, and a bright warm rim of light along top-right bevels. No ink outlines, no photo textures, no scratches, no noise, no fine clutter: every piece must read crisply at a glance on a phone screen.`;
+
+const KEY_RULE = `BACKDROP: Keep the exact grid layout, positions, and proportions of Image 2. Replace ONLY the elements of Image 2 with their remade versions in the exact same places. Every background pixel outside the UI elements MUST be one completely flat, uniform pure chroma-key green (#00ff00): no gradient, no drop shadows on the green, no ambient glow on the green, no outlines, no labels, no dividing lines, no grid boxes, nothing else in the picture. Leave generous flat pure green (#00ff00) empty space between every element so none touch.`;
+
+export const jobs: UiJob[] = [
+  {
+    name: 'ui-buttons-main',
+    slots: [
+      { sprite: 's_button_play', cell: [20, 16, 510, 236], cardScale: 1.75, fit: 'painted' },
+      { sprite: 's_button_continue', cell: [548, 16, 808, 236], cardScale: 1.75, fit: 'painted' },
+      { sprite: 's_button_menu', cell: [20, 268, 510, 232], cardScale: 1.85, fit: 'painted' },
+      { sprite: 's_button_highscore', cell: [548, 268, 808, 232], cardScale: 2.0, fit: 'painted' },
+      { sprite: 's_button_back', cell: [20, 516, 570, 236], cardScale: 1.75, fit: 'painted' },
+      { sprite: 's_button_tutorial', cell: [608, 516, 748, 236], cardScale: 2.1, fit: 'painted' },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing six original 2009 UI buttons on a flat green backdrop.
+
+Remake all six buttons of Image 2 in the exact painted-wood look of Image 1, keeping each button in its exact spot, aspect ratio, and wording:
+1. Top-left ("PLAY"): a chunky bevelled rectangular plaque sawn from thick wood and painted rich crimson red (matching the red letters of Image 1, with faint broad wood grain, soft slightly hand-cut rounded corners, warm lighter red top-right bevel, deep dark-red bottom-left thickness). Centered on it in large, bold, raised cream-white wooden capitals: "PLAY".
+2. Top-right ("CONTINUE"): the exact same red painted-wood bevelled plaque style as "PLAY", wider to match Image 2, with large bold raised cream-white wooden capitals: "CONTINUE".
+3. Middle-left ("MENU"): the exact same red painted-wood bevelled plaque style as "PLAY", with bold raised cream-white wooden capitals: "MENU".
+4. Middle-right ("SCOREBOARD"): a chunky bevelled rectangular plaque sawn from thick wood and painted satin charcoal-black (matching the charcoal splat board of Image 1, with subtle warm worn bevel edges and broad faint wood grain), with bold raised cream-white wooden capitals: "SCOREBOARD".
+5. Bottom-left ("BACK TO MAIN MENU"): the exact same satin charcoal-black painted-wood bevelled plaque style as "SCOREBOARD", taller to match Image 2, with crisp bold raised cream-white wooden capitals on two lines: "BACK TO" on line 1, "MAIN MENU" on line 2.
+6. Bottom-right ("PLAY WITH TUTORIAL"): a slim, wide bevelled wooden bar plaque in warm slate-charcoal painted wood (matching the charcoal wood family of Image 1, slightly lighter warm charcoal-slate so it feels secondary), with clean, bold, highly legible raised cream-white capitals on one line: "PLAY WITH TUTORIAL".
+
+TYPOGRAPHY: Every word must be spelled 100% accurately, cleanly centred inside its plaque with generous margin, using one consistent bold hand-cut arcade capital font across all six buttons (chunky, slightly playful like Image 1, but straight and super legible at small size). No extra icons, no bolts or nails, no drop shadows onto the green backdrop.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-icons',
+    extraRefs: ['concept-art/renders/03-objects/powerup-shield.webp'],
+    slots: [
+      { sprite: 's_btn_facebook', cell: [20, 16, 320, 356], cardScale: 2.8, fit: 'painted' },
+      { sprite: 's_button_twitter', cell: [360, 16, 320, 356], cardScale: 2.8, fit: 'painted' },
+      { sprite: 's_button_pause', cell: [700, 16, 310, 356], cardScale: 9.0, fit: 'painted' },
+      { sprite: 's_skull', cell: [1030, 16, 326, 356], cardScale: 4.5, fit: 'painted' },
+      { sprite: 's_powerup_bonus_icon', cell: [20, 392, 340, 356], cardScale: 5.5, fit: 'painted' },
+      { sprite: 's_powerup_shield', cell: [380, 392, 460, 356], cardScale: 4.0, fit: 'painted' },
+      { sprite: 's_bonus', cell: [860, 392, 496, 356], cardScale: 3.1, fit: 'painted' },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference (including the exact matte ivory Skeleton skull on the i).
+Image 2 is a layout card showing seven original 2009 UI icons and badges on a flat green backdrop.
+Image 3 is the approved 3D render of the winged steel shield power-up, passed as reference for the bottom-middle shield icon.
+
+Remake all seven items of Image 2 in their exact positions and proportions:
+1. Top-left (Facebook "f" button): a chunky rounded-square bevelled tile of painted wood in rich royal blue (#355999, faint broad wood grain, bright light-blue top-right bevel rim, deep navy bottom-left thickness) with a clean, raised cream-white lowercase "f" centred as in Image 2.
+2. Top-second (Twitter "t" button): a matching chunky rounded-square bevelled tile of painted wood in bright sky blue (#2ea0dc, faint wood grain, pale sky top-right bevel, deeper blue bottom-left thickness) with a clean, raised cream-white rounded lowercase "t" matching Image 2.
+3. Top-third (Pause "||" icon): two chunky vertical bevelled bars of warm cream-white painted wood side by side with a crisp dark charcoal-brown wooden back-rim around each bar (so they pop clearly against both bright sky and white glow). Keep the exact tall vertical proportions of the two pause bars in Image 2.
+4. Top-right (Lives skull): the exact matte ivory cartoon Skeleton skull from Image 1, seen straight on from the front — smooth round matte ivory bone, wider at the top, two big round dark eye sockets, a small triangular nose hole, four blunt rounded teeth at the bottom, no lower jaw, warm upper-right sunlight and soft warm underside shading.
+5. Bottom-left (Bonus "B" HUD icon): a single chunky hand-cut capital letter "B" sawn from painted red wood with a raised cream-white rim and a thin dark charcoal back-edge, matching the exact red-with-cream-rim lettering style of Image 1 so it stands out sharply over dark soil.
+6. Bottom-middle (Shield HUD icon): the winged steel shield of Image 3, seen straight on from the front — bevelled semi-gloss cool steel heater shield with a raised bright metallic exclamation mark "!" (a vertical bar WITH a round dot cleanly separated underneath it) on the right side of the shield face, flanked by two symmetrical chunky sculpted matte-ivory feathered wings. Clean silhouette matching Image 2.
+7. Bottom-right ("BONUS" popup banner): the word "BONUS" (5 letters: B, O, N, U, S) rebuilt in the exact wood-graffiti style of Image 1 — chunky uneven hand-cut red painted-wood capitals with slight bouncing baseline, raised cream-white rims, mounted on a compact ragged satin charcoal-black sawn wood splat behind the letters. Spelled exactly "BONUS".
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-hud-panels',
+    slots: [
+      { sprite: 's_hud_score', cell: [20, 20, 820, 400], cardScale: 2.5, fit: 'painted' },
+      { sprite: 's_hud_monsters', cell: [870, 20, 486, 400], cardScale: 2.3, fit: 'corner-tr' },
+      { sprite: 's_tutorial_line', cell: [20, 460, 1336, 280], cardScale: 1.12, cardScaleY: 3.5, fit: 'stretch' },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing three original 2009 HUD pieces on a flat green backdrop: top-left is a hanging wooden score signboard, top-right is a corner black paint splat for the kill counter, and bottom is a long horizontal brush-stroke divider line.
+
+Remake all three pieces of Image 2 in their exact positions and proportions:
+1. Top-left (Hanging wooden score signboard): a charming, chunky wooden signboard built from warm painted crate wood (broad painted wood grain, rich warm chestnut-brown wood (#7d4a26) with warm tan top-right bevel highlights (#b87b44) and deep umber underside (#452412)), hanging from two straight vertical wooden posts rising from its top edge at the EXACT horizontal positions shown in Image 2 (keep the open empty space at the far left above the board clear, because the pause button sits there). The horizontal signboard is slightly rustic with chunky bevelled plank edges and a slightly chipped right end, keeping a clean, smooth, uncluttered dark-warm wood face so score numbers placed over it are super easy to read. No text or numbers on the board.
+2. Top-right (Kill counter charcoal splat): a thick ragged splat sawn from satin charcoal-black painted wood (the EXACT material and look of the charcoal splat backplate in Image 1: rich satin charcoal-black (#262524), subtle lighter warm-grey worn bevel edge, three or four small round black/charcoal satellite droplets near its lower-left edge), keeping its flat straight top edge and flat straight right edge flush like Image 2 so it anchors cleanly into the top-right corner of the screen. Keep the upper-right body solid dark charcoal so white score digits read sharply on top of it. No text or numbers on it.
+3. Bottom (Horizontal tutorial divider line): a single continuous horizontal hand-painted streak spanning the full width shown in Image 2 — a chunky, slightly organic rough brush-stroke band of bright warm cream-white paint down the middle with a crisp, slightly ragged satin charcoal-black painted border above and below it, tapering slightly at the very ends, staying straight and horizontal all the way across.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-digits',
+    slots: [
+      { sprite: 's_font_score', frame: 0, cell: [28, 24, 252, 350], cardScale: 4.5, fit: 'digit' },
+      { sprite: 's_font_score', frame: 1, cell: [292, 24, 252, 350], cardScale: 4.5, fit: 'digit' },
+      { sprite: 's_font_score', frame: 2, cell: [556, 24, 252, 350], cardScale: 4.5, fit: 'digit' },
+      { sprite: 's_font_score', frame: 3, cell: [820, 24, 252, 350], cardScale: 4.5, fit: 'digit' },
+      { sprite: 's_font_score', frame: 4, cell: [1084, 24, 252, 350], cardScale: 4.5, fit: 'digit' },
+      { sprite: 's_font_score', frame: 5, cell: [28, 394, 252, 350], cardScale: 4.5, fit: 'digit' },
+      { sprite: 's_font_score', frame: 6, cell: [292, 394, 252, 350], cardScale: 4.5, fit: 'digit' },
+      { sprite: 's_font_score', frame: 7, cell: [556, 394, 252, 350], cardScale: 4.5, fit: 'digit' },
+      { sprite: 's_font_score', frame: 8, cell: [820, 394, 252, 350], cardScale: 4.5, fit: 'digit' },
+      { sprite: 's_font_score', frame: 9, cell: [1084, 394, 252, 350], cardScale: 4.5, fit: 'digit' },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed for the hand-cut painted-wood look and bevelled chunky forms.
+Image 2 is a layout card showing the ten arcade score digits in two rows on a flat green backdrop: top row 0, 1, 2, 3, 4; bottom row 5, 6, 7, 8, 9.
+
+Remake all ten digits (0, 1, 2, 3, 4 on the top row; 5, 6, 7, 8, 9 on the bottom row) in their exact positions and matching the chunky hand-cut silhouette and width of each digit in Image 2:
+- Each digit is a thick, chunky, hand-cut 3D bevelled slab with a BRIGHT NEUTRAL OFF-WHITE / LIGHT CREAM face (#f5f2ec on the lit upper-right face, soft pale neutral shading #dcd6cc on the lower-left bevel) — keep the face very bright and nearly neutral white so the game engine can tint the digits red, blue, green or white cleanly!
+- Around and slightly behind every digit is a thick, chunky, rounded bevelled rim/backing in deep satin charcoal (#252322), matching the dark charcoal wood edge of Image 1, so every digit stands out clearly against bright sky, brown wood, and black splats alike.
+- Every digit must be unmistakable at small game size (33 pixels tall): clear open counters inside 0, 4, 6, 8, 9, crisp flat foot on 1 and 2, open curves on 3 and 5, clean diagonal on 7. Keep all ten digits matching in height, stroke thickness, bevel depth, and lighting.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-texts',
+    slots: [
+      { sprite: 's_text_paused', cell: [20, 16, 620, 200], cardScale: 2.2, fit: 'painted' },
+      { sprite: 's_text_sharescore', cell: [660, 16, 696, 200], cardScale: 2.5, fit: 'painted' },
+      { sprite: 's_text_swipe', cell: [20, 232, 1336, 232], cardScale: 2.4, fit: 'painted' },
+      { sprite: 's_text_punch', cell: [16, 480, 666, 272], cardScale: 1.7, fit: 'painted' },
+      { sprite: 's_text_kick', cell: [694, 480, 666, 272], cardScale: 1.7, fit: 'painted' },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing five original 2009 floating UI text banners on a flat green backdrop.
+
+Remake all five text banners of Image 2 in their exact positions, line breaks, proportions, and EXACT wording (NO wooden plaque behind them — standalone 3D bevelled lettering floating cleanly on the pure green backdrop):
+1. Top-left ("PAUSED"): bold chunky hand-cut red painted-wood capitals "PAUSED" (matching the red painted wood with faint grain and thick raised cream-white bevelled rim of Image 1, with a subtle dark charcoal back-edge so it pops strongly on the dark pause overlay). Spelled exactly "PAUSED".
+2. Top-right ("SHARE YOUR SCORE:"): crisp, bold, chunky bevelled warm cream-white painted-wood capitals "SHARE YOUR SCORE:" (including the colon ":" at the end) with a clean dark charcoal-brown back-rim so it stays sharp and readable at small size over orange-red rocks. Spelled exactly "SHARE YOUR SCORE:".
+3. Middle ("SWIPE LEFT AND RIGHT" / "TO MOVE"): two centred lines of chunky bevelled warm cream-white painted-wood arcade capitals with subtle wood grain and a thick dark charcoal-brown back-rim — Line 1: "SWIPE LEFT AND RIGHT", Line 2: "TO MOVE".
+4. Bottom-left ("TAP ABOVE THE LINE" / "TO PUNCH ENEMIES"): two centred lines in the exact same chunky bevelled cream-white wooden lettering with dark charcoal back-rim — Line 1: "TAP ABOVE THE LINE", Line 2: "TO PUNCH ENEMIES".
+5. Bottom-right ("TAP BELOW THE LINE" / "TO KICK ENEMIES"): two centred lines in the exact same chunky bevelled cream-white wooden lettering with dark charcoal back-rim — Line 1: "TAP BELOW THE LINE", Line 2: "TO KICK ENEMIES".
+
+TYPOGRAPHY: Double-check every single letter of all five banners so there are ZERO typos, ZERO missing letters, and ZERO extra words. Use one consistent bold hand-cut arcade capital lettering family across all five.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-hands',
+    slots: [
+      { sprite: 's_hand_swipe_left', cell: [16, 24, 434, 720], cardScale: 1.85, fit: 'hand' },
+      { sprite: 's_hand_swipe_right', cell: [466, 24, 446, 720], cardScale: 1.85, fit: 'hand' },
+      { sprite: 's_hand_tap', cell: [928, 24, 432, 720], cardScale: 1.65, fit: 'hand' },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed for the warm stylized toy-like 3D look, bevelled red-and-cream accents, and warm upper-right lighting.
+Image 2 is a layout card showing three original 2009 tutorial touch-gesture hand icons on a flat green backdrop: left is a hand swiping left along a curved arrow, middle is a hand swiping right along a curved arrow, right is a hand tapping a circle target ring.
+
+Remake all three tutorial hand icons of Image 2 in their exact positions, orientations, fingertip placements, and silhouettes:
+- THE HAND (consistent across all three): a smooth, chunky, stylized 3D cartoon gloved hand in warm matte ivory-cream (#f2eadb lit upper-right, soft warm beige-taupe shadow #cfc4b0 on the underside — never pure white, never grey, no black ink outlines), with soft rounded cartoon fingers pointing with the index finger, matching the exact pose and angle of each hand in Image 2. Keep the flat bottom wrist edge on the two swipe hands (left and middle) and the rounded wrist on the tap hand (right), just as in Image 2.
+- THE ARROWS & TAP RING: replace the flat white arrows and tap circle of Image 2 with chunky, bevelled 3D painted-wood / glossy toy accents matching Image 1 — bold glossy red (#c2201c) with a raised warm cream-white bevelled rim!
+  1. Left: the curved swipe arrow behind the fingertip points LEFT, matching the exact curve and arrowhead position of Image 2.
+  2. Middle: the curved swipe arrow behind the fingertip points RIGHT, matching the exact curve and arrowhead position of Image 2.
+  3. Right: the circular tap target ring sits right around the pointing fingertip at the upper-left, matching the exact ring position and size of Image 2.
+
+${KEY_RULE}`,
+  },
+];
