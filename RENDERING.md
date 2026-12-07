@@ -107,9 +107,11 @@ load time so the reviewed Blender model stays untouched:
 - `ShadowRenderer` draws one multiplicative quad over the grass blade band (`BAND_TOP` to
   `BAND_BOTTOM`), masked by the painted `ground` layer's alpha so only painted grass pixels darken
   (never bushes, sky, Cast legs in gaps, or the bright grass lip below).
-- `collectShadows` reads the exact stepped whole-frame `SolvedPose`
-  (`Math.floor(Math.max(0, e.frame)) % anim.count`) that `CastRenderer` draws, so shadows stay in
-  lockstep with the 3D models.
+- `collectShadows` reads the solved pose of the whole frame that `CastRenderer` draws
+  (`anim.poses[Math.floor(Math.max(0, e.frame)) % anim.count]`), so a shadow moves on the same
+  frame as its model. It always reads the first loop. On the second loop of an `alternate`
+  animation (the half-cycle runs) `CastRenderer` draws the near and far limbs swapped, which puts
+  the feet in the same places on the ground.
 - Covers the five rigged characters, crates, sheepballs and the saw wheel (`s_powerup_wheel`). Skips
   floating pick-ups, the bonus ghost, particles, HUD skulls, mud and hidden/sunk parts
   (`VISIBLE_SCALE`).
