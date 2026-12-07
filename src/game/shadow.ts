@@ -34,17 +34,17 @@ export interface ContactShadow {
 
 const MAX_SHADOWS = 32;
 /** Vertical band spanning the grass blades where feet meet the ground (game px). */
-const BAND_TOP = 367.0;
+const BAND_TOP = 366.5;
 const BAND_BOTTOM = 374.0;
-const SHADOW_Y = 370.4;
-const BASE_RY = 2.6;
+const SHADOW_Y = 369.8;
+const BASE_RY = 2.8;
 
 /** Sun is up and to the right: contact shadows lean slightly left (game px). */
 const SUN_LEAN_X = -2.0;
 /** Height above GROUND at which an airborne actor's shadow fades to zero (game px). */
 const MAX_HEIGHT = 160;
 /** Cool-olive multiplier on yellow-green grass (DESIGN.md: shadows keep their colour). */
-const SHADOW_TINT = new THREE.Vector3(0.60, 0.70, 0.46);
+const SHADOW_TINT = new THREE.Vector3(0.50, 0.62, 0.36);
 
 /** Minimum per-axis scale for a solved part to count as visible (catches GONE / GONE_BONE / HIDDEN). */
 const VISIBLE_SCALE = 0.05;
@@ -95,7 +95,9 @@ void main() {
     }
   }
 
-  cover *= grassAlpha;
+  // Smoothly fade the lower edge before the bright grass lip so wide shadows never end on a flat row.
+  float lipFade = smoothstep(373.4, 370.6, vPos.y);
+  cover *= grassAlpha * lipFade;
   vec3 mul = mix(vec3(1.0), uTint, cover);
   gl_FragColor = vec4(mul, 1.0);
 }
@@ -197,9 +199,13 @@ function collectCrateShadow(
   }
   const lowWidth = lowMaxX - lowMinX;
   const center = (fullMinX + fullMaxX) * 0.5;
-  const minX = lowWidth > 30 ? lowMinX - 1 : Math.min(lowMinX, center - 22);
-  const maxX = lowWidth > 30 ? lowMaxX + 1 : Math.max(lowMaxX, center + 22);
-  makeShadow(minX, maxX, height, 0.72, alpha, 10, out);
+  const flatOnGround = lowWidth > 30;
+  const minX = flatOnGround ? lowMinX - 1 : Math.min(lowMinX, center - 18);
+  const maxX = flatOnGround ? lowMaxX + 1 : Math.max(lowMaxX, center + 18);
+  // A flat-walled vertical box has no undercut on its sunlit front face, so it casts only a faint
+  // seam shadow onto the blades in front of it; a tilted/rolling box overhangs slightly more.
+  const baseStrength = flatOnGround ? 0.28 : 0.34;
+  makeShadow(minX, maxX, height, baseStrength, alpha, 12, out);
 }
 
 interface PieceSpan {
@@ -308,52 +314,30 @@ function collectBipedShadow(
     return j ? toScreen(j.x, j.y, drawX, drawY, sx, sy, cos, sin) : null;
   };
 
-  const contacts: { x: number; h: number; pad: number }[] = [];
+  // Thin stick legs with a high pelvis occlude very little grass: emit a small, soft shadow
+  // under each foot individually so thin legs never bridge a wide dark bar across empty grass.
+  const footStrength = 0.32;
   for (const id of ['nearFoot', 'farFoot']) {
     const p = screen(id);
-    if (p) contacts.push({ x: p[0], h: Math.max(0, GROUND - p[1]), pad: 8 });
+    if (!p) continue;
+    const h = Math.max(0, GROUND - p[1]);
+    makeShadow(p[0] - 4, p[0] + 4, h, footStrength, alpha, 8, out);
   }
-  if (model.id === 'models/skeleton') {
-    const shieldTip = screen('shieldTip');
-    if (shieldTip) {
-      const h = Math.max(0, GROUND - shieldTip[1]);
-      if (h < 35) contacts.push({ x: shieldTip[0], h, pad: 10 });
-    }
-  }
-  if (!contacts.length) return;
 
-  // Separate grounded/low contacts from high kicked feet.
-  const low = contacts.filter((c) => c.h <= 34);
-  if (low.length) {
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minH = Infinity;
-    for (const c of low) {
-      minX = Math.min(minX, c.x - c.pad);
-      maxX = Math.max(maxX, c.x + c.pad);
-      minH = Math.min(minH, c.h);
+  // Wide low-hanging gear (e.g., a shield or grounded blade) occludes a much broader patch of grass.
+  const shieldTip = screen('shieldTip');
+  if (shieldTip) {
+    const h = Math.max(0, GROUND - shieldTip[1]);
+    if (h < 35) {
+      makeShadow(shieldTip[0] - 14, shieldTip[0] + 14, h, 0.84, alpha, 11, out);
     }
-    const baseStrength = model.id === 'models/skeleton' ? 0.66 : 0.62;
-    const spread = maxX - minX;
-    if (spread > 44 && low.length >= 2) {
-      // Wide stride: soft shadow spanning the stride, reinforced under each planted foot.
-      makeShadow(minX + 3, maxX - 3, minH + 12, baseStrength * 0.60, alpha, 11, out);
-      for (const c of low) {
-        if (c.h <= 10) makeShadow(c.x - 10, c.x + 10, c.h, baseStrength, alpha, 9, out);
-      }
-    } else {
-      makeShadow(minX, maxX, minH, baseStrength, alpha, 10, out);
+  }
+  const swordTip = screen('swordTip');
+  if (swordTip) {
+    const h = Math.max(0, GROUND - swordTip[1]);
+    if (h < 22) {
+      makeShadow(swordTip[0] - 5, swordTip[0] + 5, h, 0.34, alpha, 8, out);
     }
-  } else {
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minH = Infinity;
-    for (const c of contacts) {
-      minX = Math.min(minX, c.x - c.pad);
-      maxX = Math.max(maxX, c.x + c.pad);
-      minH = Math.min(minH, c.h);
-    }
-    makeShadow(minX, maxX, minH, 0.58, alpha, 10, out);
   }
 }
 
@@ -380,7 +364,8 @@ function collectOctopusShadow(
   const maxX = Math.max(pBack[0], pFront[0]);
   const baseScreen = toScreen(base.x, base.y, drawX, drawY, sx, sy, cos, sin);
   const height = Math.max(0, GROUND - baseScreen[1]);
-  makeShadow(minX - 1, maxX + 1, height, 0.70 * emergeFactor, alpha, 11, out);
+  // Wide solid dome sitting directly in the grass creates strong ambient occlusion at its base.
+  makeShadow(minX - 1, maxX + 1, height, 0.60 * emergeFactor, alpha, 11, out);
 }
 
 function collectBeanShadow(
@@ -406,7 +391,7 @@ function collectBeanShadow(
         const p = toScreen(upperCut.x, upperCut.y, drawX, drawY, sx, sy, cos, sin);
         const height = Math.max(0, GROUND - p[1]);
         const halfW = 12 * Math.abs(sx) * Math.min(1.4, upperScale.x);
-        makeShadow(p[0] - halfW, p[0] + halfW, height, 0.62 * thickness, alpha, 9, out);
+        makeShadow(p[0] - halfW, p[0] + halfW, height, 0.72 * thickness, alpha, 9, out);
       }
     }
     const lowerScale = pose.parts.lowerBody_1?.scale;
@@ -416,7 +401,7 @@ function collectBeanShadow(
       if (thickness > 0.02) {
         const p = toScreen(lowerCut.x, 0, drawX, drawY, sx, sy, cos, sin);
         const halfW = 12 * Math.abs(sx) * Math.min(1.4, lowerScale.x);
-        makeShadow(p[0] - halfW, p[0] + halfW, 0, 0.58 * thickness, alpha, 9, out);
+        makeShadow(p[0] - halfW, p[0] + halfW, 0, 0.68 * thickness, alpha, 9, out);
       }
     }
     return;
@@ -437,7 +422,8 @@ function collectBeanShadow(
     }
   }
   const height = maxY > -Infinity ? Math.max(0, GROUND - maxY) : 0;
-  makeShadow(minX - 1, maxX + 1, height, 0.66, alpha, 9, out);
+  // Compact dark body sitting right on the grass occludes strongly directly under its base.
+  makeShadow(minX - 1, maxX + 1, height, 0.62, alpha, 9, out);
 }
 
 function collectSheepShadow(
@@ -457,8 +443,9 @@ function collectSheepShadow(
     const p = toScreen(body?.x ?? 0, body?.y ?? -10, drawX, drawY, sx, sy, cos, sin);
     const radius = 24 * Math.abs(sy);
     const height = Math.max(0, GROUND - (p[1] + radius));
-    const halfW = 26 * Math.abs(sx);
-    makeShadow(p[0] - halfW, p[0] + halfW, height, 0.64, alpha, 10, out);
+    const halfW = 18 * Math.abs(sx);
+    // Bright white wool puff bounces abundant light onto the grass blades in front of it.
+    makeShadow(p[0] - halfW, p[0] + halfW, height, 0.05, alpha, 12, out);
     return;
   }
   const hoofIds = ['nearBackHoof', 'farBackHoof', 'nearFrontHoof', 'farFrontHoof'] as const;
@@ -475,7 +462,8 @@ function collectSheepShadow(
   }
   if (minX > maxX) return;
   const height = Math.max(0, GROUND - maxY);
-  makeShadow(minX - 3, maxX + 3, height, 0.64, alpha, 10, out);
+  // Thin hooves under a raised bright white fleece cast only a light, soft shadow.
+  makeShadow(minX - 2, maxX + 2, height, 0.22, alpha, 10, out);
 }
 
 function collectActorShadow(
@@ -488,12 +476,12 @@ function collectActorShadow(
   const drawX = (e.x | 0) - g.viewX;
   if (drawX < -160 || drawX > g.width + 160) return;
 
-  // Saw wheel: rolls/bounces on the ground (radius 45, engine.ts).
+  // Saw wheel: thin circular disc touching the ground at its bottom tangent chord (radius 45, engine.ts).
   if (e.kind === 'wheel' || e.sprite === 's_powerup_wheel') {
     const radius = 45 * Math.abs(e.sy);
     const height = Math.max(0, GROUND - (e.y + radius));
-    const halfW = 26 * Math.abs(e.sx);
-    makeShadow(drawX - halfW, drawX + halfW, height, 0.72, e.alpha, 10, out);
+    const halfW = 20 * Math.abs(e.sx);
+    makeShadow(drawX - halfW, drawX + halfW, height, 0.60, e.alpha, 13, out);
     return;
   }
 
