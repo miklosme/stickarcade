@@ -146,7 +146,7 @@ test('octopus: every shown eye sits on the dome surface and keeps the rig point 
   expect(worstInBounds).toBeLessThan(0.01);
 });
 
-test('octopus: crown is exact when upright and the flat death puddle reaches front height', async () => {
+test('octopus: crown is exact when upright and the flat death puddle sits on the smear', async () => {
   let worstCrown = 0;
   let sawCollapsed = 0;
   await everyFrame((root, name, frame, joints) => {
@@ -155,9 +155,20 @@ test('octopus: crown is exact when upright and the flat death puddle reaches fro
     if (joints.front!.y > joints.crown!.y) {
       sawCollapsed++;
       expect(`${name} ${frame}`).toBe('s_oct_die 5');
-      expect(top.distanceTo(joints.front!)).toBeLessThan(0.01);
+      // Peak leans halfway from front toward crown and clears the grass to match the smear's top.
+      expect(top.x).toBeCloseTo((joints.crown!.x + joints.front!.x) / 2, 2);
+      expect(top.y).toBeGreaterThan(joints.front!.y);
       const box = new THREE.Box3().setFromObject(dome);
-      expect(box.max.y).toBeGreaterThan(13);
+      expect(box.max.y).toBeGreaterThan(14.5);
+      // Above the grass (y = 9.5), the puddle spans the smear's ends without overshooting right.
+      const inv = dome.matrixWorld.clone().invert();
+      const y0 = new THREE.Vector3(0, 9.5, 0).applyMatrix4(inv).y;
+      const m = dome.matrixWorld.elements;
+      const cx = m[12]! + m[4]! * y0;
+      const halfW = m[0]! * 33; // dome radius near y0 ≈ 55
+      expect(cx - halfW).toBeGreaterThan(joints.crown!.x - 3);
+      expect(cx - halfW).toBeLessThan(joints.crown!.x + 3);
+      expect(cx + halfW).toBeLessThan(joints.base!.x + 20);
     } else {
       worstCrown = Math.max(worstCrown, top.distanceTo(joints.crown!));
     }

@@ -110,17 +110,20 @@ const extra: ExtraSpec = {
         return { a, b: 0, d: 1, tx: axis.x - a * REST.crownX, ty: -under };
       }
       // Collapsed flat on the ground (s_oct_die's last frame): `crown` has fallen to the puddle's
-      // far edge and `front` is now its top. Fit the flat-bottomed dome to `front`'s height and
-      // the ground contact around `base` (`base ± |axis.x|`), so the puddle stays visible above
-      // the grass instead of flattening behind it.
+      // far edge and `front` is above the middle. The smear peaks toward `crown` and tapers off
+      // into the grass on the right, so shift the dome's base slightly toward the trailing edge,
+      // lean its peak between `front` and `crown`, and size its radius to match the smear's ends
+      // above the grass.
       if (front!.y > crown!.y) {
         const top = front!.clone().sub(base!);
-        const a = Math.abs(axis.x) / baseRadius;
+        const peakX = (axis.x + top.x) / 2;
+        const tx = -top.x * 0.75;
+        const a = (Math.abs(axis.x) + Math.abs(top.x)) / (2 * baseRadius);
         return {
           a,
-          b: (top.x - a * REST.crownX) / REST.height,
-          d: top.y / REST.height,
-          tx: 0,
+          b: (peakX - tx - a * REST.crownX) / REST.height,
+          d: (top.y + 1.1) / REST.height,
+          tx,
           ty: 0,
         };
       }
