@@ -34,12 +34,12 @@ be on the bend, around (150, 62)", and an agent applies them to the data.
 
 Each character owns four files, and nothing else needs to change to rig it:
 
-| File                                       | Holds                                                   |
-| ------------------------------------------ | ------------------------------------------------------- |
-| `src/rig/characters/<id>.ts`               | `Character`: label, rig topologies, game timing         |
-| `src/rig/data/<id>.json`                   | `RigFile`: the poses (schema in `src/rig/rigs.ts`)      |
-| `src/rig/characters/<id>.test.ts`          | runs the shared checks in `src/rig/rig-suite.ts`        |
-| `src/rig/characters/__snapshots__/<id>...` | the expected bone-length flags                          |
+| File                                       | Holds                                              |
+| ------------------------------------------ | -------------------------------------------------- |
+| `src/rig/characters/<id>.ts`               | `Character`: label, rig topologies, game timing    |
+| `src/rig/data/<id>.json`                   | `RigFile`: the poses (schema in `src/rig/rigs.ts`) |
+| `src/rig/characters/<id>.test.ts`          | runs the shared checks in `src/rig/rig-suite.ts`   |
+| `src/rig/characters/__snapshots__/<id>...` | the expected bone-length flags                     |
 
 Every character is already registered in `src/rig/characters/index.ts`. The review page lists a
 character once its JSON has at least one animation.

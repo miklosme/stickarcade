@@ -106,18 +106,18 @@ model in Blender and exports it again.
 
 ## The models
 
-| Model          | Files                            | Pose                                                 |
-| -------------- | -------------------------------- | ---------------------------------------------------- |
-| Skeleton       | `blender/models/skeleton/`       | T-pose, from the character sheet                     |
-| Bean           | `blender/models/bean/`           | T-pose, from the character sheet                     |
-| Stickman       | `blender/models/stickman/`       | T-pose, from the character sheet                     |
-| Octopus        | `blender/models/octopus/`        | at rest, tentacle straight, from the character sheet |
-| Sheep          | `blender/models/sheep/`          | standing square, from the character sheet            |
-| Crate          | `blender/models/crate/`          | rigid, upright                                       |
-| Power-up HP    | `blender/models/powerup-hp/`     | rigid, upright, front toward the camera              |
-| Power-up Shield| `blender/models/powerup-shield/` | rigid, upright, front toward the camera              |
-| Power-up Bonus | `blender/models/powerup-bonus/`  | rigid, upright, front toward the camera              |
-| Power-up Wheel | `blender/models/powerup-wheel/`  | rigid, axle along depth, wooden bar at 61°           |
+| Model           | Files                            | Pose                                                 |
+| --------------- | -------------------------------- | ---------------------------------------------------- |
+| Skeleton        | `blender/models/skeleton/`       | T-pose, from the character sheet                     |
+| Bean            | `blender/models/bean/`           | T-pose, from the character sheet                     |
+| Stickman        | `blender/models/stickman/`       | T-pose, from the character sheet                     |
+| Octopus         | `blender/models/octopus/`        | at rest, tentacle straight, from the character sheet |
+| Sheep           | `blender/models/sheep/`          | standing square, from the character sheet            |
+| Crate           | `blender/models/crate/`          | rigid, upright                                       |
+| Power-up HP     | `blender/models/powerup-hp/`     | rigid, upright, front toward the camera              |
+| Power-up Shield | `blender/models/powerup-shield/` | rigid, upright, front toward the camera              |
+| Power-up Bonus  | `blender/models/powerup-bonus/`  | rigid, upright, front toward the camera              |
+| Power-up Wheel  | `blender/models/powerup-wheel/`  | rigid, axle along depth, wooden bar at 61°           |
 
 The Skeleton follows `concept-art/renders/06-charsheets/charsheet-warrior-skeleton.webp`: a body of
 bones and a symmetric shield.
@@ -361,8 +361,8 @@ and running it again; the `.blend` is an output. Run them through the MCP server
 the export in two calls (the exporter needs a context that `read_homefile` leaves empty):
 
 ```python
-exec(open('<repo>/blender/scripts/crate.py').read())                     # call 1
-MODEL = 'crate'; exec(open('<repo>/blender/scripts/export.py').read())   # call 2
+REPO = '<repo>'; exec(open(REPO + '/blender/scripts/crate.py').read())                     # call 1
+REPO = '<repo>'; MODEL = 'crate'; exec(open(REPO + '/blender/scripts/export.py').read())   # call 2
 ```
 
 `lib.py` holds the shared pieces (bevelled boards and prisms, clipping, materials, textures, preview
@@ -454,9 +454,10 @@ bun run texture blender/textures/<model>/<name>.jpg "<prompt>" [-i <reference pi
 two calls another agent can replace the scene.
 
 ```python
+REPO = '<repo>'
 MODEL = 'crate'
 SHOTS = {'/abs/path/front.png': dict(center=(0, 0, 0), direction=(0, -1, 0), scale=140)}
-exec(open('<repo>/blender/scripts/build.py').read())
+exec(open(REPO + '/blender/scripts/build.py').read())
 ```
 
 `direction` points from the model to the camera, so `(0, -1, 0)` is the game's view; `scale` is the

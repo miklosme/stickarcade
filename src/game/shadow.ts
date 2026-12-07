@@ -97,7 +97,7 @@ void main() {
   }
 
   // Smoothly fade the lower edge before the bright grass lip so wide shadows never end on a flat row.
-  float lipFade = smoothstep(373.4, 370.6, vPos.y);
+  float lipFade = 1.0 - smoothstep(370.6, 373.4, vPos.y);
   cover *= grassAlpha * lipFade;
   vec3 mul = mix(vec3(1.0), uTint, cover);
   gl_FragColor = vec4(mul, 1.0);

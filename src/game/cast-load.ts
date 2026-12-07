@@ -58,7 +58,12 @@ function disposeTemplate(root: THREE.Object3D) {
     for (const value of Object.values(m)) if ((value as THREE.Texture | null)?.isTexture) textures.add(value);
   for (const g of geometries) g.dispose();
   for (const m of materials) m.dispose();
-  for (const t of textures) t.dispose();
+  for (const t of textures) {
+    t.dispose();
+    // GLTFLoader decodes an embedded image to an ImageBitmap, which holds memory until closed.
+    const image = t.image as { close?: () => void } | null;
+    image?.close?.();
+  }
 }
 
 async function loadOne(loader: GLTFLoader, id: string, parts: PartUrl[]): Promise<PreparedModel> {

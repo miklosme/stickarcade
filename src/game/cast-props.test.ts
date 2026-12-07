@@ -39,33 +39,30 @@ describe('3D power-up props', () => {
     }
   });
 
-  test('render-only prop motion is deterministic, bounded, and continuous across pulse wrap', () => {
+  test('render-only prop motion is bounded and does not snap when a pick-up is collected', () => {
     const g = new Game();
     const hp = g.create('hp', 1000, GROUND - 80, 's_powerup_hp');
-    const hpDef = CAST_PROPS.find((p) => p.sprite === 's_powerup_hp')!;
 
-    // Determinism: same state gives identical pose
-    hp.pulse = 120;
-    const a = hpDef.pose(hp, 42);
-    const b = hpDef.pose(hp, 42);
-    expect(a).toEqual(b);
-
-    // Staged default (pulse=0, tick=0) shows a clear non-zero three-quarter turn
-    hp.pulse = 0;
+    // Staged default (tick=0) shows a clear non-zero three-quarter turn
     for (const prop of CAST_PROPS) {
       const staged = prop.pose(hp, 0);
       expect(Math.abs(staged.yaw)).toBeGreaterThan(0.22); // > ~12.5 deg
       expect(Math.abs(staged.yaw)).toBeLessThan(0.45); // < ~26 deg (stays inside sprite outline)
     }
 
-    // Continuity across engine's pulse wrap (356 -> 0 on next tick)
-    hp.pulse = 356;
-    const before = floatPhase(hp, 100);
-    hp.pulse = 0;
-    const after = floatPhase(hp, 101);
-    const step = (after - before + Math.PI * 4) % (Math.PI * 2);
-    // Expected step per tick: 4 deg (pulse) + 2 deg (tick) = 6 deg = pi/30
-    expect(step).toBeCloseTo(Math.PI / 30, 6);
+    // 6 deg per tick, whatever the actor's pulse is
+    expect(floatPhase(101) - floatPhase(100)).toBeCloseTo(Math.PI / 30, 6);
+
+    // Collecting a pick-up swaps it for a `fade` actor whose pulse restarts at 0: the pose on the
+    // next tick must continue from the same angle.
+    const hpDef = CAST_PROPS.find((p) => p.sprite === 's_powerup_hp')!;
+    hp.pulse = 120;
+    const before = hpDef.pose(hp, 100);
+    const fade = g.create('fade', hp.x, hp.y, 's_powerup_hp');
+    fade.pulse = 0;
+    const after = hpDef.pose(fade, 101);
+    expect(Math.abs(after.yaw - before.yaw)).toBeLessThan(0.04);
+    expect(Math.abs(after.pitch - before.pitch)).toBeLessThan(0.01);
   });
 
   test('contact shadows cover saw wheel and skip floating rigid pick-ups', () => {

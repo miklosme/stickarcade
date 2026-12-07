@@ -111,13 +111,13 @@ preview returned. `<model>` is a folder under `blender/models/` that has a solve
 
 ## Registered solvers
 
-| Model    | Solver                 | Notes                                                                                                    |
-| -------- | ---------------------- | -------------------------------------------------------------------------------------------------------- |
-| Stickman | `src/anim/stickman.ts` | all six animations; head clears near limbs                                                               |
-| Bean     | `src/anim/bean.ts`     | body from the rig; limbs and the death (two merged ink spheres necking and disintegrating into drops) animated procedurally in 3D; no mud |
-| Octopus  | `src/anim/octopus.ts`  | all five animations; soft dome, eyes clamped to dome surface, skinned tentacle, ground clip              |
-| Sheep    | `src/anim/sheep.ts`    | run, jump and dead (the bare fleece)                                                                     |
-| Skeleton | `src/anim/skeleton.ts` | rigid parts, passes near the rig; smooth run curve                                                       |
+| Model    | Solver                 | Notes                                                                                                                                                                                                             |
+| -------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stickman | `src/anim/stickman.ts` | all six animations; head clears near limbs                                                                                                                                                                        |
+| Bean     | `src/anim/bean.ts`     | body from the rig; limbs and the death (two merged ink spheres necking and disintegrating into drops) animated procedurally in 3D; no mud                                                                         |
+| Octopus  | `src/anim/octopus.ts`  | all five animations; soft dome, eyes clamped to dome surface, skinned tentacle, ground clip                                                                                                                       |
+| Sheep    | `src/anim/sheep.ts`    | run, jump and dead (the bare fleece)                                                                                                                                                                              |
+| Skeleton | `src/anim/skeleton.ts` | rigid parts, passes near the rig; smooth run curve                                                                                                                                                                |
 | Crate    | `src/anim/crate.ts`    | all five animations (`s_box1`–`3`, `s_box_roll1`–`2`); 2D Kabsch fit viewed at a three-quarter 3D angle (`R_x · R_y · R_z`) with tilt/airborne tumble, uniform footprint scale, and bottom-aligned ground contact |
 
 All six rigged models (the five characters and the crate) are registered in `src/anim/index.ts` and

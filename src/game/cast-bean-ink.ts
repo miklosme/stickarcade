@@ -9,8 +9,13 @@ import * as THREE from 'three';
 import { beanDeathField, INK_BLOBS } from '../anim/bean';
 
 const MAX_BLOBS = INK_BLOBS;
-/** Game pixels kept around the ink for its soft edge, whatever the screen's pixel density. */
+/**
+ * Model units kept around the ink for its anti-aliased edge. The shader caps the edge's width
+ * (`MAX_PX_SIZE`) below this, so the quad covers the edge at any framebuffer scale.
+ */
 const EDGE_MARGIN = 4;
+/** Largest pixel footprint, in model units, that the shader widens the edge for. */
+const MAX_PX_SIZE = 4;
 
 const inkVertexShader = /* glsl */ `
 uniform vec4 uRect; // xy = lower left corner, zw = size, in model space
@@ -104,7 +109,7 @@ float ggxG1(float ndx, float k) {
 void main() {
   if (uCount <= 0) discard;
 
-  float pxSize = max(max(fwidth(vLocalPos.x), fwidth(vLocalPos.y)), 0.25);
+  float pxSize = clamp(max(fwidth(vLocalPos.x), fwidth(vLocalPos.y)), 0.25, ${MAX_PX_SIZE.toFixed(1)});
 
   // Fast 2D XY bounding reject so empty quad pixels exit immediately.
   float xyBound = 1e5;
@@ -122,7 +127,7 @@ void main() {
   float minT = 0.0;
   bool hit = false;
 
-  for (int step = 0; step < 44; step++) {
+  for (int march = 0; march < 44; march++) {
     vec3 p = vec3(vLocalPos, zStart - t);
     float d = mapInk(p);
     if (d < minD) {
@@ -160,7 +165,7 @@ void main() {
   float ndl = max(dot(N, L), 0.0);
   float ndv = clamp(dot(N, V), 0.001, 1.0);
   float ndh = max(dot(N, H), 0.0);
-  float vdh = max(dot(V, H), 0.0);
+  float vdh = clamp(dot(V, H), 0.0, 1.0);
 
   // Charcoal-black liquid ink core (matches models/bean rubber albedo).
   vec3 albedo = vec3(0.011, 0.011, 0.010) * uTint;
@@ -281,7 +286,7 @@ export class BeanInkRenderer {
     let maxY = -Infinity;
     for (const tier of [0, 1] as const) {
       for (const b of field.blobs) {
-        if (b.tier !== tier || b.radius.x <= 0.1 || b.radius.y <= 0.1) continue;
+        if (b.tier !== tier || b.radius.x <= 0.1 || b.radius.y <= 0.1 || b.radius.z <= 0.1) continue;
         this.blobPos[idx]!.set(b.position.x, b.position.y, b.position.z, Math.cos(b.angle));
         this.blobRad[idx]!.set(b.radius.x, b.radius.y, b.radius.z, Math.sin(b.angle));
         idx++;

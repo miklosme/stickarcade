@@ -68,9 +68,10 @@ in `src/game/cast-load.ts`:
   `s_powerup_bonus`, `s_powerup_wheel`) are rigid models without skeletons or rig clips. To reveal
   their 3D volume under the orthographic camera while staying inside each Original sprite's outline,
   `CastRenderer` applies a deterministic render-only `YXZ` Euler orientation (`pitch`, `yaw`, and
-  the engine's Z `angle`) computed purely from actor fields (`pulse`) and `g.tickCount`: floating
-  pick-ups gently rock about Y and X in sync with their bob, and the saw wheel spins around its
-  local Z axle with a slight three-quarter tilt. Freezing the game freezes the motion.
+  the engine's Z `angle`) computed purely from game state: floating pick-ups gently rock about Y
+  and X on `g.tickCount` alone (6° per tick; not the actor's `pulse`, which restarts when a
+  collected pick-up becomes its `fade` actor and would snap the model), and the saw wheel spins
+  around its local Z axle with a slight three-quarter tilt. Freezing the game freezes the motion.
 - **Stepped poses (`steppedClipTime`) and falling-Crate tumble.** In the game, `CastRenderer` samples
   each clip at `steppedClipTime(anim, pos, loop)` (`src/anim/clip.ts`), holding the reviewed pose of
   `floor(frame)` rather than blending between frames. Blending between frames lets limbs run ahead
@@ -199,14 +200,14 @@ Default output directory is `.cache/shot`. Omitting `view` runs all 40 views. A 
 `anim`, `live`) expands to every view in that group. `--all-frames` makes an `anim-<sprite>` view
 show every frame of its animation, not eight of them.
 
-| View | Group | What it shows | `<view>.png` |
-| --- | --- | --- | --- |
-| `action`, `burst` | `scenes` | The two gameplay frames (`concept-art/tools/scenes.ts`) | Game above the concept frame (`1376 × 768` each) |
-| `effects` | `scenes` | Swing trail, shielded player + bonus ghost, sheepball, fading corpse; below it, the player's death in the grey death fade | Game above its 2D picture (`1376 × 768` each) |
-| `powerups` | `scenes` | All four 3D power-ups (`hp`, `shield`, `bonus`, `wheel`) at four ticks/angles across their rock and spin cycle | Each row of the game above the same row in 2D |
-| `crates` | `scenes` | All five Crate surface variants side by side at rest (facing right and left), plus falling and rolling Crates | Game above its 2D picture (`1376 × 768` each) |
-| `anim-<sprite>` (27 views) | `anim` | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left | Each row of the game above the same row in 2D |
-| `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI) | `live` | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD | Game above its 2D picture |
+| View                                                                   | Group    | What it shows                                                                                                                     | `<view>.png`                                     |
+| ---------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `action`, `burst`                                                      | `scenes` | The two gameplay frames (`concept-art/tools/scenes.ts`)                                                                           | Game above the concept frame (`1376 × 768` each) |
+| `effects`                                                              | `scenes` | Swing trail, shielded player + bonus ghost, sheepball, fading corpse; below it, the player's death in the grey death fade         | Game above its 2D picture (`1376 × 768` each)    |
+| `powerups`                                                             | `scenes` | All four 3D power-ups (`hp`, `shield`, `bonus`, `wheel`) at four ticks/angles across their rock and spin cycle                    | Each row of the game above the same row in 2D    |
+| `crates`                                                               | `scenes` | All five Crate surface variants side by side at rest (facing right and left), plus falling and rolling Crates                     | Game above its 2D picture (`1376 × 768` each)    |
+| `anim-<sprite>` (27 views)                                             | `anim`   | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left                      | Each row of the game above the same row in 2D    |
+| `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI) | `live`   | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD | Game above its 2D picture                        |
 
 Each view writes three files: `<view>.3d.png` (current game), `<view>.2d.png` (Original 2D art via
 `GameRenderer.sprites = true`), and `<view>.png` (the stacked comparison).

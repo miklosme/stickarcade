@@ -2,7 +2,7 @@
 //
 // Unlike the rigged characters and crate in src/anim/index.ts, these props have no skeleton or
 // rig JSON; they load straight from blender/models/<id>/<id>-body.glb and receive a deterministic
-// render-only 3D tilt/rock driven purely by game state (actor fields and game tickCount) so their
+// render-only 3D tilt/rock driven purely by game state (the game's tickCount) so their
 // volume reads clearly under the orthographic game camera while staying inside each Original
 // sprite's silhouette.
 import type { Actor } from './engine';
@@ -26,24 +26,23 @@ export interface PropDef {
 const DEG = Math.PI / 180;
 
 /**
- * Continuous phase in radians for floating pick-ups.
+ * Continuous phase in radians for floating pick-ups: 6 deg per game tick (a 2.0 s rock at 30 fps).
  *
- * In live play, `actor.pulse` advances by 4 deg/tick (wrapping seamlessly at 360 deg = 2*pi) and
- * `tick` advances by 1/tick (2 deg/tick here), for a 6 deg/tick (2.0 s at 30 fps) gentle rock.
- * In staged frames (`pulse = 0, tick = 0`), `phase = 0` so `cos(phase) = 1` presents a clear
- * three-quarter angle instead of a flat dead-on view. Freezing the game freezes both inputs.
+ * It reads the game tick only. The engine's `pulse` is no input: collecting a pick-up replaces it
+ * with a `fade` actor whose `pulse` restarts at 0, which would snap the model to another angle
+ * while it fades out. In staged frames (`tick = 0`), `phase = 0` so `cos(phase) = 1` presents a
+ * clear three-quarter angle instead of a flat dead-on view. Freezing the game freezes the tick.
  */
-export function floatPhase(actor: Actor | null, tick: number): number {
-  const pulse = actor ? actor.pulse : 0;
-  return (pulse * Math.PI) / 180 + tick * (Math.PI / 90);
+export function floatPhase(tick: number): number {
+  return tick * (Math.PI / 30);
 }
 
 export const CAST_PROPS: readonly PropDef[] = [
   {
     id: 'models/powerup-hp',
     sprite: 's_powerup_hp',
-    pose(actor, tick) {
-      const p = floatPhase(actor, tick);
+    pose(_actor, tick) {
+      const p = floatPhase(tick);
       return {
         yaw: 20 * DEG * Math.cos(p),
         pitch: (-6 + 4 * Math.sin(p)) * DEG,
@@ -53,8 +52,8 @@ export const CAST_PROPS: readonly PropDef[] = [
   {
     id: 'models/powerup-shield',
     sprite: 's_powerup_shield',
-    pose(actor, tick) {
-      const p = floatPhase(actor, tick);
+    pose(_actor, tick) {
+      const p = floatPhase(tick);
       return {
         yaw: 18 * DEG * Math.cos(p),
         pitch: (-5 + 3.5 * Math.sin(p)) * DEG,
@@ -64,8 +63,8 @@ export const CAST_PROPS: readonly PropDef[] = [
   {
     id: 'models/powerup-bonus',
     sprite: 's_powerup_bonus',
-    pose(actor, tick) {
-      const p = floatPhase(actor, tick);
+    pose(_actor, tick) {
+      const p = floatPhase(tick);
       return {
         yaw: (2 + 20 * Math.cos(p)) * DEG,
         pitch: (-4 + 3 * Math.sin(p)) * DEG,

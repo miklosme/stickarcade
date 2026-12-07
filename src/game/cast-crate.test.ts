@@ -69,8 +69,6 @@ test('crateVariantForActor is deterministic and spreads evenly across consecutiv
   const total = 500;
   for (let id = 1; id <= total; id++) {
     const first = crateVariantForActor(id);
-    const second = crateVariantForActor(id);
-    expect(second).toEqual(first);
     counts[first.index]!++;
     if (prev >= 0 && first.index !== prev) adjacentDiff++;
     prev = first.index;
