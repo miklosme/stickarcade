@@ -324,56 +324,63 @@ async function saveFitted(
 }
 
 // ---------------------------------------------------------------------------
-// 1. s_powerup_hp: inner rounded ivory tile (#e8ded1) + raised red cross (#b72a25),
-//    excluding the dark rubber outer bezel from powerup-hp.webp.
+// 1. s_powerup_hp: dark charcoal outer bezel (#303238-#1f2123) + rounded ivory tile (#e8ded1)
+//    + raised red cross (#b72a25), cut whole from powerup-hp.webp.
 // ---------------------------------------------------------------------------
 {
   const img = await loadRender('powerup-hp');
   const { width: w, height: h, data } = img;
-  // Flood-fill from the center, stopping at the dark charcoal rubber bezel.
-  const mask = new Uint8Array(w * h);
+  // Flood-fill the bright warm-white backdrop and halo from the image borders,
+  // stopping at the dark charcoal outer bezel (lum ~45..97 vs halo lum >230).
+  const isBg = new Uint8Array(w * h);
   const stack: number[] = [];
-  const start = (h >> 1) * w + (w >> 1);
-  mask[start] = 1;
-  stack.push(start);
+  const tryVisit = (i: number) => {
+    if (isBg[i]) return;
+    const y = (i / w) | 0;
+    const r = data[i * 4]!,
+      g = data[i * 4 + 1]!,
+      b = data[i * 4 + 2]!;
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (lum > 135 || y > 878) {
+      isBg[i] = 1;
+      stack.push(i);
+    }
+  };
+  for (let x = 0; x < w; x++) (tryVisit(x), tryVisit((h - 1) * w + x));
+  for (let y = 0; y < h; y++) (tryVisit(y * w), tryVisit(y * w + w - 1));
   while (stack.length) {
     const i = stack.pop()!,
       x = i % w;
-    for (const j of [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w]) {
-      if (j < 0 || j >= w * h || mask[j]) continue;
-      const r = data[j * 4]!,
-        g = data[j * 4 + 1]!,
-        b = data[j * 4 + 2]!;
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      const isRed = r - b > 35;
-      // The inner ivory tile is bright (lum > 140), the cross is red; the rubber frame is dark grey (< 110).
-      if (isRed || lum > 145) {
-        mask[j] = 1;
-        stack.push(j);
-      }
-    }
+    if (x > 0) tryVisit(i - 1);
+    if (x < w - 1) tryVisit(i + 1);
+    if (i >= w) tryVisit(i - w);
+    if (i < (h - 1) * w) tryVisit(i + w);
   }
-  const solid = fillHoles(mask, w, h);
-  // Warm-shift the cool white tile toward DESIGN.md / scene-action warm ivory (#e8ded1), no pure white.
+  const fg = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) fg[i] = isBg[i] ? 0 : 1;
+  const solid = fillHoles(keepLargest(fg, w, h), w, h);
+  // Warm-shift only the bright ivory tile toward DESIGN.md / scene-action warm ivory (#e8ded1),
+  // leaving the dark charcoal outer bezel untouched.
   for (let i = 0; i < w * h; i++) {
     if (!solid[i]) continue;
     const j = i * 4;
     const r = data[j]!,
       g = data[j + 1]!,
       b = data[j + 2]!;
-    if (r - b < 35) {
-      // Neutral/cool ivory tile surface: warm to #e8ded1 range, never pure white
-      data[j] = Math.min(242, Math.round(r * 0.985));
-      data[j + 1] = Math.min(234, Math.round(g * 0.945));
-      data[j + 2] = Math.min(220, Math.round(b * 0.885));
-    } else {
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    if (r - b >= 35) {
       // Red cross: keep rich #b72a25 saturation
       data[j] = Math.min(235, Math.round(r * 1.03));
       data[j + 1] = Math.round(g * 0.96);
       data[j + 2] = Math.round(b * 0.92);
+    } else if (lum > 140) {
+      // Neutral/cool ivory tile surface: warm to #e8ded1 range, never pure white
+      data[j] = Math.min(242, Math.round(r * 0.985));
+      data[j + 1] = Math.min(234, Math.round(g * 0.945));
+      data[j + 2] = Math.min(220, Math.round(b * 0.885));
     }
   }
-  await saveFitted('s_powerup_hp', img, solid, { erodePasses: 5, alphaBlur: 1.2, fit: 'contain' });
+  await saveFitted('s_powerup_hp', img, solid, { erodePasses: 2, alphaBlur: 0.9, fit: 'contain' });
 }
 
 // ---------------------------------------------------------------------------
@@ -657,24 +664,26 @@ async function saveFitted(
   const img = new PNG({ width: outW, height: outH });
   const cx = outW / 2;
   const cy = outH / 2;
-  const radius = (ob.bw * SCALE) / 2; // matches Original glow extent (~91 game px diameter)
+  // Match Original glow radius (~47.2 game px, linear falloff from alpha 254 at r=0 to 0 at edge).
+  const radius = 47.2 * SCALE;
   for (let y = 0; y < outH; y++) {
     for (let x = 0; x < outW; x++) {
       const r = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / radius;
       const i = (y * outW + x) * 4;
       if (r >= 1) {
-        img.data[i] = 248;
-        img.data[i + 1] = 238;
-        img.data[i + 2] = 208;
+        img.data[i] = 252;
+        img.data[i + 1] = 247;
+        img.data[i + 2] = 232;
         img.data[i + 3] = 0;
         continue;
       }
-      // Smooth warm-cream halo: core #fbf3dc, outer #f4e6be, visible around pick-up edges, zero at r=1.
+      // Bright warm cream-white (#fefbf0 -> #fcf7e8, no pure white) that lifts both dark walls
+      // and pale sky, with Original's near-linear radial alpha falloff (peak 254, ~123 at r=0.5).
       const t = 1 - r;
-      const alpha = Math.pow(t, 1.5) * 0.94;
-      img.data[i] = Math.round(251 - r * 7);
-      img.data[i + 1] = Math.round(243 - r * 13);
-      img.data[i + 2] = Math.round(220 - r * 30);
+      const alpha = Math.pow(t, 1.05) * (254 / 255);
+      img.data[i] = Math.round(254 - r * 2);
+      img.data[i + 1] = Math.round(251 - r * 4);
+      img.data[i + 2] = Math.round(240 - r * 8);
       img.data[i + 3] = Math.round(alpha * 255);
     }
   }
