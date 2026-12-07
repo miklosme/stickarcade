@@ -40,6 +40,7 @@
     "game:shot": "bun scripts/game-shot.ts",
     "logo:build": "bun scripts/logo-build.ts",
     "ui:art": "bun scripts/ui-art.ts",
+    "ui:build": "bun scripts/ui-build.ts",
     "art:particles": "bun scripts/art-particles.ts",
     "art:build": "bun scripts/art-build.ts",
     "texture": "bun scripts/texture.ts",
