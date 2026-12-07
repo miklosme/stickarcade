@@ -1,7 +1,8 @@
 # Rendering: the 3D Cast layer, shadows and `game:shot`
 
 Read this before touching `src/game/render.ts`, `src/game/cast.ts`, `src/game/cast-load.ts`,
-`src/game/cast-crate.ts`, `src/game/shadow.ts`, `src/shot.ts` or `scripts/game-shot.ts`.
+`src/game/cast-crate.ts`, `src/game/cast-props.ts`, `src/game/shadow.ts`, `src/shot.ts` or
+`scripts/game-shot.ts`.
 `DESIGN.md` defines the target look; this file describes how the game renders it and how
 `bun run game:shot` verifies it.
 
@@ -18,8 +19,9 @@ screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` 
    - When `GameRenderer.sprites` is `false` and the `CastLibrary` has loaded, `planWorld` walks the
      painted Stage back layers (`drawStageBack`), the bonus-mode red ghost (`g.bonus > 0`), and all
      visible actors sorted by `depth` descending then `id` ascending.
-   - Actors whose `sprite` is in `library.bySprite` (the five rigged characters and the crate) flush
-     the preceding 2D batch segment and emit a `cast` step for `CastRenderer.renderActor`. All other
+   - Actors whose `sprite` is in `library.bySprite` (the five rigged characters, the crate, and the
+     four rigid 3D power-ups) flush the preceding 2D batch segment (after drawing `s_powerup_glow`
+     behind floating pick-ups) and emit a `cast` step for `CastRenderer.renderActor`. All other
      world actors stay in `worldBatch` (drawing new-style 2D sprites from `src/game/art.json` when
      available, or the Original's atlas). 3D models and 2D sprites thus interleave in exact
      GameMaker depth order.
@@ -41,6 +43,9 @@ in `src/game/cast-load.ts`:
   on `socket_<part>` empties, calls `prepareModel(template, spec)` once (`ANIMATION.md`), calls
   `applyCrateSurface(template)` for `models/crate`, and bakes every animation clip once in `'flat'`
   depth mode.
+- For each rigid prop registered in `src/game/cast-props.ts` (`models/powerup-{hp,shield,bonus,wheel}`),
+  it loads the GLB straight without a rig solver or baked clips and maps its sprite name in
+  `bySprite` with `anim: null`.
 - `GameRenderer.ready` resolves when `loadCastLibrary()` finishes and the library is attached.
 
 ## The Cast layer (`src/game/cast.ts`)
@@ -57,6 +62,13 @@ in `src/game/cast-load.ts`:
 - **Instance pooling.** `CastRenderer` pools `ModelInstance` clones per actor across frames
   (`beginFrame` / `endFrame`) and tracks each actor's animation loop count (`loopOf`) for
   `alternate` half-cycle clips.
+- **Rigid props (`src/game/cast-props.ts`).** The four power-ups (`s_powerup_hp`, `s_powerup_shield`,
+  `s_powerup_bonus`, `s_powerup_wheel`) are rigid models without skeletons or rig clips. To reveal
+  their 3D volume under the orthographic camera while staying inside each Original sprite's outline,
+  `CastRenderer` applies a deterministic render-only `YXZ` Euler orientation (`pitch`, `yaw`, and
+  the engine's Z `angle`) computed purely from actor fields (`pulse`) and `g.tickCount`: floating
+  pick-ups gently rock about Y and X in sync with their bob, and the saw wheel spins around its
+  local Z axle with a slight three-quarter tilt. Freezing the game freezes the motion.
 - **Stepped poses (`steppedClipTime`).** In the game, `CastRenderer` samples each clip at
   `steppedClipTime(anim, pos, loop)` (`src/anim/clip.ts`), holding the reviewed pose of
   `floor(frame)` rather than blending between frames. Blending between frames lets limbs run ahead
@@ -129,13 +141,14 @@ against its reference. Needs `google-chrome` and ImageMagick (`magick`).
 bun run game:shot [--out DIR] [view ...]
 ```
 
-Default output directory is `.cache/shot`. Omitting `view` runs all 38 views. A group name (`scenes`,
+Default output directory is `.cache/shot`. Omitting `view` runs all 39 views. A group name (`scenes`,
 `anim`, `live`) expands to every view in that group.
 
 | View | Group | What it shows | `<view>.png` |
 | --- | --- | --- | --- |
 | `action`, `burst` | `scenes` | The two gameplay frames (`concept-art/tools/scenes.ts`) | Game above the concept frame (`1376 × 768` each) |
 | `effects` | `scenes` | Swing trail, shielded player + bonus ghost, sheepball, fading corpse; below it, the player's death in the grey death fade | Game above its 2D picture (`1376 × 768` each) |
+| `powerups` | `scenes` | All four 3D power-ups (`hp`, `shield`, `bonus`, `wheel`) at four ticks/angles across their rock and spin cycle | Each row of the game above the same row in 2D |
 | `anim-<sprite>` (27 views) | `anim` | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left | Each row of the game above the same row in 2D |
 | `live-<tick>` (8 views) | `live` | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800, with HUD | Game above its 2D picture |
 

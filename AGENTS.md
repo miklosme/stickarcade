@@ -17,22 +17,24 @@ original.
 
 Graphics work is rendering only: it reads the `Game` state the engine produces and draws it. Actors
 whose sprite is covered by a pose solver registered in `src/anim/index.ts` (the five rigged
-characters and the crate) are drawn as lit 3D models by `CastRenderer` (`src/game/cast.ts`,
-interleaved by depth inside `GameRenderer` in `src/game/render.ts`), with soft contact shadows
-under grounded objects (`src/game/shadow.ts`). Sprites not in the registry stay on `drawActor` (the
-Three.js sprite batch, which draws new-style 2D art from `src/game/art.json` when available, and
-falls back to the Original's sprites when `GameRenderer.sprites = true` or in the HUD). The stage
-is already repainted: `drawWorld` and `drawGround` draw its painted layers. When a graphics change
-seems to need a gameplay change, stop and ask the user.
+characters and the crate) or a rigid prop registered in `src/game/cast-props.ts` (the four
+power-ups: hp, shield, bonus, and the saw wheel) are drawn as lit 3D models by `CastRenderer`
+(`src/game/cast.ts`, interleaved by depth inside `GameRenderer` in `src/game/render.ts`), with soft
+contact shadows under grounded objects (`src/game/shadow.ts`). Sprites not in the registry stay on
+`drawActor` (the Three.js sprite batch, which draws new-style 2D art from `src/game/art.json` when
+available, and falls back to the Original's sprites when `GameRenderer.sprites = true` or in the
+HUD). The stage is already repainted: `drawWorld` and `drawGround` draw its painted layers. When a
+graphics change seems to need a gameplay change, stop and ask the user.
 
 ## Scope
 
 - **3D, driven by rigs:** stickman (player), Skeleton, octopus, sheep, bean, and the falling and
   rolling crates.
-- **2D for now, as new-style sprites:** the pick-ups (hp, shield, bonus), their glow, the saw wheel
-  and the particles (smoke, planks, mud, swing trail), drawn at 4× in the Cast's look (`ART.md`).
-  The first plan had the planks, smoke and power-ups as 3D objects without rigs; none of them is
-  modelled.
+- **3D, rigid props (no rigs):** the pick-ups (hp, shield, bonus) and the saw wheel, built in
+  Blender and drawn by `CastRenderer` with deterministic render-only orientation (`src/game/cast-props.ts`).
+- **2D for now, as new-style sprites:** the pick-up glow (`s_powerup_glow`) and the particles
+  (smoke, planks, mud, swing trail), drawn at 4× in the Cast's look (`ART.md`).
+  The first plan had the planks and smoke as 3D objects without rigs; neither is modelled.
 - **2D, repainted:** the stage (sky, sun, cypresses, windmill, hedge, barn, trees, bushes, ground),
   as painted parallax layers taken from the concept art. Also the logo of the title screen: one
   picture, cut out of the concept the user chose (`bun run logo:build`; the header of
