@@ -20,8 +20,9 @@ good test case because it is small, its art and gameplay are fixed, and the 3D r
 checked against the original frame by frame. The workflow docs ([RIGGING.md](RIGGING.md),
 [MODELS.md](MODELS.md), [AGENTS.md](AGENTS.md)) record what has worked so far.
 
-**Work in progress.** Today the game plays like the 2D port, with the original sprites in front of
-the new painted stage. The 3D models exist but are not in the game yet; see [Roadmap](#roadmap).
+The game draws the five characters and the crates as lit 3D models with soft contact shadows
+([RENDERING.md](RENDERING.md)), pick-ups and particles as new-style 2D sprites ([ART.md](ART.md)),
+and the stage as repainted 2D parallax layers ([STAGE.md](STAGE.md)). See [Roadmap](#roadmap).
 
 ## The idea
 
@@ -30,8 +31,9 @@ It stays the same 2D game. Only the graphics change.
 - **Stays exactly as it is:** the gameplay. The simulation, coordinate system, collision masks,
   hitboxes, hit frames, timers and animation frame counts are the original's, because the game is
   balanced around them. The menus, HUD and other UI also stay as the original 2D artwork.
-- **Becomes 3D:** the characters (stickman, Skeleton, octopus, sheep, bean) and the props, drawn with
-  WebGL. They play the original animations pose for pose.
+- **Becomes 3D:** the characters (stickman, Skeleton, octopus, sheep, bean) and the crates, drawn
+  with WebGL. They play the original animations pose for pose. Pick-ups and particles (smoke,
+  planks, mud, swing trail) are redrawn as new-style 2D sprites ([ART.md](ART.md)).
 - **Is repainted, in 2D:** the stage. The camera only scrolls sideways, so a 3D stage would show
   nothing a painting does not. Its parallax layers are cut out of the concept art with an image
   model. See [STAGE.md](STAGE.md).
@@ -48,11 +50,11 @@ through rigs that a human checks first.
    problems in words; an AI agent fixed the data. See [RIGGING.md](RIGGING.md).
 3. **Concept art: done.** Image-model pictures of every object set the look. See
    [concept-art/](concept-art/README.md).
-4. **Static 3D models: in progress.** Models are made in Blender by an AI agent through the Blender
-   MCP server. The Skeleton is done, in a T-pose with its sword and shield as separate models
-   (`blender/models/skeleton/`); the rest of the cast comes next. See [MODELS.md](MODELS.md).
-5. **Rigged 3D in the game: not started.** The models will be driven by the reviewed poses, one per
-   original frame, so gameplay timing can't drift.
+4. **3D models: in the game.** Models for all five characters and the crate are built in Blender through
+   the Blender MCP server (`blender/models/`). See [MODELS.md](MODELS.md).
+5. **Rigged 3D in the game: playable.** All six models are posed from their reviewed rigs, lit by the
+   stage's sun, and drawn in the game with contact shadows, alongside new-style 2D sprites for
+   pick-ups and particles. See [ANIMATION.md](ANIMATION.md) and [RENDERING.md](RENDERING.md).
 
 ## Run
 
@@ -66,7 +68,7 @@ bun run viewer   # the viewer for the models made in Blender (/viewer.html)
 Open the local URL printed by Vite. To play on a phone on the same Wi-Fi, open
 the Network URL printed by Vite. The server listens on all interfaces for this.
 
-In dev builds the game draws every character's rig over its sprite. Press **R** to hide the
+In dev builds the game draws every character's rig over its 3D model. Press **R** to hide the
 rigs and the game UI (for recording footage), and **R** again to bring them back. Production
 builds never include the rigs.
 

@@ -37,7 +37,10 @@
     "stage:build": "bun scripts/stage-build.ts",
     "stage:widget": "bun scripts/stage-widget.ts",
     "stage:render": "bun scripts/stage-render.ts",
+    "game:shot": "bun scripts/game-shot.ts",
     "logo:build": "bun scripts/logo-build.ts",
+    "art:particles": "bun scripts/art-particles.ts",
+    "art:build": "bun scripts/art-build.ts",
     "texture": "bun scripts/texture.ts",
     "music:widget": "bun scripts/music-widget.ts",
     "music:stems": "bun scripts/music-stems.ts"

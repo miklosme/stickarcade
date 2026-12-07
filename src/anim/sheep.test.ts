@@ -122,8 +122,9 @@ test('sheep: the body turns with the fleece, and the fleece with the body', asyn
   expect(Math.abs(turns['s_sheep_run 9']! + 19.5)).toBeLessThan(1);
 });
 
-test('sheep: the dead sheep is the bare fleece', async () => {
-  await everyFrame('flat', ({ name, root, joints }) => {
+test('sheep: the dead sheep is the bare fleece, and closed mouths hide the red inner mouth', async () => {
+  const openFrames = new Set(['s_sheep_run 6', 's_sheep_run 7', 's_sheep_jump 1']);
+  await everyFrame('flat', ({ name, frame, root, joints }) => {
     const shown: string[] = [];
     root.traverse((o) => {
       if (!(o as THREE.Mesh).isMesh) return;
@@ -133,8 +134,49 @@ test('sheep: the dead sheep is the bare fleece', async () => {
     if (name === 's_sheep_dead') {
       expect(shown).toEqual(['fleece']);
       expect(at(root, 'fleece').distanceTo(joints.body!)).toBeLessThan(1e-4);
-    } else expect(shown.length).toBe(17);
+    } else if (openFrames.has(`${name} ${frame}`)) {
+      expect(shown.length).toBe(17);
+      expect(shown).toContain('head_2');
+      expect(shown).toContain('jaw_2');
+      expect(shown).toContain('jaw_3');
+    } else {
+      expect(shown.length).toBe(14);
+      expect(shown).not.toContain('head_2');
+      expect(shown).not.toContain('jaw_2');
+      expect(shown).not.toContain('jaw_3');
+    }
   });
+});
+
+test('sheep: the head tip stays on the rig snout without overshooting on stretched frames', async () => {
+  const pt = new THREE.Vector3();
+  let worstAlong = 0;
+  let worstForwardX = 0;
+  await everyFrame('flat', ({ name, root, joints }) => {
+    if (name === 's_sheep_dead') return;
+    const headMesh = root.getObjectByName('head_1') as THREE.Mesh;
+    const pos = headMesh.geometry.attributes.position!;
+    const neck = joints.neck!,
+      snout = joints.snout!;
+    const dir = new THREE.Vector2(snout.x - neck.x, snout.y - neck.y);
+    const len = dir.length();
+    const ux = dir.x / len,
+      uy = dir.y / len;
+    let maxAlong = -Infinity,
+      maxX = -Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      pt.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(headMesh.matrixWorld);
+      const along = (pt.x - neck.x) * ux + (pt.y - neck.y) * uy;
+      if (along > maxAlong) maxAlong = along;
+      if (pt.x > maxX) maxX = pt.x;
+    }
+    worstAlong = Math.max(worstAlong, maxAlong - len);
+    if (snout.y >= neck.y - 4) worstForwardX = Math.max(worstForwardX, maxX - snout.x);
+  });
+  // Along the muzzle axis, the mesh tip stays within the rest nose-pad overhang (1.13 px) of `snout`.
+  expect(worstAlong).toBeLessThan(1.2);
+  // On forward-reaching frames (run 0-7, jump 0-1), the frontmost X stays within 1.5 px of `snout`.
+  expect(worstForwardX).toBeLessThan(1.5);
 });
 
 test('sheep: on the frame it was built on, the posed model is the exported one', async () => {
@@ -142,12 +184,18 @@ test('sheep: on the frame it was built on, the posed model is the exported one',
   before.updateWorldMatrix(true, true);
   const sprite = (await import('../game/assets')).assets.sprites.s_sheep_run!;
   expect(sprite.originY).toBe(150);
+  const hidden = new Set(['head_2', 'jaw_2', 'jaw_3']);
   let seen = 0;
   await everyFrame('flat', ({ name, frame, root }) => {
     if (name !== 's_sheep_run' || frame !== 1) return;
     before.traverse((o) => {
       if (!(o as THREE.Mesh).isMesh) return;
       const twin = root.getObjectByName(o.name)!;
+      if (hidden.has(o.name)) {
+        const s = new THREE.Vector3().setFromMatrixScale(twin.matrixWorld);
+        expect(s.length()).toBeLessThan(1e-6);
+        return;
+      }
       const a = o.matrixWorld.elements,
         b = twin.matrixWorld.elements;
       // The sprite's hooves end 2 px above its origin row, and the rig is rounded to half a pixel.
@@ -157,5 +205,5 @@ test('sheep: on the frame it was built on, the posed model is the exported one',
       seen++;
     });
   });
-  expect(seen).toBe(17);
+  expect(seen).toBe(14);
 });

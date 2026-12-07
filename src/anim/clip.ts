@@ -2,7 +2,8 @@
 //
 // A clip holds one keyframe per original frame, at time = frame number. It is meant to be
 // sampled, not played: set `action.time` to the engine's (fractional) frame and call
-// `mixer.update(0)`. Between two frames the mixer blends rotations and lengths.
+// `mixer.update(0)`. Between two frames the mixer blends rotations and lengths (`clipTime`, the
+// viewer). The game holds each frame's pose instead (`steppedClipTime`).
 import * as THREE from 'three';
 import type { Character } from '../rig/character';
 import { poseOnLoop, type Pose } from '../rig/rigs';
@@ -98,6 +99,14 @@ export interface BakedAnimation {
 /** The clip time that shows `position` (a fractional frame) of loop number `loop`. */
 export const clipTime = (a: BakedAnimation, position: number, loop: number) =>
   Math.min(a.clip.duration, (loop % a.loops) * a.count + position);
+
+/**
+ * The clip time for the exact sprite frame shown at `position` (`floor(max(0, position)) % count`)
+ * on loop number `loop`. Matches `Batch.sprite` so the 3D pose stays on the 2D sprite's pose
+ * between whole frames.
+ */
+export const steppedClipTime = (a: BakedAnimation, position: number, loop: number) =>
+  clipTime(a, Math.floor(Math.max(0, position)) % a.count, loop);
 
 /**
  * Rig poses on a smooth curve through the drawn ones (`RigSpec.smooth`), `steps` per frame, over

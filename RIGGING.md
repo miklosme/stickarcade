@@ -22,7 +22,7 @@ rig drawn over the sprite.
 - **Bone flags.** A real limb can't stretch, so a bone drawn much longer than its usual length gets
   flagged. A flag is either a misplaced point or a stretch in the original drawing; the notes say which.
 - **Onion skin (O)** shows the previous (purple) and next (green) poses. **Interpolate (I)** previews
-  the smooth in-between motion that the 3D version will show. The sprite itself always steps.
+  smooth in-between motion (the game itself steps poses on whole frames, like the sprite).
 - **Facing left (M)** mirrors the view the way the game does (`image_xscale = -1`).
 - **Clicking the stage** copies a reference such as
   `stickman s_stickman_punch frame 6: nearHand (now at 192, 63)` for feedback.

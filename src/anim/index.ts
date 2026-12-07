@@ -6,6 +6,7 @@ import sheep from './sheep';
 import octopus from './octopus';
 import stickman from './stickman';
 import skeleton from './skeleton';
+import crate from './crate';
 
 export interface AnimatedModel {
   character: Character;
@@ -25,4 +26,5 @@ export const animated: Record<string, AnimatedModel> = {
   'models/octopus': octopus,
   'models/stickman': stickman,
   'models/skeleton': skeleton,
+  'models/crate': crate,
 };

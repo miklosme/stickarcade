@@ -46,9 +46,9 @@ plane. From the game camera both give the same outline.
 - `bakeAnimation(character, rest, sprite, mode)` solves every frame and returns a clip with a
   keyframe at time = frame number. A looping clip ends on its first pose again. An animation with
   `alternate` (the half-cycle run) covers two loops.
-- To show a frame: `action.time = clipTime(baked, frame, loop); mixer.update(0)`. `frame` may be
-  fractional (the engine's `image_index`); the mixer then blends the two poses. On whole frames the
-  pose is exactly the reviewed one, so hit frames keep their numbers.
+- To show a frame:
+  - In the game, `CastRenderer` (`src/game/cast.ts`) sets `action.time = steppedClipTime(baked, frame, loop); mixer.update(0)`. `steppedClipTime` floors `frame` to the sprite's whole frame (`Math.floor(Math.max(0, frame)) % count`) so the 3D pose stays locked to the 2D sprite's silhouette and stride with no blending between frames.
+  - In the viewer and animation widget, `clipTime(baked, frame, loop)` accepts fractional frames so the mixer can blend between poses for inspection. On whole frames the pose is the reviewed one, so hit frames keep their numbers.
 - A spec's `smooth` (optional) plays an animation that moves in fits on a smooth curve through its
   drawn poses, with extra keyframes between the frames. A `held` frame, one the drawing repeats from
   the frame before, is played as the in-between instead (the Skeleton's run, frame 1). `settle` first
@@ -68,8 +68,8 @@ tentacle, `src/anim/octopus.ts`). Its solver returns, for each frame, a value fo
 lists what the loaded model needs first: `matrix` for a node whose whole matrix a clip sets (a shear,
 which position, rotation and scale cannot give), `flatten` for nodes taken out of a chain so each is
 driven alone, and `groundClip` for a model that sinks into the ground. `groundClip` puts a clipping
-plane at y = 0 on the model's materials; the renderer must set `localClippingEnabled`, and the game
-will have to move the plane with the character.
+plane at y = 0 on the model's materials; the renderer must set `localClippingEnabled`, and
+`CastRenderer` moves each instance's clipping plane with the actor.
 
 ## Review
 
@@ -78,7 +78,7 @@ at game speed with the sprite frame beside it at the same scale.
 
 - **Sprite:** beside the model, or under it in pink (it shows wherever the model does not cover it;
   use the game view with orthographic projection), or off.
-- **Between frames:** blend, as the game will, or step, as the sprite does.
+- **Between frames:** blend, or step (as the game and the sprite do).
 - **Short limbs:** the two depth modes.
 - **Rig joints:** the rig's joints at the depths the solver chose; orbit to see them.
 - The table lists each part's length on the frame against the model's, and the depth of its far end.
@@ -109,18 +109,20 @@ preview returned. `<model>` is a folder under `blender/models/` that has a solve
 - Don't show the user a PNG, the full viewer in a preview tab, or a widget written from scratch.
 - A model without a solver has no animation widget. Say so; don't show something else in its place.
 
-## Status
+## Registered solvers
 
-| Model    | Solver                 | Status                                                 |
-| -------- | ---------------------- | ------------------------------------------------------ |
-| Stickman | `src/anim/stickman.ts` | reviewed by the user on 2026-12-03, no change requests |
-| Bean | `src/anim/bean.ts` | awaiting review; body from the rig; limbs and the death (an ink splash) animated in 3D (user, 2026-12-03); no mud |
-| Octopus  | `src/anim/octopus.ts`  | awaiting review; all five animations                   |
-| Sheep    | `src/anim/sheep.ts`    | awaiting review; run, jump and dead (the bare fleece)  |
-| Skeleton | `src/anim/skeleton.ts` | awaiting review; rigid parts, passes near the rig      |
+| Model    | Solver                 | Notes                                                                                                    |
+| -------- | ---------------------- | -------------------------------------------------------------------------------------------------------- |
+| Stickman | `src/anim/stickman.ts` | all six animations; head clears near limbs                                                               |
+| Bean     | `src/anim/bean.ts`     | body from the rig; limbs and the death (an ink splash) animated in 3D (user, 2026-12-03); no mud         |
+| Octopus  | `src/anim/octopus.ts`  | all five animations; soft dome, eyes clamped to dome surface, skinned tentacle, ground clip              |
+| Sheep    | `src/anim/sheep.ts`    | run, jump and dead (the bare fleece)                                                                     |
+| Skeleton | `src/anim/skeleton.ts` | rigid parts, passes near the rig; smooth run curve                                                       |
+| Crate    | `src/anim/crate.ts`    | all five animations (`s_box1`–`3`, `s_box_roll1`–`2`); rigid 2D Kabsch fit to the four corners           |
 
-Not done yet: the other four characters, facing left (the mirror), and the game itself, which still
-draws sprites.
+All six models (the five characters and the crate) are registered in `src/anim/index.ts` and drawn
+as posed 3D models in the game (`src/game/cast.ts`, `src/game/cast-load.ts`, `RENDERING.md`),
+facing left as a mirror image (`sx = -1`) and stepping poses on whole frames (`steppedClipTime`).
 
 Known gaps on the stickman:
 

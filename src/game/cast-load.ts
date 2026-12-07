@@ -1,0 +1,116 @@
+// Browser-only loader for the 3D Cast models.
+//
+// Discovers every GLB under blender/models/ via Vite's import.meta.glob (so production builds
+// bundle them too), composes each model registered in src/anim/index.ts with its gear on its
+// sockets, prepares the rig hierarchy once, and bakes every animation clip once.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { bakeAnimation, prepareModel, type BakedAnimation } from '../anim/clip';
+import { animated } from '../anim/index';
+import type { CastLibrary, PreparedModel } from './cast';
+import { applyCrateSurface } from './cast-crate';
+
+const SOCKET_PREFIX = 'socket_';
+
+const glbUrls = import.meta.glob<string>('/blender/models/*/*.glb', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+});
+
+interface PartUrl {
+  name: string;
+  url: string;
+}
+
+function partsByModel(): Map<string, PartUrl[]> {
+  const grouped = new Map<string, PartUrl[]>();
+  for (const [path, url] of Object.entries(glbUrls)) {
+    const file = path.replace(/^\//, '');
+    const id = file.replace(/^blender\//, '').replace(/\/[^/]+$/, '');
+    const leaf = id.split('/').pop()!;
+    const stem = file
+      .split('/')
+      .pop()!
+      .replace(/\.glb$/, '');
+    const name = stem.startsWith(`${leaf}-`) ? stem.slice(leaf.length + 1) : stem;
+    grouped.set(id, [...(grouped.get(id) ?? []), { name, url }]);
+  }
+  const isBase = (p: PartUrl) => p.name === 'body';
+  for (const parts of grouped.values())
+    parts.sort((a, b) => Number(isBase(b)) - Number(isBase(a)) || a.name.localeCompare(b.name));
+  return grouped;
+}
+
+function disposeTemplate(root: THREE.Object3D) {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (mesh.geometry) geometries.add(mesh.geometry);
+    for (const m of [mesh.material].flat()) if (m) materials.add(m);
+  });
+  for (const g of geometries) g.dispose();
+  for (const m of materials) m.dispose();
+}
+
+async function loadOne(loader: GLTFLoader, id: string, parts: PartUrl[]): Promise<PreparedModel> {
+  const model = animated[id]!;
+  const scenes = await Promise.all(parts.map((p) => loader.loadAsync(p.url).then((g) => g.scene)));
+  const template = new THREE.Group();
+  template.name = id;
+
+  const base = scenes[0]!;
+  const sockets: THREE.Object3D[] = [];
+  base.traverse((o) => {
+    if (o.name.startsWith(SOCKET_PREFIX)) sockets.push(o);
+  });
+  // Do not overwrite gltf.scene.name with the part name: a part like `tentacle` or `body`
+  // can share its name with a mesh or joint inside the GLB that the solver looks up by name.
+  parts.forEach((part, i) => {
+    const socket = i > 0 ? sockets.find((s) => s.name === SOCKET_PREFIX + part.name) : undefined;
+    (socket ?? template).add(scenes[i]!);
+  });
+  template.updateWorldMatrix(true, true);
+
+  const rest = prepareModel(template, model.spec);
+  if (id === 'models/crate') applyCrateSurface(template);
+  const clips = new Map<string, BakedAnimation>();
+  for (const sprite of Object.keys(model.character.rig.animations))
+    clips.set(sprite, bakeAnimation(model.character, rest, sprite, 'flat'));
+
+  return {
+    id,
+    template,
+    spec: model.spec,
+    clips,
+    groundClip: !!model.spec.extra?.setup?.groundClip,
+    matrixNodes: model.spec.extra?.setup?.matrix ?? [],
+  };
+}
+
+export async function loadCastLibrary(): Promise<CastLibrary> {
+  const loader = new GLTFLoader();
+  const parts = partsByModel();
+  const entries = Object.keys(animated)
+    .filter((id) => parts.has(id))
+    .map((id) => loadOne(loader, id, parts.get(id)!));
+
+  const prepared = await Promise.all(entries);
+  const models = new Map<string, PreparedModel>();
+  const bySprite = new Map<string, { model: PreparedModel; anim: BakedAnimation }>();
+  for (const model of prepared) {
+    models.set(model.id, model);
+    for (const [sprite, anim] of model.clips) bySprite.set(sprite, { model, anim });
+  }
+  return {
+    models,
+    bySprite,
+    dispose() {
+      for (const model of models.values()) disposeTemplate(model.template);
+      models.clear();
+      bySprite.clear();
+    },
+  };
+}

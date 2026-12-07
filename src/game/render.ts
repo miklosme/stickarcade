@@ -3,12 +3,40 @@ import { assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
 import type { Region } from './types';
 import { Game, type Actor } from './engine';
 import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } from './stage';
+import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
+import { ShadowRenderer } from './shadow';
 import logo from './logo.json';
+import artManifest from './art.json';
 
-// The batch's textures: the Original's atlas pages, then the painted Stage's layers (stage.ts),
-// then the logo (logo.json, built by scripts/logo-build.ts).
+interface ArtPage {
+  file: string;
+  w: number;
+  h: number;
+}
+interface ArtFrame {
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  dw: number;
+  dh: number;
+  ox: number;
+  oy: number;
+}
+export const art = artManifest as {
+  scale: number;
+  pages: ArtPage[];
+  sprites: Record<string, ArtFrame[]>;
+};
+
+// The batch's base textures (material 0): the Original's atlas pages, then the painted Stage's
+// layers (stage.ts), then the logo (logo.json, built by scripts/logo-build.ts). New-style 2D
+// sprite art (art.json, built by scripts/art-build.ts) is bound to separate materials of at most
+// 16 textures each, drawn in order through BufferGeometry groups so draw order is preserved.
 const LOGO_PAGE = assets.pages.length + stageNames.length;
 const TEXTURES = LOGO_PAGE + 1;
+const MAX_ART_TEXTURES = 16;
 
 const vertexShader = `
 attribute float page;
@@ -49,13 +77,33 @@ void main(){
   gl_FragColor=pixel*color;
 }
 `;
+function artFragmentShader(count: number) {
+  return `
+uniform sampler2D atlas[${count}];
+varying vec2 texcoord;
+varying float texpage;
+varying vec4 color;
+vec4 page(float p,vec2 at){
+  ${Array.from({ length: count }, (_, i) => `${i ? 'else ' : ''}if(p > ${i - 0.5} && p < ${i + 0.5}) return texture2D(atlas[${i}],at,-0.85);`).join('\n  ')}
+  return vec4(1.);
+}
+void main(){
+  gl_FragColor=page(texpage,texcoord)*color;
+}
+`;
+}
 // One ordered triangle stream preserves GM draw order while batching every atlas.
 export class Batch {
+  /** When true, `sprite()` always draws the Original's art (2D reference mode and HUD). */
+  original = false;
   geometry = new THREE.BufferGeometry();
   material: THREE.ShaderMaterial;
+  private materials: THREE.ShaderMaterial[];
   mesh: THREE.Mesh;
   capacity = 8192 * 6;
   count = 0;
+  private groupMaterial = -1;
+  private groupStart = 0;
   position = new Float32Array(this.capacity * 3);
   uv = new Float32Array(this.capacity * 2);
   page = new Float32Array(this.capacity);
@@ -76,7 +124,7 @@ export class Batch {
       vertexShader,
       fragmentShader,
       uniforms: {
-        atlas: { value: textures },
+        atlas: { value: textures.slice(0, TEXTURES) },
         shadowOn: { value: -1 },
         shadowFrom: { value: -1 },
         shadowAt: { value: new THREE.Matrix3() },
@@ -90,13 +138,47 @@ export class Batch {
       side: THREE.DoubleSide,
       toneMapped: false,
     });
-    this.mesh = new THREE.Mesh(this.geometry, this.material);
+    this.materials = [this.material];
+    for (let i = TEXTURES; i < textures.length; i += MAX_ART_TEXTURES) {
+      const chunk = textures.slice(i, i + MAX_ART_TEXTURES);
+      this.materials.push(
+        new THREE.ShaderMaterial({
+          vertexShader,
+          fragmentShader: artFragmentShader(chunk.length),
+          uniforms: { atlas: { value: chunk } },
+          transparent: true,
+          depthTest: false,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false,
+        }),
+      );
+    }
+    this.mesh = new THREE.Mesh(
+      this.geometry,
+      this.materials.length > 1 ? this.materials : this.material,
+    );
     this.mesh.frustumCulled = false;
+  }
+  private useMaterial(materialIndex: number) {
+    if (this.groupMaterial !== materialIndex) {
+      if (this.groupMaterial !== -1 && this.count > this.groupStart) {
+        this.geometry.addGroup(this.groupStart, this.count - this.groupStart, this.groupMaterial);
+      }
+      this.groupMaterial = materialIndex;
+      this.groupStart = this.count;
+    }
   }
   begin() {
     this.count = 0;
+    this.groupMaterial = -1;
+    this.groupStart = 0;
+    this.geometry.clearGroups();
   }
   end() {
+    if (this.groupMaterial !== -1 && this.count > this.groupStart) {
+      this.geometry.addGroup(this.groupStart, this.count - this.groupStart, this.groupMaterial);
+    }
     this.geometry.setDrawRange(0, this.count);
     for (const attr of Object.values(this.geometry.attributes)) {
       (attr as THREE.BufferAttribute).clearUpdateRanges();
@@ -120,6 +202,7 @@ export class Batch {
   ) {
     if (alpha <= 0 || sx === 0 || sy === 0) return;
     if (this.count + 6 > this.capacity) throw new Error('Sprite batch capacity exceeded');
+    this.useMaterial(region ? 0 : this.groupMaterial === -1 ? 0 : this.groupMaterial);
     const c = Math.cos((angle * Math.PI) / 180),
       s = Math.sin((angle * Math.PI) / 180),
       size = assets.atlasSize;
@@ -146,6 +229,46 @@ export class Batch {
       this.tint.set([r, g, b, clamp(alpha, 0, 1)], i * 4);
     }
   }
+  private artQuad(
+    frame: ArtFrame,
+    x: number,
+    y: number,
+    sx: number,
+    sy: number,
+    angle: number,
+    color: number,
+    alpha: number,
+  ) {
+    if (alpha <= 0 || sx === 0 || sy === 0 || frame.dw <= 0 || frame.dh <= 0) return;
+    if (this.count + 6 > this.capacity) throw new Error('Sprite batch capacity exceeded');
+    const pageSpec = art.pages[frame.page]!;
+    this.useMaterial(1 + Math.floor(frame.page / MAX_ART_TEXTURES));
+    const localPage = frame.page % MAX_ART_TEXTURES;
+    const c = Math.cos((angle * Math.PI) / 180),
+      s = Math.sin((angle * Math.PI) / 180);
+    const r = ((color >> 16) & 255) / 255,
+      g = ((color >> 8) & 255) / 255,
+      b = (color & 255) / 255;
+    for (const [xx, yy] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [0, 1],
+      [1, 0],
+      [1, 1],
+    ]) {
+      const px = (xx! * frame.dw - frame.ox) * sx,
+        py = (yy! * frame.dh - frame.oy) * sy,
+        i = this.count++;
+      this.position.set([x + px * c + py * s, y - px * s + py * c, 0], i * 3);
+      this.uv.set(
+        [(frame.x + xx! * frame.w) / pageSpec.w, 1 - (frame.y + yy! * frame.h) / pageSpec.h],
+        i * 2,
+      );
+      this.page[i] = localPage;
+      this.tint.set([r, g, b, clamp(alpha, 0, 1)], i * 4);
+    }
+  }
   sprite(
     name: string,
     frame: number,
@@ -157,6 +280,14 @@ export class Batch {
     color = 0xffffff,
     alpha = 1,
   ) {
+    if (!this.original && this.materials.length > 1) {
+      const frames = art.sprites[name];
+      if (frames?.length) {
+        const f = frames[Math.floor(Math.max(0, frame)) % frames.length]!;
+        this.artQuad(f, x, y, sx, sy, angle, color, alpha);
+        return;
+      }
+    }
     const s = assets.sprites[name];
     if (!s) throw new Error(`Missing sprite ${name}`);
     const region = s.frames[Math.floor(Math.max(0, frame)) % s.frames.length]!;
@@ -165,6 +296,7 @@ export class Batch {
   /** A whole texture, placed and turned about its pivot. */
   private picture(page: number, d: Omit<StageDraw, 'name' | 'shadow'>) {
     if (this.count + 6 > this.capacity) throw new Error('Sprite batch capacity exceeded');
+    this.useMaterial(0);
     const c = Math.cos((d.angle * Math.PI) / 180),
       s = Math.sin((d.angle * Math.PI) / 180);
     for (const [xx, yy] of [
@@ -299,7 +431,7 @@ export class Batch {
   }
   dispose() {
     this.geometry.dispose();
-    this.material.dispose();
+    for (const m of this.materials) m.dispose();
   }
 }
 export interface GameButton {
@@ -352,12 +484,7 @@ function drawActor(b: Batch, e: Actor, g: Game) {
   if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y);
   b.sprite(e.sprite, e.frame, (e.x | 0) - g.viewX, e.y, e.sx, e.sy, e.angle, e.color, e.alpha);
 }
-/**
- * `painted`: draw the painted Stage (STAGE.md). Without it the Original's background layers and
- * sprites are drawn, which the concept-art tools use to make their reference frames.
- */
-export function drawWorld(b: Batch, g: Game, hideUI = false, painted = true) {
-  b.begin();
+function drawStageBack(b: Batch, g: Game, painted = true) {
   const layer = (rate: number) => ((g.viewX * rate - 8) | 0) - g.viewX;
   if (painted) {
     // every layer but the near bushes; the hero highlight goes between
@@ -378,6 +505,14 @@ export function drawWorld(b: Batch, g: Game, hideUI = false, painted = true) {
     for (let i = 0; i <= g.width; i += 25) b.sprite('s_hero_highlight', 0, i, 0);
     b.background('bg_smallbushes', layer(0.3));
   }
+}
+/**
+ * `painted`: draw the painted Stage (STAGE.md). Without it the Original's background layers and
+ * sprites are drawn, which the concept-art tools use to make their reference frames.
+ */
+export function drawWorld(b: Batch, g: Game, hideUI = false, painted = true) {
+  b.begin();
+  drawStageBack(b, g, painted);
   if (g.bonus > 0 && g.player.visible) {
     // Cosmetic noise must not consume the gameplay RNG stream.
     b.sprite(
@@ -405,7 +540,10 @@ export function drawGround(b: Batch, g: Game, painted = true) {
 // In-game HUD and prompts: score, lives, shield/bonus timers, the immortal
 // glow, flashes, the logo and the tutorial. Dev clean mode (R) hides them.
 function drawHud(b: Batch, g: Game, half: number) {
-  if (!g.shield) {
+  const prev = b.original;
+  b.original = true;
+  try {
+    if (!g.shield) {
     b.sprite('s_hud_score', 0, 0, g.guiShift);
     b.sprite('s_hud_monsters', 0, g.width, g.guiShift);
     b.text(g.guiScore, 32, g.guiShift + 32, 'digits', 'left', g.bonus ? 0xbd1717 : 0xffffff);
@@ -452,6 +590,9 @@ function drawHud(b: Batch, g: Game, half: number) {
       b.sprite('s_tutorial_line', 0, half, 310, 1, 1, 0, 0xffffff, t.alpha);
       b.sprite('s_hand_tap', 0, g.width - 200, kick ? 345 : 245, 1, 1, 0, 0xffffff, Math.min(0.9, t.alpha));
     }
+  }
+  } finally {
+    b.original = prev;
   }
 }
 /** hideUI: dev clean mode (R) for recording; leave out everything but the menus needed to navigate. */
@@ -530,10 +671,20 @@ function screenMaterial(fragment: string, uniforms: Record<string, THREE.IUnifor
     toneMapped: false,
   });
 }
+type WorldStep = { kind: 'batch'; start: number; count: number } | { kind: 'cast'; draw: CastDraw };
+
 export class GameRenderer {
   /** Dev clean mode (R): draw the game without its UI (render-only; gameplay is unaffected). */
   hideUI = false;
-  world = new THREE.Scene();
+  /**
+   * Draw the Cast as the Original's sprites, not as 3D models. `bun run game:shot` sets it to make
+   * the 2D picture of a frame, which the 3D picture's outline, size and place are checked against.
+   */
+  sprites = false;
+  /** Resolves when everything the renderer draws with is loaded; a frame drawn before may lack models. */
+  ready: Promise<void> = Promise.resolve();
+  batchScene = new THREE.Scene();
+  groundScene = new THREE.Scene();
   screen = new THREE.Scene();
   camera = new THREE.OrthographicCamera(0, VIEW_WIDTH, 0, HEIGHT, 0.1, 100);
   worldTarget = new THREE.WebGLRenderTarget(VIEW_WIDTH, HEIGHT, { depthBuffer: false });
@@ -542,14 +693,19 @@ export class GameRenderer {
   uiBatch: Batch;
   screenGeometry = new THREE.PlaneGeometry(2, 2);
   displayMaterial: THREE.ShaderMaterial;
-  constructor(textures: THREE.Texture[]) {
+  private cast: CastLibrary | null = null;
+  private castRenderer = new CastRenderer();
+  private shadowRenderer: ShadowRenderer;
+  private drawSize = new THREE.Vector2();
+  private disposed = false;
+  constructor(textures: THREE.Texture[], cast?: Promise<CastLibrary>) {
     this.camera.position.z = 10;
+    this.shadowRenderer = new ShadowRenderer(textures[assets.pages.length + stageNames.indexOf('ground')]);
     this.worldBatch = new Batch(textures);
     this.groundBatch = new Batch(textures);
     this.uiBatch = new Batch(textures);
-    // the ground goes over the Cast: its grass stands in front of their feet
-    this.groundBatch.mesh.renderOrder = 1;
-    this.world.add(this.worldBatch.mesh, this.groundBatch.mesh);
+    this.batchScene.add(this.worldBatch.mesh);
+    this.groundScene.add(this.groundBatch.mesh);
     this.displayMaterial = screenMaterial(
       `
       uniform sampler2D image;uniform float rate;varying vec2 at;
@@ -562,27 +718,144 @@ export class GameRenderer {
     display.renderOrder = -10;
     this.uiBatch.mesh.renderOrder = 0;
     this.screen.add(display, this.uiBatch.mesh);
+    if (cast) {
+      this.ready = cast.then((library) => {
+        if (!this.disposed) this.cast = library;
+      });
+      // Without the models the game plays on with the sprites. `ready` still rejects for game:shot.
+      this.ready.catch(() => {});
+    }
+  }
+  private planWorld(g: Game, library: CastLibrary): WorldStep[] {
+    const b = this.worldBatch;
+    b.begin();
+    const steps: WorldStep[] = [];
+    let segStart = 0;
+    const flush = () => {
+      if (b.count > segStart) {
+        steps.push({ kind: 'batch', start: segStart, count: b.count - segStart });
+        segStart = b.count;
+      }
+    };
+    drawStageBack(b, g, true);
+    if (g.bonus > 0 && g.player.visible) {
+      const gx = g.player.x - g.viewX + Math.sin(g.tickCount * 13) * 5;
+      const gy = g.player.y + Math.cos(g.tickCount * 7) * 5;
+      if (library.bySprite.has(g.player.sprite)) {
+        flush();
+        steps.push({
+          kind: 'cast',
+          draw: {
+            actor: null,
+            loopSource: g.player,
+            sprite: g.player.sprite,
+            frame: g.player.frame,
+            x: gx,
+            y: gy,
+            sx: g.player.sx,
+            sy: 1,
+            angle: 0,
+            color: 0xff0000,
+            alpha: 0.5,
+            ghost: true,
+          },
+        });
+      } else {
+        b.sprite(g.player.sprite, g.player.frame, gx, gy, g.player.sx, 1, 0, 0xff0000, 0.5);
+      }
+    }
+    for (const e of [...g.actors].sort((a, b) => b.depth - a.depth || a.id - b.id)) {
+      if (e.kind === 'skull' || e.kind === 'mud' || (this.hideUI && e.kind === 'float')) continue;
+      if (!e.visible || !e.alive) continue;
+      if (e.kind !== 'float' && e.sprite && library.bySprite.has(e.sprite)) {
+        if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y);
+        flush();
+        if (e.alpha > 0 && e.sx !== 0 && e.sy !== 0) {
+          steps.push({
+            kind: 'cast',
+            draw: {
+              actor: e,
+              loopSource: e,
+              sprite: e.sprite,
+              frame: e.frame,
+              x: (e.x | 0) - g.viewX,
+              y: e.y,
+              sx: e.sx,
+              sy: e.sy,
+              angle: e.angle,
+              color: e.color,
+              alpha: e.alpha,
+            },
+          });
+        }
+      } else {
+        drawActor(b, e, g);
+      }
+    }
+    flush();
+    b.end();
+    return steps;
   }
   render(gl: THREE.WebGLRenderer, g: Game) {
     this.camera.right = g.width;
     this.camera.updateProjectionMatrix();
-    const drawSize = gl.getDrawingBufferSize(new THREE.Vector2());
-    if (this.worldTarget.width !== drawSize.x || this.worldTarget.height !== drawSize.y) {
-      this.worldTarget.setSize(drawSize.x, drawSize.y);
+    gl.getDrawingBufferSize(this.drawSize);
+    if (this.worldTarget.width !== this.drawSize.x || this.worldTarget.height !== this.drawSize.y) {
+      this.worldTarget.setSize(this.drawSize.x, this.drawSize.y);
     }
-    drawWorld(this.worldBatch, g, this.hideUI);
+    this.worldBatch.original = this.sprites;
+    this.uiBatch.original = this.sprites;
     drawGround(this.groundBatch, g);
     drawUI(this.uiBatch, g, this.hideUI);
     this.displayMaterial.uniforms.rate!.value = g.grayscale;
-    gl.setClearColor(0x000000, 1);
-    gl.setRenderTarget(this.worldTarget);
-    gl.clear();
-    gl.render(this.world, this.camera);
+
+    const prevAutoClear = gl.autoClear;
+    const prevClipping = gl.localClippingEnabled;
+    gl.autoClear = false;
+
+    if (this.sprites || !this.cast) {
+      drawWorld(this.worldBatch, g, this.hideUI);
+      gl.setRenderTarget(this.worldTarget);
+      gl.setClearColor(0x000000, 1);
+      gl.clear(true, true, false);
+      gl.render(this.batchScene, this.camera);
+      // the ground goes over the Cast: its grass stands in front of their feet
+      gl.render(this.groundScene, this.camera);
+    } else {
+      gl.localClippingEnabled = true;
+      const steps = this.planWorld(g, this.cast);
+      gl.setRenderTarget(this.worldTarget);
+      gl.setClearColor(0x000000, 1);
+      gl.clear(true, true, false);
+      this.castRenderer.beginFrame();
+      for (const step of steps) {
+        if (step.kind === 'batch') {
+          this.worldBatch.geometry.setDrawRange(step.start, step.count);
+          gl.setRenderTarget(this.worldTarget);
+          gl.render(this.batchScene, this.camera);
+        } else {
+          this.castRenderer.renderActor(gl, this.cast, step.draw, g.width, this.worldTarget);
+        }
+      }
+      this.castRenderer.endFrame();
+      // the ground goes over the Cast: its grass stands in front of their feet
+      gl.setRenderTarget(this.worldTarget);
+      gl.render(this.groundScene, this.camera);
+      this.shadowRenderer.render(gl, g, this.cast, this.camera);
+    }
+
     gl.setRenderTarget(null);
-    gl.clear();
+    gl.setClearColor(0x000000, 1);
+    gl.clear(true, true, false);
     gl.render(this.screen, this.camera);
+
+    gl.autoClear = prevAutoClear;
+    gl.localClippingEnabled = prevClipping;
   }
   dispose() {
+    this.disposed = true;
+    this.castRenderer.dispose();
+    this.shadowRenderer.dispose();
     this.worldBatch.dispose();
     this.groundBatch.dispose();
     this.uiBatch.dispose();

@@ -5,21 +5,27 @@ import { assets, assetUrl, HEIGHT, layout, TOUCH_THRESHOLD } from './game/assets
 import { Game } from './game/engine';
 import { Scoreboard } from './game/scores';
 import { GameAudio } from './game/audio';
-import { buttons, GameRenderer, type GameButton } from './game/render';
+import { art, buttons, GameRenderer, type GameButton } from './game/render';
+import type { CastLibrary } from './game/cast';
+import { loadCastLibrary } from './game/cast-load';
 import { stage as paintedStage, stageNames } from './game/stage';
+import type { Shot } from './shot';
 import logo from './game/logo.json';
 
 function Scene({
   game,
   textures,
+  cast,
   audio,
   update,
   requestName,
   afterRender,
   hideUI,
+  shot,
 }: {
   game: Game;
   textures: THREE.Texture[];
+  cast: Promise<CastLibrary>;
   audio: GameAudio;
   update: () => void;
   requestName: () => Promise<string | null>;
@@ -27,17 +33,24 @@ function Scene({
   afterRender?: (game: Game) => void;
   /** Draw the game without its UI this frame (dev rig overlay). */
   hideUI?: () => boolean;
+  /** While set, the game stands still in the state `bun run game:shot` gave it (dev). */
+  shot?: { current: Shot | null };
 }) {
-  const renderer = useMemo(() => new GameRenderer(textures), [textures]);
+  const renderer = useMemo(() => new GameRenderer(textures, cast), [textures, cast]);
   const fingerprint = useRef('');
   const asking = useRef(false);
   useEffect(() => () => renderer.dispose(), [renderer]);
   useFrame(({ gl }, delta) => {
-    if (!document.hidden && !asking.current) game.advance(delta);
+    const still = shot?.current;
+    if (!still && !document.hidden && !asking.current) game.advance(delta);
     audio.play(game.sounds.splice(0));
-    renderer.hideUI = hideUI?.() ?? false;
+    renderer.hideUI = still ? !still.hud : (hideUI?.() ?? false);
+    renderer.sprites = still?.sprites ?? false;
     renderer.render(gl, game);
-    afterRender?.(game);
+    if (still) {
+      still.ready ??= renderer.ready;
+      still.drawn++;
+    } else afterRender?.(game);
     const next = [
       game.mode,
       game.started,
@@ -53,7 +66,7 @@ function Scene({
       fingerprint.current = next;
       update();
     }
-    if (game.needsName && !asking.current) {
+    if (game.needsName && !asking.current && !still) {
       asking.current = true;
       // The original game also asks for a name after the death animation.
       void requestName().then((name) => {
@@ -79,6 +92,7 @@ export default function App() {
   }, []);
   const audio = useMemo(() => new GameAudio(), []);
   const [textures, setTextures] = useState<THREE.Texture[] | null>(null);
+  const castRef = useRef<Promise<CastLibrary> | null>(null);
   const [, refresh] = useState(0);
   const update = () => refresh((n) => n + 1);
   const stage = useRef<HTMLDivElement>(null);
@@ -100,6 +114,17 @@ export default function App() {
       };
     }
   }, []);
+  // Dev builds can hold the game still in a given state for `bun run game:shot` (src/shot.ts).
+  const shot = useRef<Shot | null>(null);
+  useEffect(() => {
+    if (import.meta.env.DEV) {
+      const host = window as unknown as { stickarcadeShot?: unknown };
+      void import('./shot').then(({ createShot }) => (host.stickarcadeShot = createShot(game, shot)));
+      return () => {
+        delete host.stickarcadeShot;
+      };
+    }
+  }, [game]);
   const gestures = useRef(new Map<number, { anchor: number; movement: boolean }>());
   const [dialog, setDialog] = useState<'name' | 'leave' | null>(null);
   const answer = useRef<(value: string | null) => void>(() => {});
@@ -159,10 +184,24 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     let loaded: THREE.Texture[] = [];
+    let loadedCast: CastLibrary | null = null;
     const loader = new THREE.TextureLoader();
-    // the Original's atlas pages, the painted Stage's layers, then the logo, in the order the batch
-    // numbers them
-    const paths = [...assets.pages, ...stageNames.map((name) => paintedStage.layers[name]!.file), logo.file];
+    const castPromise = loadCastLibrary();
+    castRef.current = castPromise;
+    void castPromise
+      .then((library) => {
+        if (cancelled) library.dispose();
+        else loadedCast = library;
+      })
+      .catch((error) => console.error('Unable to load the 3D cast models', error));
+    // the Original's atlas pages, the painted Stage's layers, the logo, then new-style 2D sprite
+    // art pages, in the order the batch numbers them
+    const paths = [
+      ...assets.pages,
+      ...stageNames.map((name) => paintedStage.layers[name]!.file),
+      logo.file,
+      ...art.pages.map((p) => p.file),
+    ];
     Promise.all([Promise.all(paths.map((path) => loader.loadAsync(assetUrl(path)))), audio.preload()])
       .then(([maps]) => {
         loaded = maps;
@@ -170,9 +209,11 @@ export default function App() {
           texture.colorSpace = THREE.NoColorSpace;
           texture.minFilter = texture.magFilter = THREE.LinearFilter;
           // a Stage layer or the logo is drawn at about half its size on a small screen: mipmaps
-          // keep it smooth
+          // keep it smooth; new-style 2D sprite art is 4x and adds anisotropy + negative LOD bias
+          // in Batch so thin 1-game-px drips never blur outward from coarse mip levels
           texture.generateMipmaps = i >= assets.pages.length;
           if (texture.generateMipmaps) texture.minFilter = THREE.LinearMipmapLinearFilter;
+          if (i >= assets.pages.length + stageNames.length + 1) texture.anisotropy = 4;
         });
         if (cancelled) maps.forEach((t) => t.dispose());
         else setTextures(maps);
@@ -181,6 +222,7 @@ export default function App() {
     return () => {
       cancelled = true;
       loaded.forEach((t) => t.dispose());
+      loadedCast?.dispose();
       audio.dispose();
     };
   }, [audio]);
@@ -308,13 +350,13 @@ export default function App() {
         onLostPointerCapture={endGesture}
         onContextMenu={(event) => event.preventDefault()}
       >
-        {textures && (
+        {textures && castRef.current && (
           <Canvas
             orthographic
             camera={{ position: [0, 0, 10] }}
             dpr={[1, 2]}
             gl={{
-              antialias: false,
+              antialias: true,
               alpha: false,
               powerPreference: 'high-performance',
               toneMapping: THREE.NoToneMapping,
@@ -323,11 +365,13 @@ export default function App() {
             <Scene
               game={game}
               textures={textures}
+              cast={castRef.current}
               audio={audio}
               update={update}
               requestName={requestName}
               afterRender={(g) => rigOverlay.current?.draw(g)}
               hideUI={() => rigOverlay.current?.clean ?? false}
+              shot={shot}
             />
           </Canvas>
         )}
