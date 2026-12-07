@@ -4,7 +4,6 @@ import type { Region } from './types';
 import { Game, type Actor } from './engine';
 import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } from './stage';
 import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
-import { ShadowRenderer } from './shadow';
 import logo from './logo.json';
 import artManifest from './art.json';
 
@@ -695,7 +694,6 @@ export class GameRenderer {
   displayMaterial: THREE.ShaderMaterial;
   private cast: CastLibrary | null = null;
   private castRenderer = new CastRenderer();
-  private shadowRenderer = new ShadowRenderer();
   private drawSize = new THREE.Vector2();
   private disposed = false;
   constructor(textures: THREE.Texture[], cast?: Promise<CastLibrary>) {
@@ -838,7 +836,6 @@ export class GameRenderer {
       // the ground goes over the Cast: its grass stands in front of their feet
       gl.setRenderTarget(this.worldTarget);
       gl.render(this.groundScene, this.camera);
-      this.shadowRenderer.render(gl, g, this.cast, this.camera);
     }
 
     gl.setRenderTarget(null);
@@ -852,7 +849,6 @@ export class GameRenderer {
   dispose() {
     this.disposed = true;
     this.castRenderer.dispose();
-    this.shadowRenderer.dispose();
     this.worldBatch.dispose();
     this.groundBatch.dispose();
     this.uiBatch.dispose();
