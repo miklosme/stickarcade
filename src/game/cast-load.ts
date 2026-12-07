@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bakeAnimation, prepareModel, type BakedAnimation } from '../anim/clip';
 import { animated } from '../anim/index';
 import type { CastLibrary, PreparedModel } from './cast';
+import { applyCrateSurface } from './cast-crate';
 
 const SOCKET_PREFIX = 'socket_';
 
@@ -74,6 +75,7 @@ async function loadOne(loader: GLTFLoader, id: string, parts: PartUrl[]): Promis
   template.updateWorldMatrix(true, true);
 
   const rest = prepareModel(template, model.spec);
+  if (id === 'models/crate') applyCrateSurface(template);
   const clips = new Map<string, BakedAnimation>();
   for (const sprite of Object.keys(model.character.rig.animations))
     clips.set(sprite, bakeAnimation(model.character, rest, sprite, 'flat'));
