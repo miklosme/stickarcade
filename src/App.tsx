@@ -7,6 +7,7 @@ import { Scoreboard } from './game/scores';
 import { GameAudio } from './game/audio';
 import { buttons, GameRenderer, type GameButton } from './game/render';
 import { stage as paintedStage, stageNames } from './game/stage';
+import logo from './game/logo.json';
 
 function Scene({
   game,
@@ -159,15 +160,17 @@ export default function App() {
     let cancelled = false;
     let loaded: THREE.Texture[] = [];
     const loader = new THREE.TextureLoader();
-    // the Original's atlas pages, then the painted Stage's layers, in the order the batch numbers them
-    const paths = [...assets.pages, ...stageNames.map((name) => paintedStage.layers[name]!.file)];
+    // the Original's atlas pages, the painted Stage's layers, then the logo, in the order the batch
+    // numbers them
+    const paths = [...assets.pages, ...stageNames.map((name) => paintedStage.layers[name]!.file), logo.file];
     Promise.all([Promise.all(paths.map((path) => loader.loadAsync(assetUrl(path)))), audio.preload()])
       .then(([maps]) => {
         loaded = maps;
         maps.forEach((texture, i) => {
           texture.colorSpace = THREE.NoColorSpace;
           texture.minFilter = texture.magFilter = THREE.LinearFilter;
-          // a Stage layer is drawn at about half its size on a small screen: mipmaps keep it smooth
+          // a Stage layer or the logo is drawn at about half its size on a small screen: mipmaps
+          // keep it smooth
           texture.generateMipmaps = i >= assets.pages.length;
           if (texture.generateMipmaps) texture.minFilter = THREE.LinearMipmapLinearFilter;
         });

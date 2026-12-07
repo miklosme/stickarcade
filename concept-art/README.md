@@ -43,9 +43,11 @@ are the visual reference for the 3D models of the cast and the props. The stage 
   stands square as in `s_sheep_run` frame 1 (side, front, three-quarter, back, from above). The other
   panels are the head alone (front, side, from below, and with the jaw open from the side and
   three-quarter), the fleece alone from five sides, and one leg with its tip enlarged.
-- `renders/07-logo/`: seven concepts for the logo of the 3D version, one idea each
-  (`prompts/jobs-logo.ts`). The Skeleton's skull is the first reference of every one. None is
-  chosen yet.
+- `renders/07-logo/`: concepts for the logo of the 3D version (`prompts/jobs-logo.ts`). The
+  Skeleton's skull is the first reference of every one. The first seven are one idea each. The user
+  chose `logo-graffiti`, the original logo rebuilt in 3D (2026-12-07); the six `logo-graffiti-*`
+  renders are variations of it. Of those the user chose `logo-graffiti-wood` (2026-12-07): the
+  game's logo is cut out of it by `bun run logo:build`.
 - Each render has a `.prompt.txt` beside it with the exact prompt and reference images.
 - `prompts/`, `tools/`: the job files and scripts that made them.
 

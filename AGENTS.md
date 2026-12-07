@@ -27,7 +27,9 @@ and ask the user.
   rolling crates.
 - **3D, without rigs:** planks, smoke and power-ups, as rigid objects or effects.
 - **2D, repainted:** the stage (sky, sun, cypresses, windmill, hedge, barn, trees, bushes, ground),
-  as painted parallax layers taken from the concept art.
+  as painted parallax layers taken from the concept art. Also the logo of the title screen: one
+  picture, cut out of the concept the user chose (`bun run logo:build`; the header of
+  `scripts/logo-build.ts` has the steps).
 - **Stays 2D, as in the original:** menus, HUD, buttons, prompts and fonts.
 
 ## Order of work

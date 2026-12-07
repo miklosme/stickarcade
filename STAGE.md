@@ -128,9 +128,10 @@ numbers that place things are in `LAYOUT` at the top of the script.
 - `render.ts` draws them: `drawWorld` and `drawGround` take `painted` (default on). With it off
   they draw the Original's layers, which `concept-art/tools/scene.ts` needs for its reference
   frames.
-- `App.tsx` loads the layers as textures after the atlas pages. There are nine layers and six atlas
-  pages in one batch, and a WebGL 2 fragment shader is only sure of 16 textures: a tenth layer has
-  to share a picture with another one.
+- `App.tsx` loads the layers as textures after the atlas pages, and the logo after them. That is
+  six atlas pages, nine layers and the logo in one batch, and a WebGL 2 fragment shader is only
+  sure of 16 textures: there is no room for another, so a tenth layer has to share a picture with
+  another one.
 - This is rendering only. Nothing in `engine.ts` changed (`AGENTS.md`, "Gameplay is frozen").
 
 ### The Wheel shadow
