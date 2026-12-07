@@ -97,3 +97,71 @@ test('octopus: the tentacle shows only where the rig draws it', async () => {
   });
   expect(shown).toEqual(Array.from({ length: 21 }, (_, i) => `s_oct_attack ${i + 5}`));
 });
+
+test('octopus: every shown eye sits on the dome surface and keeps the rig point when inside it', async () => {
+  const built = await load();
+  const pos = (built.getObjectByName('dome') as THREE.Mesh).geometry.attributes.position!;
+  const rings = new Map<number, number>();
+  for (let i = 0; i < pos.count; i++) {
+    const y = Math.round(pos.getY(i) * 100) / 100;
+    rings.set(y, Math.max(rings.get(y) ?? 0, Math.hypot(pos.getX(i), pos.getZ(i))));
+  }
+  const table = [...rings].sort((a, b) => a[0] - b[0]);
+  const radius = (y: number) => {
+    if (y <= table[0]![0]) return table[0]![1];
+    for (let i = 1; i < table.length; i++) {
+      const [y1, r1] = table[i]!;
+      if (y > y1) continue;
+      const [y0, r0] = table[i - 1]!;
+      return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+    }
+    return 0;
+  };
+
+  let worstSurface = 0;
+  let worstInBounds = 0;
+  await everyFrame((root, _name, _frame, joints) => {
+    const dome = root.getObjectByName('dome')!;
+    const invDome = dome.matrixWorld.clone().invert();
+    for (const eyeName of ['nearEye', 'farEye'] as const) {
+      const eye = root.getObjectByName(eyeName)!;
+      if (eye.scale.x < 0.5) continue;
+      const world = eye.getWorldPosition(new THREE.Vector3());
+      const local = world.clone().applyMatrix4(invDome);
+      expect(local.y).toBeGreaterThanOrEqual(-1e-4);
+      expect(local.y).toBeLessThanOrEqual(85 + 1e-4);
+      const r = radius(Math.max(0, Math.min(local.y, 85)));
+      worstSurface = Math.max(worstSurface, Math.abs(Math.hypot(local.x, local.z) - r));
+
+      const rig = joints[eyeName]!;
+      const rigLocal = rig.clone().applyMatrix4(invDome);
+      if (rigLocal.y >= 0 && rigLocal.y <= 85 && Math.abs(rigLocal.x) <= radius(rigLocal.y)) {
+        worstInBounds = Math.max(worstInBounds, Math.hypot(world.x - rig.x, world.y - rig.y));
+      } else {
+        expect(world.y).toBeCloseTo(rig.y, 4);
+      }
+    }
+  });
+  expect(worstSurface).toBeLessThan(0.01);
+  expect(worstInBounds).toBeLessThan(0.01);
+});
+
+test('octopus: crown is exact when upright and the flat death puddle reaches front height', async () => {
+  let worstCrown = 0;
+  let sawCollapsed = 0;
+  await everyFrame((root, name, frame, joints) => {
+    const dome = root.getObjectByName('dome')!;
+    const top = dome.localToWorld(new THREE.Vector3(-0.5, 85, 0));
+    if (joints.front!.y > joints.crown!.y) {
+      sawCollapsed++;
+      expect(`${name} ${frame}`).toBe('s_oct_die 5');
+      expect(top.distanceTo(joints.front!)).toBeLessThan(0.01);
+      const box = new THREE.Box3().setFromObject(dome);
+      expect(box.max.y).toBeGreaterThan(13);
+    } else {
+      worstCrown = Math.max(worstCrown, top.distanceTo(joints.crown!));
+    }
+  });
+  expect(sawCollapsed).toBe(1);
+  expect(worstCrown).toBeLessThan(0.01);
+});

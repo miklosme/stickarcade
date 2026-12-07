@@ -89,6 +89,7 @@ const extra: ExtraSpec = {
 
   measure(root) {
     const radius = profileOf(root.getObjectByName('dome') as THREE.Mesh);
+    const baseRadius = radius(0);
     const halfWidth = radius(REST.height / 2);
     const eyes = root.getObjectByName('eyes')!;
     eyes.updateMatrix();
@@ -108,6 +109,21 @@ const extra: ExtraSpec = {
         const a = across.x / ((REST.width * radius(under + axis.y / 2)) / halfWidth);
         return { a, b: 0, d: 1, tx: axis.x - a * REST.crownX, ty: -under };
       }
+      // Collapsed flat on the ground (s_oct_die's last frame): `crown` has fallen to the puddle's
+      // far edge and `front` is now its top. Fit the flat-bottomed dome to `front`'s height and
+      // the ground contact around `base` (`base ± |axis.x|`), so the puddle stays visible above
+      // the grass instead of flattening behind it.
+      if (front!.y > crown!.y) {
+        const top = front!.clone().sub(base!);
+        const a = Math.abs(axis.x) / baseRadius;
+        return {
+          a,
+          b: (top.x - a * REST.crownX) / REST.height,
+          d: top.y / REST.height,
+          tx: 0,
+          ty: 0,
+        };
+      }
       // The width between the two sides, measured along the ground: the rig's cross-section
       // turns with the body when it tips over (s_oct_die), the model's bottom stays on the ground.
       const a = Math.abs(across.x - (across.y * axis.x) / axis.y) / REST.width;
@@ -126,25 +142,37 @@ const extra: ExtraSpec = {
         0, 0, 0, 1,
       ).toArray();
 
-      // The eyes: on the dome's surface where the rig draws them. An eye the rig marks as
-      // inferred is not drawn (behind the rim, shut, rolled under): it goes to the far side of
-      // the dome and is hidden.
+      // The eyes: on the dome's surface where the rig draws them. If the rig point lies outside
+      // the sheared dome (the dome cannot bend), clamp it onto the dome's surface so the eye
+      // never floats off it. An eye the rig marks as inferred is not drawn (behind the rim, shut,
+      // rolled under): it goes to the far side of the dome and is hidden.
       const hidden = f.meta?.inferred ?? [];
       const placed = EYES.map((eye) => {
         const at = f.joints[eye]!;
-        const y0 = (at.y - base.y - fit.ty) / fit.d;
-        const x0 = (at.x - base.x - fit.tx - fit.b * y0) / fit.a;
         const side = hidden.includes(eye) ? -1 : 1;
-        const z0 = side * Math.sqrt(Math.max(0, radius(Math.min(y0, REST.height)) ** 2 - x0 ** 2));
-        at.z = fit.a * z0;
+        const rawY0 = (at.y - base.y - fit.ty) / fit.d;
+        const rawX0 = (at.x - base.x - fit.tx - fit.b * rawY0) / fit.a;
+        const y0 = side > 0 ? Math.max(0, Math.min(rawY0, REST.height)) : rawY0;
+        const r = radius(Math.max(0, Math.min(y0, REST.height)));
+        const x0 = side > 0 ? Math.max(-r, Math.min(rawX0, r)) : rawX0;
+        const z0 = side * Math.sqrt(Math.max(0, r * r - x0 * x0));
+        const pos =
+          side > 0
+            ? new THREE.Vector3(
+                base.x + fit.tx + fit.a * x0 + fit.b * y0,
+                base.y + fit.ty + fit.d * y0,
+                fit.a * z0,
+              )
+            : new THREE.Vector3(at.x, at.y, fit.a * z0);
+        at.z = pos.z;
         // Its place round the dome: 0 faces the game camera, positive is toward the facing.
-        return { eye, at, shown: side > 0, around: Math.atan2(x0, z0) };
+        return { eye, pos, shown: side > 0, around: Math.atan2(x0, z0) };
       });
       // Both pupils look the way the face does, and the face is halfway between the eyes.
       const face = (placed[0]!.around + placed[1]!.around) / 2;
       const look = eyesTurn.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Y, face - Math.PI / 2));
-      for (const { eye, at, shown } of placed) {
-        out[`${eye}.position`] = at.clone().sub(base).applyMatrix4(fromBase).toArray();
+      for (const { eye, pos, shown } of placed) {
+        out[`${eye}.position`] = pos.clone().sub(base).applyMatrix4(fromBase).toArray();
         out[`${eye}.quaternion`] = look.toArray();
         out[`${eye}.scale`] = shown ? [1, 1, 1] : [0, 0, 0];
       }
@@ -201,4 +229,11 @@ export const section = {
   front: [REST.width / 2 + 2, REST.height / 2],
 } as const;
 
-export default { character: octopus, spec, gear: ['tentacle'] };
+/**
+ * Joints that may leave the exact rig point so the model stays coherent where the dome cannot bend:
+ * `farEye` clamps onto the sheared dome's surface, and `crown` on `s_oct_die`'s flat puddle frame
+ * gives way to `front` as the dome's top. Checked tightly in `octopus.test.ts`.
+ */
+export const offRig = ['crown', 'farEye'];
+
+export default { character: octopus, spec, offRig, gear: ['tentacle'] };
