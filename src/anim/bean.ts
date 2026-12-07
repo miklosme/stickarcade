@@ -352,7 +352,7 @@ function solveBody(rest: Rest, joints: Joints, pose: Pose): SolvedPose {
 // The bean is a living ink splash made of two merged spheres (upper and lower). When killed, it
 // loses its hold: the merged body jolts backward (-x), the upper and lower spheres pull apart with
 // a stretching concave liquid neck, the neck snaps into beads, and both masses break up into
-// progressively smaller round glossy ink drops that arc, splash, settle and vanish by frame 15
+// progressively smaller round ink drops that arc, splash, settle and vanish by frame 15
 // (leaving only the separate mud stain actor, s_bean_mud).
 //
 // `beanDeathField(frame)` is a pure, deterministic function of the frame (0..17) with fixed
@@ -360,7 +360,8 @@ function solveBody(rest: Rest, joints: Joints, pose: Pose): SolvedPose {
 //   1. the cloned smooth `inkSphere` meshes (`ink0..ink27`) in the baked AnimationClip (used by
 //      the viewer, animation widget and tests), and
 //   2. the 3D smooth-union metaball shader (`src/game/cast-bean-ink.ts`) in the game's CastLayer,
-//      which renders the same blobs with true liquid merging, concave necking and glossy wet shading.
+//      which renders the same blobs with liquid merging, concave necking and matte rubber shading
+//      matching the living bean.
 
 /** Frame by which every ink drop has vanished. */
 export const BEAN_DISSOLVED = 15;
@@ -383,7 +384,6 @@ export interface BeanDeathField {
   mainBlend: number;
   dropBlend: number;
   budBlend: number;
-  roughness: number;
   blobs: InkBlob[];
 }
 
@@ -474,7 +474,7 @@ function ballisticDrop(
     };
   }
 
-  // Landed: spread gently into an oblate glossy dome sitting on the grass line, then shrink away.
+  // Landed: spread gently into an oblate dome sitting on the grass line, then shrink away.
   const after = dt - landDt;
   const sLand = evalDrag(landDt);
   const slide = 0.2 * (1 - Math.exp(-after * 0.75)) * vel.x * Math.pow(drag, landDt);
@@ -506,7 +506,7 @@ function upperCorePos(t: number): THREE.Vector3 {
 /** Lower primary sphere trajectory (recoils slightly and slumps visibly onto the grass line). */
 function lowerCorePos(t: number): THREE.Vector3 {
   const x = -0.6 - 12.2 * (1 - Math.exp(-0.36 * t));
-  // Stays a plump, clearly visible sphere through f0-2, then slumps into a glossy mound on f3-5.
+  // Stays a plump, clearly visible sphere through f0-2, then slumps into a soft mound on f3-5.
   const y = Math.max(GRASS_Y + 2.5, 17.8 - 2.0 * t - 0.14 * t * t);
   return new THREE.Vector3(x, y, 0);
 }
@@ -543,11 +543,10 @@ function computeBeanDeathField(frame: number): BeanDeathField {
   const mainBlend = mix(7.8, 1.1, smooth(0.8, 5.4, frame));
   const budBlend = mix(2.6, 0.55, smooth(1.0, 5.5, frame));
   const dropBlend = mix(1.0, 0.45, smooth(2.0, 8.0, frame));
-  const roughness = mix(0.3, 0.18, smooth(0, 3.5, frame));
 
   if (frame >= BEAN_DISSOLVED) {
     for (let i = 0; i < INK_BLOBS; i++) blobs.push(hiddenBlob(i < 14 ? 0 : 1));
-    return { mainBlend, dropBlend, budBlend, roughness, blobs };
+    return { mainBlend, dropBlend, budBlend, blobs };
   }
 
   // ---- 0: Upper primary sphere ----
@@ -573,7 +572,7 @@ function computeBeanDeathField(frame: number): BeanDeathField {
         tier: 0,
       });
     } else {
-      // Hits the grass and spreads into a visible glossy dome right on the grass line.
+      // Hits the grass and spreads into a visible dome right on the grass line.
       const after = frame - uLandT;
       const landPos = upperCorePos(uLandT);
       const spread = 1.48 + 0.35 * Math.min(1, after * 0.7);
@@ -591,7 +590,7 @@ function computeBeanDeathField(frame: number): BeanDeathField {
   }
 
   // ---- 1: Lower primary sphere ----
-  // Stays a plump, clearly visible lower ink sphere through f0-3, then slumps into a wide glossy
+  // Stays a plump, clearly visible lower ink sphere through f0-3, then slumps into a wide
   // puddle on the grass line through f4-7 and dissolves cleanly by f9.5.
   const lPos = lowerCorePos(frame);
   if (frame < 9.5) {
@@ -655,7 +654,7 @@ function computeBeanDeathField(frame: number): BeanDeathField {
 
   // ---- 4..5: 2 Lower puddle lobes ----
   // Spread visibly out of the slumping lower mass right along the grass line on f2-6, then pinch
-  // off into flat shrinking glossy puddles on f6-10.
+  // off into flat shrinking puddles on f6-10.
   const lowerLobes: { dx: number; dz: number; rMax: number; fadeStart: number; goneAt: number }[] = [
     { dx: -14.0, dz: 1.8, rMax: 5.2, fadeStart: 6.2, goneAt: 10.2 },
     { dx: 11.2, dz: -1.6, rMax: 4.5, fadeStart: 5.6, goneAt: 9.2 },
@@ -878,7 +877,7 @@ function computeBeanDeathField(frame: number): BeanDeathField {
     blobs.push(ballisticDrop(frame, born, origin, vel, baseR, 1.7, 0.95, goneAt - 2.6, goneAt, 1, 0.28));
   }
 
-  return { mainBlend, dropBlend, budBlend, roughness, blobs };
+  return { mainBlend, dropBlend, budBlend, blobs };
 }
 
 /** s_bean_die, procedural: hides the rigid body/limbs and drives the 28 ink blobs. */
