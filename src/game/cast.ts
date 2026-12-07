@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { steppedClipTime, type BakedAnimation } from '../anim/clip';
 import type { RigSpec } from '../anim/solve';
-import { clamp, HEIGHT, VIEW_WIDTH } from './assets';
+import { clamp, GROUND, HEIGHT, VIEW_WIDTH } from './assets';
 import type { Actor } from './engine';
 
 export interface PreparedModel {
@@ -77,6 +77,7 @@ interface ModelInstance {
 }
 
 const STICKMAN_ID = 'models/stickman';
+const CRATE_ID = 'models/crate';
 const SHIELD_BODY_COLOR = new THREE.Color(0xf4f6fa);
 const SHIELD_FACE_COLOR = new THREE.Color(0xffffff);
 const SHIELD_EMISSIVE = new THREE.Color(0x555c68);
@@ -84,6 +85,8 @@ const GHOST_EMISSIVE = new THREE.Color(0x550808);
 const TEMP_COLOR = new THREE.Color();
 const TEMP_NORMAL = new THREE.Vector3();
 const TEMP_POINT = new THREE.Vector3();
+const TEMP_EULER = new THREE.Euler();
+const TEMP_QUAT = new THREE.Quaternion();
 
 const compositeVertex = `
 varying vec2 at;
@@ -365,10 +368,11 @@ function prepareCastMaterial(
     fresnelPow = 3.0;
     sunBias = 0.22;
   } else if (modelId === 'models/crate') {
-    mat.envMapIntensity = 0.40;
-    sunColor.set(0.16, 0.13, 0.08);
-    fresnelPow = 2.8;
-    sunBias = 0.18;
+    mat.envMapIntensity = 0.42;
+    sunColor.set(0.24, 0.17, 0.08);
+    fresnelPow = 2.6;
+    sunBias = 0.14;
+    lightScale.set(1.04, 1.0, 1.12, 0.0);
   } else {
     mat.envMapIntensity = 0.35;
   }
@@ -737,6 +741,22 @@ export class CastRenderer {
     }
     inst.activeAction!.time = steppedClipTime(anim, pos, loop);
     inst.mixer.update(0);
+
+    // A crate dropping from the sky holds frame 0 while vy > 0; add a smooth, deterministic 3D
+    // tumble driven solely by altitude and actor id, easing to 0 before impact so landing never pops.
+    if (model.id === CRATE_ID && draw.actor && draw.actor.vy > 0 && draw.y < GROUND) {
+      const crateNode = inst.root.getObjectByName('crate');
+      if (crateNode) {
+        const fallT = clamp((GROUND - draw.y) / GROUND, 0, 1);
+        const ease = fallT * fallT;
+        const phase = (draw.actor.id * 2.3999632) % (Math.PI * 2);
+        const tumbleYaw = Math.sin(fallT * Math.PI * 1.5 + phase) * 0.45 * ease;
+        const tumblePitch = Math.cos(fallT * Math.PI * 1.2 + phase * 0.7) * 0.34 * ease;
+        TEMP_EULER.set(tumblePitch, tumbleYaw, 0, 'XYZ');
+        TEMP_QUAT.setFromEuler(TEMP_EULER);
+        crateNode.quaternion.premultiply(TEMP_QUAT);
+      }
+    }
 
     // Place in 3D space (+X right, +Y up, +Z toward camera).
     const rad = (draw.angle * Math.PI) / 180;

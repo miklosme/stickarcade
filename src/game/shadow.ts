@@ -202,9 +202,9 @@ function collectCrateShadow(
   const flatOnGround = lowWidth > 30;
   const minX = flatOnGround ? lowMinX - 1 : Math.min(lowMinX, center - 18);
   const maxX = flatOnGround ? lowMaxX + 1 : Math.max(lowMaxX, center + 18);
-  // A flat-walled vertical box has no undercut on its sunlit front face, so it casts only a faint
-  // seam shadow onto the blades in front of it; a tilted/rolling box overhangs slightly more.
-  const baseStrength = flatOnGround ? 0.28 : 0.34;
+  // A grounded 3D crate casts a soft contact shadow along its base in the grass blades;
+  // a tilted/rolling crate overhangs slightly on its raised side.
+  const baseStrength = flatOnGround ? 0.40 : 0.36;
   makeShadow(minX, maxX, height, baseStrength, alpha, 12, out);
 }
 
