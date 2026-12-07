@@ -209,12 +209,12 @@ _Avoid_: concept art, model sheet
 A 3D object made in Blender that replaces a Sprite of the Cast or of a Prop.
 
 **New-style art**:
-2D sprites in the Cast's Look (4× resolution, no black outline) that replace the Original's sprites for Props and effects without Blender Models: pick-ups, the saw wheel, the pick-up glow, planks, mud and the swing trail.
+2D sprites in the Cast's Look (4× resolution, no black outline) that replace the Original's sprites for Props and effects without Blender Models: the pick-up glow, planks, mud and the swing trail.
 
 ## Rendering
 
 **Cast layer**:
-The 3D rendering pass (`CastRenderer`) that draws the rigged Models (the Cast and Crates) lit by the Stage's sun, interleaved by depth with the 2D sprite batch.
+The 3D rendering pass (`CastRenderer`) that draws the 3D Models (the Cast, Crates, and power-ups) lit by the Stage's sun, interleaved by depth with the 2D sprite batch.
 
 **Contact shadow**:
 The soft shadow drawn on the grass blades where a grounded character, Crate, sheepball or saw wheel meets the Ground (`ShadowRenderer`).

@@ -131,11 +131,30 @@ function rows(name: string, count: number): View {
   };
 }
 
+const powerupStates: StagedScene[] = [
+  { tickCount: 0, pulse: 0, wheelAngle: 0 },
+  { tickCount: 10, pulse: 40, wheelAngle: -45 },
+  { tickCount: 24, pulse: 96, wheelAngle: -100 },
+  { tickCount: 36, pulse: 144, wheelAngle: -155 },
+].map(({ tickCount, pulse, wheelAngle }) => {
+  const bob = Math.floor(-Math.sin((pulse * Math.PI) / 180) * 20);
+  return {
+    game: { tickCount },
+    actors: [
+      { kind: 'hp', depth: 150, sprite: 's_powerup_hp', x: viewX + 140, y: GROUND - 80 + bob, pulse },
+      { kind: 'shield', depth: 150, sprite: 's_powerup_shield', x: viewX + 340, y: GROUND - 80 + bob, pulse },
+      { kind: 'bonus', depth: 150, sprite: 's_powerup_bonus', x: viewX + 540, y: GROUND - 80 + bob, pulse },
+      { kind: 'wheel', depth: 150, sprite: 's_powerup_wheel', x: viewX + 720, y: GROUND - 45, angle: wheelAngle },
+    ],
+  };
+});
+
 const rigs = ['stickman', 'skeleton', 'octopus', 'sheep', 'bean', 'crates'];
 const views: View[] = [
   { name: 'action', group: 'scenes', states: [action], target: '04-scenes/scene-action.webp' },
   { name: 'burst', group: 'scenes', states: [burst], target: '04-scenes/scene-crate-burst.webp' },
   { name: 'effects', group: 'scenes', states: [effects, death] },
+  { name: 'powerups', group: 'scenes', states: powerupStates, band: [215, 415] },
 ];
 for (const id of rigs) {
   const rig = (await Bun.file(`${root}/src/rig/data/${id}.json`).json()) as {

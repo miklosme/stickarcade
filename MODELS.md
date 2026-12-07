@@ -2,9 +2,10 @@
 
 The next step of the concept art: each character and prop as a 3D model in the look of
 `concept-art/`. **What that look is, is in `DESIGN.md`; read it first.** This file is how to build
-it. All six models registered in `src/anim/index.ts` (the five characters and the crate) are loaded
-by `src/game/cast-load.ts` and drawn in the game by `src/game/cast.ts` (`GameRenderer`,
-`RENDERING.md`). `ANIMATION.md` covers driving the models with the rig (`RIGGING.md`).
+it. The six rigged models registered in `src/anim/index.ts` (the five characters and the crate) and
+the four rigid power-up Props registered in `src/game/cast-props.ts` are loaded by
+`src/game/cast-load.ts` and drawn in the game by `src/game/cast.ts` (`GameRenderer`,
+`RENDERING.md`). `ANIMATION.md` covers driving the rigged models with the rig (`RIGGING.md`).
 
 **The stage is not modelled.** It is 2D, painted layers taken from the concept frame; see
 `STAGE.md`. Don't model a piece of the stage.
@@ -105,14 +106,18 @@ model in Blender and exports it again.
 
 ## The models
 
-| Model    | Files                      | Pose                                                 |
-| -------- | -------------------------- | ---------------------------------------------------- |
-| Skeleton | `blender/models/skeleton/` | T-pose, from the character sheet                     |
-| Bean     | `blender/models/bean/`     | T-pose, from the character sheet                     |
-| Stickman | `blender/models/stickman/` | T-pose, from the character sheet                     |
-| Octopus  | `blender/models/octopus/`  | at rest, tentacle straight, from the character sheet |
-| Sheep    | `blender/models/sheep/`    | standing square, from the character sheet            |
-| Crate    | `blender/models/crate/`    | rigid, upright                                       |
+| Model          | Files                            | Pose                                                 |
+| -------------- | -------------------------------- | ---------------------------------------------------- |
+| Skeleton       | `blender/models/skeleton/`       | T-pose, from the character sheet                     |
+| Bean           | `blender/models/bean/`           | T-pose, from the character sheet                     |
+| Stickman       | `blender/models/stickman/`       | T-pose, from the character sheet                     |
+| Octopus        | `blender/models/octopus/`        | at rest, tentacle straight, from the character sheet |
+| Sheep          | `blender/models/sheep/`          | standing square, from the character sheet            |
+| Crate          | `blender/models/crate/`          | rigid, upright                                       |
+| Power-up HP    | `blender/models/powerup-hp/`     | rigid, upright, front toward the camera              |
+| Power-up Shield| `blender/models/powerup-shield/` | rigid, upright, front toward the camera              |
+| Power-up Bonus | `blender/models/powerup-bonus/`  | rigid, upright, front toward the camera              |
+| Power-up Wheel | `blender/models/powerup-wheel/`  | rigid, axle along depth, wooden bar at 61°           |
 
 The Skeleton follows `concept-art/renders/06-charsheets/charsheet-warrior-skeleton.webp`: a body of
 bones and a symmetric shield.
@@ -126,9 +131,10 @@ The octopus follows `concept-art/renders/06-charsheets/charsheet-octopus.webp`.
 The sheep follows `concept-art/renders/06-charsheets/charsheet-sheep.webp`.
 
 The crate follows its renders in `concept-art/renders/03-objects/` and `05-sheets/`
-(`turnaround-crate`). Pick-ups, the saw wheel, smoke, planks, mud and the swing trail are drawn as
-new-style 2D sprites (`ART.md`), not Blender models. `blender/experiments/sheep-mcp/` is an early
-test of the MCP server, not a model.
+(`turnaround-crate`). The four power-ups follow `concept-art/renders/03-objects/powerup-*.webp`
+(with the shield's "!" emblem fix from `concept-art/README.md`). The pick-up glow, smoke, planks,
+mud and the swing trail are drawn as new-style 2D sprites (`ART.md`), not Blender models.
+`blender/experiments/sheep-mcp/` is an early test of the MCP server, not a model.
 
 ### Skeleton
 
@@ -343,13 +349,13 @@ not a T-pose: it stands square, as in `s_sheep_run` frame 1.
   turning `head` and `jaw` by the rig's `snout` and `jaw` points from their standing directions opens
   the mouth only 30 degrees, on a smaller head.
 
-### Scripted models: the crate
+### Scripted models: the crate and the power-ups
 
-The crate is built by a script, not by hand: `blender/scripts/crate.py` builds the model from
-scratch and `blender/scripts/export.py` saves the `.blend` and exports the GLB. Change the model by
-changing its script and running it again; the `.blend` is an output. Run them through the MCP
-server, the build and the export in two calls (the exporter needs a context that `read_homefile`
-leaves empty):
+The crate and the four power-ups are built by scripts, not by hand: `blender/scripts/<model>.py`
+builds the model from scratch and `blender/scripts/export.py` saves the `.blend` and exports the
+GLB (or `blender/scripts/build.py` runs both in one call). Change a model by changing its script
+and running it again; the `.blend` is an output. Run them through the MCP server, the build and
+the export in two calls (the exporter needs a context that `read_homefile` leaves empty):
 
 ```python
 exec(open('<repo>/blender/scripts/crate.py').read())                     # call 1
@@ -360,7 +366,7 @@ MODEL = 'crate'; exec(open('<repo>/blender/scripts/export.py').read())   # call 
 renders). A material takes its base colour from the `Color` vertex colours, so each board and beam
 has its own shade.
 
-- **Crate.** One rigid mesh, 86 game pixels on a side (the rig's corners), origin at its centre, so it sits
+- **Crate** (`blender/scripts/crate.py`). One rigid mesh, 86 game pixels on a side (the rig's corners), origin at its centre, so it sits
   43 above the ground at rest. Every face has the same deeply recessed design: a frame of 12
   non-overlapping 45°-mitered bevelled beams 11.4 wide (giving crisp physical V-groove miters and
   deep inner step-in walls), three deeply recessed upright boards (7.6 game pixels behind the outer
@@ -369,13 +375,34 @@ has its own shade.
   normals keep beam and board faces planar while rounded bevels catch crisp light. The rig's four
   corners drive it (`ANIMATION.md`). 6,564 triangles. The GLB carries no UVs or image texture; in the
   game, `src/game/cast-crate.ts` applies a procedural painted wood shader at load time (`RENDERING.md`).
+- **Power-up HP** (`blender/scripts/powerup-hp.py`, `s_powerup_hp`). Chunky rounded first-aid tile,
+  59.2 × 59.6 × 29.4 game pixels, origin at its centre. A 20 px-deep rounded dark charcoal outer
+  bezel (`powerupBezel`), a pillowed warm-ivory inner cushion (`powerupIvory`), and a raised glossy
+  bevelled red cross (`powerupRed`) on both front and back faces. 5,512 triangles. No textures or
+  vertex colours.
+- **Power-up Shield** (`blender/scripts/powerup-shield.py`, `s_powerup_shield`). Winged cool-steel
+  heater shield, 88.0 × 46.6 × 16.7 game pixels, centred at `(0, -6)` relative to the sprite origin
+  to match `s_powerup_shield`. A bowed, bevelled outer steel rim (`steel`), a convex inner plate
+  with a soft vertical ridge (`steelPanel`), an embossed silver "!" bar and dot (`powerupSilver`) on
+  the right half of the front face, and two sculpted multi-layered warm-ivory feathered wings
+  (`powerupWing`) sweeping slightly back in depth. 8,108 triangles. No textures or vertex colours.
+- **Power-up Bonus** (`blender/scripts/powerup-bonus.py`, `s_powerup_bonus`). Extruded, bevelled
+  glossy red capital letter "B", 34.4 × 50.5 × 17.2 game pixels, matching the Original sprite's
+  hand-drawn smaller upper bowl, wider lower bowl and two counter holes around its `(40, 40)`
+  origin. Bright glossy red front/back faces and bevels (`powerupRed`) with deeper crimson extruded
+  side and counter walls (`powerupRedSide`). 4,036 triangles. No textures or vertex colours.
+- **Power-up Wheel** (`blender/scripts/powerup-wheel.py`, `s_powerup_wheel`). Circular saw blade,
+  98.2 × 98.2 × 19.1 game pixels, origin at the hub centre. A thick cool-steel disc (`steelPanel`)
+  bounded by a bevelled outer rim ring (`steel`), 24 chunky 3D faceted bevelled saw teeth (`steel`),
+  a dark gunmetal hub collar (`steelDark`), a raised bevelled central hub cap (`steelPanel` +
+  `steel`), and a chunky rounded wooden bar running through the hub at 61° (`powerupWood`, tinted
+  with vertex colours and `blender/textures/shared/wood-grain.jpg`). 7,328 triangles.
 
 ### Textures
 
 A model can carry image textures. They are embedded in the GLB, and the viewer and the widgets draw
-them with no extra step. No model uses one today: the textured models were the stage's, which is
-painted in 2D now. `blender/textures/shared/wood-grain.jpg` is left for the props: a grey painted
-grain to tint with a board's own colour.
+them with no extra step. `blender/textures/shared/wood-grain.jpg` is a grey painted grain tinted
+with vertex colours, used on the saw wheel's wooden bar (`powerup-wheel`).
 
 **Geometry or texture?** Decide it for each feature before building it:
 

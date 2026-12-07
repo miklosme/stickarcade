@@ -11,11 +11,13 @@ import { steppedClipTime, type BakedAnimation } from '../anim/clip';
 import type { RigSpec } from '../anim/solve';
 import { clamp, GROUND, HEIGHT, VIEW_WIDTH } from './assets';
 import type { Actor } from './engine';
+import type { PropDef } from './cast-props';
 
 export interface PreparedModel {
   id: string;
   template: THREE.Group;
-  spec: RigSpec;
+  spec: RigSpec | null;
+  prop?: PropDef;
   clips: Map<string, BakedAnimation>;
   groundClip: boolean;
   matrixNodes: string[];
@@ -23,7 +25,7 @@ export interface PreparedModel {
 
 export interface CastLibrary {
   models: Map<string, PreparedModel>;
-  bySprite: Map<string, { model: PreparedModel; anim: BakedAnimation }>;
+  bySprite: Map<string, { model: PreparedModel; anim: BakedAnimation | null }>;
   dispose(): void;
 }
 
@@ -42,6 +44,8 @@ export interface CastDraw {
   color: number;
   alpha: number;
   ghost?: boolean;
+  /** Game simulation tick count for deterministic render-only motion on rigid props. */
+  tick?: number;
 }
 
 interface RimUniforms {
@@ -262,6 +266,94 @@ function prepareCastMaterial(
   if (isStickmanEye || mat.name === 'pupil') {
     baseRimScale = 0.0;
     mat.envMapIntensity = 0.25;
+  } else if (modelId.startsWith('models/powerup-')) {
+    if (mat.name === 'powerupRed') {
+      mat.color.setRGB(0.76, 0.035, 0.032);
+      mat.roughness = 0.22;
+      mat.envMapIntensity = 0.78;
+      sunColor.set(0.55, 0.22, 0.14);
+      skyColor.set(0.10, 0.06, 0.08);
+      fresnelPow = 3.2;
+      sunBias = 0.08;
+      skyBias = 0.20;
+    } else if (mat.name === 'powerupRedSide') {
+      mat.color.setRGB(0.32, 0.012, 0.018);
+      mat.roughness = 0.30;
+      mat.envMapIntensity = 0.45;
+      sunColor.set(0.28, 0.10, 0.08);
+      fresnelPow = 3.0;
+      sunBias = 0.15;
+    } else if (mat.name === 'powerupIvory') {
+      mat.color.setRGB(0.86, 0.80, 0.70);
+      mat.roughness = 0.34;
+      mat.envMapIntensity = 0.36;
+      sunColor.set(0.22, 0.19, 0.12);
+      fresnelPow = 2.8;
+      sunBias = 0.16;
+      lightScale.set(1.06, 1.0, 0.92, 0.0);
+    } else if (mat.name === 'powerupWing') {
+      mat.color.setRGB(0.86, 0.80, 0.70);
+      mat.roughness = 0.48;
+      mat.envMapIntensity = 0.18;
+      sunColor.set(0.20, 0.17, 0.10);
+      fresnelPow = 3.0;
+      sunBias = 0.20;
+      lightScale.set(1.14, 1.0, 0.68, 0.0);
+    } else if (mat.name === 'powerupBezel') {
+      mat.color.setRGB(0.038, 0.042, 0.052);
+      mat.roughness = 0.38;
+      mat.metalness = 0.14;
+      mat.envMapIntensity = 0.45;
+      sunColor.set(0.95, 0.82, 0.56);
+      skyColor.set(0.12, 0.16, 0.22);
+      fresnelPow = 2.6;
+      sunBias = 0.08;
+      skyBias = 0.22;
+    } else if (mat.name === 'powerupSilver') {
+      mat.color.setRGB(0.82, 0.84, 0.86);
+      mat.roughness = 0.26;
+      mat.metalness = 0.36;
+      mat.envMapIntensity = 0.88;
+      sunColor.set(0.30, 0.28, 0.24);
+      fresnelPow = 2.8;
+      sunBias = 0.12;
+    } else if (mat.name === 'powerupWood') {
+      mat.roughness = 0.62;
+      mat.envMapIntensity = 0.42;
+      sunColor.set(0.24, 0.16, 0.08);
+      fresnelPow = 2.8;
+      sunBias = 0.18;
+    } else if (mat.name === 'steel') {
+      mat.color.setRGB(0.56, 0.59, 0.63);
+      mat.metalness = 0.42;
+      mat.roughness = 0.32;
+      mat.envMapIntensity = 0.92;
+      sunColor.set(0.28, 0.27, 0.24);
+      skyColor.set(0.12, 0.15, 0.18);
+      fresnelPow = 2.8;
+      sunBias = 0.10;
+      skyBias = 0.20;
+    } else if (mat.name === 'steelPanel') {
+      mat.color.setRGB(0.32, 0.35, 0.39);
+      mat.metalness = 0.52;
+      mat.roughness = 0.44;
+      mat.envMapIntensity = 0.86;
+      sunColor.set(0.18, 0.18, 0.17);
+      skyColor.set(0.10, 0.13, 0.16);
+      fresnelPow = 3.0;
+      sunBias = 0.14;
+      skyBias = 0.22;
+    } else if (mat.name === 'steelDark') {
+      mat.color.setRGB(0.08, 0.09, 0.11);
+      mat.metalness = 0.42;
+      mat.roughness = 0.42;
+      mat.envMapIntensity = 0.65;
+      sunColor.set(0.30, 0.26, 0.20);
+      fresnelPow = 2.8;
+      sunBias = 0.14;
+    } else {
+      mat.envMapIntensity = 0.45;
+    }
   } else if (mat.name === 'rubber' || mat.name === 'grip') {
     // Charcoal-black rubber: neutralize the GLB's slight blue bias so cores stay crisp black.
     // Thin limbs (stickman) get a bright warm sun-side edge; plump bodies (bean) keep a tight
@@ -718,8 +810,8 @@ export class CastRenderer {
     const { model, anim } = entry;
     // Sample the baked rig clip at the sprite's whole frame and loop count so 3D stays on the 2D pose.
     // The loop is counted for an actor that is not drawn too, so it comes back on the right one.
-    const pos = Math.max(0, draw.frame) % anim.count;
-    const loop = this.loopOf(draw.loopSource, draw.sprite, pos);
+    const pos = anim ? Math.max(0, draw.frame) % anim.count : 0;
+    const loop = anim ? this.loopOf(draw.loopSource, draw.sprite, pos) : 0;
 
     // An actor wholly off the screen (a sheepball kicked away) would still cost a full-screen pass.
     const reach = OFFSCREEN_REACH * Math.max(Math.abs(draw.sx), Math.abs(draw.sy));
@@ -728,19 +820,21 @@ export class CastRenderer {
     this.ensureGpu(gl, worldTarget.width, worldTarget.height);
     const target = this.castTarget!;
     const inst = this.acquire(model, draw.actor, !!draw.ghost);
-    if (inst.activeSprite !== draw.sprite) {
-      inst.activeAction?.stop();
-      let action = inst.actions.get(draw.sprite);
-      if (!action) {
-        action = inst.mixer.clipAction(anim.clip);
-        inst.actions.set(draw.sprite, action);
+    if (anim) {
+      if (inst.activeSprite !== draw.sprite) {
+        inst.activeAction?.stop();
+        let action = inst.actions.get(draw.sprite);
+        if (!action) {
+          action = inst.mixer.clipAction(anim.clip);
+          inst.actions.set(draw.sprite, action);
+        }
+        action.reset().play();
+        inst.activeAction = action;
+        inst.activeSprite = draw.sprite;
       }
-      action.reset().play();
-      inst.activeAction = action;
-      inst.activeSprite = draw.sprite;
+      inst.activeAction!.time = steppedClipTime(anim, pos, loop);
+      inst.mixer.update(0);
     }
-    inst.activeAction!.time = steppedClipTime(anim, pos, loop);
-    inst.mixer.update(0);
 
     // A crate dropping from the sky holds frame 0 while vy > 0; add a smooth, deterministic 3D
     // tumble driven solely by altitude and actor id, easing to 0 before impact so landing never pops.
@@ -762,7 +856,14 @@ export class CastRenderer {
     const rad = (draw.angle * Math.PI) / 180;
     const zScale = (Math.abs(draw.sx) + Math.abs(draw.sy)) / 2;
     inst.wrapper.position.set(draw.x, -draw.y, 0);
-    inst.wrapper.rotation.set(0, 0, rad);
+    if (model.prop) {
+      const { pitch, yaw } = model.prop.pose(draw.actor, draw.tick ?? 0);
+      inst.wrapper.rotation.order = 'YXZ';
+      inst.wrapper.rotation.set(pitch, yaw, rad);
+    } else {
+      inst.wrapper.rotation.order = 'XYZ';
+      inst.wrapper.rotation.set(0, 0, rad);
+    }
     inst.wrapper.scale.set(draw.sx, draw.sy, zScale);
     inst.wrapper.updateMatrixWorld(true);
 

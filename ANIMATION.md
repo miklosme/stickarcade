@@ -120,9 +120,12 @@ preview returned. `<model>` is a folder under `blender/models/` that has a solve
 | Skeleton | `src/anim/skeleton.ts` | rigid parts, passes near the rig; smooth run curve                                                       |
 | Crate    | `src/anim/crate.ts`    | all five animations (`s_box1`–`3`, `s_box_roll1`–`2`); 2D Kabsch fit viewed at a three-quarter 3D angle (`R_x · R_y · R_z`) with tilt/airborne tumble, uniform footprint scale, and bottom-aligned ground contact |
 
-All six models (the five characters and the crate) are registered in `src/anim/index.ts` and drawn
-as posed 3D models in the game (`src/game/cast.ts`, `src/game/cast-load.ts`, `RENDERING.md`),
+All six rigged models (the five characters and the crate) are registered in `src/anim/index.ts` and
+drawn as posed 3D models in the game (`src/game/cast.ts`, `src/game/cast-load.ts`, `RENDERING.md`),
 facing left as a mirror image (`sx = -1`) and stepping poses on whole frames (`steppedClipTime`).
+The four power-up props (`models/powerup-{hp,shield,bonus,wheel}`) have no rigs or pose solvers;
+they are registered in `src/game/cast-props.ts` and driven by deterministic render-only orientation
+in `CastRenderer` (`RENDERING.md`).
 
 Known gaps on the stickman:
 

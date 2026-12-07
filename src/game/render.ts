@@ -796,6 +796,7 @@ export class GameRenderer {
               angle: e.angle,
               color: e.color,
               alpha: e.alpha,
+              tick: g.tickCount,
             },
           });
         }
