@@ -3,9 +3,12 @@ import { assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
 import type { Region } from './types';
 import { Game, type Actor } from './engine';
 import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } from './stage';
+import logo from './logo.json';
 
-// The batch's textures: the Original's atlas pages, then the painted Stage's layers (stage.ts).
-const TEXTURES = assets.pages.length + stageNames.length;
+// The batch's textures: the Original's atlas pages, then the painted Stage's layers (stage.ts),
+// then the logo (logo.json, built by scripts/logo-build.ts).
+const LOGO_PAGE = assets.pages.length + stageNames.length;
+const TEXTURES = LOGO_PAGE + 1;
 
 const vertexShader = `
 attribute float page;
@@ -159,12 +162,11 @@ export class Batch {
     const region = s.frames[Math.floor(Math.max(0, frame)) % s.frames.length]!;
     this.quad(region, x, y, s.width, s.height, s.originX, s.originY, sx, sy, angle, color, alpha);
   }
-  /** One layer of the painted Stage: a whole texture, placed and turned about its pivot. */
-  stage(d: StageDraw) {
+  /** A whole texture, placed and turned about its pivot. */
+  private picture(page: number, d: Omit<StageDraw, 'name' | 'shadow'>) {
     if (this.count + 6 > this.capacity) throw new Error('Sprite batch capacity exceeded');
     const c = Math.cos((d.angle * Math.PI) / 180),
-      s = Math.sin((d.angle * Math.PI) / 180),
-      page = assets.pages.length + stageNames.indexOf(d.name);
+      s = Math.sin((d.angle * Math.PI) / 180);
     for (const [xx, yy] of [
       [0, 0],
       [1, 0],
@@ -181,7 +183,16 @@ export class Batch {
       this.page[i] = page;
       this.tint.set([1, 1, 1, 1], i * 4);
     }
+  }
+  /** One layer of the painted Stage. */
+  stage(d: StageDraw) {
+    const page = assets.pages.length + stageNames.indexOf(d.name);
+    this.picture(page, d);
     if (d.shadow) this.shadow(d, d.shadow, page);
+  }
+  /** The logo, with its pivot where the Original has the origin of s_stickarcade_logo. */
+  logo(x: number, y: number) {
+    this.picture(LOGO_PAGE, { x, y, ox: logo.ox, oy: logo.oy, w: logo.w, h: logo.h, angle: 0 });
   }
   /** Tell the shader where `from`'s shadow lies on `on`, which is drawn as page `page`. */
   private shadow(on: StageDraw, from: StageDraw, page: number) {
@@ -413,7 +424,7 @@ function drawHud(b: Batch, g: Game, half: number) {
       if (e.kind === 'skull' && e.sx > 0) b.sprite(e.sprite, 0, e.x, e.y, e.sx, e.sy, e.angle);
   if (g.bonusSign) b.sprite('s_bonus', 0, half, GROUND - 250, 1, 1, 0, 0xffffff, clamp(g.bonusSign, 0, 1));
   if (g.hudFlash) b.rect(0, 0, g.width, HEIGHT, 0xffffff, g.hudFlash);
-  if (g.logoX < 2000) b.sprite('s_stickarcade_logo', 0, g.logoX - g.viewX, 220);
+  if (g.logoX < 2000) b.logo(g.logoX - g.viewX, 220);
   if (g.started && g.menuAlpha > 0) {
     b.sprite('s_button_play', 0, 1000 - 155 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
     b.sprite('s_button_highscore', 0, 1000 + 125 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
