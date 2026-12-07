@@ -136,44 +136,41 @@ void main() {
 `;
 
 /**
- * Environment map for the game's Stage: pale blue sky over warm terracotta ground, a large soft
- * warm sun panel at upper-right-front (giving glossy jelly and steel one broad highlight), a warm
- * grazing rim panel at upper-right-back (for the sun-side rim on dark rubber), and a soft cool sky
- * rim strip behind the shadow side.
+ * Environment map for the game's Stage: pale sunlit sky over warm grass/terracotta ground bounce
+ * (so angled metal never reflects a dark navy void), with a soft round upper-right-front sun disc
+ * that gives glossy jelly a single round highlight rather than a rectangular panel reflection.
  */
 function createStageEnvironment() {
   const scene = new THREE.Scene();
   const sky = new THREE.SphereGeometry(40, 32, 16);
   const colors: number[] = [];
-  const top = new THREE.Color(0.28, 0.48, 0.74);
-  const horizon = new THREE.Color(0.54, 0.65, 0.72);
-  const ground = new THREE.Color(0.08, 0.11, 0.16);
+  const top = new THREE.Color(0.50, 0.68, 0.86);
+  const horizon = new THREE.Color(0.84, 0.86, 0.84);
+  const ground = new THREE.Color(0.48, 0.45, 0.36);
   const c = new THREE.Color();
   const y = sky.attributes.position!;
   for (let i = 0; i < y.count; i++) {
     const h = y.getY(i) / 40;
-    if (h >= 0) c.lerpColors(horizon, top, Math.pow(h, 0.65));
-    else c.lerpColors(horizon, ground, Math.pow(-h, 0.35));
+    if (h >= 0) c.lerpColors(horizon, top, Math.pow(h, 0.55));
+    else c.lerpColors(horizon, ground, Math.pow(-h, 0.45));
     colors.push(c.r, c.g, c.b);
   }
   sky.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   scene.add(new THREE.Mesh(sky, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
 
-  const panel = (w: number, h: number, at: [number, number, number], color: THREE.Color) => {
+  const disc = (radius: number, at: [number, number, number], color: THREE.Color) => {
     const mesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, h),
+      new THREE.CircleGeometry(radius, 32),
       new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }),
     );
     mesh.position.set(...at);
     mesh.lookAt(0, 0, 0);
     scene.add(mesh);
   };
-  // Upper-right-front warm sun panel (gives glossy jelly and steel one crisp highlight).
-  panel(18, 16, [15, 22, 19], new THREE.Color(1, 0.94, 0.80).multiplyScalar(7.5));
-  // Upper-right-back warm sun-side rim panel.
-  panel(18, 22, [16, 22, -16], new THREE.Color(1, 0.90, 0.72).multiplyScalar(5.0));
-  // Upper-left-back pale cyan-sky crown panel (separates glossy jelly & steel on the shadow side).
-  panel(18, 20, [-15, 22, -14], new THREE.Color(0.70, 0.92, 1.0).multiplyScalar(3.6));
+  // Concentric round warm sun discs aligned with the key light direction (220, 380, 300) so the
+  // key specular and environment reflection merge into one clean round highlight on glossy jelly.
+  disc(5.0, [12.4, 21.5, 16.9], new THREE.Color(1.0, 0.96, 0.88).multiplyScalar(1.6));
+  disc(2.6, [12.2, 21.1, 16.6], new THREE.Color(1.0, 0.98, 0.92).multiplyScalar(6.0));
   return scene;
 }
 
@@ -214,70 +211,93 @@ function prepareCastMaterial(
     baseRimScale = 0.0;
     mat.envMapIntensity = 0.25;
   } else if (mat.name === 'rubber' || mat.name === 'grip') {
-    // Charcoal-black rubber: core stays black while sun-side grazing edge catches a bright warm rim
-    // and the upper-left curve catches a softer cool sky sheen.
-    mat.envMapIntensity = 0.45;
-    sunColor.set(1.16, 1.00, 0.72);
-    skyColor.set(0.12, 0.21, 0.30);
-    fresnelPow = 1.95;
-    sunBias = 0.0;
-    skyBias = 0.08;
+    // Charcoal-black rubber: neutralize the GLB's slight blue bias so cores stay crisp black.
+    // Thin limbs (stickman) get a bright warm sun-side edge; plump bodies (bean) keep a tight
+    // thin warm rim with zero cool sky wash so they never turn pale grey.
+    if (modelId === 'models/bean') {
+      mat.color.setRGB(0.011, 0.011, 0.010);
+      mat.roughness = 0.36;
+      mat.envMapIntensity = 0.24;
+      sunColor.set(0.85, 0.72, 0.46);
+      skyColor.set(0.0, 0.0, 0.0);
+      fresnelPow = 2.9;
+      sunBias = 0.14;
+    } else if (modelId === STICKMAN_ID) {
+      mat.color.setRGB(0.010, 0.010, 0.010);
+      mat.envMapIntensity = 0.30;
+      sunColor.set(1.68, 1.46, 1.04);
+      skyColor.set(0.04, 0.05, 0.06);
+      fresnelPow = 2.05;
+      sunBias = 0.0;
+      skyBias = 0.20;
+    } else {
+      mat.color.setRGB(0.010, 0.010, 0.010);
+      mat.roughness = Math.max(mat.roughness ?? 0.42, 0.44);
+      mat.envMapIntensity = 0.20;
+      sunColor.set(0.84, 0.72, 0.50);
+      skyColor.set(0.0, 0.0, 0.0);
+      fresnelPow = 2.9;
+      sunBias = 0.14;
+    }
   } else if (mat.name === 'jelly') {
-    // Glossy cerulean jelly: lift green/red slightly from the GLB's deep cobalt toward the sheet &
-    // frame's sunlit cerulean, with a luminous pale cyan crown rim wrapping both left and right.
-    mat.color.setRGB(0.020, 0.265, 0.620);
-    mat.envMapIntensity = 1.05;
-    sunColor.set(0.95, 1.15, 1.25);
-    skyColor.set(0.82, 1.08, 1.22);
-    fresnelPow = 1.85;
-    sunBias = -0.10;
-    skyBias = -0.05;
+    // Glossy cerulean jelly: sunlit cerulean body with a tight 1-2 px pale cyan silhouette rim
+    // so emerging domes stay rich blue rather than washing out.
+    mat.color.setRGB(0.036, 0.292, 0.595);
+    mat.envMapIntensity = 0.72;
+    sunColor.set(0.46, 0.60, 0.70);
+    skyColor.set(0.30, 0.44, 0.54);
+    fresnelPow = 4.2;
+    sunBias = 0.04;
+    skyBias = 0.10;
   } else if (mat.name === 'bone') {
-    // Matte warm ivory bone: keep low diffuse IBL so the shadow side drops to a ~3:1 ratio.
-    mat.envMapIntensity = 0.12;
-    sunColor.set(0.24, 0.19, 0.10);
-    fresnelPow = 2.8;
-    sunBias = 0.20;
-  } else if (mat.name === 'steelPanel') {
-    // Recessed shield body: darker neutral gunmetal so the bright bevel pops against it.
-    mat.color.r *= 1.00;
-    mat.color.g *= 0.95;
-    mat.color.b *= 0.84;
-    mat.metalness = 0.38;
-    mat.roughness = 0.45;
-    mat.envMapIntensity = 0.85;
-    sunColor.set(0.16, 0.14, 0.10);
-    fresnelPow = 2.5;
-    sunBias = 0.18;
-  } else if (mat.name === 'steel') {
-    // Shield bevel and sword blade: crisp semi-gloss steel with a bright warm sun-side bevel rim.
-    mat.color.r *= 1.18;
-    mat.color.g *= 1.12;
-    mat.color.b *= 1.00;
-    mat.metalness = 0.52;
-    mat.roughness = 0.24;
-    mat.envMapIntensity = 1.35;
-    sunColor.set(0.92, 0.82, 0.60);
-    skyColor.set(0.18, 0.24, 0.30);
-    fresnelPow = 1.45;
-    sunBias = -0.05;
-    skyBias = 0.12;
-  } else if (mat.name === 'steelDark') {
-    mat.envMapIntensity = 0.85;
-    sunColor.set(0.45, 0.38, 0.28);
-    fresnelPow = 2.2;
-    sunBias = 0.10;
-  } else if (mat.name === 'wool' || mat.name === 'face' || mat.name === 'eyeWhite') {
-    // Matte light surfaces: keep low diffuse IBL to preserve the 3:1 warm-lit / cool-shadow form.
-    mat.envMapIntensity = 0.18;
-    sunColor.set(0.20, 0.17, 0.10);
-    fresnelPow = 2.8;
-    sunBias = 0.20;
-  } else if (modelId === 'models/crate') {
+    // Matte warm ivory bone with warm-balanced shadow fill.
     mat.envMapIntensity = 0.24;
     sunColor.set(0.18, 0.14, 0.08);
-    fresnelPow = 2.6;
+    fresnelPow = 3.0;
+    sunBias = 0.22;
+  } else if (mat.name === 'steelPanel') {
+    // Recessed shield body: neutral satin gunmetal weighted toward broad symmetric IBL so it holds
+    // consistent grey across both facings and pitched poses instead of collapsing into dark navy.
+    mat.color.setRGB(0.255, 0.262, 0.274);
+    mat.metalness = 0.62;
+    mat.roughness = 0.62;
+    mat.envMapIntensity = 1.02;
+    sunColor.set(0.10, 0.10, 0.09);
+    skyColor.set(0.04, 0.05, 0.06);
+    fresnelPow = 3.2;
+    sunBias = 0.22;
+    skyBias = 0.22;
+  } else if (mat.name === 'steel') {
+    // Shield bevel and sword blade: crisp satin cool steel that preserves two-facet bevel shading
+    // without blowing out to white or producing aliased sparkle dots along bevel seams.
+    mat.color.setRGB(0.38, 0.41, 0.45);
+    mat.metalness = 0.44;
+    mat.roughness = 0.40;
+    mat.envMapIntensity = 0.76;
+    sunColor.set(0.22, 0.21, 0.18);
+    skyColor.set(0.05, 0.06, 0.08);
+    fresnelPow = 3.2;
     sunBias = 0.15;
+    skyBias = 0.20;
+  } else if (mat.name === 'steelDark') {
+    mat.color.setRGB(0.19, 0.205, 0.225);
+    mat.metalness = 0.42;
+    mat.roughness = 0.46;
+    mat.envMapIntensity = 0.75;
+    sunColor.set(0.18, 0.16, 0.13);
+    fresnelPow = 2.8;
+    sunBias = 0.15;
+  } else if (mat.name === 'wool' || mat.name === 'face' || mat.name === 'eyeWhite') {
+    // Matte light surfaces: warm-neutral ground bounce keeps shadow sides luminous without flattening form.
+    mat.envMapIntensity = 0.28;
+    sunColor.set(0.16, 0.14, 0.09);
+    fresnelPow = 3.0;
+    sunBias = 0.22;
+  } else if (modelId === 'models/crate') {
+    mat.envMapIntensity = 0.40;
+    sunColor.set(0.16, 0.13, 0.08);
+    fresnelPow = 2.8;
+    sunBias = 0.18;
   } else {
     mat.envMapIntensity = 0.35;
   }
@@ -472,13 +492,14 @@ export class CastRenderer {
     this.camera.position.set(0, 0, 300);
 
     // Lighting rig matching DESIGN.md "Light" and the two gameplay frames:
-    // warm sun key up and to the right (+X, +Y, +Z), restrained cool sky/shadow hemisphere fill
-    // (~3:1 light-to-shadow ratio), and per-material Fresnel rims in prepareCastMaterial.
-    const hemi = new THREE.HemisphereLight(0xa8c8e8, 0x384556, 0.18);
-    const key = new THREE.DirectionalLight(0xffe6b6, 3.15);
-    key.position.set(340, 360, 150);
+    // one warm sun key up and to the right (+X, +Y, +Z), sunlit sky / warm grass-soil ground bounce
+    // hemisphere fill (no second directional light so glossy jelly keeps a single round highlight),
+    // and per-material Fresnel rims in prepareCastMaterial.
+    const hemi = new THREE.HemisphereLight(0xd8e8f4, 0x7c7b72, 0.50);
+    const key = new THREE.DirectionalLight(0xffe9c2, 2.32);
+    key.position.set(220, 380, 300);
     this.scene.add(hemi, key);
-    this.scene.environmentIntensity = 0.55;
+    this.scene.environmentIntensity = 0.62;
 
     this.compositeMaterial = new THREE.ShaderMaterial({
       vertexShader: compositeVertex,

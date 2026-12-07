@@ -16,21 +16,21 @@ import * as THREE from 'three';
  */
 export const CRATE_WOOD_PALETTE = {
   /** Outer frame beams (mid body). */
-  frame: 0xd78c4f,
+  frame: 0xdd9255,
   /** Front diagonal brace (warm sunlit honey-caramel). */
-  frontBrace: 0xdd9255,
+  frontBrace: 0xe49a5d,
   /** Rear diagonal brace (bright warm wood, distinct from the recessed inner boards). */
-  rearBrace: 0xcc8248,
+  rearBrace: 0xd1874d,
   /** Recessed inner vertical planks (warmer deeper wood before seam and crevice darkening). */
-  innerBoard: 0xb56c3a,
+  innerBoard: 0xbc723f,
   /** Broad lighter painted grain bands and bevel catchlights. */
-  grainLight: 0xeba96b,
+  grainLight: 0xf1b374,
   /** Broad darker painted grain bands and tapering brushstrokes. */
-  grainDark: 0x8c4a24,
+  grainDark: 0x935229,
   /** Deep warm umber for plank seams, corner miters, and contact crevices (never grey/black). */
-  crevice: 0x280e06,
+  crevice: 0x2d1107,
   /** Inner core box seen through the gaps between recessed planks. */
-  core: 0x1e0904,
+  core: 0x200a04,
 } as const;
 
 const CRATE_OPEN_HALF = 32.0; // H - FW = 43 - 11
