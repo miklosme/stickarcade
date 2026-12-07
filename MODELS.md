@@ -190,9 +190,11 @@ only file.
   and turning `lowerBody` leans the whole bean. Each half is closed by a red hollow, and the tongue
   lies in the lower one. The two rims share their vertices and the shell's normals are set by hand,
   so the closed mouth shows no line.
-- **Tree:** `lowerBody` > `nearThigh` > `nearShin` > `nearFoot`, and `lowerBody` > `upperBody` > `eyes`,
+- **Tree:** `lowerBody` > `nearThigh` > `nearShin` > `nearFoot`, `inkSphere`, and `lowerBody` > `upperBody` > `eyes`,
   `nearUpperArm` > `nearForearm` > `nearHand`, with the same `far…` parts on the other side. Near is the
-  bean's right, toward the game camera. Every part has its origin on its joint.
+  bean's right, toward the game camera. Every part has its origin on its joint. `inkSphere` is a smooth
+  unit sphere (352 triangles, glossy `ink` material) hidden inside the closed belly at rest and cloned
+  for the procedural ink disintegration of `s_bean_die`; it is scaled away in every living animation.
 - **Limbs** have the lengths of the rig's idle frame: 8.14 + 8.54 for the arm (the near arm's; the far
   arm is half hidden in the sprite) and 3.64 + 4.0 for the leg. The wires are 3 px thick (arms) and
   2.8 px (legs). The shoulders sit on the sides of the body 32 above the ground and the hips 8 out

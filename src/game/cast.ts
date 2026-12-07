@@ -10,6 +10,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { steppedClipTime, type BakedAnimation } from '../anim/clip';
 import type { RigSpec } from '../anim/solve';
 import { clamp, GROUND, HEIGHT, VIEW_WIDTH } from './assets';
+import { BeanInkRenderer } from './cast-bean-ink';
 import type { Actor } from './engine';
 import type { PropDef } from './cast-props';
 
@@ -667,6 +668,7 @@ export class CastRenderer {
   private compositeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private compositeGeometry = new THREE.PlaneGeometry(2, 2);
   private compositeMaterial: THREE.ShaderMaterial;
+  private beanInk = new BeanInkRenderer();
 
   private bound = new Map<Actor, ModelInstance>();
   private free = new Map<string, ModelInstance[]>();
@@ -819,6 +821,26 @@ export class CastRenderer {
 
     this.ensureGpu(gl, worldTarget.width, worldTarget.height);
     const target = this.castTarget!;
+
+    // Bean death (`s_bean_die`): render the procedural two-sphere ink field through the 3D
+    // smooth-union metaball shader so the spheres merge, neck and disintegrate as glossy liquid.
+    if (draw.sprite === 's_bean_die') {
+      const steppedFrame = Math.floor(pos);
+      if (!this.beanInk.prepare(steppedFrame, draw.x, draw.y, draw.sx, draw.sy, draw.angle, draw.color)) return;
+      this.camera.right = logicalWidth;
+      this.camera.updateProjectionMatrix();
+      this.scene.add(this.beanInk.wrapper);
+      gl.setRenderTarget(target);
+      gl.setClearColor(0x000000, 0);
+      gl.clear(true, true, false);
+      gl.render(this.scene, this.camera);
+      this.scene.remove(this.beanInk.wrapper);
+      this.compositeMaterial.uniforms.opacity!.value = alpha;
+      gl.setRenderTarget(worldTarget);
+      gl.render(this.compositeScene, this.compositeCamera);
+      return;
+    }
+
     const inst = this.acquire(model, draw.actor, !!draw.ghost);
     if (anim) {
       if (inst.activeSprite !== draw.sprite) {
@@ -909,5 +931,6 @@ export class CastRenderer {
     this.dropEnvironment();
     this.compositeGeometry.dispose();
     this.compositeMaterial.dispose();
+    this.beanInk.dispose();
   }
 }
