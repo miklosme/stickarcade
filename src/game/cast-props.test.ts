@@ -43,11 +43,20 @@ describe('3D power-up props', () => {
     const g = new Game();
     const hp = g.create('hp', 1000, GROUND - 80, 's_powerup_hp');
 
-    // Staged default (tick=0) shows a clear non-zero three-quarter turn
+    // Floating pick-ups show a clear non-zero three-quarter turn at tick 0; the saw wheel faces
+    // the camera flat (zero yaw and pitch) and spins purely around its Z axle.
     for (const prop of CAST_PROPS) {
       const staged = prop.pose(hp, 0);
-      expect(Math.abs(staged.yaw)).toBeGreaterThan(0.22); // > ~12.5 deg
-      expect(Math.abs(staged.yaw)).toBeLessThan(0.45); // < ~26 deg (stays inside sprite outline)
+      if (prop.sprite === 's_powerup_wheel') {
+        expect(staged.yaw).toBe(0);
+        expect(staged.pitch).toBe(0);
+        for (const tick of [10, 24, 36]) {
+          expect(prop.pose(hp, tick)).toEqual({ yaw: 0, pitch: 0 });
+        }
+      } else {
+        expect(Math.abs(staged.yaw)).toBeGreaterThan(0.22); // > ~12.5 deg
+        expect(Math.abs(staged.yaw)).toBeLessThan(0.45); // < ~26 deg (stays inside sprite outline)
+      }
     }
 
     // 6 deg per tick, whatever the actor's pulse is
