@@ -118,6 +118,7 @@ preview returned. `<model>` is a folder under `blender/models/` that has a solve
 | Octopus  | `src/anim/octopus.ts`  | awaiting review; all five animations                   |
 | Sheep    | `src/anim/sheep.ts`    | awaiting review; run, jump and dead (the bare fleece)  |
 | Skeleton | `src/anim/skeleton.ts` | awaiting review; rigid parts, passes near the rig      |
+| Crate    | `src/anim/crate.ts`    |                                                        |
 
 Not done yet: the other four characters, facing left (the mirror), and the game itself, which still
 draws sprites.
