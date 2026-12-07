@@ -21,6 +21,7 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { PNG } from 'pngjs';
 import { createServer } from 'vite';
 import { assets, GROUND, HEIGHT, VIEW_WIDTH, WORLD_WIDTH } from '../src/game/assets';
 import type { Place, StagedScene } from '../src/shot';
@@ -50,10 +51,32 @@ interface View {
 
 const FRAMES = 8; // the most frames of one animation that are shown
 
+const pages = await Promise.all(
+  assets.pages.map(async (file) =>
+    PNG.sync.read(Buffer.from(await Bun.file(`${root}/public/${file}`).bytes())),
+  ),
+);
+/** What a sprite's frames paint, over all of them, in the sprite's own pixels. Its `bbox` is the collision mask. */
+function painted(name: string) {
+  const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
+  for (const f of assets.sprites[name]!.frames) {
+    const page = pages[f.page]!;
+    for (let y = 0; y < f.h; y++)
+      for (let x = 0; x < f.w; x++)
+        if (page.data[((f.y + y) * page.width + f.x + x) * 4 + 3]! > 0) {
+          box.left = Math.min(box.left, x);
+          box.right = Math.max(box.right, x + 1);
+          box.top = Math.min(box.top, y);
+          box.bottom = Math.max(box.bottom, y + 1);
+        }
+  }
+  return box;
+}
+
 /** An animation's frames in rows on the ground, evenly picked, and one more frame facing left. */
 function rows(name: string, count: number): View {
   const s = assets.sprites[name]!,
-    box = s.bbox;
+    box = painted(name);
   const kind = name.endsWith('_die')
     ? 'dead'
     : name.startsWith('s_stickman')
