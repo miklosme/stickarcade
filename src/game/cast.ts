@@ -885,8 +885,8 @@ export class CastRenderer {
           const fallT = clamp((GROUND - draw.y) / GROUND, 0, 1);
           const ease = fallT * fallT;
           const phase = (draw.actor.id * 2.3999632) % (Math.PI * 2);
-          const tumbleYaw = Math.sin(fallT * Math.PI * 1.5 + phase) * 0.45 * ease;
-          const tumblePitch = Math.cos(fallT * Math.PI * 1.2 + phase * 0.7) * 0.34 * ease;
+          const tumbleYaw = Math.sin(fallT * Math.PI * 1.5 + phase) * 0.2 * ease;
+          const tumblePitch = Math.cos(fallT * Math.PI * 1.2 + phase * 0.7) * 0.1 * ease;
           TEMP_EULER.set(tumblePitch, tumbleYaw, 0, 'XYZ');
           TEMP_QUAT.setFromEuler(TEMP_EULER);
           crateNode.quaternion.premultiply(TEMP_QUAT);

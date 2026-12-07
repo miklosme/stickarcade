@@ -80,7 +80,8 @@ in `src/game/cast-load.ts`:
   `floor(frame)` rather than blending between frames. Blending between frames lets limbs run ahead
   of or deviate from the 2D sprite's stride and silhouette between whole frames. While a Crate drops
   from the sky (`vy > 0`, `y < GROUND`, holding frame 0), `CastRenderer` adds a deterministic 3D
-  yaw/pitch tumble derived from altitude and actor id that eases smoothly to 0 before impact. The
+  yaw/pitch tumble derived from altitude and actor id (kept small: at most about 11° of yaw and
+  6° of pitch) that eases smoothly to 0 before impact. The
   viewer and animation widget still offer blending via `clipTime`.
 - **Lights, environment and rim.**
   - `CastRenderer`'s constructor sets up one warm directional sun key up and to the right and a
