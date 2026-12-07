@@ -118,7 +118,7 @@ preview returned. `<model>` is a folder under `blender/models/` that has a solve
 | Octopus  | `src/anim/octopus.ts`  | all five animations; soft dome, eyes clamped to dome surface, skinned tentacle, ground clip              |
 | Sheep    | `src/anim/sheep.ts`    | run, jump and dead (the bare fleece)                                                                     |
 | Skeleton | `src/anim/skeleton.ts` | rigid parts, passes near the rig; smooth run curve                                                       |
-| Crate    | `src/anim/crate.ts`    | all five animations (`s_box1`–`3`, `s_box_roll1`–`2`); rigid 2D Kabsch fit to the four corners           |
+| Crate    | `src/anim/crate.ts`    | all five animations (`s_box1`–`3`, `s_box_roll1`–`2`); 2D Kabsch fit viewed at a three-quarter 3D angle (`R_x · R_y · R_z`) with tilt/airborne tumble, uniform footprint scale, and bottom-aligned ground contact |
 
 All six models (the five characters and the crate) are registered in `src/anim/index.ts` and drawn
 as posed 3D models in the game (`src/game/cast.ts`, `src/game/cast-load.ts`, `RENDERING.md`),

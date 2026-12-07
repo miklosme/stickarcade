@@ -361,11 +361,14 @@ renders). A material takes its base colour from the `Color` vertex colours, so e
 has its own shade.
 
 - **Crate.** One rigid mesh, 86 game pixels on a side (the rig's corners), origin at its centre, so it sits
-  43 above the ground at rest. Every face has the same design: a frame of 12 rounded beams 11 wide,
-  three upright boards and an X brace, with the board from bottom left to top right in front
-  (`crates.json`: the brace always runs bottomLeft → topRight). The rig's four corners drive it.
-  6,276 triangles. The GLB carries no UVs or image texture; in the game, `src/game/cast-crate.ts`
-  applies a procedural painted wood shader at load time (`RENDERING.md`).
+  43 above the ground at rest. Every face has the same deeply recessed design: a frame of 12
+  non-overlapping 45°-mitered bevelled beams 11.4 wide (giving crisp physical V-groove miters and
+  deep inner step-in walls), three deeply recessed upright boards (7.6 game pixels behind the outer
+  frame face) over a dark inner core, and a layered X brace with the board from bottom left to top
+  right in front (`crates.json`: the brace always runs bottomLeft → topRight). Face-area-weighted
+  normals keep beam and board faces planar while rounded bevels catch crisp light. The rig's four
+  corners drive it (`ANIMATION.md`). 6,564 triangles. The GLB carries no UVs or image texture; in the
+  game, `src/game/cast-crate.ts` applies a procedural painted wood shader at load time (`RENDERING.md`).
 
 ### Textures
 

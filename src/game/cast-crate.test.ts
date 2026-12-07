@@ -34,12 +34,14 @@ test('applyCrateSurface classifies all 43 pieces of crate-body.glb and attaches 
   for (let i = 0; i < face.array.length; i++) expect(Number.isFinite(face.array[i])).toBe(true);
 });
 
-test('CrateWoodMaterial.clone() preserves custom shader hooks for CastRenderer instance pooling', () => {
-  const mat = new CrateWoodMaterial();
+test('CrateWoodMaterial.clone() preserves custom shader hooks, palette, and grainSeed for instance pooling', () => {
+  const mat = new CrateWoodMaterial({ palette: { frame: 0x123456 }, grainSeed: 7.5 });
   const cloned = mat.clone();
   expect(cloned).toBeInstanceOf(CrateWoodMaterial);
   expect(cloned.customProgramCacheKey()).toBe(mat.customProgramCacheKey());
   expect(typeof cloned.onBeforeCompile).toBe('function');
+  expect(cloned.palette.frame).toBe(0x123456);
+  expect(cloned.grainSeed).toBe(7.5);
   mat.dispose();
   cloned.dispose();
 });

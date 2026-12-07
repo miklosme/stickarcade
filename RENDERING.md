@@ -60,11 +60,13 @@ in `src/game/cast-load.ts`:
 - **Instance pooling.** `CastRenderer` pools `ModelInstance` clones per actor across frames
   (`beginFrame` / `endFrame`) and tracks each actor's animation loop count (`loopOf`) for
   `alternate` half-cycle clips.
-- **Stepped poses (`steppedClipTime`).** In the game, `CastRenderer` samples each clip at
-  `steppedClipTime(anim, pos, loop)` (`src/anim/clip.ts`), holding the reviewed pose of
+- **Stepped poses (`steppedClipTime`) and falling-Crate tumble.** In the game, `CastRenderer` samples
+  each clip at `steppedClipTime(anim, pos, loop)` (`src/anim/clip.ts`), holding the reviewed pose of
   `floor(frame)` rather than blending between frames. Blending between frames lets limbs run ahead
-  of or deviate from the 2D sprite's stride and silhouette between whole frames. The viewer and
-  animation widget still offer blending via `clipTime`.
+  of or deviate from the 2D sprite's stride and silhouette between whole frames. While a Crate drops
+  from the sky (`vy > 0`, `y < GROUND`, holding frame 0), `CastRenderer` adds a deterministic 3D
+  yaw/pitch tumble derived from altitude and actor id that eases smoothly to 0 before impact. The
+  viewer and animation widget still offer blending via `clipTime`.
 - **Lights, environment and rim.**
   - `CastRenderer`'s constructor sets up one warm directional sun key up and to the right and a
     sky/ground-bounce `HemisphereLight` (no second directional light, so glossy jelly keeps a single
@@ -90,20 +92,24 @@ in `src/game/cast-load.ts`:
 
 ## Crate wood shader (`src/game/cast-crate.ts`)
 
-The crate GLB (`blender/models/crate/crate-body.glb`) is one mesh of 43 disconnected bevelled pieces
-with vertex colours and no UVs or image texture. Its painted wood surface is added by a shader at
-load time so the reviewed Blender model stays untouched:
+The Crate Model (`blender/models/crate/crate-body.glb`) is one mesh of 43 disconnected bevelled
+pieces (12 non-overlapping 45°-mitered frame beams, 1 inner core, and per face: 3 recessed upright
+boards, 1 rear diagonal brace, 1 front diagonal brace) with vertex colours and no UVs or image
+texture. Its painted wood surface is added by a shader at load time:
 
-- `applyCrateSurface(template)` runs once in `loadCastLibrary()`. It finds the connected components
-  in object space, classifies each piece (`CratePartKind`: `Core`, `InnerBoard`, `RearBrace`,
-  `FrontBrace`, `Frame`), writes object-space `aCrateGrain` and `aCrateFace` vertex attributes, and
-  replaces the material with `CrateWoodMaterial`.
+- `applyCrateSurface(template, options?)` runs once in `loadCastLibrary()`. It finds the connected
+  components in object space, classifies each piece (`CratePartKind`: `Core`, `InnerBoard`,
+  `RearBrace`, `FrontBrace`, `Frame`, distinguishing front vs rear braces by radial depth per face),
+  writes object-space `aCrateGrain` and `aCrateFace` vertex attributes, and replaces the material
+  with `CrateWoodMaterial`.
 - `CrateWoodMaterial` subclasses `THREE.MeshStandardMaterial` so Three.js's `clone()` keeps the
-  shader intact when `CastRenderer` clones per-actor instances. Its fragment hook adds broad painted
-  wood grain, 45° frame corner mitres, plank seams and analytical contact crevices in object space,
-  so the surface turns and rolls with the crate.
-- All wood colours live in `CRATE_WOOD_PALETTE` in `src/game/cast-crate.ts` so they can be retuned
-  together with the Cast light rig.
+  shader, `palette` (`CrateWoodPalette`) and `grainSeed` intact when `CastRenderer` clones per-actor
+  instances. Its fragment hook adds broad painted wood grain (wrapping seamlessly across each frame
+  beam's rounded outer corner bevel), 45° miter groove and recessed inner-wall AO, plank seams and
+  analytical contact crevices in object space, so the surface turns and tumbles cleanly with the 3D
+  Crate.
+- Default wood colours live in `CRATE_WOOD_PALETTE` in `src/game/cast-crate.ts` and can be
+  overridden via `CrateWoodMaterialOptions` (`palette`, `grainSeed`).
 
 ## Contact shadows (`src/game/shadow.ts`)
 
