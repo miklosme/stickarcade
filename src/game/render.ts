@@ -538,7 +538,7 @@ export function drawGround(b: Batch, g: Game, painted = true) {
   b.end();
 }
 // In-game HUD and prompts: score, lives, shield/bonus timers, the immortal
-// glow, flashes, the logo and the tutorial. Dev clean mode (R) hides them.
+// glow, flashes, the logo and the tutorial. Staged stills (`hideUI`) omit them.
 function drawHud(b: Batch, g: Game, half: number) {
   const prev = b.original;
   b.original = true;
@@ -595,7 +595,7 @@ function drawHud(b: Batch, g: Game, half: number) {
     b.original = prev;
   }
 }
-/** hideUI: dev clean mode (R) for recording; leave out everything but the menus needed to navigate. */
+/** hideUI: leave out the in-game HUD and pause button (used by `bun run game:shot` for staged stills). */
 export function drawUI(b: Batch, g: Game, hideUI = false) {
   b.begin();
   const half = Math.floor(g.width / 2);
@@ -674,7 +674,7 @@ function screenMaterial(fragment: string, uniforms: Record<string, THREE.IUnifor
 type WorldStep = { kind: 'batch'; start: number; count: number } | { kind: 'cast'; draw: CastDraw };
 
 export class GameRenderer {
-  /** Dev clean mode (R): draw the game without its UI (render-only; gameplay is unaffected). */
+  /** Draw the game without its HUD (render-only; used by `bun run game:shot` for staged stills). */
   hideUI = false;
   /**
    * Draw the Cast as the Original's sprites, not as 3D models. `bun run game:shot` sets it to make

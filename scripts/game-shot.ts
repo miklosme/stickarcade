@@ -264,9 +264,6 @@ try {
     if (i > 300) throw new Error(`The game did not start: ${page.errors.join('\n')}`);
     await Bun.sleep(100);
   }
-  // the rig overlay of dev builds is not part of the game's picture
-  await page.run(`document.head.appendChild(Object.assign(document.createElement('style'),
-    { textContent: '.game canvas[aria-hidden] { display: none }' })); 0`);
   const shoot = async (file: string, sprites: boolean, v: View) => {
     await page.run(`stickarcadeShot.sprites(${sprites}); stickarcadeShot.settle()`);
     const { data } = await page.send('Page.captureScreenshot', { format: 'png' });

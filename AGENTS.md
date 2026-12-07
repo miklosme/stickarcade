@@ -46,9 +46,9 @@ through a rig that the user validates first.
 
 1. **Rigs.** Each animated sprite gets a rig: one pose per original frame, stored in
    `src/rig/`.
-2. **Review.** The user checks the poses in the rig review page (`bun run rig`) and over live
-   gameplay (`bun run dev`), then reports problems in words. An agent applies them to the pose JSON.
-   The review tools are read-only by the user's choice; fixes go into the data.
+2. **Review.** The user checks the poses in the rig review page (`bun run rig`), then reports
+   problems in words. An agent applies them to the pose JSON. The review page is read-only by the
+   user's choice; fixes go into the data.
 3. **3D models and rendering.** This starts when the user says the rigs are approved.
 
 The current phase is in the Status section of `RIGGING.md`.

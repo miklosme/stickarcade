@@ -124,22 +124,6 @@ export function drawOrigin(ctx: CanvasRenderingContext2D, v: View, width: number
   ctx.restore();
 }
 
-/** Maps a game pixel (top-left = 0,0) to the screen, and gives the on-screen size of one pixel. */
-export interface Projector {
-  point: (x: number, y: number) => [number, number];
-  /** Screen px per sprite px (line widths, joint dots). */
-  zoom: number;
-  /** Signed scale and rotation (radians, screen) applied to circle joints. */
-  sx?: number;
-  sy?: number;
-  angle?: number;
-}
-
-export const viewProjector = (v: View, sprite: Sprite): Projector => ({
-  point: (x, y) => toScreen(v, sprite, x, y),
-  zoom: v.zoom,
-});
-
 export interface RigStyle {
   alpha?: number;
   /** Override every colour (onion-skin ghosts). */
@@ -154,7 +138,8 @@ export function drawRig(
   ctx: CanvasRenderingContext2D,
   def: RigDef,
   pose: Pose,
-  proj: Projector,
+  sprite: Sprite,
+  v: View,
   style: RigStyle = {},
 ) {
   const side = new Map(def.joints.map((j) => [j.id, j.side]));
@@ -162,9 +147,9 @@ export function drawRig(
   const colour = (id: string) => style.tint ?? sideColor[side.get(id) ?? 'center'];
   const at = (id: string) => {
     const p = pose[id];
-    return p ? proj.point(p[0], p[1]) : undefined;
+    return p ? toScreen(v, sprite, p[0], p[1]) : undefined;
   };
-  const lw = Math.max(1.5, proj.zoom * 0.7);
+  const lw = Math.max(1.5, v.zoom * 0.7);
   ctx.save();
   ctx.globalAlpha = style.alpha ?? 1;
   ctx.lineCap = 'round';
@@ -199,14 +184,12 @@ export function drawRig(
     ctx.globalAlpha = (style.alpha ?? 1) * 0.55;
     ctx.lineWidth = Math.max(1, lw * 0.6);
     ctx.beginPath();
-    const rx = r * sx * proj.zoom * Math.abs(proj.sx ?? 1),
-      ry = r * sy * proj.zoom * Math.abs(proj.sy ?? 1);
-    ctx.ellipse(p[0], p[1], rx, ry, proj.angle ?? 0, 0, Math.PI * 2);
+    ctx.ellipse(p[0], p[1], r * sx * v.zoom, r * sy * v.zoom, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.globalAlpha = style.alpha ?? 1;
   }
   if (style.joints !== false) {
-    const radius = Math.max(2.5, proj.zoom * 1.5);
+    const radius = Math.max(2.5, v.zoom * 1.5);
     for (const j of def.joints) {
       const p = at(j.id);
       if (!p) continue;

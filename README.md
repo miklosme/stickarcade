@@ -68,10 +68,6 @@ bun run viewer   # the viewer for the models made in Blender (/viewer.html)
 Open the local URL printed by Vite. To play on a phone on the same Wi-Fi, open
 the Network URL printed by Vite. The server listens on all interfaces for this.
 
-In dev builds the game draws every character's rig over its 3D model. Press **R** to hide the
-rigs and the game UI (for recording footage), and **R** again to bring them back. Production
-builds never include the rigs.
-
 ```sh
 bun test
 bun run build

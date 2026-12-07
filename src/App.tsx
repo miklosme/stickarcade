@@ -19,8 +19,6 @@ function Scene({
   audio,
   update,
   requestName,
-  afterRender,
-  hideUI,
   shot,
 }: {
   game: Game;
@@ -29,10 +27,6 @@ function Scene({
   audio: GameAudio;
   update: () => void;
   requestName: () => Promise<string | null>;
-  /** Called right after each WebGL frame, with the state just drawn (dev rig overlay). */
-  afterRender?: (game: Game) => void;
-  /** Draw the game without its UI this frame (dev rig overlay). */
-  hideUI?: () => boolean;
   /** While set, the game stands still in the state `bun run game:shot` gave it (dev). */
   shot?: { current: Shot | null };
 }) {
@@ -44,13 +38,13 @@ function Scene({
     const still = shot?.current;
     if (!still && !document.hidden && !asking.current) game.advance(delta);
     audio.play(game.sounds.splice(0));
-    renderer.hideUI = still ? !still.hud : (hideUI?.() ?? false);
+    renderer.hideUI = still ? !still.hud : false;
     renderer.sprites = still?.sprites ?? false;
     renderer.render(gl, game);
     if (still) {
       still.ready ??= renderer.ready;
       still.drawn++;
-    } else afterRender?.(game);
+    }
     const next = [
       game.mode,
       game.started,
@@ -96,24 +90,6 @@ export default function App() {
   const [, refresh] = useState(0);
   const update = () => refresh((n) => n + 1);
   const stage = useRef<HTMLDivElement>(null);
-  // Dev builds draw every actor's rig over the game (toggle with R). Vite drops
-  // this branch, and the rig data with it, from production builds.
-  const rigOverlay = useRef<{ readonly clean: boolean; draw(game: Game): void; dispose(): void } | null>(
-    null,
-  );
-  useEffect(() => {
-    if (import.meta.env.DEV) {
-      let live = true;
-      void import('./rig/game-overlay').then(({ createRigOverlay }) => {
-        if (live && stage.current) rigOverlay.current = createRigOverlay(stage.current);
-      });
-      return () => {
-        live = false;
-        rigOverlay.current?.dispose();
-        rigOverlay.current = null;
-      };
-    }
-  }, []);
   // Dev builds can hold the game still in a given state for `bun run game:shot` (src/shot.ts).
   const shot = useRef<Shot | null>(null);
   useEffect(() => {
@@ -369,8 +345,6 @@ export default function App() {
               audio={audio}
               update={update}
               requestName={requestName}
-              afterRender={(g) => rigOverlay.current?.draw(g)}
-              hideUI={() => rigOverlay.current?.clean ?? false}
               shot={shot}
             />
           </Canvas>
