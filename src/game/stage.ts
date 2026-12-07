@@ -29,7 +29,28 @@ export interface StageDraw {
   h: number;
   /** Degrees, as a GameMaker angle (counter-clockwise). */
   angle: number;
+  /**
+   * The picture that casts a shadow on this one, placed where its shadow lies. The shadow is that
+   * picture's silhouette, drawn as `SHADOW` says and only where this picture has paint. A picture
+   * that takes a shadow is not turned.
+   */
+  shadow?: StageDraw;
 }
+
+/**
+ * The wheel's shadow on the tower, as the Concept frame has it. The wheel turns in a plane parallel
+ * to the tower's face, and the sun and the camera stand still. So the shadow is the wheel's own
+ * silhouette, moved away from the sun, and it turns with the wheel: no 3D tower is needed for it.
+ */
+export const SHADOW = {
+  /** Where the shadow lies from the wheel, in game pixels: the sun is up and to the right. */
+  dx: -11,
+  dy: 5,
+  /** How soft its edge is: the sigma of a Gaussian blur, in game pixels. */
+  soft: 3,
+  /** What the tower's colour is multiplied by in full shadow: darker and bluer, measured in the frame. */
+  tint: [0.48, 0.72, 0.88] as [number, number, number],
+};
 
 function at(name: string, x: number, y: number, angle = 0, width?: number): StageDraw {
   const l = stage.layers[name]!;
@@ -38,12 +59,13 @@ function at(name: string, x: number, y: number, angle = 0, width?: number): Stag
 
 /** The Stage behind the Cast, back to front: everything but the ground. */
 export function stageBack(viewX: number, width: number, windmill: number): StageDraw[] {
-  const mill = 480 + parallax(viewX, 0.8);
+  const mill = 480 + parallax(viewX, 0.8),
+    hub = GROUND - 170;
   return [
     at('sky', 0, 0, 0, width),
     at('cypresses', parallax(viewX, 0.9), 0),
-    at('tower', mill, GROUND),
-    at('wheel', mill, GROUND - 170, windmill),
+    { ...at('tower', mill, GROUND), shadow: at('wheel', mill + SHADOW.dx, hub + SHADOW.dy, windmill) },
+    at('wheel', mill, hub, windmill),
     at('hedge', parallax(viewX, 0.7), 0),
     at('barn', 1000 + parallax(viewX, 0.6), GROUND),
     at('trees', parallax(viewX, 0.5), 0),

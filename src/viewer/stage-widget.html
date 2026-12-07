@@ -35,7 +35,7 @@
 // bundled: window.STAGE) and the pictures.
 __PLACEMENT__
 const D = __DATA__;
-const { stage, stageBack, stageGround } = window.STAGE;
+const { stage, stageBack, stageGround, SHADOW } = window.STAGE;
 const W = D.width, H = D.height, K = stage.scale;
 const canvas = document.getElementById('sw-canvas');
 canvas.width = W * K; canvas.height = H * K;
@@ -56,12 +56,37 @@ function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   for (const d of [...stageBack(viewX, W, wheel), stageGround(viewX)]) {
-    const l = stage.layers[d.name];
-    // the pivot on screen, turned by a GameMaker angle (counter-clockwise), then the picture about it
-    ctx.setTransform(K, 0, 0, K, d.x * K, d.y * K);
-    ctx.rotate((-d.angle * Math.PI) / 180);
-    ctx.drawImage(images[d.name], -d.ox, -d.oy, d.w, d.h);
+    put(ctx, d);
+    if (d.shadow) shadow(d);
   }
+}
+function put(c, d) {
+  // the pivot on screen, turned by a GameMaker angle (counter-clockwise), then the picture about it
+  c.setTransform(K, 0, 0, K, d.x * K, d.y * K);
+  c.rotate((-d.angle * Math.PI) / 180);
+  c.drawImage(images[d.name], -d.ox, -d.oy, d.w, d.h);
+}
+// The shadow d.shadow casts on d (stage.ts, SHADOW): its silhouette, blurred, in the shadow's
+// tint, cut to d's paint, multiplied onto the canvas. The game's shader does the same.
+const scratch = document.createElement('canvas');
+scratch.width = canvas.width; scratch.height = canvas.height;
+const sctx = scratch.getContext('2d');
+function shadow(d) {
+  const all = (c) => { c.setTransform(1, 0, 0, 1, 0, 0); return [0, 0, canvas.width, canvas.height]; };
+  sctx.globalCompositeOperation = 'source-over';
+  sctx.clearRect(...all(sctx));
+  sctx.filter = `blur(${SHADOW.soft * K}px)`;
+  put(sctx, d.shadow);
+  sctx.filter = 'none';
+  sctx.globalCompositeOperation = 'source-in';
+  sctx.fillStyle = `rgb(${SHADOW.tint.map((v) => Math.round(v * 255)).join(' ')})`;
+  sctx.fillRect(...all(sctx));
+  sctx.globalCompositeOperation = 'destination-in';
+  put(sctx, d);
+  ctx.globalCompositeOperation = 'multiply';
+  all(ctx);
+  ctx.drawImage(scratch, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
 }
 const press = (b, on) => b.setAttribute('aria-pressed', String(on));
 function setMode(m) {

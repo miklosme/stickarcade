@@ -10,7 +10,7 @@
 import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { HEIGHT, VIEW_WIDTH } from '../src/game/assets';
-import { stage, stageBack, stageGround, type StageDraw } from '../src/game/stage';
+import { SHADOW, stage, stageBack, stageGround, type StageDraw } from '../src/game/stage';
 
 const root = resolve(import.meta.dir, '..');
 const args = process.argv.slice(2);
@@ -27,11 +27,13 @@ await mkdir(dirname(out), { recursive: true });
 
 // Compose at the layers' own resolution, then scale the whole frame once.
 const K = stage.scale;
-const cmd = ['magick', '-size', `${VIEW_WIDTH * K}x${HEIGHT * K}`, 'xc:black'];
-const put = (d: StageDraw) => {
+const size = `${VIEW_WIDTH * K}x${HEIGHT * K}`;
+const cmd = ['magick', '-size', size, 'xc:black'];
+/** One layer on a canvas of its own. `then`: operations on that picture alone. */
+const placed = (d: StageDraw, then: string[] = []) => {
   const l = stage.layers[d.name]!;
   // -distort SRT: pivot in the picture, scale, angle (clockwise, so a GameMaker angle is negated), pivot on the canvas
-  cmd.push(
+  return [
     '(',
     `${root}/public/${l.file}`,
     '-alpha',
@@ -41,11 +43,40 @@ const put = (d: StageDraw) => {
     '-virtual-pixel',
     'transparent',
     '-define',
-    `distort:viewport=${VIEW_WIDTH * K}x${HEIGHT * K}+0+0`,
+    `distort:viewport=${size}+0+0`,
     '-distort',
     'SRT',
     `${d.ox * K},${d.oy * K} ${d.w / l.w},1 ${-d.angle} ${d.x * K},${d.y * K}`,
+    ...then,
     ')',
+  ];
+};
+const put = (d: StageDraw) => {
+  cmd.push(...placed(d), '-compose', 'Over', '-composite');
+  if (!d.shadow) return;
+  // The shadow d.shadow casts on d (stage.ts, SHADOW): its silhouette, blurred, cut to d's paint,
+  // as the alpha of the shadow's tint, multiplied onto the canvas. The game's shader does the same.
+  const tint = SHADOW.tint.map((v) => Math.round(v * 255)).join(',');
+  cmd.push(
+    '(',
+    '-size',
+    size,
+    `xc:rgb(${tint})`,
+    '(',
+    ...placed(d.shadow, ['-alpha', 'extract', '-blur', `0x${SHADOW.soft * K}`]),
+    ...placed(d, ['-alpha', 'extract']),
+    '-compose',
+    'Multiply',
+    '-composite',
+    ')',
+    '-alpha',
+    'off',
+    '-compose',
+    'CopyOpacity',
+    '-composite',
+    ')',
+    '-compose',
+    'Multiply',
     '-composite',
   );
 };

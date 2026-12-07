@@ -20,7 +20,7 @@ const entry = `${root}/.cache/stage/widget-entry.ts`;
 await mkdir(dirname(entry), { recursive: true });
 await Bun.write(
   entry,
-  `import { stage, stageBack, stageGround } from '${root}/src/game/stage';\n(window as any).STAGE = { stage, stageBack, stageGround };\n`,
+  `import { SHADOW, stage, stageBack, stageGround } from '${root}/src/game/stage';\n(window as any).STAGE = { SHADOW, stage, stageBack, stageGround };\n`,
 );
 const built = await Bun.build({ entrypoints: [entry], format: 'iife', minify: true });
 if (!built.success) throw new Error(built.logs.join('\n'));

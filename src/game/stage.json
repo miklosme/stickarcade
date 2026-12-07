@@ -17,9 +17,9 @@
     },
     "tower": {
       "file": "assets/stage/tower.webp",
-      "x": -57,
+      "x": -60,
       "y": -250,
-      "w": 114,
+      "w": 120,
       "h": 250
     },
     "wheel": {

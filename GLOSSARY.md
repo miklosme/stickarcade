@@ -122,6 +122,17 @@ A near tree with a trunk and a round crown.
 **Barn**, **Windmill**, **Ground**:
 The named pieces of the Stage.
 
+**Tower**:
+The standing part of the Windmill: its cap and its body. It is one Layer.
+_Avoid_: body, mill
+
+**Wheel**:
+The turning part of the Windmill: four spars, four sails and the hub. It is one Layer.
+_Avoid_: blades, rotor, sails (a sail is one cloth of the Wheel)
+
+**Wheel shadow**:
+The shadow of the Wheel on the Tower. The renderer draws it from the Wheel's silhouette.
+
 **Prop**:
 A moving object that is not part of the Cast: Crates, planks, smoke and power-ups.
 

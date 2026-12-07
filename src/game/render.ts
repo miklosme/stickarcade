@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
 import type { Region } from './types';
 import { Game, type Actor } from './engine';
-import { stageBack, stageGround, stageNames, type StageDraw } from './stage';
+import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } from './stage';
 
 // The batch's textures: the Original's atlas pages, then the painted Stage's layers (stage.ts).
 const TEXTURES = assets.pages.length + stageNames.length;
@@ -17,12 +17,32 @@ void main(){ texcoord=uv; texpage=page; color=tint; gl_Position=projectionMatrix
 `;
 const fragmentShader = `
 uniform sampler2D atlas[${TEXTURES}];
+// the shadow one Stage layer casts on another (stage.ts, StageDraw.shadow)
+uniform float shadowOn;   // the page that takes the shadow, -1 for none
+uniform float shadowFrom; // the page that casts it
+uniform mat3 shadowAt;    // from the taking picture's coordinates to the casting picture's
+uniform vec2 shadowStep;  // the distance between two blur taps, in the casting picture's coordinates
+uniform float shadowBias; // the mip level a tap reads, so the taps blend into each other
+uniform vec3 shadowTint;
 varying vec2 texcoord;
 varying float texpage;
 varying vec4 color;
+vec4 page(float p,vec2 at,float bias){
+  ${Array.from({ length: TEXTURES }, (_, i) => `${i ? 'else ' : ''}if(p > ${i - 0.5} && p < ${i + 0.5}) return texture2D(atlas[${i}],at,bias);`).join('\n  ')}
+  return vec4(1.);
+}
 void main(){
-  vec4 pixel=vec4(1.);
-  ${Array.from({ length: TEXTURES }, (_, i) => `${i ? 'else ' : ''}if(texpage > ${i - 0.5} && texpage < ${i + 0.5}) pixel=texture2D(atlas[${i}],texcoord);`).join('\n')}
+  vec4 pixel=page(texpage,texcoord,0.);
+  if(abs(texpage-shadowOn)<.5){
+    vec2 at=(shadowAt*vec3(texcoord.x,1.-texcoord.y,1.)).xy;
+    float cover=0.;
+    for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
+      vec2 tap=at+vec2(float(i),float(j))*shadowStep;
+      vec2 inside=step(vec2(0.),tap)*step(tap,vec2(1.));
+      cover+=page(shadowFrom,vec2(tap.x,1.-tap.y),shadowBias).a*inside.x*inside.y*(2.-abs(float(i)))*(2.-abs(float(j)));
+    }
+    pixel.rgb*=mix(vec3(1.),shadowTint,cover/16.);
+  }
   gl_FragColor=pixel*color;
 }
 `;
@@ -52,7 +72,15 @@ export class Batch {
     this.material = new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
-      uniforms: { atlas: { value: textures } },
+      uniforms: {
+        atlas: { value: textures },
+        shadowOn: { value: -1 },
+        shadowFrom: { value: -1 },
+        shadowAt: { value: new THREE.Matrix3() },
+        shadowStep: { value: new THREE.Vector2() },
+        shadowBias: { value: 0 },
+        shadowTint: { value: new THREE.Vector3(...SHADOW.tint) },
+      },
       transparent: true,
       depthTest: false,
       depthWrite: false,
@@ -153,6 +181,35 @@ export class Batch {
       this.page[i] = page;
       this.tint.set([1, 1, 1, 1], i * 4);
     }
+    if (d.shadow) this.shadow(d, d.shadow, page);
+  }
+  /** Tell the shader where `from`'s shadow lies on `on`, which is drawn as page `page`. */
+  private shadow(on: StageDraw, from: StageDraw, page: number) {
+    const u = this.material.uniforms,
+      c = Math.cos((from.angle * Math.PI) / 180),
+      s = Math.sin((from.angle * Math.PI) / 180);
+    // a point of `on` (0..1 across its picture) on screen, seen from `from`'s pivot, then turned
+    // back by `from`'s angle into `from`'s picture
+    const x0 = on.x - on.ox - from.x,
+      y0 = on.y - on.oy - from.y;
+    u.shadowOn!.value = page;
+    u.shadowFrom!.value = assets.pages.length + stageNames.indexOf(from.name);
+    (u.shadowAt!.value as THREE.Matrix3).set(
+      (c * on.w) / from.w,
+      (-s * on.h) / from.w,
+      (c * x0 - s * y0 + from.ox) / from.w,
+      (s * on.w) / from.h,
+      (c * on.h) / from.h,
+      (s * x0 + c * y0 + from.oy) / from.h,
+      0,
+      0,
+      1,
+    );
+    // Three taps a side, weighted 1 2 1, have the spread of a Gaussian when they are sigma * sqrt(2)
+    // apart. Each reads the mip level that is as coarse as that distance, so no step shows.
+    const apart = SHADOW.soft * Math.SQRT2;
+    (u.shadowStep!.value as THREE.Vector2).set(apart / from.w, apart / from.h);
+    u.shadowBias!.value = Math.max(0, Math.log2(apart * stage.scale) - 1);
   }
   background(name: string, x: number, y = 0) {
     const r = assets.backgrounds[name]!;

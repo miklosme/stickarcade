@@ -49,7 +49,9 @@ The current phase is in the Status section of `RIGGING.md`.
 - **The stage is 2D, not 3D** (the user's decision, 2026-12-07). The game's camera is orthographic
   and only scrolls sideways, so a 3D stage shows nothing a painted layer does not, and the target
   look is a painting. Its layers are cut out of the concept frame with the image model
-  (`bun run stage:art`, `bun run stage:build`). Don't model a piece of the stage in Blender. After a
+  (`bun run stage:art`, `bun run stage:build`). Don't model a piece of the stage in Blender. A
+  shadow that one piece casts on another, such as the wheel's on the tower, is drawn by the
+  renderer from the casting piece's silhouette; it is no reason for a 3D piece. After a
   stage change, show the user the stage preview inline in the thread without being asked
   (`bun run stage:widget`, then `html_preview` and `html_render`). `STAGE.md` has the steps.
 - **3D models are made in Blender, through the `blender` MCP server**, which runs headless. After a

@@ -21,6 +21,9 @@ were deleted. Don't bring them back.
 3D stays for what the player watches closely or what moves through the play plane: the Cast and
 the Props (`AGENTS.md`, "Scope").
 
+A shadow that one Layer casts on another needs no Model either. The Wheel shadow is drawn from the
+wheel's picture ("The Wheel shadow", below).
+
 ## How it is put together
 
 Nine pictures, back to front. The game draws each at the place the Original draws the layer or
@@ -39,6 +42,7 @@ sprite it replaces, so the parallax is the Original's.
 | `ground`    | `bg_ground`        | 0 (the world) | isolated from the Concept frame              |
 
 - The wheel is its own picture and turns about its hub by `g.windmill`, as the sprite does.
+- The wheel casts the Wheel shadow on the tower. The renderer draws it; it is in no picture.
 - The ground is drawn after the Cast, like `bg_ground`, so its grass stands in front of their feet.
 - The Haze of a far Layer is painted into its picture. The renderer adds none.
 - `s_hero_highlight` is still the Original's sprite, between the trees and the bushes.
@@ -77,7 +81,12 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
 - The model is the default Google image model at 16:9 and 2K (2752 × 1536, about 3.2 picture pixels
   to a game pixel). `AGENTS.md`, "Image models" applies. The run needs the `ai` CLI, the gateway
   key and ImageMagick, as in `concept-art/README.md`, "Regenerating".
+- **The tower's art has no shadow of the wheel in it.** Its prompt asks for the shadows that the
+  frame has on the tower to be painted over, because the renderer draws the Wheel shadow and it
+  turns.
 - **Read every new piece before building with it.** What the image model got wrong so far:
+  - It painted another tower: an orange body, a grey cap, a brown window and door. The prompt now
+    names the tower's parts and their colours, and says not to redesign it.
   - It moved and enlarged the tower, the hedge and the bushes. The build puts them back (below).
   - It changed colours: the bushes came back yellow, the hedge and cypresses greyer, the tower at
     full colour. The build matches them to the frame again.
@@ -109,8 +118,8 @@ numbers that place things are in `LAYOUT` at the top of the script.
   is scaled to the frame's barn and set where the frame has its left edge.
 - **Colours.** Cypresses, hedge and bushes are matched to the frame: the mean and spread of each
   colour channel are moved onto those of rectangles of the frame where that Layer shows unhidden
-  (`REFERENCE`). The tower gets a light Haze instead. Trees, wheel, barn and ground keep the
-  colours they came with.
+  (`REFERENCE`). The tower is darkened and gets a light Haze instead: the two amounts were fitted
+  to the frame's cap. Trees, wheel, barn and ground keep the colours they came with.
 
 ### 3. In the game (`src/game/`)
 
@@ -123,6 +132,25 @@ numbers that place things are in `LAYOUT` at the top of the script.
   pages in one batch, and a WebGL 2 fragment shader is only sure of 16 textures: a tenth layer has
   to share a picture with another one.
 - This is rendering only. Nothing in `engine.ts` changed (`AGENTS.md`, "Gameplay is frozen").
+
+### The Wheel shadow
+
+The Concept frame has the wheel's shadow on the tower. The wheel turns in a plane parallel to the
+tower's face, and the sun and the camera stand still. So the shadow is the wheel's own silhouette,
+moved away from the sun, and it turns with the wheel. A 3D tower would show the same.
+
+- `SHADOW` in `stage.ts` holds how it looks: how far it lies from the wheel (the sun is up and to
+  the right, so it lies down and to the left), how soft its edge is, and the colour the tower is
+  multiplied by in full shadow. The numbers were fitted to the frame.
+- `stageBack` gives the tower's draw a `shadow`: the wheel's draw, moved to where the shadow lies.
+- Three places draw it, and each does the same: the wheel's silhouette, blurred, cut to the tower's
+  paint, multiplied onto the tower.
+  - The game: the batch's fragment shader in `render.ts`. For a pixel of the tower it reads the
+    wheel's picture, which the batch has bound already, so it needs no texture and no draw of its
+    own.
+  - The widget: `src/viewer/stage-widget.html`, on a second canvas.
+  - The Stage render: `scripts/stage-render.ts`, with ImageMagick.
+- Change all three when the way a shadow is drawn changes. A change of `SHADOW` reaches all three.
 
 ## Showing the Stage to the user
 
@@ -151,6 +179,8 @@ default (`.cache/stage/stage.png`). Read it beside the Concept frame to judge a 
   so check `LAYOUT` and `REFERENCE` against it.
 - **A piece sits wrong or has the wrong size or colour:** change `LAYOUT` or `REFERENCE` in
   `scripts/stage-build.ts` and build.
+- **The Wheel shadow lies wrong, or is too soft or too dark:** change `SHADOW` in
+  `src/game/stage.ts`. No build is needed; make the widget or the Stage render again.
 - **Don't paint over a layer by hand** in `public/assets/stage/`: the next build overwrites it.
 
 ## Known faults

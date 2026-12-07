@@ -572,7 +572,8 @@ async function ground() {
  * One piece, cut to its box, placed relative to an anchor given in frame (game view) pixels.
  * The image model does not always leave a piece where it was. With `fit`, a piece that stands on
  * the ground is put back by its own box: `height` tall, its foot on the anchor's row, and either
- * centred on the anchor or with its left edge `left` from it.
+ * centred on the anchor or with its left edge `left` from it. `gain` darkens the piece before the
+ * Haze is mixed in.
  */
 async function piece(
   name: string,
@@ -580,6 +581,7 @@ async function piece(
   anchorY: number,
   fit?: { height: number; left?: number },
   hazeAmount = 0,
+  gain = 1,
 ) {
   const src = keyed(await source(name), name);
   const found = blobs(src);
@@ -592,6 +594,7 @@ async function piece(
         b === big || (b.x1 > big.x0 - 40 && b.x0 < big.x1 + 40 && b.y1 > big.y0 - 40 && b.y0 < big.y1 + 40),
     ),
   );
+  if (gain !== 1) for (let i = 0; i < src.rgb.length; i++) src.rgb[i]! *= gain;
   if (hazeAmount) haze(src, hazeAmount);
   const pad = 300; // a piece may reach past the frame
   const dst = canvas((VIEW.w + 2 * pad) * K, VIEW.h * K);
@@ -663,8 +666,9 @@ async function sky() {
 
 await sky();
 await strip('cypresses');
-// The tower came back at full colour. It stands in light Haze in the frame.
-await piece('tower', LAYOUT.windmill.x, GROUND + 4, { height: LAYOUT.windmill.tower + 4 }, 0.22);
+// The tower came back brighter than the frame has it, and without the Haze it stands in there.
+// Measured on the cap, the frame's colour is the art's darkened to 0.72 under 0.24 of Haze.
+await piece('tower', LAYOUT.windmill.x, GROUND + 4, { height: LAYOUT.windmill.tower + 4 }, 0.24, 0.72);
 await piece('wheel', LAYOUT.windmill.x, GROUND - LAYOUT.windmill.hub);
 // the hedge and the bushes are measured on their upper part, which is what the frame shows of them
 await strip('hedge', [0, 0, 1, 0.45]);

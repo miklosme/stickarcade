@@ -1,0 +1,15 @@
+STYLE: the title logo of a top-earning stylized action game on a phone, as a premium 3D render of title-screen quality. Chunky, confident, slightly exaggerated shapes with round corners and wide bevels, like a well-made toy. Smooth surfaces, one unmistakable material each: matte ivory bone, satin charcoal-black rubber, glossy red, warm painted wood with broad grain, semi-gloss cool steel with a bright bevel. Clean, saturated, warm colour; a shadow is a darker shade of the same colour, never black or grey. One warm sun from the upper right, a cool soft fill from the sky, and a bright rim of light on the sunny edges. No ink outlines, no photo textures, no scratches, no fine detail: the logo must read at a glance when it is 4 cm wide on a phone screen.
+
+THE WORD: the logo spells the game's name, StickArcade. One word, eleven letters, in this order: S, t, i, c, k, A, r, c, a, d, e. Every letter is there once, clearly legible, correctly spelled. No other text anywhere: no tagline, no subtitle, no labels, no watermark.
+
+THE SKULL: image 1 shows the skull of the game's Skeleton from three sides. It is the logo's mascot. Copy its design exactly: a smooth, round, matte ivory cartoon skull, wider at the top, with two big round eye sockets, a small nose hole and a row of four blunt teeth, without a lower jaw. Leave out the neck vertebrae of image 1.
+
+FRAMING: the logo is the only thing in the picture, seen straight on, centred and complete, with a clear margin all round. Plain flat pale blue-green backdrop (#dbeae9) with one soft contact shadow under the logo. No scenery, no characters, no frame, no mock-up of a phone or a screen.
+
+Image 2 is the game's cast in its 3D look, passed only for its materials (the black rubber of the stick figures, the bone, the steel, the painted wood of the crate). Copy no character from it.
+
+A round badge. At its centre is the skull of image 1, large, seen from the front, filling half the height of the badge. Behind the skull, the Skeleton's steel sword and a long ivory bone are crossed, their ends reaching past the skull to the upper left and upper right. Behind those is a thick round disc of glossy red with a wide cream-white rim and a ragged, splat-like outer edge of satin charcoal black.
+
+Across the lower third of the badge, in front of the disc and just under the skull's teeth, runs a broad banner of warm painted wood, curved like a smile, with the word on it in one line as raised cream-white capitals.
+
+refs: inputs/ref-logo-skull.png, renders/02-cast/cast--hero-ring-head.png

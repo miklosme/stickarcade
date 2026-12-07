@@ -218,7 +218,8 @@ What `scene-environment` shows. Sizes and places come from the game's layers.
   with long grain strokes, a light top edge and chipped ends. Four flat pink sails, each torn
   differently, with lighter and darker patches, stitches drawn as dark dashes, and rope loops at
   the spar. Grain, plank lines, stitches and patches are paint. The tears and the chipped ends are
-  shape.
+  shape. The wheel casts a soft shadow on the tower, down and to the left of each spar and sail:
+  the tower's own reds, darker and bluer (`#4c4551` on the cap), never black.
 - **Hedge.** A continuous band of soft mounds in two tones, a light top and a blue-green lower
   half, with a scalloped top edge.
 - **Barn.** Seen three-quarter: a dark gable end at the left, a lit long wall at the right, a coral
