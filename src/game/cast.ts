@@ -287,8 +287,13 @@ function prepareCastMaterial(
     uRimSkyColor: { value: skyColor },
     uRimParams: { value: new THREE.Vector4(fresnelPow, sunBias, skyBias, baseRimScale) },
   };
-  mat.customProgramCacheKey = () => 'cast-rim-v1';
-  mat.onBeforeCompile = (shader) => {
+  // A material may already carry a shader of its own (the crate's wood, src/game/cast-crate.ts):
+  // the rim is added after it, not in its place.
+  const own = mat.onBeforeCompile;
+  const ownKey = mat.customProgramCacheKey;
+  mat.customProgramCacheKey = () => `${ownKey.call(mat)}|cast-rim-v1`;
+  mat.onBeforeCompile = (shader, renderer) => {
+    own.call(mat, shader, renderer);
     shader.uniforms.uRimSunColor = rimUniforms.uRimSunColor;
     shader.uniforms.uRimSkyColor = rimUniforms.uRimSkyColor;
     shader.uniforms.uRimParams = rimUniforms.uRimParams;
