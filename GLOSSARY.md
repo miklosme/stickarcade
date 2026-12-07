@@ -77,7 +77,7 @@ The Octopus's attacking limb, which comes out of the ground in front of it.
 The Enemy with a fleece, which jumps.
 
 **Bean**:
-The Enemy with a body made of two halves hinged at the mouth, which bites.
+The Enemy that is a living splash of ink: two merged spheres (upper and lower) hinged at the mouth, which bites and disintegrates into ink drops when killed.
 
 **Gear**:
 An object a character holds, such as the Skeleton's sword and shield.

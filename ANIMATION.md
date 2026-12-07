@@ -114,7 +114,7 @@ preview returned. `<model>` is a folder under `blender/models/` that has a solve
 | Model    | Solver                 | Notes                                                                                                    |
 | -------- | ---------------------- | -------------------------------------------------------------------------------------------------------- |
 | Stickman | `src/anim/stickman.ts` | all six animations; head clears near limbs                                                               |
-| Bean     | `src/anim/bean.ts`     | body from the rig; limbs and the death (an ink splash) animated in 3D (user, 2026-12-03); no mud         |
+| Bean     | `src/anim/bean.ts`     | body from the rig; limbs and the death (two merged ink spheres necking and disintegrating into drops) animated procedurally in 3D; no mud |
 | Octopus  | `src/anim/octopus.ts`  | all five animations; soft dome, eyes clamped to dome surface, skinned tentacle, ground clip              |
 | Sheep    | `src/anim/sheep.ts`    | run, jump and dead (the bare fleece)                                                                     |
 | Skeleton | `src/anim/skeleton.ts` | rigid parts, passes near the rig; smooth run curve                                                       |

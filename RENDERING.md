@@ -74,6 +74,11 @@ in `src/game/cast-load.ts`:
     to the right for both facings. It chains after any existing `onBeforeCompile` /
     `customProgramCacheKey` (such as the crate's wood shader) so it never replaces a material's own
     shader.
+- **Bean death ink shader (`src/game/cast-bean-ink.ts`).** For `s_bean_die`, `CastRenderer` draws the
+  deterministic blob field from `beanDeathField(frame)` (`src/anim/bean.ts`) through `BeanInkRenderer`,
+  a raymarched 3D smooth-union (`smin`) metaball shader lit by the Stage's upper-right sun and
+  composited through the same HDR tone-mapping pass. The upper and lower ink spheres merge on impact,
+  pull apart with a concave liquid neck, and disintegrate into round glossy drops.
 - **Appearance states (`applyAppearance`).**
   - **Normal Stickman (`color === 0`):** uses the model's authored materials untouched (the frozen
     engine tints the white Stickman sprite black).
