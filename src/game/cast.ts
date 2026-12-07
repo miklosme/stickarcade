@@ -48,6 +48,7 @@ interface RimUniforms {
   uRimSunColor: { value: THREE.Vector3 };
   uRimSkyColor: { value: THREE.Vector3 };
   uRimParams: { value: THREE.Vector4 };
+  uLightScale: { value: THREE.Vector4 };
 }
 
 interface MaterialSlot {
@@ -174,10 +175,56 @@ function createStageEnvironment() {
   return scene;
 }
 
-const CAST_RIM_VERTEX_GLSL = /* glsl */ `
+const CAST_RIM_VERTEX_DECL_GLSL = /* glsl */ `
+uniform vec4 uLightScale;
+varying float vCastFlat;
+`;
+
+const CAST_RIM_VERTEX_BODY_GLSL = /* glsl */ `
+#include <begin_vertex>
+{
+  // Ratio of perpendicular height to horizontal scale |d / a| on the mesh's modelMatrix
+  // (invariant to Z rotation and shear). Enabled only for jelly (uLightScale.w > 0.5) so a
+  // flattened death puddle (|d/a| ~ 0.12) does not catch grazing sky mirror reflection and rim.
+  if ( uLightScale.w > 0.5 ) {
+    float castAxisW2 = max( dot( modelMatrix[0].xyz, modelMatrix[0].xyz ), 1e-4 );
+    float castHeightRatio = length( cross( modelMatrix[0].xyz, modelMatrix[1].xyz ) ) / castAxisW2;
+    vCastFlat = 1.0 - smoothstep( 0.22, 0.45, castHeightRatio );
+  } else {
+    vCastFlat = 0.0;
+  }
+}
+`;
+
+const CAST_RIM_FRAG_DECL_GLSL = /* glsl */ `
 uniform vec3 uRimSunColor;
 uniform vec3 uRimSkyColor;
 uniform vec4 uRimParams;
+uniform vec4 uLightScale;
+varying float vCastFlat;
+`;
+
+const CAST_PHYSICAL_FLAT_GLSL = /* glsl */ `
+#include <lights_physical_fragment>
+if ( vCastFlat > 0.001 ) {
+  #ifdef USE_CLEARCOAT
+    material.clearcoat *= ( 1.0 - 0.98 * vCastFlat );
+  #endif
+  material.roughness = mix( material.roughness, 0.56, vCastFlat );
+}
+`;
+
+const CAST_LIGHTS_END_GLSL = /* glsl */ `
+#include <lights_fragment_end>
+reflectedLight.directDiffuse *= uLightScale.x;
+reflectedLight.directSpecular *= uLightScale.y;
+reflectedLight.indirectDiffuse *= uLightScale.z;
+if ( vCastFlat > 0.001 ) {
+  reflectedLight.directSpecular *= ( 1.0 - 0.92 * vCastFlat );
+  reflectedLight.indirectSpecular *= ( 1.0 - 0.98 * vCastFlat );
+  reflectedLight.indirectDiffuse *= mix( 1.0, 0.52, vCastFlat );
+  reflectedLight.directDiffuse *= mix( 1.0, 0.78, vCastFlat );
+}
 `;
 
 const CAST_RIM_FRAGMENT_GLSL = /* glsl */ `
@@ -186,7 +233,8 @@ const CAST_RIM_FRAGMENT_GLSL = /* glsl */ `
   float castFresnel = pow( 1.0 - castNdv, uRimParams.x );
   float castSunMask = smoothstep( uRimParams.y, 0.80, dot( geometryNormal, normalize( vec3( 0.42, 0.86, 0.28 ) ) ) );
   float castSkyMask = smoothstep( uRimParams.z, 0.76, dot( geometryNormal, normalize( vec3( -0.62, 0.75, 0.22 ) ) ) );
-  outgoingLight += ( uRimSunColor * castSunMask + uRimSkyColor * castSkyMask ) * castFresnel * uRimParams.w;
+  float castRimMul = uRimParams.w * ( 1.0 - vCastFlat );
+  outgoingLight += ( uRimSunColor * castSunMask + uRimSkyColor * castSkyMask ) * castFresnel * castRimMul;
 }
 #include <opaque_fragment>
 `;
@@ -206,6 +254,8 @@ function prepareCastMaterial(
   let sunBias = 0.15;
   let skyBias = 0.4;
   let baseRimScale = 1.0;
+  // (directDiffuse, directSpecular, indirectDiffuse, flatPuddleEnable)
+  const lightScale = new THREE.Vector4(1.0, 1.0, 1.0, 0.0);
 
   if (isStickmanEye || mat.name === 'pupil') {
     baseRimScale = 0.0;
@@ -223,12 +273,12 @@ function prepareCastMaterial(
       fresnelPow = 2.9;
       sunBias = 0.14;
     } else if (modelId === STICKMAN_ID) {
-      mat.color.setRGB(0.010, 0.010, 0.010);
-      mat.envMapIntensity = 0.30;
-      sunColor.set(1.68, 1.46, 1.04);
-      skyColor.set(0.04, 0.05, 0.06);
-      fresnelPow = 2.05;
-      sunBias = 0.0;
+      mat.color.setRGB(0.012, 0.011, 0.009);
+      mat.envMapIntensity = 0.28;
+      sunColor.set(2.15, 1.68, 0.95);
+      skyColor.set(0.0, 0.0, 0.0);
+      fresnelPow = 1.92;
+      sunBias = -0.02;
       skyBias = 0.20;
     } else {
       mat.color.setRGB(0.010, 0.010, 0.010);
@@ -241,7 +291,8 @@ function prepareCastMaterial(
     }
   } else if (mat.name === 'jelly') {
     // Glossy cerulean jelly: sunlit cerulean body with a tight 1-2 px pale cyan silhouette rim
-    // so emerging domes stay rich blue rather than washing out.
+    // so emerging domes stay rich blue rather than washing out. Flat puddle detection (w=1) keeps
+    // the squashed death puddle deep cerulean instead of catching grazing sky mirror reflection.
     mat.color.setRGB(0.036, 0.292, 0.595);
     mat.envMapIntensity = 0.72;
     sunColor.set(0.46, 0.60, 0.70);
@@ -249,36 +300,41 @@ function prepareCastMaterial(
     fresnelPow = 4.2;
     sunBias = 0.04;
     skyBias = 0.10;
+    lightScale.set(1.0, 1.0, 1.0, 1.0);
   } else if (mat.name === 'bone') {
-    // Matte warm ivory bone with warm-balanced shadow fill.
-    mat.envMapIntensity = 0.24;
+    // Matte warm ivory bone lifted to match the concept skull luminance while keeping warm shadow fill.
+    mat.color.setRGB(0.95, 0.87, 0.69);
+    mat.envMapIntensity = 0.35;
     sunColor.set(0.18, 0.14, 0.08);
     fresnelPow = 3.0;
     sunBias = 0.22;
+    lightScale.set(1.04, 1.0, 1.10, 0.0);
   } else if (mat.name === 'steelPanel') {
-    // Recessed shield body: neutral satin gunmetal weighted toward broad symmetric IBL so it holds
-    // consistent grey across both facings and pitched poses instead of collapsing into dark navy.
+    // Recessed shield body: neutral satin gunmetal weighted toward broad X-symmetric IBL and
+    // hemisphere fill (attenuated direct key) so right- and left-facing shields share the concept grey.
     mat.color.setRGB(0.255, 0.262, 0.274);
     mat.metalness = 0.62;
-    mat.roughness = 0.62;
-    mat.envMapIntensity = 1.02;
-    sunColor.set(0.10, 0.10, 0.09);
+    mat.roughness = 0.66;
+    mat.envMapIntensity = 1.09;
+    sunColor.set(0.04, 0.04, 0.04);
     skyColor.set(0.04, 0.05, 0.06);
     fresnelPow = 3.2;
     sunBias = 0.22;
     skyBias = 0.22;
+    lightScale.set(0.14, 0.12, 1.0, 0.0);
   } else if (mat.name === 'steel') {
-    // Shield bevel and sword blade: crisp satin cool steel that preserves two-facet bevel shading
-    // without blowing out to white or producing aliased sparkle dots along bevel seams.
-    mat.color.setRGB(0.38, 0.41, 0.45);
-    mat.metalness = 0.44;
-    mat.roughness = 0.40;
-    mat.envMapIntensity = 0.76;
-    sunColor.set(0.22, 0.21, 0.18);
-    skyColor.set(0.05, 0.06, 0.08);
+    // Shield bevel and sword blade: crisp satin cool steel weighted toward X-symmetric IBL so
+    // two-facet bevel shading reads cleanly both ways without a left-facing specular streak.
+    mat.color.setRGB(0.49, 0.505, 0.52);
+    mat.metalness = 0.34;
+    mat.roughness = 0.62;
+    mat.envMapIntensity = 0.86;
+    sunColor.set(0.09, 0.09, 0.09);
+    skyColor.set(0.08, 0.09, 0.09);
     fresnelPow = 3.2;
     sunBias = 0.15;
     skyBias = 0.20;
+    lightScale.set(0.32, 0.08, 1.18, 0.0);
   } else if (mat.name === 'steelDark') {
     mat.color.setRGB(0.19, 0.205, 0.225);
     mat.metalness = 0.42;
@@ -287,7 +343,23 @@ function prepareCastMaterial(
     sunColor.set(0.18, 0.16, 0.13);
     fresnelPow = 2.8;
     sunBias = 0.15;
-  } else if (mat.name === 'wool' || mat.name === 'face' || mat.name === 'eyeWhite') {
+  } else if (mat.name === 'face') {
+    // Stickman face: softer light-to-shade ratio lifting the lower-left shadow quarter while
+    // keeping the lit upper-right quarter locked at ~225.
+    mat.envMapIntensity = 0.46;
+    sunColor.set(0.16, 0.14, 0.09);
+    fresnelPow = 3.0;
+    sunBias = 0.22;
+    lightScale.set(0.68, 0.78, 1.30, 0.0);
+  } else if (mat.name === 'wool') {
+    // Sheep wool: lower ambient fill deepens the shaded undersides and lobe crevices while keeping
+    // the sunlit upper fleece bright.
+    mat.envMapIntensity = 0.14;
+    sunColor.set(0.16, 0.14, 0.09);
+    fresnelPow = 3.0;
+    sunBias = 0.22;
+    lightScale.set(1.16, 1.0, 0.80, 0.0);
+  } else if (mat.name === 'eyeWhite') {
     // Matte light surfaces: warm-neutral ground bounce keeps shadow sides luminous without flattening form.
     mat.envMapIntensity = 0.28;
     sunColor.set(0.16, 0.14, 0.09);
@@ -306,20 +378,28 @@ function prepareCastMaterial(
     uRimSunColor: { value: sunColor },
     uRimSkyColor: { value: skyColor },
     uRimParams: { value: new THREE.Vector4(fresnelPow, sunBias, skyBias, baseRimScale) },
+    uLightScale: { value: lightScale },
   };
   // A material may already carry a shader of its own (the crate's wood, src/game/cast-crate.ts):
   // the rim is added after it, not in its place.
   const own = mat.onBeforeCompile;
   const ownKey = mat.customProgramCacheKey;
-  mat.customProgramCacheKey = () => `${ownKey.call(mat)}|cast-rim-v1`;
+  mat.customProgramCacheKey = () => `${ownKey.call(mat)}|cast-rim-v2`;
   mat.onBeforeCompile = (shader, renderer) => {
     own.call(mat, shader, renderer);
     shader.uniforms.uRimSunColor = rimUniforms.uRimSunColor;
     shader.uniforms.uRimSkyColor = rimUniforms.uRimSkyColor;
     shader.uniforms.uRimParams = rimUniforms.uRimParams;
+    shader.uniforms.uLightScale = rimUniforms.uLightScale;
+    shader.vertexShader =
+      CAST_RIM_VERTEX_DECL_GLSL +
+      shader.vertexShader.replace('#include <begin_vertex>', CAST_RIM_VERTEX_BODY_GLSL);
     shader.fragmentShader =
-      CAST_RIM_VERTEX_GLSL +
-      shader.fragmentShader.replace('#include <opaque_fragment>', CAST_RIM_FRAGMENT_GLSL);
+      CAST_RIM_FRAG_DECL_GLSL +
+      shader.fragmentShader
+        .replace('#include <lights_physical_fragment>', CAST_PHYSICAL_FLAT_GLSL)
+        .replace('#include <lights_fragment_end>', CAST_LIGHTS_END_GLSL)
+        .replace('#include <opaque_fragment>', CAST_RIM_FRAGMENT_GLSL);
   };
   mat.needsUpdate = true;
   return { rimUniforms, baseRimScale };

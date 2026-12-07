@@ -21,16 +21,16 @@ export const CRATE_WOOD_PALETTE = {
   frontBrace: 0xe49a5d,
   /** Rear diagonal brace (bright warm wood, distinct from the recessed inner boards). */
   rearBrace: 0xd1874d,
-  /** Recessed inner vertical planks (warmer deeper wood before seam and crevice darkening). */
-  innerBoard: 0xbc723f,
+  /** Recessed inner vertical planks (deep shaded warm wood behind the frame and X-brace). */
+  innerBoard: 0x9e592a,
   /** Broad lighter painted grain bands and bevel catchlights. */
   grainLight: 0xf1b374,
   /** Broad darker painted grain bands and tapering brushstrokes. */
   grainDark: 0x935229,
   /** Deep warm umber for plank seams, corner miters, and contact crevices (never grey/black). */
-  crevice: 0x2d1107,
+  crevice: 0x180702,
   /** Inner core box seen through the gaps between recessed planks. */
-  core: 0x200a04,
+  core: 0x140602,
 } as const;
 
 const CRATE_OPEN_HALF = 32.0; // H - FW = 43 - 11
@@ -284,13 +284,16 @@ vec3 paintWoodBoard(vec3 baseCol, float along, float across, float halfW, float 
   col *= 1.0 + lengthTone * 0.09;
 
   if (widePlank) {
-    // 20 px wide inner board: 2-3 broad wavy vertical grain bands + soft tapering brush streaks.
+    // 20 px wide inner board: 2-3 broad wavy vertical grain bands + soft tapering brush streaks,
+    // scaled relative to the recessed base tone so cavities stay deeply shaded behind the frame.
     float gWave = sin(warpedAcross * 0.48 + seed * 2.1 + w1 * 1.5);
     float darkBand = smoothstep(-0.15, 0.72, -gWave);
     float lightBand = smoothstep(0.18, 0.82, gWave);
     float streak = smoothstep(0.55, 0.84, crateNoise(vec2(along * 0.030 + seed * 5.3, warpedAcross * 0.42 + seed)));
-    col = mix(col, uWoodGrainDark, darkBand * 0.44 + streak * 0.28);
-    col = mix(col, uWoodGrainLight, lightBand * 0.24);
+    vec3 innerDark = baseCol * vec3(0.56, 0.48, 0.40);
+    vec3 innerLight = mix(baseCol, uWoodGrainLight, 0.36);
+    col = mix(col, innerDark, darkBand * 0.45 + streak * 0.28);
+    col = mix(col, innerLight, lightBand * 0.24);
   } else {
     // 11..12.5 px frame beam or diagonal brace: organic asymmetric light-dark-light painted grain
     // meandering gently along the board, with tapering darker grain streaks.
@@ -336,20 +339,20 @@ function fragmentColorHook(): string {
       // Plank edge bevel highlight just inside the edge, then dark seam right at the gap.
       float edgeDist = halfW - abs(across);
       float edgeRim = smoothstep(0.9, 2.1, edgeDist) * (1.0 - smoothstep(2.1, 3.8, edgeDist));
-      woodCol = mix(woodCol, uWoodGrainLight, edgeRim * 0.24);
-      float seamDark = 1.0 - smoothstep(0.3, 1.8, edgeDist);
-      ao *= mix(1.0, 0.24, seamDark);
+      woodCol = mix(woodCol, uWoodGrainLight, edgeRim * 0.10);
+      float seamDark = 1.0 - smoothstep(0.4, 2.2, edgeDist);
+      ao *= mix(1.0, 0.06, seamDark);
 
       // Analytical contact AO / shadow under outer frame and both diagonal braces.
       vec2 fuv = vCrateFace.xy;
       float dFrame = ${CRATE_OPEN_HALF.toFixed(1)} - max(abs(fuv.x), abs(fuv.y));
-      float frameAO = 1.0 - smoothstep(0.0, 6.2, dFrame);
+      float frameAO = 1.0 - smoothstep(0.0, 6.8, dFrame);
       float dFront = abs(vCrateFace.z) - ${FRONT_BRACE_HALF_W.toFixed(2)};
-      float frontAO = 1.0 - smoothstep(-0.3, 4.8, dFront);
+      float frontAO = 1.0 - smoothstep(-0.3, 5.2, dFront);
       float dRear = abs(vCrateFace.w) - ${REAR_BRACE_HALF_W.toFixed(2)};
-      float rearAO = 1.0 - smoothstep(-0.3, 4.4, dRear);
+      float rearAO = 1.0 - smoothstep(-0.3, 4.8, dRear);
       float contact = max(frameAO, max(frontAO, rearAO));
-      ao *= mix(1.0, 0.20, contact * contact * 0.55 + contact * 0.45);
+      ao *= mix(1.0, 0.06, contact * contact * 0.50 + contact * 0.50);
     } else if (partType < 2.5) {
       // Rear diagonal brace: bright warm wood, clearly separated from inner boards, with crisp
       // contact shadow where the front brace crosses over it and where it tucks under the frame.
@@ -357,15 +360,15 @@ function fragmentColorHook(): string {
 
       float edgeDist = ${REAR_BRACE_HALF_W.toFixed(2)} - abs(across);
       float edgeDark = 1.0 - smoothstep(0.0, 1.2, edgeDist);
-      ao *= mix(1.0, 0.52, edgeDark);
+      ao *= mix(1.0, 0.46, edgeDark);
 
       vec2 fuv = vCrateFace.xy;
       float dFrame = ${CRATE_OPEN_HALF.toFixed(1)} - max(abs(fuv.x), abs(fuv.y));
-      float frameAO = 1.0 - smoothstep(0.0, 4.8, dFrame);
+      float frameAO = 1.0 - smoothstep(0.0, 5.2, dFrame);
       float dFront = abs(vCrateFace.z) - ${FRONT_BRACE_HALF_W.toFixed(2)};
-      float frontCrossAO = 1.0 - smoothstep(-0.4, 4.4, dFront);
+      float frontCrossAO = 1.0 - smoothstep(-0.4, 4.8, dFront);
       float contact = max(frameAO * 0.85, frontCrossAO);
-      ao *= mix(1.0, 0.26, contact);
+      ao *= mix(1.0, 0.14, contact);
     } else if (partType < 3.5) {
       // Front diagonal brace: bright honey-caramel wood with clear light-dark-light grain bands
       // and crisp bevelled edges so it pops cleanly over the rear brace and inner boards.
@@ -417,11 +420,11 @@ function fragmentColorHook(): string {
       float miterGroove = (1.0 - smoothstep(0.35, 1.35, dMiter)) * inCorner;
       float miterLip = smoothstep(1.1, 2.0, dMiter) * (1.0 - smoothstep(2.0, 3.4, dMiter)) * inCorner;
       woodCol = mix(woodCol, uWoodGrainLight, miterLip * 0.30);
-      ao *= mix(1.0, 0.22, miterGroove);
+      ao *= mix(1.0, 0.12, miterGroove);
 
       // Inner frame rim darkening where the frame steps down into the recessed opening.
       float innerRim = 1.0 - smoothstep(31.8, 33.4, max(abs(fuv.x), abs(fuv.y)));
-      ao *= mix(1.0, 0.55, innerRim);
+      ao *= mix(1.0, 0.42, innerRim);
     }
 
     // Apply warm crevice shading (tinted toward uWoodCrevice, never neutral grey/black).
