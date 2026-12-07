@@ -234,6 +234,7 @@ function collectBipedDeathShadow(
     return j ? toScreen(j.x, j.y, drawX, drawY, sx, sy, cos, sin) : null;
   };
 
+  if (!model.spec) return;
   // Visible bones (from -> to).
   for (const bone of model.spec.bones) {
     if (!isPartVisible(pose, bone.part)) continue;
@@ -486,7 +487,7 @@ function collectActorShadow(
   }
 
   const entry = library.bySprite.get(e.sprite);
-  if (!entry) return;
+  if (!entry || !entry.anim || !entry.model.spec) return;
 
   const { model, anim } = entry;
   // Exact stepped whole-frame pose matching `steppedClipTime` in `CastRenderer.renderActor`.

@@ -9,6 +9,7 @@ import { bakeAnimation, prepareModel, type BakedAnimation } from '../anim/clip';
 import { animated } from '../anim/index';
 import type { CastLibrary, PreparedModel } from './cast';
 import { applyCrateSurface } from './cast-crate';
+import { CAST_PROPS, type PropDef } from './cast-props';
 
 const SOCKET_PREFIX = 'socket_';
 
@@ -90,18 +91,39 @@ async function loadOne(loader: GLTFLoader, id: string, parts: PartUrl[]): Promis
   };
 }
 
+async function loadProp(loader: GLTFLoader, prop: PropDef, parts: PartUrl[]): Promise<PreparedModel> {
+  const scenes = await Promise.all(parts.map((p) => loader.loadAsync(p.url).then((g) => g.scene)));
+  const template = new THREE.Group();
+  template.name = prop.id;
+  for (const scene of scenes) template.add(scene);
+  template.updateWorldMatrix(true, true);
+  return {
+    id: prop.id,
+    template,
+    spec: null,
+    prop,
+    clips: new Map(),
+    groundClip: false,
+    matrixNodes: [],
+  };
+}
+
 export async function loadCastLibrary(): Promise<CastLibrary> {
   const loader = new GLTFLoader();
   const parts = partsByModel();
-  const entries = Object.keys(animated)
+  const riggedEntries = Object.keys(animated)
     .filter((id) => parts.has(id))
     .map((id) => loadOne(loader, id, parts.get(id)!));
+  const propEntries = CAST_PROPS.filter((p) => parts.has(p.id)).map((p) =>
+    loadProp(loader, p, parts.get(p.id)!),
+  );
 
-  const prepared = await Promise.all(entries);
+  const prepared = await Promise.all([...riggedEntries, ...propEntries]);
   const models = new Map<string, PreparedModel>();
-  const bySprite = new Map<string, { model: PreparedModel; anim: BakedAnimation }>();
+  const bySprite = new Map<string, { model: PreparedModel; anim: BakedAnimation | null }>();
   for (const model of prepared) {
     models.set(model.id, model);
+    if (model.prop) bySprite.set(model.prop.sprite, { model, anim: null });
     for (const [sprite, anim] of model.clips) bySprite.set(sprite, { model, anim });
   }
   return {
