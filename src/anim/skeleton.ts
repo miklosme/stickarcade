@@ -20,7 +20,7 @@
 
 import * as THREE from 'three';
 import skeleton from '../rig/characters/skeleton';
-import type { Pose } from '../rig/rigs';
+import type { FrameMeta, Pose } from '../rig/rigs';
 import {
   frameOf,
   liftPose,
@@ -62,10 +62,11 @@ const POINT = 87;
 /** The shield model's bottom point is this far below its grip along -Y. */
 const SHIELD_BOTTOM = 78;
 /**
- * The shield's grip is this far down the shield from the middle of its top edge in the drawing.
- * Used when the shield is loose (in the death, where the ground cuts off its bottom point).
+ * The shield's top horns rise this far above its grip along +Y in the model.
+ * Used when the shield is loose (in the death, where the ground cuts off its bottom point) so its
+ * top edge sits on `shieldTop` instead of rising above the drawing.
  */
-const GRIP_DOWN = 28.5;
+const GRIP_DOWN = 37;
 /** The shield model's face is this far in front of its grip. The rig's line is on the face. */
 const FACE = 7.5;
 /** The fist holds the shield while the wrist is this near the grip (px). After that it is loose. */
@@ -101,10 +102,11 @@ const ANKLE = 30 * RAD;
  */
 const TORSO = 0.75;
 /**
- * The model's skull is 39 px tall against the sprite head's 35 px. A single uniform scale on every
- * frame matches the sprite's size without squashing the skull, just as `TORSO` scales the spine.
+ * The model's skull is 39 px tall against the sprite head's 34.5 px (37.5 px wide with its black
+ * outline). A single uniform scale on every frame matches the sprite's size without squashing the
+ * skull, just as `TORSO` scales the spine.
  */
-const SKULL_SCALE = 0.86;
+const SKULL_SCALE = 0.98;
 /**
  * From the shoulder line to the skull's centre. At 23 the scaled jaw (17.4 under the centre) clears
  * the shoulder balls (3.6 thick); at 36 the neck (26 long) still reaches into the skull. In between
@@ -225,7 +227,13 @@ function twoBones(
   return { joint: at(best), end: root.clone().addScaledVector(axis, r), stretch };
 }
 
-function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode: DepthMode): SolvedPose {
+function solve(
+  rest: Rest,
+  source: Pose,
+  origin: { x: number; y: number },
+  mode: DepthMode,
+  meta?: FrameMeta,
+): SolvedPose {
   const whole = !('nearShoulder' in source);
   const drawn: Pose = { ...source };
   for (const [own, shared] of Object.entries(WHOLE))
@@ -245,8 +253,10 @@ function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode:
     return point;
   };
   const flat = (v: THREE.Vector3) => v.clone().setZ(0);
-  /** A loose piece whose points are all below the frame's bottom edge. */
-  const sunk = (...ids: string[]) => !whole && ids.every((id) => source[id]![1] >= SUNK);
+  const inferred = new Set(meta?.inferred ?? []);
+  /** A loose piece whose points are all below the frame's bottom edge, or all inferred (absent in the drawing). */
+  const sunk = (...ids: string[]) =>
+    !whole && (ids.every((id) => source[id]![1] >= SUNK) || ids.every((id) => inferred.has(id)));
   const boneOf = new Map(rest.bones.map((b) => [b.spec.part, b]));
 
   // The shield stands on the line from `shieldTip` to `shieldTop`, its face ahead and partly
@@ -258,7 +268,7 @@ function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode:
     up2d = top.clone().sub(tip).setZ(0).normalize();
   const ahead = new THREE.Vector3(up2d.y, -up2d.x, 0);
   const swing = THREE.MathUtils.smoothstep(up2d.angleTo(UP) / RAD, SHIELD_TURN.from, SHIELD_TURN.to);
-  const turn = THREE.MathUtils.lerp(SHIELD_TURN.upright, SHIELD_TURN.swung, swing) * RAD;
+  const turn = (whole ? THREE.MathUtils.lerp(SHIELD_TURN.upright, SHIELD_TURN.swung, swing) : SHIELD_TURN.upright) * RAD;
   const pitch = whole ? THREE.MathUtils.lerp(SHIELD_PITCH.upright, SHIELD_PITCH.swung, swing) * RAD : 0;
   const up = up2d.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(CAMERA, Math.sin(pitch));
   const camPerp = new THREE.Vector3().crossVectors(ahead, up);
@@ -299,13 +309,17 @@ function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode:
   const bladeAxis = new THREE.Vector3(0, 1, 0).applyQuaternion(sword);
   // When the shield swings across the body in the attack (frames 6–9, lean > 28°), keep the sword
   // arm behind the shield and place the sword fist just in front of the shield's face at the grip,
-  // as the sprite draws it.
+  // as the sprite draws it. In the wind-up (frame 5, sword raised above the head), keep the sword
+  // arm behind the skull so the forearm does not cross the face.
   const armBehindShield = whole && up2d.angleTo(UP) / RAD > 28;
   const grip = hilt.clone().addScaledVector(bladeAxis, -GUARD).setZ(at('nearHand').z);
-  if (armBehindShield && grip.y < top.y && face.z > 0.2) {
+  const armBehindSkull = whole && grip.y > at('head').y;
+  if (armBehindSkull) {
+    grip.z = -12;
+  } else if (armBehindShield && grip.y < top.y && face.z > 0.2) {
     const p0 = handle.clone().addScaledVector(face, FACE);
     const shieldZAtGrip = p0.z - (face.x * (grip.x - p0.x) + face.y * (grip.y - p0.y)) / face.z;
-    grip.z = Math.min(at('nearHand').z, shieldZAtGrip + 9);
+    grip.z = shieldZAtGrip + 9;
   }
   hilt.z = grip.z + bladeAxis.z * GUARD;
   at('swordTip').z = grip.z + bladeAxis.z * POINT;
@@ -330,20 +344,23 @@ function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode:
     skull = shoulders
       .clone()
       .addScaledVector(neck.clone().normalize(), THREE.MathUtils.clamp(neck.length(), ...NECK_RANGE));
+    if (armBehindSkull) skull.z = 16;
     plan.neck = { from: shoulders, dir: skull.clone().sub(shoulders), stretch: 1 };
     // Rigid arms to the fists, rigid legs to the feet, bent at the drawn elbows and knees.
     const fists = { near: grip, far: holding ? handle : wrist };
+    const kneeBehindShield = whole && swing > 0.5;
     for (const side of SIDES) {
       const shoulder = shoulders.clone().setZ(at(`${side}Shoulder`).z);
       // The far elbow bends toward the camera to reach round to the shield's handle; the near elbow
-      // bends away from the camera while the shield swings in front of the body so the sword arm
-      // stays behind the shield. Knees bend to their own side.
+      // bends away from the camera while the shield swings in front of the body or the sword is
+      // raised behind the skull. Knees bend to their own side, except the near knee bends back
+      // when tucked behind the swung shield.
       const arm = twoBones(
         shoulder,
         fists[side],
         at(`${side}Elbow`),
         [boneOf.get(`${side}UpperArm`)!.length, boneOf.get(`${side}Forearm`)!.length],
-        side === 'near' && armBehindShield ? -1 : 1,
+        side === 'near' && (armBehindShield || armBehindSkull) ? -1 : 1,
       );
       plan[`${side}UpperArm`] = {
         from: shoulder,
@@ -353,14 +370,20 @@ function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode:
       plan[`${side}Forearm`] = { from: arm.joint, dir: arm.end.clone().sub(arm.joint), stretch: arm.stretch };
       placed[`${side}Hand`] = arm.end;
       const hip = pelvis.clone().setZ(at(`${side}Hip`).z);
+      const foot = at(`${side}Foot`).clone();
+      if (side === 'near' && kneeBehindShield) {
+        hip.z = -14;
+        foot.z = -18;
+      }
+      const kneeOut = side === 'near' && !kneeBehindShield ? 1 : -1;
       const leg = twoBones(
         hip,
-        at(`${side}Foot`),
+        foot,
         at(`${side}Knee`),
         [boneOf.get(`${side}Thigh`)!.length, boneOf.get(`${side}Shin`)!.length],
-        side === 'near' ? 1 : -1,
+        kneeOut,
         {
-          towards: new THREE.Vector3(Math.cos(KNEE_OUT), 0, (side === 'near' ? 1 : -1) * Math.sin(KNEE_OUT)),
+          towards: new THREE.Vector3(Math.cos(KNEE_OUT), 0, kneeOut * Math.sin(KNEE_OUT)),
           pull: KNEE_PULL,
         },
       );

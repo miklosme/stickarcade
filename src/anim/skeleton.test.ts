@@ -93,7 +93,7 @@ test('skeleton: no shaped part is squashed, and every bone keeps its length', as
       'socket_shield',
     ]) {
       const s = size(root.getObjectByName(part)!);
-      const expected = part === 'skull' ? 0.86 : 1;
+      const expected = part === 'skull' ? 0.98 : 1;
       // Uniform at its constant scale, or shrunk to nothing; never squashed.
       expect(Math.abs(s.x - s.y) + Math.abs(s.y - s.z), `${where} ${part}`).toBeLessThan(1e-6);
       expect(Math.abs(s.x - expected) < 1e-3 || s.x < 0.002, `${where} ${part}`).toBe(true);
@@ -246,5 +246,61 @@ test('skeleton: in the attack slash the sword arm stays behind the shield and th
     if (ez !== null) expect(elbow.z, `attack ${frame} elbow`).toBeLessThan(ez - 5);
     const hz = shieldZAt(hand);
     if (hz !== null) expect(hand.z, `attack ${frame} hand`).toBeGreaterThan(hz + 5);
+    // Near shin stays behind the shield face where it crosses behind the plate.
+    const knee = root.getObjectByName('nearShin')!.getWorldPosition(new THREE.Vector3());
+    const foot = root.getObjectByName('nearFoot')!.getWorldPosition(new THREE.Vector3());
+    for (let t = 0; t <= 1; t += 0.1) {
+      const p = knee.clone().lerp(foot, t);
+      const sz = shieldZAt(p);
+      if (sz !== null) expect(p.z, `attack ${frame} shin t=${t.toFixed(1)}`).toBeLessThan(sz - 2);
+    }
   }
+  // Frame 5 (wind-up): the sword arm stays behind the skull so the forearm does not cross the face.
+  action.time = 5;
+  mixer.update(0);
+  root.updateWorldMatrix(true, true);
+  const skullNode = root.getObjectByName('skull')!;
+  const shoulder = root.getObjectByName('nearUpperArm')!.getWorldPosition(new THREE.Vector3());
+  const elbow = root.getObjectByName('nearForearm')!.getWorldPosition(new THREE.Vector3());
+  const hand = root.getObjectByName('nearHand')!.getWorldPosition(new THREE.Vector3());
+  for (const [a, b] of [
+    [shoulder, elbow],
+    [elbow, hand],
+  ] as const) {
+    for (let t = 0; t <= 1; t += 0.1) {
+      const p = a.clone().lerp(b, t);
+      raycaster.set(new THREE.Vector3(p.x, p.y, 200), new THREE.Vector3(0, 0, -1));
+      const hits = raycaster.intersectObject(skullNode, true);
+      if (hits.length) {
+        const skz = Math.max(...hits.map((h) => h.point.z));
+        expect(p.z, `attack 5 arm behind skull`).toBeLessThan(skz - 5);
+      }
+    }
+  }
+});
+
+test('skeleton: in the death the loose shield sits on shieldTop and absent inferred bones are hidden', async () => {
+  const bodyBuf = await Bun.file('blender/models/skeleton/skeleton-body.glb').arrayBuffer();
+  const shieldBuf = await Bun.file('blender/models/skeleton/skeleton-shield.glb').arrayBuffer();
+  const root = (await new GLTFLoader().parseAsync(bodyBuf, '')).scene;
+  const shieldScene = (await new GLTFLoader().parseAsync(shieldBuf, '')).scene;
+  root.getObjectByName('socket_shield')!.add(shieldScene);
+  const rest = prepareModel(root, spec);
+  const baked = bakeAnimation(character, rest, 's_skeleton_die', 'flat');
+  const mixer = new THREE.AnimationMixer(root);
+  const action = mixer.clipAction(baked.clip).play();
+  for (const frame of [0, 4, 8]) {
+    action.time = frame;
+    mixer.update(0);
+    root.updateWorldMatrix(true, true);
+    const top = baked.poses[frame]!.joints.shieldTop!;
+    const shieldBox = new THREE.Box3().setFromObject(shieldScene);
+    expect(shieldBox.max.y - top.y, `die ${frame} shield top`).toBeLessThan(3.5);
+  }
+  // Frame 12: the faded-out near leg (all endpoints inferred) is hidden.
+  action.time = 12;
+  mixer.update(0);
+  root.updateWorldMatrix(true, true);
+  for (const part of ['nearThigh_stretch', 'nearShin_stretch', 'nearFoot'])
+    expect(size(root.getObjectByName(part)!).x, `die 12 ${part}`).toBeLessThan(0.002);
 });
