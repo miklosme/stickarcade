@@ -4,11 +4,37 @@ import type { Region } from './types';
 import { Game, type Actor } from './engine';
 import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } from './stage';
 import logo from './logo.json';
+import artManifest from './art.json';
 
-// The batch's textures: the Original's atlas pages, then the painted Stage's layers (stage.ts),
-// then the logo (logo.json, built by scripts/logo-build.ts).
+interface ArtPage {
+  file: string;
+  w: number;
+  h: number;
+}
+interface ArtFrame {
+  page: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  dw: number;
+  dh: number;
+  ox: number;
+  oy: number;
+}
+export const art = artManifest as {
+  scale: number;
+  pages: ArtPage[];
+  sprites: Record<string, ArtFrame[]>;
+};
+
+// The batch's base textures (material 0): the Original's atlas pages, then the painted Stage's
+// layers (stage.ts), then the logo (logo.json, built by scripts/logo-build.ts). New-style 2D
+// sprite art (art.json, built by scripts/art-build.ts) is bound to separate materials of at most
+// 16 textures each, drawn in order through BufferGeometry groups so draw order is preserved.
 const LOGO_PAGE = assets.pages.length + stageNames.length;
 const TEXTURES = LOGO_PAGE + 1;
+const MAX_ART_TEXTURES = 16;
 
 const vertexShader = `
 attribute float page;
@@ -49,13 +75,33 @@ void main(){
   gl_FragColor=pixel*color;
 }
 `;
+function artFragmentShader(count: number) {
+  return `
+uniform sampler2D atlas[${count}];
+varying vec2 texcoord;
+varying float texpage;
+varying vec4 color;
+vec4 page(float p,vec2 at){
+  ${Array.from({ length: count }, (_, i) => `${i ? 'else ' : ''}if(p > ${i - 0.5} && p < ${i + 0.5}) return texture2D(atlas[${i}],at);`).join('\n  ')}
+  return vec4(1.);
+}
+void main(){
+  gl_FragColor=page(texpage,texcoord)*color;
+}
+`;
+}
 // One ordered triangle stream preserves GM draw order while batching every atlas.
 export class Batch {
+  /** When true, `sprite()` always draws the Original's art (2D reference mode and HUD). */
+  original = false;
   geometry = new THREE.BufferGeometry();
   material: THREE.ShaderMaterial;
+  private materials: THREE.ShaderMaterial[];
   mesh: THREE.Mesh;
   capacity = 8192 * 6;
   count = 0;
+  private groupMaterial = -1;
+  private groupStart = 0;
   position = new Float32Array(this.capacity * 3);
   uv = new Float32Array(this.capacity * 2);
   page = new Float32Array(this.capacity);
@@ -76,7 +122,7 @@ export class Batch {
       vertexShader,
       fragmentShader,
       uniforms: {
-        atlas: { value: textures },
+        atlas: { value: textures.slice(0, TEXTURES) },
         shadowOn: { value: -1 },
         shadowFrom: { value: -1 },
         shadowAt: { value: new THREE.Matrix3() },
@@ -90,13 +136,47 @@ export class Batch {
       side: THREE.DoubleSide,
       toneMapped: false,
     });
-    this.mesh = new THREE.Mesh(this.geometry, this.material);
+    this.materials = [this.material];
+    for (let i = TEXTURES; i < textures.length; i += MAX_ART_TEXTURES) {
+      const chunk = textures.slice(i, i + MAX_ART_TEXTURES);
+      this.materials.push(
+        new THREE.ShaderMaterial({
+          vertexShader,
+          fragmentShader: artFragmentShader(chunk.length),
+          uniforms: { atlas: { value: chunk } },
+          transparent: true,
+          depthTest: false,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false,
+        }),
+      );
+    }
+    this.mesh = new THREE.Mesh(
+      this.geometry,
+      this.materials.length > 1 ? this.materials : this.material,
+    );
     this.mesh.frustumCulled = false;
+  }
+  private useMaterial(materialIndex: number) {
+    if (this.groupMaterial !== materialIndex) {
+      if (this.groupMaterial !== -1 && this.count > this.groupStart) {
+        this.geometry.addGroup(this.groupStart, this.count - this.groupStart, this.groupMaterial);
+      }
+      this.groupMaterial = materialIndex;
+      this.groupStart = this.count;
+    }
   }
   begin() {
     this.count = 0;
+    this.groupMaterial = -1;
+    this.groupStart = 0;
+    this.geometry.clearGroups();
   }
   end() {
+    if (this.groupMaterial !== -1 && this.count > this.groupStart) {
+      this.geometry.addGroup(this.groupStart, this.count - this.groupStart, this.groupMaterial);
+    }
     this.geometry.setDrawRange(0, this.count);
     for (const attr of Object.values(this.geometry.attributes)) {
       (attr as THREE.BufferAttribute).clearUpdateRanges();
@@ -120,6 +200,7 @@ export class Batch {
   ) {
     if (alpha <= 0 || sx === 0 || sy === 0) return;
     if (this.count + 6 > this.capacity) throw new Error('Sprite batch capacity exceeded');
+    this.useMaterial(region ? 0 : this.groupMaterial === -1 ? 0 : this.groupMaterial);
     const c = Math.cos((angle * Math.PI) / 180),
       s = Math.sin((angle * Math.PI) / 180),
       size = assets.atlasSize;
@@ -146,6 +227,46 @@ export class Batch {
       this.tint.set([r, g, b, clamp(alpha, 0, 1)], i * 4);
     }
   }
+  private artQuad(
+    frame: ArtFrame,
+    x: number,
+    y: number,
+    sx: number,
+    sy: number,
+    angle: number,
+    color: number,
+    alpha: number,
+  ) {
+    if (alpha <= 0 || sx === 0 || sy === 0 || frame.dw <= 0 || frame.dh <= 0) return;
+    if (this.count + 6 > this.capacity) throw new Error('Sprite batch capacity exceeded');
+    const pageSpec = art.pages[frame.page]!;
+    this.useMaterial(1 + Math.floor(frame.page / MAX_ART_TEXTURES));
+    const localPage = frame.page % MAX_ART_TEXTURES;
+    const c = Math.cos((angle * Math.PI) / 180),
+      s = Math.sin((angle * Math.PI) / 180);
+    const r = ((color >> 16) & 255) / 255,
+      g = ((color >> 8) & 255) / 255,
+      b = (color & 255) / 255;
+    for (const [xx, yy] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [0, 1],
+      [1, 0],
+      [1, 1],
+    ]) {
+      const px = (xx! * frame.dw - frame.ox) * sx,
+        py = (yy! * frame.dh - frame.oy) * sy,
+        i = this.count++;
+      this.position.set([x + px * c + py * s, y - px * s + py * c, 0], i * 3);
+      this.uv.set(
+        [(frame.x + xx! * frame.w) / pageSpec.w, 1 - (frame.y + yy! * frame.h) / pageSpec.h],
+        i * 2,
+      );
+      this.page[i] = localPage;
+      this.tint.set([r, g, b, clamp(alpha, 0, 1)], i * 4);
+    }
+  }
   sprite(
     name: string,
     frame: number,
@@ -157,6 +278,14 @@ export class Batch {
     color = 0xffffff,
     alpha = 1,
   ) {
+    if (!this.original && this.materials.length > 1) {
+      const frames = art.sprites[name];
+      if (frames?.length) {
+        const f = frames[Math.floor(Math.max(0, frame)) % frames.length]!;
+        this.artQuad(f, x, y, sx, sy, angle, color, alpha);
+        return;
+      }
+    }
     const s = assets.sprites[name];
     if (!s) throw new Error(`Missing sprite ${name}`);
     const region = s.frames[Math.floor(Math.max(0, frame)) % s.frames.length]!;
@@ -165,6 +294,7 @@ export class Batch {
   /** A whole texture, placed and turned about its pivot. */
   private picture(page: number, d: Omit<StageDraw, 'name' | 'shadow'>) {
     if (this.count + 6 > this.capacity) throw new Error('Sprite batch capacity exceeded');
+    this.useMaterial(0);
     const c = Math.cos((d.angle * Math.PI) / 180),
       s = Math.sin((d.angle * Math.PI) / 180);
     for (const [xx, yy] of [
@@ -299,7 +429,7 @@ export class Batch {
   }
   dispose() {
     this.geometry.dispose();
-    this.material.dispose();
+    for (const m of this.materials) m.dispose();
   }
 }
 export interface GameButton {
@@ -405,7 +535,10 @@ export function drawGround(b: Batch, g: Game, painted = true) {
 // In-game HUD and prompts: score, lives, shield/bonus timers, the immortal
 // glow, flashes, the logo and the tutorial. Dev clean mode (R) hides them.
 function drawHud(b: Batch, g: Game, half: number) {
-  if (!g.shield) {
+  const prev = b.original;
+  b.original = true;
+  try {
+    if (!g.shield) {
     b.sprite('s_hud_score', 0, 0, g.guiShift);
     b.sprite('s_hud_monsters', 0, g.width, g.guiShift);
     b.text(g.guiScore, 32, g.guiShift + 32, 'digits', 'left', g.bonus ? 0xbd1717 : 0xffffff);
@@ -452,6 +585,9 @@ function drawHud(b: Batch, g: Game, half: number) {
       b.sprite('s_tutorial_line', 0, half, 310, 1, 1, 0, 0xffffff, t.alpha);
       b.sprite('s_hand_tap', 0, g.width - 200, kick ? 345 : 245, 1, 1, 0, 0xffffff, Math.min(0.9, t.alpha));
     }
+  }
+  } finally {
+    b.original = prev;
   }
 }
 /** hideUI: dev clean mode (R) for recording; leave out everything but the menus needed to navigate. */
@@ -577,6 +713,8 @@ export class GameRenderer {
     if (this.worldTarget.width !== drawSize.x || this.worldTarget.height !== drawSize.y) {
       this.worldTarget.setSize(drawSize.x, drawSize.y);
     }
+    this.worldBatch.original = this.sprites;
+    this.uiBatch.original = this.sprites;
     drawWorld(this.worldBatch, g, this.hideUI);
     drawGround(this.groundBatch, g);
     drawUI(this.uiBatch, g, this.hideUI);

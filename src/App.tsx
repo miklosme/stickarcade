@@ -5,7 +5,7 @@ import { assets, assetUrl, HEIGHT, layout, TOUCH_THRESHOLD } from './game/assets
 import { Game } from './game/engine';
 import { Scoreboard } from './game/scores';
 import { GameAudio } from './game/audio';
-import { buttons, GameRenderer, type GameButton } from './game/render';
+import { art, buttons, GameRenderer, type GameButton } from './game/render';
 import { stage as paintedStage, stageNames } from './game/stage';
 import type { Shot } from './shot';
 import logo from './game/logo.json';
@@ -180,9 +180,14 @@ export default function App() {
     let cancelled = false;
     let loaded: THREE.Texture[] = [];
     const loader = new THREE.TextureLoader();
-    // the Original's atlas pages, the painted Stage's layers, then the logo, in the order the batch
-    // numbers them
-    const paths = [...assets.pages, ...stageNames.map((name) => paintedStage.layers[name]!.file), logo.file];
+    // the Original's atlas pages, the painted Stage's layers, the logo, then new-style 2D sprite
+    // art pages, in the order the batch numbers them
+    const paths = [
+      ...assets.pages,
+      ...stageNames.map((name) => paintedStage.layers[name]!.file),
+      logo.file,
+      ...art.pages.map((p) => p.file),
+    ];
     Promise.all([Promise.all(paths.map((path) => loader.loadAsync(assetUrl(path)))), audio.preload()])
       .then(([maps]) => {
         loaded = maps;

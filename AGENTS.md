@@ -106,6 +106,9 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   changing a piece of the stage, or showing the stage to the user. It holds the layers, the
   pipeline from the concept frame to the game, the widget that shows the stage inline in a T3 Code
   thread, and `bun run stage:render`, which renders the stage to a PNG the size of the concept frame.
+- `ART.md`: read it before touching `art/`, `scripts/art-build.ts` or `src/game/art.json`, or adding
+  new-style 2D sprite art (pick-ups, particles, effects). It holds the 4× source layout, the atlas
+  packer (`bun run art:build`) and how `Batch` draws the packed pages.
 - `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,
   or showing a model to the user. It holds the build conventions, textures (`bun run texture`), the
   viewer (`bun run viewer`) and the widget that shows a model inline in a T3 Code thread.
