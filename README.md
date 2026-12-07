@@ -50,9 +50,9 @@ through rigs that a human checks first.
    problems in words; an AI agent fixed the data. See [RIGGING.md](RIGGING.md).
 3. **Concept art: done.** Image-model pictures of every object set the look. See
    [concept-art/](concept-art/README.md).
-4. **3D models: done.** Models for all five characters and the crate are built in Blender through
+4. **3D models: in the game.** Models for all five characters and the crate are built in Blender through
    the Blender MCP server (`blender/models/`). See [MODELS.md](MODELS.md).
-5. **Rigged 3D in the game: done.** All six models are posed from their reviewed rigs, lit by the
+5. **Rigged 3D in the game: playable.** All six models are posed from their reviewed rigs, lit by the
    stage's sun, and drawn in the game with contact shadows, alongside new-style 2D sprites for
    pick-ups and particles. See [ANIMATION.md](ANIMATION.md) and [RENDERING.md](RENDERING.md).
 

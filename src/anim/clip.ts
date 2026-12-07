@@ -2,7 +2,8 @@
 //
 // A clip holds one keyframe per original frame, at time = frame number. It is meant to be
 // sampled, not played: set `action.time` to the engine's (fractional) frame and call
-// `mixer.update(0)`. Between two frames the mixer blends rotations and lengths.
+// `mixer.update(0)`. Between two frames the mixer blends rotations and lengths (`clipTime`, the
+// viewer). The game holds each frame's pose instead (`steppedClipTime`).
 import * as THREE from 'three';
 import type { Character } from '../rig/character';
 import { poseOnLoop, type Pose } from '../rig/rigs';

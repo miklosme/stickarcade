@@ -29,8 +29,10 @@ seems to need a gameplay change, stop and ask the user.
 
 - **3D, driven by rigs:** stickman (player), Skeleton, octopus, sheep, bean, and the falling and
   rolling crates.
-- **2D, new-style sprites:** pick-ups (hp, shield, bonus), the pick-up glow, the saw wheel, and
-  particles (smoke, planks, mud, swing trail), packed into 4× atlases (`ART.md`).
+- **2D for now, as new-style sprites:** the pick-ups (hp, shield, bonus), their glow, the saw wheel
+  and the particles (smoke, planks, mud, swing trail), drawn at 4× in the Cast's look (`ART.md`).
+  The first plan had the planks, smoke and power-ups as 3D objects without rigs; none of them is
+  modelled.
 - **2D, repainted:** the stage (sky, sun, cypresses, windmill, hedge, barn, trees, bushes, ground),
   as painted parallax layers taken from the concept art. Also the logo of the title screen: one
   picture, cut out of the concept the user chose (`bun run logo:build`; the header of
