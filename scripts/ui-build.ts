@@ -374,8 +374,48 @@ interface PackedItem {
   oy: number;
 }
 
+// Validate up front that every referenced sprite defines every expected Original frame exactly once.
+const expectedFrames = new Map<string, Map<number, string>>();
+for (const job of jobs) {
+  for (const slot of job.slots) {
+    const frameIdx = slot.frame ?? 0;
+    const spec = orig.sprites[slot.sprite];
+    if (!spec) throw new Error(`Unknown sprite in ${job.name}: ${slot.sprite}`);
+    if (!Number.isInteger(frameIdx) || frameIdx < 0 || frameIdx >= spec.frames.length) {
+      throw new Error(
+        `${slot.sprite}: frame index ${frameIdx} out of range (expected 0..${spec.frames.length - 1}) in ${job.name}`,
+      );
+    }
+    let seen = expectedFrames.get(slot.sprite);
+    if (!seen) {
+      seen = new Map();
+      expectedFrames.set(slot.sprite, seen);
+    }
+    const prevJob = seen.get(frameIdx);
+    if (prevJob !== undefined) {
+      throw new Error(
+        `Duplicate frame ${slot.sprite}#${frameIdx} (already defined in ${prevJob}, repeated in ${job.name})`,
+      );
+    }
+    seen.set(frameIdx, job.name);
+  }
+}
+for (const [name, seen] of expectedFrames) {
+  const expected = orig.sprites[name]!.frames.length;
+  const missing: number[] = [];
+  for (let f = 0; f < expected; f++) {
+    if (!seen.has(f)) missing.push(f);
+  }
+  if (missing.length) {
+    throw new Error(
+      `${name}: missing frame(s) ${missing.join(', ')} (defined ${seen.size} of ${expected} expected frames)`,
+    );
+  }
+}
+
 const items: PackedItem[] = [];
-const spriteFrames: Record<string, UiFrame[]> = {};
+const producedFrames = new Map<string, Set<number>>();
+const spriteFrames: Record<string, (UiFrame | undefined)[]> = {};
 
 for (const job of jobs) {
   const src = await loadSheet(job.name);
@@ -385,10 +425,9 @@ for (const job of jobs) {
   for (let sIdx = 0; sIdx < job.slots.length; sIdx++) {
     const slot: CardSlot = job.slots[sIdx]!;
     const frameIdx = slot.frame ?? 0;
-    const spec = orig.sprites[slot.sprite];
-    if (!spec) throw new Error(`Unknown sprite in ${job.name}: ${slot.sprite}`);
+    const spec = orig.sprites[slot.sprite]!;
     if (!spriteFrames[slot.sprite]) {
-      spriteFrames[slot.sprite] = new Array<UiFrame>(spec.frames.length);
+      spriteFrames[slot.sprite] = new Array<UiFrame | undefined>(spec.frames.length);
     }
 
     const box = slotBoxes[sIdx];
@@ -537,14 +576,26 @@ for (const job of jobs) {
       ox: Number(ox.toFixed(3)),
       oy: Number(oy.toFixed(3)),
     });
+    let produced = producedFrames.get(slot.sprite);
+    if (!produced) {
+      produced = new Set();
+      producedFrames.set(slot.sprite, produced);
+    }
+    produced.add(frameIdx);
   }
 }
 
-// Validate every remade sprite has all its Original frames populated.
-for (const [name, frames] of Object.entries(spriteFrames)) {
-  const expected = orig.sprites[name]!.frames.length;
-  if (frames.length !== expected) {
-    throw new Error(`${name}: frame count mismatch (${frames.length} vs ${expected})`);
+// Validate every remade sprite actually produced every expected Original frame.
+for (const [name, expectedSet] of expectedFrames) {
+  const produced = producedFrames.get(name) ?? new Set<number>();
+  const missing: number[] = [];
+  for (const f of expectedSet.keys()) {
+    if (!produced.has(f)) missing.push(f);
+  }
+  if (missing.length) {
+    throw new Error(
+      `${name}: failed to produce frame(s) ${missing.join(', ')} (produced ${produced.size} of ${expectedSet.size})`,
+    );
   }
 }
 
@@ -661,9 +712,19 @@ for (let p = 0; p < pageBuilds.length; p++) {
   console.log(`public/${outRel} ${pw}x${ph} (${build.placed.length} frames)`);
 }
 
-// Sort sprite keys alphabetically for clean diffs.
+// Verify no holes survived packing, then sort sprite keys alphabetically for clean diffs.
 const sortedSprites: Record<string, UiFrame[]> = {};
-for (const key of Object.keys(spriteFrames).sort()) sortedSprites[key] = spriteFrames[key]!;
+for (const key of Object.keys(spriteFrames).sort()) {
+  const frames = spriteFrames[key]!;
+  const expected = orig.sprites[key]!.frames.length;
+  const completed: UiFrame[] = [];
+  for (let f = 0; f < expected; f++) {
+    const entry = frames[f];
+    if (!entry) throw new Error(`${key}: frame #${f} was not packed into any atlas page`);
+    completed.push(entry);
+  }
+  sortedSprites[key] = completed;
+}
 
 const manifest: UiManifest = { scale: SCALE, pages, sprites: sortedSprites };
 await Bun.write(`${root}/src/game/ui.json`, `${JSON.stringify(manifest, null, 2)}\n`);
