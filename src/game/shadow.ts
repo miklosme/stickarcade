@@ -11,6 +11,7 @@
 //   - the shadow keeps a cool-olive green hue on the yellow-green grass, never black or grey;
 //   - `GameRenderer.sprites = true` skips this pass completely, keeping 2D frames pixel-identical.
 import * as THREE from 'three';
+import { beanDeathField } from '../anim/bean';
 import type { SolvedPose } from '../anim/solve';
 import { clamp, GROUND } from './assets';
 import type { CastLibrary, PreparedModel } from './cast';
@@ -370,6 +371,7 @@ function collectOctopusShadow(
 
 function collectBeanShadow(
   sprite: string,
+  frameIdx: number,
   pose: SolvedPose,
   drawX: number,
   drawY: number,
@@ -381,28 +383,36 @@ function collectBeanShadow(
   out: ContactShadow[],
 ) {
   if (sprite === 's_bean_die') {
-    // Read both burst halves directly from the solver's output: the upper half flies back and
-    // lands dome-up, while the lower half slumps into a flat puddle. Both dissolve by frame 15.
-    const upperScale = pose.parts.upperBody_1?.scale;
-    const upperCut = pose.joints.upperCut;
-    if (upperScale && upperCut && upperScale.x > VISIBLE_SCALE) {
-      const thickness = clamp((upperScale.y - 0.16) / 0.55, 0, 1);
-      if (thickness > 0.02) {
-        const p = toScreen(upperCut.x, upperCut.y, drawX, drawY, sx, sy, cos, sin);
-        const height = Math.max(0, GROUND - p[1]);
-        const halfW = 12 * Math.abs(sx) * Math.min(1.4, upperScale.x);
-        makeShadow(p[0] - halfW, p[0] + halfW, height, 0.72 * thickness, alpha, 9, out);
+    // Emit soft contact shadows under the disintegrating ink blobs (clustered along X so
+    // separated upper and lower ink masses each cast their own shadow without bridging empty grass).
+    const field = beanDeathField(frameIdx);
+    const spans: { minX: number; maxX: number; height: number; weight: number }[] = [];
+    for (const b of field.blobs) {
+      if (b.radius.x < 1.8 || b.radius.y < 0.8) continue;
+      const p = toScreen(b.position.x, b.position.y, drawX, drawY, sx, sy, cos, sin);
+      const bottomY = p[1] + b.radius.y * Math.abs(sy);
+      const height = Math.max(0, GROUND - bottomY);
+      if (height > 65) continue;
+      const hw = b.radius.x * Math.abs(sx) * 0.92;
+      const weight = clamp((b.radius.y - 0.8) / 8.0, 0.15, 1.0);
+      spans.push({ minX: p[0] - hw, maxX: p[0] + hw, height, weight });
+    }
+    if (!spans.length) return;
+    spans.sort((a, b) => a.minX - b.minX);
+    const clusters = [{ ...spans[0]! }];
+    for (let i = 1; i < spans.length; i++) {
+      const cur = spans[i]!;
+      const prev = clusters.at(-1)!;
+      if (cur.minX <= prev.maxX + 10) {
+        prev.maxX = Math.max(prev.maxX, cur.maxX);
+        prev.height = Math.min(prev.height, cur.height);
+        prev.weight = Math.max(prev.weight, cur.weight);
+      } else {
+        clusters.push({ ...cur });
       }
     }
-    const lowerScale = pose.parts.lowerBody_1?.scale;
-    const lowerCut = pose.joints.lowerCut;
-    if (lowerScale && lowerCut && lowerScale.x > VISIBLE_SCALE) {
-      const thickness = clamp((lowerScale.y - 0.16) / 0.65, 0, 1);
-      if (thickness > 0.02) {
-        const p = toScreen(lowerCut.x, 0, drawX, drawY, sx, sy, cos, sin);
-        const halfW = 12 * Math.abs(sx) * Math.min(1.4, lowerScale.x);
-        makeShadow(p[0] - halfW, p[0] + halfW, 0, 0.68 * thickness, alpha, 9, out);
-      }
+    for (const c of clusters) {
+      makeShadow(c.minX, c.maxX, c.height, 0.60 * c.weight, alpha, 8, out);
     }
     return;
   }
@@ -508,7 +518,7 @@ function collectActorShadow(
       collectOctopusShadow(pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
       break;
     case 'models/bean':
-      collectBeanShadow(e.sprite, pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
+      collectBeanShadow(e.sprite, frameIdx, pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
       break;
     case 'models/sheep':
       collectSheepShadow(e.sprite, pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);

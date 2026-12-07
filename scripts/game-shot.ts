@@ -34,6 +34,7 @@ import { action, burst, death, effects } from '../concept-art/tools/scenes';
 const root = resolve(import.meta.dir, '..');
 const args = process.argv.slice(2);
 const outAt = args.indexOf('--out');
+const allFrames = args.includes('--all-frames');
 const out = resolve(outAt < 0 ? `${root}/.cache/shot` : args[outAt + 1]!);
 const asked = args.filter((a, i) => !a.startsWith('--') && (outAt < 0 || i !== outAt + 1));
 
@@ -94,11 +95,17 @@ function rows(name: string, count: number): View {
             : name.startsWith('s_bean')
               ? 'bean'
               : 'box';
-  const shown = Math.min(count, FRAMES);
+  const shown = allFrames ? count : Math.min(count, FRAMES);
   const frames = Array.from({ length: shown }, (_, i) =>
     shown === 1 ? 0 : Math.round((i * (count - 1)) / (shown - 1)),
   );
-  const cells = [...frames.map((frame) => ({ frame, sx: 1 })), { frame: frames[shown >> 1]!, sx: -1 }];
+  const cells = allFrames
+    ? [
+        ...frames.map((frame) => ({ frame, sx: 1 })),
+        // Also photograph key mirrored frames (facing left) when showing every frame.
+        ...[0, 2, 4, 6].filter((f) => f < count).map((frame) => ({ frame, sx: -1 })),
+      ]
+    : [...frames.map((frame) => ({ frame, sx: 1 })), { frame: frames[shown >> 1]!, sx: -1 }];
   const perRow = Math.max(2, Math.min(cells.length, Math.floor(VIEW_WIDTH / (box.right - box.left + 24))));
   const middle = (box.left + box.right) / 2 - s.originX;
   // A crate's origin is not on the ground, nor is the sheepball's: the engine rests them this high.
@@ -146,6 +153,11 @@ for (const id of rigs) {
     if (name !== 's_bean_mud') views.push(rows(name, poses.length));
 }
 for (const tick of LIVE) views.push({ name: `live-${tick}`, group: 'live', states: [tick] });
+for (const a of asked) {
+  const m = /^live-(\d+)$/.exec(a);
+  if (m && !views.some((v) => v.name === a))
+    views.push({ name: a, group: 'live', states: [Number(m[1])] });
+}
 
 const chosen = asked.length ? views.filter((v) => asked.includes(v.name) || asked.includes(v.group)) : views;
 const unknown = asked.filter((a) => !views.some((v) => v.name === a || v.group === a));
