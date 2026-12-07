@@ -563,7 +563,7 @@ vec3 paintWoodBoard(vec3 baseCol, float along, float across, float halfW, float 
     float uNorm = warpedAcross / max(halfW, 1.0);
     float uMeander = uNorm + off + w1 * 0.52;
     float meanderScaled = uMeander * 2.15;
-  float mainBand = exp(-(meanderScaled * meanderScaled));
+    float mainBand = exp(-(meanderScaled * meanderScaled));
     float grainWave = smoothstep(0.25, 0.88, sin(warpedAcross * 0.72 + seed * 2.7 + w1 * 2.4));
     float sideLight = smoothstep(0.26, 0.74, abs(uMeander)) * (1.0 - smoothstep(0.82, 1.04, abs(across) / max(halfW, 1.0)));
     float stroke = smoothstep(0.56, 0.85, crateNoise(vec2(along * 0.032 + seed * 7.1, warpedAcross * 0.52 - seed * 1.9)));

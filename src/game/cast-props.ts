@@ -19,7 +19,7 @@ export interface PropDef {
   id: string;
   /** Engine sprite name this 3D model replaces in world rendering. */
   sprite: string;
-  /** Deterministic render-only 3D orientation from actor fields and game tickCount. */
+  /** Deterministic render-only 3D orientation from game state (today the game's tickCount only). */
   pose(actor: Actor | null, tick: number): PropPose;
 }
 

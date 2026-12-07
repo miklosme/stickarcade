@@ -10,12 +10,14 @@ import { beanDeathField, INK_BLOBS } from '../anim/bean';
 
 const MAX_BLOBS = INK_BLOBS;
 /**
- * Model units kept around the ink for its anti-aliased edge. The shader caps the edge's width
- * (`MAX_PX_SIZE`) below this, so the quad covers the edge at any framebuffer scale.
+ * Model units kept around the ink for its anti-aliased edge. The shader's distance estimate runs
+ * short beside flat puddles: along the quad's border it reads as little as 2.76 (frame 8) where
+ * the margin is 4.6. The shader caps the edge's width (`MAX_PX_SIZE` × 0.9) below that, so the
+ * quad covers the edge at any framebuffer scale.
  */
 const EDGE_MARGIN = 4;
 /** Largest pixel footprint, in model units, that the shader widens the edge for. */
-const MAX_PX_SIZE = 4;
+const MAX_PX_SIZE = 2.5;
 
 const inkVertexShader = /* glsl */ `
 uniform vec4 uRect; // xy = lower left corner, zw = size, in model space

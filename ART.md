@@ -52,8 +52,9 @@ Adding a sprite is adding `art/<sprite>/0.png` (and any further frames) and runn
 
 ## Regenerating the sources
 
-Both generator scripts need ImageMagick (`magick`). Run `bun run art:build` after either one to
-repack `public/assets/art-*.webp` and `src/game/art.json`.
+`scripts/art-particles.ts` and `bun run art:build` need ImageMagick (`magick`);
+`scripts/art-pickups.ts` does not. Run `bun run art:build` after either generator to repack
+`public/assets/art-*.webp` and `src/game/art.json`.
 
 ```sh
 bun scripts/art-pickups.ts   # s_powerup_glow (warm radial glow behind floating pick-ups)
