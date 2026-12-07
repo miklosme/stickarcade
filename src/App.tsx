@@ -209,9 +209,11 @@ export default function App() {
           texture.colorSpace = THREE.NoColorSpace;
           texture.minFilter = texture.magFilter = THREE.LinearFilter;
           // a Stage layer or the logo is drawn at about half its size on a small screen: mipmaps
-          // keep it smooth
+          // keep it smooth; new-style 2D sprite art is 4x and adds anisotropy + negative LOD bias
+          // in Batch so thin 1-game-px drips never blur outward from coarse mip levels
           texture.generateMipmaps = i >= assets.pages.length;
           if (texture.generateMipmaps) texture.minFilter = THREE.LinearMipmapLinearFilter;
+          if (i >= assets.pages.length + stageNames.length + 1) texture.anisotropy = 4;
         });
         if (cancelled) maps.forEach((t) => t.dispose());
         else setTextures(maps);

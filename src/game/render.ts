@@ -84,7 +84,7 @@ varying vec2 texcoord;
 varying float texpage;
 varying vec4 color;
 vec4 page(float p,vec2 at){
-  ${Array.from({ length: count }, (_, i) => `${i ? 'else ' : ''}if(p > ${i - 0.5} && p < ${i + 0.5}) return texture2D(atlas[${i}],at);`).join('\n  ')}
+  ${Array.from({ length: count }, (_, i) => `${i ? 'else ' : ''}if(p > ${i - 0.5} && p < ${i + 0.5}) return texture2D(atlas[${i}],at,-0.85);`).join('\n  ')}
   return vec4(1.);
 }
 void main(){
