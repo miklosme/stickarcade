@@ -5,6 +5,7 @@ import { Game, type Actor } from './engine';
 import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } from './stage';
 import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
 import { ShadowRenderer } from './shadow';
+import { isSmokeSprite, SmokeRenderer } from './smoke';
 import logo from './logo.json';
 import artManifest from './art.json';
 
@@ -671,7 +672,10 @@ function screenMaterial(fragment: string, uniforms: Record<string, THREE.IUnifor
     toneMapped: false,
   });
 }
-type WorldStep = { kind: 'batch'; start: number; count: number } | { kind: 'cast'; draw: CastDraw };
+type WorldStep =
+  | { kind: 'batch'; start: number; count: number }
+  | { kind: 'cast'; draw: CastDraw }
+  | { kind: 'smoke'; start: number; count: number };
 
 export class GameRenderer {
   /** Dev clean mode (R): draw the game without its UI (render-only; gameplay is unaffected). */
@@ -696,6 +700,7 @@ export class GameRenderer {
   private cast: CastLibrary | null = null;
   private castRenderer = new CastRenderer();
   private shadowRenderer: ShadowRenderer;
+  private smokeRenderer = new SmokeRenderer();
   private drawSize = new THREE.Vector2();
   private disposed = false;
   constructor(textures: THREE.Texture[], cast?: Promise<CastLibrary>) {
@@ -729,6 +734,7 @@ export class GameRenderer {
   private planWorld(g: Game, library: CastLibrary): WorldStep[] {
     const b = this.worldBatch;
     b.begin();
+    this.smokeRenderer.begin();
     const steps: WorldStep[] = [];
     let segStart = 0;
     const flush = () => {
@@ -736,6 +742,10 @@ export class GameRenderer {
         steps.push({ kind: 'batch', start: segStart, count: b.count - segStart });
         segStart = b.count;
       }
+    };
+    const flushSmoke = () => {
+      const range = this.smokeRenderer.flushSegment();
+      if (range) steps.push({ kind: 'smoke', start: range.start, count: range.count });
     };
     drawStageBack(b, g, true);
     if (g.bonus > 0 && g.player.visible) {
@@ -768,6 +778,7 @@ export class GameRenderer {
       if (e.kind === 'skull' || e.kind === 'mud' || (this.hideUI && e.kind === 'float')) continue;
       if (!e.visible || !e.alive) continue;
       if (e.kind !== 'float' && e.sprite && library.bySprite.has(e.sprite)) {
+        flushSmoke();
         if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y);
         flush();
         if (e.alpha > 0 && e.sx !== 0 && e.sy !== 0) {
@@ -788,12 +799,18 @@ export class GameRenderer {
             },
           });
         }
+      } else if (e.kind !== 'float' && e.sprite && isSmokeSprite(e.sprite)) {
+        flush();
+        this.smokeRenderer.addActor(e, g.viewX);
       } else {
+        flushSmoke();
         drawActor(b, e, g);
       }
     }
     flush();
+    flushSmoke();
     b.end();
+    this.smokeRenderer.end();
     return steps;
   }
   render(gl: THREE.WebGLRenderer, g: Game) {
@@ -833,6 +850,9 @@ export class GameRenderer {
           this.worldBatch.geometry.setDrawRange(step.start, step.count);
           gl.setRenderTarget(this.worldTarget);
           gl.render(this.batchScene, this.camera);
+        } else if (step.kind === 'smoke') {
+          gl.setRenderTarget(this.worldTarget);
+          this.smokeRenderer.renderRange(gl, this.camera, step.start, step.count);
         } else {
           this.castRenderer.renderActor(gl, this.cast, step.draw, g.width, this.worldTarget);
         }
@@ -856,6 +876,7 @@ export class GameRenderer {
     this.disposed = true;
     this.castRenderer.dispose();
     this.shadowRenderer.dispose();
+    this.smokeRenderer.dispose();
     this.worldBatch.dispose();
     this.groundBatch.dispose();
     this.uiBatch.dispose();
