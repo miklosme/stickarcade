@@ -438,39 +438,10 @@ for (const job of jobs) {
     const trimTopPx = slot.trimTop ? Math.round(rawH * slot.trimTop) : 0;
     const topY = box[1] + trimTopPx;
 
-    // Extract clean crop containing only this slot's pixels, plus 4px margin for smooth Lanczos edges.
-    const cropPad = 4;
-    const cx0 = Math.max(0, box[0] - cropPad);
-    const cy0 = Math.max(0, topY - cropPad);
-    const cx1 = Math.min(keyed.width - 1, box[2] + cropPad);
-    const cy1 = Math.min(keyed.height - 1, box[3] + cropPad);
-    const cw = cx1 - cx0 + 1;
-    const ch = cy1 - cy0 + 1;
-    const cut = new PNG({ width: cw, height: ch });
-    for (let y = 0; y < ch; y++) {
-      const sy = cy0 + y;
-      for (let x = 0; x < cw; x++) {
-        const si = sy * keyed.width + (cx0 + x);
-        const di = (y * cw + x) * 4;
-        if (sy >= topY && labels[si] === sIdx + 1) {
-          cut.data[di] = keyed.data[si * 4]!;
-          cut.data[di + 1] = keyed.data[si * 4 + 1]!;
-          cut.data[di + 2] = keyed.data[si * 4 + 2]!;
-          cut.data[di + 3] = keyed.data[si * 4 + 3]!;
-        } else {
-          cut.data[di + 3] = 0;
-        }
-      }
-    }
-    bleed(cut, 8, 0);
-
-    // Tight painted bounds of the extracted cut (in cut coordinates).
+    // Tight painted bounds of the extracted slot.
     const gw = box[2] - box[0] + 1;
     const gh = box[3] - topY + 1;
     const ob = origPaintedBounds(slot.sprite, frameIdx);
-    const inset = slot.inset ?? 0;
-    const targetW = Math.max(1, ob.w - inset * 2);
-    const targetH = Math.max(1, ob.h - inset * 2);
 
     // Determine drawn size (in game px) and placement inside Original's (0..spec.width, 0..spec.height).
     let drawW: number;
@@ -479,44 +450,44 @@ for (const job of jobs) {
     let placeY: number; // top edge of painted art in game px within Original sprite
 
     if (slot.fit === 'stretch') {
-      drawW = targetW;
-      drawH = targetH;
-      placeX = ob.x0 + inset;
-      placeY = ob.y0 + inset;
+      drawW = ob.w;
+      drawH = ob.h;
+      placeX = ob.x0;
+      placeY = ob.y0;
     } else if (slot.fit === 'width') {
-      const s = Math.min(targetW / gw, spec.height / gh);
+      const s = Math.min(ob.w / gw, spec.height / gh);
       drawW = gw * s;
       drawH = gh * s;
       placeX = ob.x0 + ob.w / 2 - drawW / 2;
       placeY = ob.y0 + ob.h / 2 - drawH / 2;
     } else if (slot.fit === 'height') {
-      const s = Math.min(targetH / gh, spec.width / gw);
+      const s = Math.min(ob.h / gh, spec.width / gw);
       drawW = gw * s;
       drawH = gh * s;
       placeX = ob.x0 + ob.w / 2 - drawW / 2;
       placeY = ob.y0 + ob.h / 2 - drawH / 2;
     } else if (slot.fit === 'corner-tr') {
-      const s = Math.min(targetW / gw, targetH / gh);
+      const s = Math.min(ob.w / gw, ob.h / gh);
       drawW = gw * s;
       drawH = gh * s;
       placeX = spec.width - drawW;
       placeY = 0;
     } else if (slot.fit === 'hang-top') {
-      const s = Math.min(targetW / gw, targetH / gh);
+      const s = Math.min(ob.w / gw, ob.h / gh);
       drawW = gw * s;
       drawH = gh * s;
       placeX = ob.x0 + ob.w / 2 - drawW / 2;
       placeY = 0;
     } else if (slot.fit === 'digit') {
       const metric = orig.digitMetrics[frameIdx]!;
-      const s = Math.min(metric.width / gw, targetH / gh);
+      const s = Math.min(metric.width / gw, ob.h / gh);
       drawW = gw * s;
       drawH = gh * s;
       placeX = metric.left + metric.width / 2 - drawW / 2;
       placeY = ob.y0 + ob.h / 2 - drawH / 2;
     } else {
       // 'painted' and 'hand': uniform fit inside Original's painted bounding box, centered on painted middle.
-      const s = Math.min(targetW / gw, targetH / gh);
+      const s = Math.min(ob.w / gw, ob.h / gh);
       drawW = gw * s;
       drawH = gh * s;
       placeX = ob.x0 + ob.w / 2 - drawW / 2;
@@ -532,21 +503,25 @@ for (const job of jobs) {
     const pxW = Math.max(1, Math.min(maxAtlasDim, Math.round(drawW * SCALE)));
     const pxH = Math.max(1, Math.min(maxAtlasDim, Math.round(drawH * SCALE)));
 
-    // Resize the tight painted crop cleanly.
+    // Extract and bleed the tight painted crop cleanly in a single pass before Lanczos resize.
+    const leftX = box[0];
     const tightOnly = new PNG({ width: gw, height: gh });
     for (let y = 0; y < gh; y++) {
-      const sy = topY + y - cy0;
+      const srcY = topY + y;
       for (let x = 0; x < gw; x++) {
-        const sx = box[0] + x - cx0;
-        const si = (sy * cw + sx) * 4;
+        const si = srcY * keyed.width + (leftX + x);
         const di = (y * gw + x) * 4;
-        tightOnly.data[di] = cut.data[si]!;
-        tightOnly.data[di + 1] = cut.data[si + 1]!;
-        tightOnly.data[di + 2] = cut.data[si + 2]!;
-        tightOnly.data[di + 3] = cut.data[si + 3]!;
+        if (labels[si] === sIdx + 1) {
+          tightOnly.data[di] = keyed.data[si * 4]!;
+          tightOnly.data[di + 1] = keyed.data[si * 4 + 1]!;
+          tightOnly.data[di + 2] = keyed.data[si * 4 + 2]!;
+          tightOnly.data[di + 3] = keyed.data[si * 4 + 3]!;
+        } else {
+          tightOnly.data[di + 3] = 0;
+        }
       }
     }
-    bleed(tightOnly, 6, 0);
+    bleed(tightOnly, 8, 0);
 
     const safeName = `${slot.sprite}-${frameIdx}`;
     const inPng = `${cacheDir}/${safeName}.in.png`;

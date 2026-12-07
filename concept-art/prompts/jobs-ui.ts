@@ -36,8 +36,6 @@ export interface CardSlot {
    * - 'hand': align on the Original sprite's full painted bounding box preserving fingertip origin.
    */
   fit: 'painted' | 'width' | 'height' | 'stretch' | 'corner-tr' | 'hang-top' | 'digit' | 'hand';
-  /** Optional extra padding (in game px) to inset inside the Original's painted box, default 0. */
-  inset?: number;
   /** Optional fraction (0..1) of the extracted slot height to trim from the top (e.g. long hanging posts). */
   trimTop?: number;
 }
