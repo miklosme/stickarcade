@@ -57,12 +57,12 @@ as the title logo (`concept-art/renders/07-logo/logo-graffiti-wood.webp`, `DESIG
 **2×** game size on each Original sprite's exact size and origin, and packed into
 `public/assets/ui-*.webp` with manifest `src/game/ui.json`.
 
-- **Source sheets:** `concept-art/prompts/jobs-ui.ts` defines six 16:9 layout-card jobs
-  (`ui-buttons-main`, `ui-icons`, `ui-hud-panels`, `ui-digits`, `ui-texts`, `ui-hands`) on flat
-  chroma-key green (`#00ff00`). `bun run ui:art [name ...] [--force]` (`scripts/ui-art.ts`) draws
-  each layout card from `src/game/original.json`, invokes the Google image model
-  (`google/gemini-nano-banana-2.1`) with the wood logo as style reference, and saves lossless WebP
-  copies + `.prompt.txt` under `concept-art/renders/08-ui/`.
+- **Source sheets:** `concept-art/prompts/jobs-ui.ts` defines seven 16:9 layout-card jobs
+  (`ui-buttons-main`, `ui-icons`, `ui-hud-panels`, `ui-digits`, `ui-texts`, `ui-banners`,
+  `ui-hands`) on flat chroma-key green (`#00ff00`). `bun run ui:art [name ...] [--force]`
+  (`scripts/ui-art.ts`) draws each layout card from `src/game/original.json`, invokes the Google
+  image model (`google/gemini-nano-banana-2.1`) with the wood logo as style reference, and saves
+  lossless WebP copies + `.prompt.txt` under `concept-art/renders/08-ui/`.
 - **Building the UI atlas:** `bun run ui:build` (`scripts/ui-build.ts`, needs ImageMagick) keys out
   the green backdrop with green-spill removal and RGB bleeding, segments each sprite by connected
   components mapped to its layout cell, fits each frame onto the exact Original size and origin
