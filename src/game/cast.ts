@@ -7,7 +7,7 @@
 // GLBs in src/game/cast-load.ts and hands the resulting CastLibrary to GameRenderer.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { clipTime, type BakedAnimation } from '../anim/clip';
+import { steppedClipTime, type BakedAnimation } from '../anim/clip';
 import type { RigSpec } from '../anim/solve';
 import { clamp, HEIGHT, VIEW_WIDTH } from './assets';
 import type { Actor } from './engine';
@@ -458,7 +458,7 @@ export class CastRenderer {
     const { model, anim } = entry;
     const inst = this.acquire(model, draw.actor, !!draw.ghost);
 
-    // Sample the baked rig clip at the engine's (possibly fractional) frame and loop count.
+    // Sample the baked rig clip at the sprite's whole frame and loop count so 3D stays on the 2D pose.
     const pos = Math.max(0, draw.frame) % anim.count;
     const loop = this.loopOf(draw.loopSource, draw.sprite, pos);
     if (inst.activeSprite !== draw.sprite) {
@@ -472,7 +472,7 @@ export class CastRenderer {
       inst.activeAction = action;
       inst.activeSprite = draw.sprite;
     }
-    inst.activeAction!.time = clipTime(anim, pos, loop);
+    inst.activeAction!.time = steppedClipTime(anim, pos, loop);
     inst.mixer.update(0);
 
     // Place in 3D space (+X right, +Y up, +Z toward camera).

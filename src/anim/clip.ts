@@ -100,6 +100,14 @@ export const clipTime = (a: BakedAnimation, position: number, loop: number) =>
   Math.min(a.clip.duration, (loop % a.loops) * a.count + position);
 
 /**
+ * The clip time for the exact sprite frame shown at `position` (`floor(max(0, position)) % count`)
+ * on loop number `loop`. Matches `Batch.sprite` so the 3D pose stays on the 2D sprite's pose
+ * between whole frames.
+ */
+export const steppedClipTime = (a: BakedAnimation, position: number, loop: number) =>
+  clipTime(a, Math.floor(Math.max(0, position)) % a.count, loop);
+
+/**
  * Rig poses on a smooth curve through the drawn ones (`RigSpec.smooth`), `steps` per frame, over
  * the frames the clip covers (and back to the first, for a loop). Each joint follows a Catmull-Rom
  * curve through its drawn points; held frames are not on the curve.
