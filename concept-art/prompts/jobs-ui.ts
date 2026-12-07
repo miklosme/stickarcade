@@ -1,4 +1,4 @@
-// Source-art jobs for the remade 2D UI sprites (25 sprites, 34 frames across 6 sheets).
+// Source-art jobs for the remade 2D UI sprites (25 sprites, 34 frames across 7 sheets).
 // Run with `bun run ui:art [name ...] [--force]`, then pack with `bun run ui:build`.
 //
 // Each job passes the approved title logo (`concept-art/renders/07-logo/logo-graffiti-wood.webp`)
@@ -26,6 +26,17 @@ export interface CardSlot {
   /** Optional non-uniform Y scale multiplier on the card (used for thin strips like s_tutorial_line). */
   cardScaleY?: number;
   /**
+   * Optional uniform glyph scale (< 1) on the layout card: shrinks each connected letter uniformly
+   * (no stretching) while keeping the outer horizontal span pinned, increasing letter spacing so a
+   * 3D bevel and dark back-rim land on the Original sprite's exact aspect ratio.
+   */
+  cardGlyphScale?: number;
+  /**
+   * Optional opaque dark guide-bar height multiplier (for semi-transparent Original plaques like
+   * s_button_tutorial whose translucent bar nearly vanishes on chroma-key green).
+   */
+  cardBarScaleY?: number;
+  /**
    * How scripts/ui-build.ts fits the sliced sprite onto the Original's 2x frame:
    * - 'painted': scale to fit inside the Original sprite's non-transparent bounding box, centered on it.
    * - 'width': scale to match the Original sprite's painted width, centered on its painted middle.
@@ -36,8 +47,6 @@ export interface CardSlot {
    * - 'hand': align on the Original sprite's full painted bounding box preserving fingertip origin.
    */
   fit: 'painted' | 'width' | 'height' | 'stretch' | 'corner-tr' | 'hang-top' | 'digit' | 'hand';
-  /** Optional extra padding (in game px) to inset inside the Original's painted box, default 0. */
-  inset?: number;
   /** Optional fraction (0..1) of the extracted slot height to trim from the top (e.g. long hanging posts). */
   trimTop?: number;
 }
@@ -63,22 +72,20 @@ export const jobs: UiJob[] = [
       { sprite: 's_button_menu', cell: [20, 268, 510, 232], cardScale: 2.05, fit: 'painted' },
       { sprite: 's_button_highscore', cell: [548, 268, 808, 232], cardScale: 2.35, fit: 'painted' },
       { sprite: 's_button_back', cell: [20, 516, 570, 236], cardScale: 1.85, fit: 'painted' },
-      { sprite: 's_button_tutorial', cell: [608, 516, 748, 236], cardScale: 2.35, fit: 'painted' },
     ],
     prompt: `${STYLE}
 
 Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
-Image 2 is a layout card showing six original 2009 UI buttons on a flat green backdrop.
+Image 2 is a layout card showing five original 2009 UI buttons on a flat green backdrop.
 
-Remake all six buttons of Image 2 in the exact painted-wood look of Image 1, STRICTLY matching each button's exact position, exact wide rectangular silhouette, exact aspect ratio (DO NOT make any button taller or narrower than its rectangle in Image 2!), and exact wording:
+Remake all five buttons of Image 2 in the exact painted-wood look of Image 1, STRICTLY matching each button's exact position, exact wide rectangular silhouette, exact aspect ratio (DO NOT make any button taller or narrower than its rectangle in Image 2!), and exact wording:
 1. Top-left ("PLAY"): a chunky bevelled rectangular plaque sawn from thick wood and painted rich crimson red (matching the red letters of Image 1, with faint broad wood grain, raised cream-white painted inner border rim, soft slightly hand-cut rounded corners, warm lighter red top-right bevel, deep dark-red bottom-left thickness). Keep the exact 2.3:1 wide rectangle of Image 2. Centered on it in large, bold, raised cream-white wooden capitals: "PLAY".
 2. Top-right ("CONTINUE"): the exact same red painted-wood bevelled plaque style as "PLAY", keeping Image 2's exact very wide, sleek 4.3:1 rectangle (same height as "PLAY", almost twice as wide — do NOT make it taller!), with bold raised cream-white wooden capitals: "CONTINUE".
 3. Middle-left ("MENU"): the exact same red painted-wood bevelled plaque style as "PLAY", matching Image 2's exact 2.3:1 rectangle, with bold raised cream-white wooden capitals: "MENU".
 4. Middle-right ("SCOREBOARD"): a sleek, wide bevelled rectangular plaque sawn from thick wood and painted satin charcoal-black (matching the charcoal splat board of Image 1, with subtle warm worn bevel edges and broad faint wood grain), keeping Image 2's exact wide 4.1:1 rectangle (do NOT make it taller!), with bold raised cream-white wooden capitals: "SCOREBOARD".
 5. Bottom-left ("BACK TO MAIN MENU"): the exact same satin charcoal-black painted-wood bevelled plaque style as "SCOREBOARD", matching Image 2's exact 2.7:1 rectangle, with crisp bold raised cream-white wooden capitals on two lines: "BACK TO" on line 1, "MAIN MENU" on line 2.
-6. Bottom-right ("PLAY WITH TUTORIAL"): a VERY SLIM, VERY WIDE horizontal bevelled wooden bar plaque in warm slate-charcoal painted wood (matching the charcoal wood family of Image 1, slightly lighter warm charcoal-slate so it feels secondary), STRICTLY keeping Image 2's exact thin 9:1 banner aspect ratio (thin bevel border, sleek low height, wide single-line text spanning almost the full width) with crisp, bold, highly legible raised cream-white capitals on one line: "PLAY WITH TUTORIAL".
 
-TYPOGRAPHY: Every word must be spelled 100% accurately, cleanly centred inside its plaque, using one consistent bold hand-cut arcade capital font across all six buttons (chunky, slightly playful like Image 1, but straight and super legible at small size). No extra icons, no bolts or nails, no glow and no drop shadows onto the green backdrop.
+TYPOGRAPHY: Every word must be spelled 100% accurately, cleanly centred inside its plaque, using one consistent bold hand-cut arcade capital font across all five buttons (chunky, slightly playful like Image 1, but straight and super legible at small size). No extra icons, no bolts or nails, no glow and no drop shadows onto the green backdrop.
 
 ${KEY_RULE}`,
   },
@@ -92,22 +99,20 @@ ${KEY_RULE}`,
       { sprite: 's_skull', cell: [1030, 16, 326, 356], cardScale: 4.5, fit: 'painted' },
       { sprite: 's_powerup_bonus_icon', cell: [20, 392, 340, 356], cardScale: 5.5, fit: 'painted' },
       { sprite: 's_powerup_shield', cell: [380, 392, 460, 356], cardScale: 4.0, fit: 'painted' },
-      { sprite: 's_bonus', cell: [860, 392, 496, 356], cardScale: 3.1, fit: 'width' },
     ],
     prompt: `${STYLE}
 
 Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference (including the exact matte ivory Skeleton skull on the i).
-Image 2 is a layout card showing seven original 2009 UI icons and badges on a flat green backdrop.
+Image 2 is a layout card showing six original 2009 UI icons on a flat green backdrop.
 Image 3 is the approved 3D render of the winged steel shield power-up, passed as reference for the bottom-middle shield icon.
 
-Remake all seven items of Image 2 in their exact positions and proportions:
+Remake all six items of Image 2 in their exact positions and proportions:
 1. Top-left (Facebook "f" button): a chunky rounded-square bevelled tile of painted wood in rich royal blue (#355999, faint broad wood grain, bright light-blue top-right bevel rim, deep navy bottom-left thickness) with a clean, raised cream-white lowercase "f" centred as in Image 2.
 2. Top-second (Twitter "t" button): a matching chunky rounded-square bevelled tile of painted wood in bright sky blue (#2ea0dc, faint wood grain, pale sky top-right bevel, deeper blue bottom-left thickness) with a clean, raised cream-white rounded lowercase "t" matching Image 2.
 3. Top-third (Pause "||" icon): two chunky vertical bevelled bars of warm cream-white painted wood side by side with a crisp dark charcoal-brown wooden back-rim around each bar (so they pop clearly against both bright sky and white glow). Keep the exact tall vertical proportions of the two pause bars in Image 2.
 4. Top-right (Lives skull): the exact matte ivory cartoon Skeleton skull from Image 1, seen straight on from the front — smooth round matte ivory bone, wider at the top, two big round dark eye sockets, a small triangular nose hole, four blunt rounded teeth at the bottom, no lower jaw, warm upper-right sunlight and soft warm underside shading.
 5. Bottom-left (Bonus "B" HUD icon): a single chunky hand-cut capital letter "B" sawn from painted red wood with a raised cream-white rim and a thin dark charcoal back-edge, matching the exact red-with-cream-rim lettering style of Image 1 so it stands out sharply over dark soil.
 6. Bottom-middle (Shield HUD icon): the winged steel shield of Image 3, seen straight on from the front — bevelled semi-gloss cool steel heater shield flanked by two symmetrical chunky sculpted matte-ivory feathered wings, matching Image 2's silhouette. IMPORTANT CHANGE FROM IMAGE 3: Image 3 shows only a long vertical bar with no dot — you MUST replace that bar with a clear raised bright metallic exclamation mark "!" (a shorter vertical bar on top WITH a distinct, prominent round dot cleanly separated underneath it, with a clear gap between the bar and the dot) on the right half of the shield face.
-7. Bottom-right ("BONUS" popup banner): the word "BONUS" (5 letters: B, O, N, U, S) rebuilt in the exact wood-graffiti style of Image 1 — chunky uneven hand-cut red painted-wood capitals with slight bouncing baseline, raised cream-white rims, mounted on a compact ragged satin charcoal-black sawn wood splat behind the letters. Spelled exactly "BONUS".
 
 ${KEY_RULE}`,
   },
@@ -165,25 +170,88 @@ ${KEY_RULE}`,
   {
     name: 'ui-texts',
     slots: [
-      { sprite: 's_text_paused', cell: [20, 16, 620, 200], cardScale: 2.2, fit: 'painted' },
-      { sprite: 's_text_sharescore', cell: [660, 16, 696, 200], cardScale: 2.75, fit: 'painted' },
-      { sprite: 's_text_swipe', cell: [20, 232, 1336, 232], cardScale: 2.4, fit: 'painted' },
-      { sprite: 's_text_punch', cell: [16, 480, 666, 272], cardScale: 1.7, fit: 'painted' },
-      { sprite: 's_text_kick', cell: [694, 480, 666, 272], cardScale: 1.7, fit: 'painted' },
+      {
+        sprite: 's_text_swipe',
+        cell: [20, 16, 1336, 232],
+        cardScale: 2.55,
+        cardGlyphScale: 0.89,
+        fit: 'painted',
+      },
+      {
+        sprite: 's_text_punch',
+        cell: [20, 268, 1336, 232],
+        cardScale: 2.7,
+        cardGlyphScale: 0.87,
+        fit: 'painted',
+      },
+      {
+        sprite: 's_text_kick',
+        cell: [20, 520, 1336, 232],
+        cardScale: 2.7,
+        cardGlyphScale: 0.86,
+        fit: 'painted',
+      },
     ],
     prompt: `${STYLE}
 
 Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
-Image 2 is a layout card showing five original 2009 floating UI text banners on a flat green backdrop.
+Image 2 is a layout card showing three original 2009 two-line floating tutorial text banners stacked vertically on a flat green backdrop, with slightly wider letter spacing to leave exact room for the 3D wood bevel and dark back-rim.
 
-Remake all five text banners of Image 2 in their exact positions, line breaks, proportions, and EXACT wording (NO wooden plaque behind them — standalone 3D bevelled lettering floating cleanly on the pure green backdrop):
-1. Top-left ("PAUSED"): bold chunky hand-cut red painted-wood capitals "PAUSED" (matching the red painted wood with faint grain and thick raised cream-white bevelled rim of Image 1, with a subtle dark charcoal back-edge so it pops strongly on the dark pause overlay). Spelled exactly "PAUSED".
-2. Top-right ("SHARE YOUR SCORE:"): crisp, bold, chunky bevelled warm cream-white painted-wood capitals "SHARE YOUR SCORE:" (including the colon ":" at the end), matching Image 2's wide, sleek single-line width and aspect ratio. Every single letter from "S" all the way through "SCORE:" MUST have the EXACT same dark, solid, crisp charcoal-brown back-rim (do NOT fade or lighten the dark rim on the right end!) so every letter stays razor sharp and readable at small size over orange-red rocks. Spelled exactly "SHARE YOUR SCORE:".
-3. Middle ("SWIPE LEFT AND RIGHT" / "TO MOVE"): two centred lines of chunky bevelled warm cream-white painted-wood arcade capitals with subtle wood grain and a thick dark charcoal-brown back-rim — Line 1: "SWIPE LEFT AND RIGHT", Line 2: "TO MOVE".
-4. Bottom-left ("TAP ABOVE THE LINE" / "TO PUNCH ENEMIES"): two centred lines in the exact same chunky bevelled cream-white wooden lettering with dark charcoal back-rim — Line 1: "TAP ABOVE THE LINE", Line 2: "TO PUNCH ENEMIES".
-5. Bottom-right ("TAP BELOW THE LINE" / "TO KICK ENEMIES"): two centred lines in the exact same chunky bevelled cream-white wooden lettering with dark charcoal back-rim — Line 1: "TAP BELOW THE LINE", Line 2: "TO KICK ENEMIES".
+Remake all three two-line text banners of Image 2 in their exact positions, line breaks, and EXACT wording (NO wooden plaque behind them — standalone bevelled lettering floating cleanly on the pure green backdrop):
+CRITICAL PROPORTION RULE: Trace directly over every letter of Image 2 at its EXACT position and spacing so the finished 3D bevelled letters match the exact wide aspect ratios (6.0:1, 5.5:1, and 5.6:1):
+- Keep the exact open letter spacing and word spacing shown in Image 2 (do NOT squeeze letters closer together!).
+- Use clean, bold warm cream-white painted-wood arcade capitals with subtle bevel and warm upper-right highlight.
+- Use a crisp, SLEEK, COMPACT dark charcoal-brown back-rim around every letter (tight enough that it does NOT droop far below the bottom of each line or bloat the total height).
 
-TYPOGRAPHY: Double-check every single letter of all five banners so there are ZERO typos, ZERO missing letters, and ZERO extra words. Use one consistent bold hand-cut arcade capital lettering family across all five.
+1. Top ("SWIPE LEFT AND RIGHT" / "TO MOVE"): exact 6.0:1 wide two-line block — Line 1: "SWIPE LEFT AND RIGHT", Line 2: "TO MOVE".
+2. Middle ("TAP ABOVE THE LINE" / "TO PUNCH ENEMIES"): exact 5.5:1 wide two-line block — Line 1: "TAP ABOVE THE LINE", Line 2: "TO PUNCH ENEMIES".
+3. Bottom ("TAP BELOW THE LINE" / "TO KICK ENEMIES"): exact 5.6:1 wide two-line block — Line 1: "TAP BELOW THE LINE", Line 2: "TO KICK ENEMIES".
+
+TYPOGRAPHY: Double-check every single letter of all three banners so there are ZERO typos, ZERO missing letters, and ZERO extra words. Use one consistent clean hand-cut arcade capital lettering family across all three.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-banners',
+    extraRefs: ['concept-art/renders/08-ui/ui-buttons-main.webp'],
+    slots: [
+      {
+        sprite: 's_button_tutorial',
+        cell: [20, 24, 1336, 200],
+        cardScale: 4.5,
+        cardGlyphScale: 0.75,
+        cardBarScaleY: 0.78,
+        fit: 'painted',
+      },
+      {
+        sprite: 's_text_sharescore',
+        cell: [20, 260, 1336, 180],
+        cardScale: 5.5,
+        cardGlyphScale: 0.68,
+        fit: 'painted',
+      },
+      {
+        sprite: 's_text_paused',
+        cell: [20, 480, 744, 264],
+        cardScale: 2.95,
+        cardGlyphScale: 0.91,
+        fit: 'painted',
+      },
+      { sprite: 's_bonus', cell: [804, 480, 552, 264], cardScale: 3.9, fit: 'painted' },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing four UI banners/badges on a flat green backdrop: top is a VERY THIN, VERY WIDE dark "PLAY WITH TUTORIAL" button bar, second row is a SMALL, SHORT, ULTRA-WIDE widely-spaced single-line "SHARE YOUR SCORE:" caption, bottom-left is wide-spaced "PAUSED" text, bottom-right is the "BONUS" popup text.
+Image 3 shows the game's other remade painted-wood buttons ("PLAY", "SCOREBOARD", "BACK TO MAIN MENU") so the top button matches the exact same wooden plaque material family.
+
+Remake all four elements of Image 2 in their EXACT positions and STRICTLY matching each element's exact outer proportions in Image 2:
+1. Top ("PLAY WITH TUTORIAL"): a VERY SLIM, VERY WIDE horizontal bevelled wooden bar plaque in warm slate-charcoal painted wood (matching the charcoal wood plaque family of Image 3, slightly lighter warm slate-charcoal so it feels secondary, subtle broad wood grain, slim warm worn bevel border, soft rounded corners). STRICTLY match the exact ultra-slim height and full left-to-right width of the thin dark horizontal bar in Image 2 (final rendered bar MUST be ~9:1 wide, NOT 7.5:1 or 8:1 — keep the wooden top/bottom bevel VERY thin so the bar stays razor-slim!). Keep the raised cream-white capitals "PLAY WITH TUTORIAL" at the exact modest letter height and wide letter spacing shown in Image 2, with comfortable wooden margin on left and right ends.
+2. Second row ("SHARE YOUR SCORE:"): standalone bevelled lettering floating directly on the green backdrop (NO plaque behind it) — a SMALL, SHORT, ULTRA-WIDE caption in crisp warm cream-white painted-wood capitals "SHARE YOUR SCORE:" (including the colon ":" at the end). CRITICAL: Look closely at how SHORT the letters are and how WIDE the empty green gaps between every letter are in Image 2! Trace directly over each small white letter at its EXACT small height and wide spacing — DO NOT enlarge the letters taller or wider to close up the green spaces between letters! Keep generous green space between every letter and a uniform, THIN, crisp dark charcoal-brown back-rim around every letter all the way through "SCORE:" so the finished text lands at exact 15.5:1 aspect ratio and reads crisply at 15px height over dark orange rocks.
+3. Bottom-left ("PAUSED"): standalone bold hand-cut red painted-wood capitals "PAUSED" floating directly on the green backdrop (NO plaque behind it), matching the rich crimson red painted wood with faint grain, chunky raised cream-white bevelled rim, and a crisp COMPACT dark charcoal-black back-rim matching Image 1 and "BONUS". Keep the letters centered on the exact wide-spaced positions of Image 2 so the finished 6-letter word stays wide at exact 4.6:1 aspect ratio.
+4. Bottom-right ("BONUS"): standalone wood-graffiti popup word "BONUS" (5 letters: B, O, N, U, S) rebuilt in the exact red-with-cream-rim painted-wood style of Image 1 — bold, slightly bouncy hand-cut red painted-wood capitals with raised cream-white rims and a VERY TIGHT, SLEEK, thin contoured dark charcoal-black wooden outline hugging the letters closely (especially thin on the top and bottom edges, with slightly wider horizontal breathing room across B-O-N-U-S so the finished silhouette is strictly 3.26:1 wide and never boxy!).
+
+TYPOGRAPHY: Double-check every single letter of all four items so there are ZERO typos, ZERO missing letters, and ZERO extra words. No glow and no drop shadows onto the green backdrop.
 
 ${KEY_RULE}`,
   },

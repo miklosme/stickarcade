@@ -77,6 +77,145 @@ async function buildCard(job: UiJob): Promise<string> {
     const ox = cx + Math.round((cw - dw) / 2);
     const oy = cy + Math.round((ch - dh) / 2);
 
+    // Optional opaque dark guide bar for semi-transparent Original plaques (e.g. s_button_tutorial).
+    if (slot.cardBarScaleY) {
+      const barH = Math.round(dh * slot.cardBarScaleY);
+      const barOy = cy + Math.round((ch - barH) / 2);
+      const r = Math.max(4, Math.round(barH * 0.12));
+      for (let dy = 0; dy < barH; dy++) {
+        const ty = barOy + dy;
+        if (ty < 0 || ty >= CARD_H) continue;
+        for (let dx = 0; dx < dw; dx++) {
+          const tx = ox + dx;
+          if (tx < 0 || tx >= CARD_W) continue;
+          const cxCorner = dx < r ? r - 1 - dx : dx >= dw - r ? dx - (dw - r) : 0;
+          const cyCorner = dy < r ? r - 1 - dy : dy >= barH - r ? dy - (barH - r) : 0;
+          if (cxCorner > 0 && cyCorner > 0 && cxCorner * cxCorner + cyCorner * cyCorner > r * r) continue;
+          const di = (ty * CARD_W + tx) * 4;
+          card.data[di] = 52;
+          card.data[di + 1] = 50;
+          card.data[di + 2] = 48;
+        }
+      }
+    }
+
+    if (slot.cardGlyphScale) {
+      // Segment opaque glyph components (alpha > 128) and scale each uniformly while keeping the
+      // outer horizontal span pinned, widening letter spacing so 3D bevels land on the Original aspect.
+      const glyphMask = new Uint8Array(pw * ph);
+      const labels = new Int32Array(pw * ph);
+      interface GlyphComp {
+        id: number;
+        gx0: number;
+        gy0: number;
+        gx1: number;
+        gy1: number;
+      }
+      const comps: GlyphComp[] = [];
+      for (let py = 0; py < ph; py++) {
+        for (let px = 0; px < pw; px++) {
+          const si = ((region.y + y0 + py) * page.width + (region.x + x0 + px)) * 4;
+          if (page.data[si + 3]! > 128) glyphMask[py * pw + px] = 1;
+        }
+      }
+      const stack: number[] = [];
+      for (let start = 0, id = 0; start < pw * ph; start++) {
+        if (!glyphMask[start] || labels[start]) continue;
+        id++;
+        let gx0 = pw,
+          gy0 = ph,
+          gx1 = -1,
+          gy1 = -1;
+        labels[start] = id;
+        stack.push(start);
+        while (stack.length) {
+          const p = stack.pop()!;
+          const px = p % pw;
+          const py = (p / pw) | 0;
+          if (px < gx0) gx0 = px;
+          if (px > gx1) gx1 = px;
+          if (py < gy0) gy0 = py;
+          if (py > gy1) gy1 = py;
+          for (const [nx, ny] of [
+            [px - 1, py],
+            [px + 1, py],
+            [px, py - 1],
+            [px, py + 1],
+          ] as const) {
+            if (nx < 0 || ny < 0 || nx >= pw || ny >= ph) continue;
+            const ni = ny * pw + nx;
+            if (!glyphMask[ni] || labels[ni]) continue;
+            labels[ni] = id;
+            stack.push(ni);
+          }
+        }
+        comps.push({ id, gx0, gy0, gx1, gy1 });
+      }
+
+      const gScale = sx * slot.cardGlyphScale;
+      let minGx0 = pw,
+        maxGx1 = -1;
+      for (const c of comps) {
+        if (c.gx0 < minGx0) minGx0 = c.gx0;
+        if (c.gx1 > maxGx1) maxGx1 = c.gx1;
+      }
+      const leftLimit = ox + minGx0 * sx;
+      const rightLimit = ox + (maxGx1 + 1) * sx;
+      let cMin = Infinity,
+        cMax = -Infinity,
+        hMin = 0,
+        hMax = 0;
+      for (const c of comps) {
+        const ccx = (c.gx0 + c.gx1 + 1) / 2;
+        const halfW = ((c.gx1 - c.gx0 + 1) * gScale) / 2;
+        if (ccx < cMin) {
+          cMin = ccx;
+          hMin = halfW;
+        }
+        if (ccx > cMax) {
+          cMax = ccx;
+          hMax = halfW;
+        }
+      }
+      const dstMin = leftLimit + hMin;
+      const dstMax = rightLimit - hMax;
+      const midY = ph / 2;
+
+      for (const c of comps) {
+        const gw = c.gx1 - c.gx0 + 1;
+        const gh = c.gy1 - c.gy0 + 1;
+        const gdw = Math.max(1, Math.round(gw * gScale));
+        const gdh = Math.max(1, Math.round(gh * gScale));
+        const ccx = (c.gx0 + c.gx1 + 1) / 2;
+        const ccy = (c.gy0 + c.gy1 + 1) / 2;
+        const t = cMax > cMin ? (ccx - cMin) / (cMax - cMin) : 0.5;
+        const destCx = dstMin + t * (dstMax - dstMin);
+        const destCy = oy + dh / 2 + (ccy - midY) * gScale;
+        const gox = Math.round(destCx - gdw / 2);
+        const goy = Math.round(destCy - gdh / 2);
+
+        for (let dy = 0; dy < gdh; dy++) {
+          const ty = goy + dy;
+          if (ty < 0 || ty >= CARD_H) continue;
+          const localY = c.gy0 + Math.min(gh - 1, Math.floor((dy + 0.5) / gScale));
+          for (let dx = 0; dx < gdw; dx++) {
+            const tx = gox + dx;
+            if (tx < 0 || tx >= CARD_W) continue;
+            const localX = c.gx0 + Math.min(gw - 1, Math.floor((dx + 0.5) / gScale));
+            if (labels[localY * pw + localX] !== c.id) continue;
+            const si = ((region.y + y0 + localY) * page.width + (region.x + x0 + localX)) * 4;
+            const a = page.data[si + 3]! / 255;
+            if (a <= 0) continue;
+            const di = (ty * CARD_W + tx) * 4;
+            card.data[di] = Math.round(page.data[si]! * a + card.data[di]! * (1 - a));
+            card.data[di + 1] = Math.round(page.data[si + 1]! * a + card.data[di + 1]! * (1 - a));
+            card.data[di + 2] = Math.round(page.data[si + 2]! * a + card.data[di + 2]! * (1 - a));
+          }
+        }
+      }
+      continue;
+    }
+
     // Composite onto flat green using nearest-neighbor from the Original sprite (preserving crisp shapes).
     for (let dy = 0; dy < dh; dy++) {
       const ty = oy + dy;
