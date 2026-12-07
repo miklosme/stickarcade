@@ -5,30 +5,6 @@ _repo = globals().get('REPO', '/home/miklosme/github/stickarcade-3D')
 exec(open(f'{_repo}/blender/scripts/lib.py').read())
 
 
-def shield_half_width(t):
-    """Half-width of the heater shield at vertical parameter t in [0=bottom tip, 1=top edge]."""
-    # Classic heraldic heater curve: narrow point at t=0, swells smoothly to full width by t=0.65..1.0
-    if t <= 0.0:
-        return 0.0
-    # Blend between parabolic bottom point and gently tapering upper flank
-    return 19.0 * (math.sin(min(1.0, t / 0.82) * math.pi * 0.5) ** 0.72) * (1.0 - 0.04 * max(0.0, (t - 0.75) / 0.25))
-
-
-def shield_top_z(u):
-    """Top arch height of shield for normalized horizontal u in [-1, 1]."""
-    # Matches s_powerup_shield: z = +15.5 at center, +13.0 at top corners
-    return 15.5 - 2.5 * (u * u)
-
-
-def shield_z_bounds(u):
-    """Bottom and top Z of the shield outline at normalized x = u * 19.0."""
-    # Bottom tip at z = -27.5, rising symmetrically with |u|
-    au = abs(u)
-    z_bot = -27.5 + 40.5 * (au ** 2.05) * 0.25
-    # Exact inverse of shield_half_width isn't needed if we sample perimeter directly
-    return z_bot, shield_top_z(u)
-
-
 def shield_outline(n_side=24, n_top=16):
     """CCW 2D (x, z) outline of the heater shield (origin matches s_powerup_shield)."""
     z_bot = -27.5

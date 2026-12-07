@@ -480,8 +480,6 @@ function vertexDeclarations(): string {
   return `
 attribute vec4 aCrateGrain;
 attribute vec4 aCrateFace;
-varying vec3 vCrateLocalPos;
-varying vec3 vCrateLocalNormal;
 varying vec4 vCrateGrain;
 varying vec4 vCrateFace;
 `;
@@ -489,8 +487,6 @@ varying vec4 vCrateFace;
 
 function vertexBody(): string {
   return `
-  vCrateLocalPos = position;
-  vCrateLocalNormal = normalize(normal);
   vCrateGrain = aCrateGrain;
   vCrateFace = aCrateFace;
 `;
@@ -511,8 +507,6 @@ uniform vec4 uWoodWear;
 uniform vec3 uWoodMarkColor;
 uniform vec4 uWoodMarkParams;
 
-varying vec3 vCrateLocalPos;
-varying vec3 vCrateLocalNormal;
 varying vec4 vCrateGrain;
 varying vec4 vCrateFace;
 

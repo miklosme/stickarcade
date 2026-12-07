@@ -52,7 +52,6 @@ def bm_miter_beam(bm, axis, a, b, s1, s2, outer_bevel=2.6, edge_bevel=1.35, segs
 
     # Outer cube edge gets a wider chunky bevel; inner rim and 45-degree miter seams get a crisp bevel.
     outer_edge = next(ed for ed in tmp.edges if set(ed.verts) == {e0[3], e1[3]})
-    miter_edges = [ed for ed in tmp.edges if ed != outer_edge]
     bmesh.ops.bevel(tmp, geom=[outer_edge], offset=outer_bevel, segments=segs,
                     profile=0.5, affect='EDGES', clamp_overlap=True)
     # Bevel the remaining sharp edges (inner opening rims and 45-degree corner miters)
