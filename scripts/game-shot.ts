@@ -101,7 +101,8 @@ function rows(name: string, count: number): View {
   const cells = [...frames.map((frame) => ({ frame, sx: 1 })), { frame: frames[shown >> 1]!, sx: -1 }];
   const perRow = Math.max(2, Math.min(cells.length, Math.floor(VIEW_WIDTH / (box.right - box.left + 24))));
   const middle = (box.left + box.right) / 2 - s.originX;
-  const lift = name.startsWith('s_box') ? 40 : 0; // a crate's origin is not on the ground
+  // A crate's origin is not on the ground, nor is the sheepball's: the engine rests them this high.
+  const lift = name.startsWith('s_box') ? 40 : name === 's_sheep_dead' ? 30 : 0;
   const states: StagedScene[] = [];
   for (let at = 0; at < cells.length; at += perRow)
     states.push({

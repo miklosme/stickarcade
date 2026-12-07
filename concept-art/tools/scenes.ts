@@ -60,7 +60,8 @@ export const burst: StagedScene = {
     { ...box, sprite: 's_box_roll1', frame: 3, x: 1400, sx: -1 },
     { kind: 'mud', depth: 0, sprite: 's_bean_mud', frame: 10, x: 930 },
     { kind: 'dead', depth: 0, sprite: 's_bean_die', frame: 4, x: 930, sx: -1 },
-    { kind: 'dead', depth: 0, sprite: 's_sheep_dead', frame: 0, x: 640, sx: 1 },
+    // A resting sheepball: the engine holds it 30 above the ground line (its origin is its centre).
+    { kind: 'sheepball', depth: 50, sprite: 's_sheep_dead', frame: 0, x: 640, y: GROUND - 30, sx: 1 },
   ],
   player: { sprite: 's_stickman_kick', frame: 4, sx: 1, x: 1010 },
 };
