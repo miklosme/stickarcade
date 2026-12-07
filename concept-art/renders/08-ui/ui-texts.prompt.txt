@@ -1,0 +1,18 @@
+STYLE: UI assets for a top-earning stylized action game on a phone, matching the exact look and material family of Image 1 (the game's title logo). Chunky, confident, slightly exaggerated shapes with soft round corners and wide bevels, like a well-made wooden toy and hand-crafted arcade sign. Surfaces are smooth hand-painted materials: warm painted crate wood with subtle broad wood grain, bold painted red wood with raised cream-white bevelled rims, satin charcoal-black sawn wood with lighter warm worn edges, matte ivory bone/gloved shapes. Clean, saturated, warm colour; shadows are darker, cooler shades of the same hue, never muddy grey or black. One warm sun from the upper right, a cool soft fill from the sky, and a bright warm rim of light along top-right bevels. No ink outlines, no photo textures, no scratches, no noise, no fine clutter: every piece must read crisply at a glance on a phone screen.
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing five original 2009 floating UI text banners on a flat green backdrop.
+
+Remake all five text banners of Image 2 in their exact positions, line breaks, proportions, and EXACT wording (NO wooden plaque behind them — standalone 3D bevelled lettering floating cleanly on the pure green backdrop):
+1. Top-left ("PAUSED"): bold chunky hand-cut red painted-wood capitals "PAUSED" (matching the red painted wood with faint grain and thick raised cream-white bevelled rim of Image 1, with a subtle dark charcoal back-edge so it pops strongly on the dark pause overlay). Spelled exactly "PAUSED".
+2. Top-right ("SHARE YOUR SCORE:"): crisp, bold, chunky bevelled warm cream-white painted-wood capitals "SHARE YOUR SCORE:" (including the colon ":" at the end), matching Image 2's wide, sleek single-line width and aspect ratio. Every single letter from "S" all the way through "SCORE:" MUST have the EXACT same dark, solid, crisp charcoal-brown back-rim (do NOT fade or lighten the dark rim on the right end!) so every letter stays razor sharp and readable at small size over orange-red rocks. Spelled exactly "SHARE YOUR SCORE:".
+3. Middle ("SWIPE LEFT AND RIGHT" / "TO MOVE"): two centred lines of chunky bevelled warm cream-white painted-wood arcade capitals with subtle wood grain and a thick dark charcoal-brown back-rim — Line 1: "SWIPE LEFT AND RIGHT", Line 2: "TO MOVE".
+4. Bottom-left ("TAP ABOVE THE LINE" / "TO PUNCH ENEMIES"): two centred lines in the exact same chunky bevelled cream-white wooden lettering with dark charcoal back-rim — Line 1: "TAP ABOVE THE LINE", Line 2: "TO PUNCH ENEMIES".
+5. Bottom-right ("TAP BELOW THE LINE" / "TO KICK ENEMIES"): two centred lines in the exact same chunky bevelled cream-white wooden lettering with dark charcoal back-rim — Line 1: "TAP BELOW THE LINE", Line 2: "TO KICK ENEMIES".
+
+TYPOGRAPHY: Double-check every single letter of all five banners so there are ZERO typos, ZERO missing letters, and ZERO extra words. Use one consistent bold hand-cut arcade capital lettering family across all five.
+
+BACKDROP: Keep the exact grid layout, positions, and proportions of Image 2. Replace ONLY the elements of Image 2 with their remade versions in the exact same places. Every background pixel outside the UI elements MUST be one completely flat, uniform pure chroma-key green (#00ff00): no gradient, no drop shadows on the green, no ambient glow on the green, no outlines, no labels, no dividing lines, no grid boxes, nothing else in the picture. Leave generous flat pure green (#00ff00) empty space between every element so none touch.
+
+refs: concept-art/renders/07-logo/logo-graffiti-wood.webp, card:ui-texts
+model: google/gemini-nano-banana-2.1, 16:9, 2K

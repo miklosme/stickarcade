@@ -8,6 +8,7 @@ import { ShadowRenderer } from './shadow';
 import { isSmokeSprite, SmokeRenderer } from './smoke';
 import logo from './logo.json';
 import artManifest from './art.json';
+import uiManifest from './ui.json';
 
 interface ArtPage {
   file: string;
@@ -30,11 +31,19 @@ export const art = artManifest as {
   pages: ArtPage[];
   sprites: Record<string, ArtFrame[]>;
 };
+export const ui = uiManifest as {
+  scale: number;
+  pages: ArtPage[];
+  sprites: Record<string, ArtFrame[]>;
+};
+const extraPages: ArtPage[] = [...art.pages, ...ui.pages];
+const UI_PAGE_OFFSET = art.pages.length;
 
 // The batch's base textures (material 0): the Original's atlas pages, then the painted Stage's
 // layers (stage.ts), then the logo (logo.json, built by scripts/logo-build.ts). New-style 2D
-// sprite art (art.json, built by scripts/art-build.ts) is bound to separate materials of at most
-// 16 textures each, drawn in order through BufferGeometry groups so draw order is preserved.
+// sprite art (art.json, built by scripts/art-build.ts) and remade 2D UI art (ui.json, built by
+// scripts/ui-build.ts) are bound to separate materials of at most 16 textures each, drawn in order
+// through BufferGeometry groups so draw order is preserved.
 const LOGO_PAGE = assets.pages.length + stageNames.length;
 const TEXTURES = LOGO_PAGE + 1;
 const MAX_ART_TEXTURES = 16;
@@ -95,8 +104,10 @@ void main(){
 }
 // One ordered triangle stream preserves GM draw order while batching every atlas.
 export class Batch {
-  /** When true, `sprite()` always draws the Original's art (2D reference mode and HUD). */
+  /** When true, `sprite()` and `'digits'` text always draw the Original's art (2D reference mode). */
   original = false;
+  /** When true, `sprite()` also resolves remade UI sprites from `src/game/ui.json` (used by `uiBatch`). */
+  useUI = false;
   geometry = new THREE.BufferGeometry();
   material: THREE.ShaderMaterial;
   private materials: THREE.ShaderMaterial[];
@@ -229,6 +240,7 @@ export class Batch {
   }
   private artQuad(
     frame: ArtFrame,
+    pageOffset: number,
     x: number,
     y: number,
     sx: number,
@@ -239,9 +251,10 @@ export class Batch {
   ) {
     if (alpha <= 0 || sx === 0 || sy === 0 || frame.dw <= 0 || frame.dh <= 0) return;
     if (this.count + 6 > this.capacity) throw new Error('Sprite batch capacity exceeded');
-    const pageSpec = art.pages[frame.page]!;
-    this.useMaterial(1 + Math.floor(frame.page / MAX_ART_TEXTURES));
-    const localPage = frame.page % MAX_ART_TEXTURES;
+    const absPage = frame.page + pageOffset;
+    const pageSpec = extraPages[absPage]!;
+    this.useMaterial(1 + Math.floor(absPage / MAX_ART_TEXTURES));
+    const localPage = absPage % MAX_ART_TEXTURES;
     const c = Math.cos((angle * Math.PI) / 180),
       s = Math.sin((angle * Math.PI) / 180);
     const r = ((color >> 16) & 255) / 255,
@@ -282,8 +295,16 @@ export class Batch {
       const frames = art.sprites[name];
       if (frames?.length) {
         const f = frames[Math.floor(Math.max(0, frame)) % frames.length]!;
-        this.artQuad(f, x, y, sx, sy, angle, color, alpha);
+        this.artQuad(f, 0, x, y, sx, sy, angle, color, alpha);
         return;
+      }
+      if (this.useUI) {
+        const uiFrames = ui.sprites[name];
+        if (uiFrames?.length) {
+          const f = uiFrames[Math.floor(Math.max(0, frame)) % uiFrames.length]!;
+          this.artQuad(f, UI_PAGE_OFFSET, x, y, sx, sy, angle, color, alpha);
+          return;
+        }
       }
     }
     const s = assets.sprites[name];
@@ -412,9 +433,18 @@ export class Batch {
     let xx = x - (align === 'right' ? width : align === 'center' ? width / 2 : 0);
     for (const c of chars) {
       if (font === 'digits') {
-        const metric = assets.digitMetrics[+c],
-          f = assets.sprites.s_font_score!.frames[+c];
-        if (!metric || !f) continue;
+        const metric = assets.digitMetrics[+c];
+        if (!metric) continue;
+        if (!this.original && this.materials.length > 1) {
+          const uf = ui.sprites.s_font_score?.[+c];
+          if (uf) {
+            this.artQuad(uf, UI_PAGE_OFFSET, xx - metric.left, y, 1, 1, 0, color, alpha);
+            xx += metric.width + 5;
+            continue;
+          }
+        }
+        const f = assets.sprites.s_font_score!.frames[+c];
+        if (!f) continue;
         const region = { ...f, x: f.x + metric.left, w: metric.width };
         this.quad(region, xx, y, region.w, region.h, 0, 0, 1, 1, 0, color, alpha);
         xx += metric.width + 5;
@@ -538,59 +568,53 @@ export function drawGround(b: Batch, g: Game, painted = true) {
 // In-game HUD and prompts: score, lives, shield/bonus timers, the immortal
 // glow, flashes, the logo and the tutorial. Staged stills (`hideUI`) omit them.
 function drawHud(b: Batch, g: Game, half: number) {
-  const prev = b.original;
-  b.original = true;
-  try {
-    if (!g.shield) {
-      b.sprite('s_hud_score', 0, 0, g.guiShift);
-      b.sprite('s_hud_monsters', 0, g.width, g.guiShift);
-      b.text(g.guiScore, 32, g.guiShift + 32, 'digits', 'left', g.bonus ? 0xbd1717 : 0xffffff);
-      b.text(g.killed, g.width - 12, g.guiShift + 12, 'digits', 'right');
-    } else b.sprite('s_glow_immortal', 0, 0, 0, g.width / 800);
-    if (g.shield) {
-      b.sprite('s_powerup_shield', 0, g.width - 135, HEIGHT - 30 - g.hudBonusPush);
-      b.text(Math.ceil(g.shield / 30), g.width - 10, HEIGHT - 50 - g.hudBonusPush, 'digits', 'right');
+  if (!g.shield) {
+    b.sprite('s_hud_score', 0, 0, g.guiShift);
+    b.sprite('s_hud_monsters', 0, g.width, g.guiShift);
+    b.text(g.guiScore, 32, g.guiShift + 32, 'digits', 'left', g.bonus ? 0xbd1717 : 0xffffff);
+    b.text(g.killed, g.width - 12, g.guiShift + 12, 'digits', 'right');
+  } else b.sprite('s_glow_immortal', 0, 0, 0, g.width / 800);
+  if (g.shield) {
+    b.sprite('s_powerup_shield', 0, g.width - 135, HEIGHT - 30 - g.hudBonusPush);
+    b.text(Math.ceil(g.shield / 30), g.width - 10, HEIGHT - 50 - g.hudBonusPush, 'digits', 'right');
+  }
+  if (g.bonus) {
+    b.sprite('s_powerup_bonus_icon', 0, g.width - 135, HEIGHT + 30 - g.hudBonusPush);
+    b.text(Math.ceil(g.bonus / 30), g.width - 10, HEIGHT - g.hudBonusPush, 'digits', 'right', 0xbd1717);
+  }
+  if (g.guiVisible && !g.shield)
+    for (const e of g.actors)
+      if (e.kind === 'skull' && e.sx > 0) b.sprite(e.sprite, 0, e.x, e.y, e.sx, e.sy, e.angle);
+  if (g.bonusSign) b.sprite('s_bonus', 0, half, GROUND - 250, 1, 1, 0, 0xffffff, clamp(g.bonusSign, 0, 1));
+  if (g.hudFlash) b.rect(0, 0, g.width, HEIGHT, 0xffffff, g.hudFlash);
+  if (g.logoX < 2000) b.logo(g.logoX - g.viewX, 220);
+  if (g.started && g.menuAlpha > 0) {
+    b.sprite('s_button_play', 0, 1000 - 155 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
+    b.sprite('s_button_highscore', 0, 1000 + 125 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
+    b.sprite('s_button_tutorial', 0, 1000 - g.viewX, 70, 1, 1, 0, 0xffffff, g.menuAlpha);
+  }
+  const t = g.tutorial;
+  if (t && t.alpha > 0 && g.player.alive) {
+    b.sprite('s_tutorial_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, t.alpha);
+    if (!t.type) {
+      b.sprite('s_text_swipe', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
+      b.sprite(
+        Math.sin((t.pulse * Math.PI) / 180) < 0 ? 's_hand_swipe_left' : 's_hand_swipe_right',
+        0,
+        150 - Math.cos((t.pulse * Math.PI) / 180) * 15,
+        305,
+        1,
+        1,
+        0,
+        0xffffff,
+        Math.min(0.9, t.alpha),
+      );
+    } else if (t.type) {
+      const kick = t.type === 'bean' || t.type === 'oct';
+      b.sprite(kick ? 's_text_kick' : 's_text_punch', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
+      b.sprite('s_tutorial_line', 0, half, 310, 1, 1, 0, 0xffffff, t.alpha);
+      b.sprite('s_hand_tap', 0, g.width - 200, kick ? 345 : 245, 1, 1, 0, 0xffffff, Math.min(0.9, t.alpha));
     }
-    if (g.bonus) {
-      b.sprite('s_powerup_bonus_icon', 0, g.width - 135, HEIGHT + 30 - g.hudBonusPush);
-      b.text(Math.ceil(g.bonus / 30), g.width - 10, HEIGHT - g.hudBonusPush, 'digits', 'right', 0xbd1717);
-    }
-    if (g.guiVisible && !g.shield)
-      for (const e of g.actors)
-        if (e.kind === 'skull' && e.sx > 0) b.sprite(e.sprite, 0, e.x, e.y, e.sx, e.sy, e.angle);
-    if (g.bonusSign) b.sprite('s_bonus', 0, half, GROUND - 250, 1, 1, 0, 0xffffff, clamp(g.bonusSign, 0, 1));
-    if (g.hudFlash) b.rect(0, 0, g.width, HEIGHT, 0xffffff, g.hudFlash);
-    if (g.logoX < 2000) b.logo(g.logoX - g.viewX, 220);
-    if (g.started && g.menuAlpha > 0) {
-      b.sprite('s_button_play', 0, 1000 - 155 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
-      b.sprite('s_button_highscore', 0, 1000 + 125 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
-      b.sprite('s_button_tutorial', 0, 1000 - g.viewX, 70, 1, 1, 0, 0xffffff, g.menuAlpha);
-    }
-    const t = g.tutorial;
-    if (t && t.alpha > 0 && g.player.alive) {
-      b.sprite('s_tutorial_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, t.alpha);
-      if (!t.type) {
-        b.sprite('s_text_swipe', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
-        b.sprite(
-          Math.sin((t.pulse * Math.PI) / 180) < 0 ? 's_hand_swipe_left' : 's_hand_swipe_right',
-          0,
-          150 - Math.cos((t.pulse * Math.PI) / 180) * 15,
-          305,
-          1,
-          1,
-          0,
-          0xffffff,
-          Math.min(0.9, t.alpha),
-        );
-      } else if (t.type) {
-        const kick = t.type === 'bean' || t.type === 'oct';
-        b.sprite(kick ? 's_text_kick' : 's_text_punch', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
-        b.sprite('s_tutorial_line', 0, half, 310, 1, 1, 0, 0xffffff, t.alpha);
-        b.sprite('s_hand_tap', 0, g.width - 200, kick ? 345 : 245, 1, 1, 0, 0xffffff, Math.min(0.9, t.alpha));
-      }
-    }
-  } finally {
-    b.original = prev;
   }
 }
 /** hideUI: leave out the in-game HUD and pause button (used by `bun run game:shot` for staged stills). */
@@ -706,6 +730,7 @@ export class GameRenderer {
     this.worldBatch = new Batch(textures);
     this.groundBatch = new Batch(textures);
     this.uiBatch = new Batch(textures);
+    this.uiBatch.useUI = true;
     this.batchScene.add(this.worldBatch.mesh);
     this.groundScene.add(this.groundBatch.mesh);
     this.displayMaterial = screenMaterial(

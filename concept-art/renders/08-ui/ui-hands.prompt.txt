@@ -1,0 +1,16 @@
+STYLE: UI assets for a top-earning stylized action game on a phone, matching the exact look and material family of Image 1 (the game's title logo). Chunky, confident, slightly exaggerated shapes with soft round corners and wide bevels, like a well-made wooden toy and hand-crafted arcade sign. Surfaces are smooth hand-painted materials: warm painted crate wood with subtle broad wood grain, bold painted red wood with raised cream-white bevelled rims, satin charcoal-black sawn wood with lighter warm worn edges, matte ivory bone/gloved shapes. Clean, saturated, warm colour; shadows are darker, cooler shades of the same hue, never muddy grey or black. One warm sun from the upper right, a cool soft fill from the sky, and a bright warm rim of light along top-right bevels. No ink outlines, no photo textures, no scratches, no noise, no fine clutter: every piece must read crisply at a glance on a phone screen.
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed for the warm stylized toy-like 3D look, bevelled red-and-cream accents, and warm upper-right lighting.
+Image 2 is a layout card showing three original 2009 tutorial touch-gesture hand icons on a flat green backdrop: left is a hand swiping left along a curved arrow, middle is a hand swiping right along a curved arrow, right is a hand tapping a circle target ring.
+
+Remake all three tutorial hand icons of Image 2 in their exact positions, orientations, fingertip placements, and silhouettes:
+- THE HAND (consistent across all three): a smooth, chunky, stylized 3D cartoon gloved hand in warm matte ivory-cream (#f2eadb lit upper-right, soft warm beige-taupe shadow #cfc4b0 on the underside — never pure white, never grey, no black ink outlines), with soft rounded cartoon fingers pointing with the index finger, matching the exact pose and angle of each hand in Image 2. Keep the flat bottom wrist edge on the two swipe hands (left and middle) and the rounded wrist on the tap hand (right), just as in Image 2.
+- THE ARROWS & TAP RING: replace the flat white arrows and tap circle of Image 2 with chunky, bevelled 3D painted-wood / glossy toy accents matching Image 1 — bold glossy red (#c2201c) with a raised warm cream-white bevelled rim!
+  1. Left: the curved swipe arrow behind the fingertip points LEFT, matching the exact curve and arrowhead position of Image 2.
+  2. Middle: the curved swipe arrow behind the fingertip points RIGHT, matching the exact curve and arrowhead position of Image 2.
+  3. Right: the circular tap target ring sits right around the pointing fingertip at the upper-left, matching the exact ring position and size of Image 2.
+
+BACKDROP: Keep the exact grid layout, positions, and proportions of Image 2. Replace ONLY the elements of Image 2 with their remade versions in the exact same places. Every background pixel outside the UI elements MUST be one completely flat, uniform pure chroma-key green (#00ff00): no gradient, no drop shadows on the green, no ambient glow on the green, no outlines, no labels, no dividing lines, no grid boxes, nothing else in the picture. Leave generous flat pure green (#00ff00) empty space between every element so none touch.
+
+refs: concept-art/renders/07-logo/logo-graffiti-wood.webp, card:ui-hands
+model: google/gemini-nano-banana-2.1, 16:9, 2K

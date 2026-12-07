@@ -5,7 +5,7 @@ import { assets, assetUrl, HEIGHT, layout, TOUCH_THRESHOLD } from './game/assets
 import { Game } from './game/engine';
 import { Scoreboard } from './game/scores';
 import { GameAudio } from './game/audio';
-import { art, buttons, GameRenderer, type GameButton } from './game/render';
+import { art, buttons, GameRenderer, ui, type GameButton } from './game/render';
 import type { CastLibrary } from './game/cast';
 import { loadCastLibrary } from './game/cast-load';
 import { stage as paintedStage, stageNames } from './game/stage';
@@ -170,13 +170,14 @@ export default function App() {
         else loadedCast = library;
       })
       .catch((error) => console.error('Unable to load the 3D cast models', error));
-    // the Original's atlas pages, the painted Stage's layers, the logo, then new-style 2D sprite
-    // art pages, in the order the batch numbers them
+    // the Original's atlas pages, the painted Stage's layers, the logo, new-style 2D sprite art
+    // pages, then remade 2D UI sprite pages, in the order the batch numbers them
     const paths = [
       ...assets.pages,
       ...stageNames.map((name) => paintedStage.layers[name]!.file),
       logo.file,
       ...art.pages.map((p) => p.file),
+      ...ui.pages.map((p) => p.file),
     ];
     Promise.all([Promise.all(paths.map((path) => loader.loadAsync(assetUrl(path)))), audio.preload()])
       .then(([maps]) => {

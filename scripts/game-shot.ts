@@ -16,6 +16,8 @@
 //                    (every frame with --all-frames) in rows on the ground, left to right, then
 //                    one more frame facing left
 //   live-<tick>      (group "live") the scripted run of src/shot.ts at that tick, with the HUD
+//   ui-<screen>      (group "ui") fixed UI screens (menu, pause, scores, hud, tutorial-swipe,
+//                    tutorial-attack)
 //
 // Written to DIR (default .cache/shot), per view:
 //   <view>.3d.png    the game as it draws now
@@ -33,7 +35,7 @@ import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
 import { assets, GROUND, HEIGHT, VIEW_WIDTH, WORLD_WIDTH } from '../src/game/assets';
 import { CRATE_VARIANTS, crateVariantIndex } from '../src/game/cast-crate';
-import type { Place, StagedScene } from '../src/shot';
+import type { Place, StagedScene, UiScreen } from '../src/shot';
 import { action, burst, death, effects } from '../concept-art/tools/scenes';
 
 const root = resolve(import.meta.dir, '..');
@@ -50,9 +52,9 @@ const viewX = WORLD_WIDTH / 2 - Math.floor(VIEW_WIDTH / 2);
 
 interface View {
   name: string;
-  group: 'scenes' | 'anim' | 'live';
+  group: 'scenes' | 'anim' | 'live' | 'ui';
   /** The states to photograph: one, or one for each row of an animation. */
-  states: (StagedScene | number)[];
+  states: (StagedScene | number | { ui: UiScreen })[];
   /** The concept frame this view is compared with. */
   target?: string;
   /** The rows of the frame to keep, in game pixels. */
@@ -288,6 +290,22 @@ for (const a of asked) {
     views.push({ name: a, group: 'live', states: [Number(m[1])] });
   }
 }
+views.push(
+  { name: 'ui-menu', group: 'ui', states: [{ ui: 'menu' }] },
+  { name: 'ui-pause', group: 'ui', states: [{ ui: 'pause' }] },
+  { name: 'ui-scores', group: 'ui', states: [{ ui: 'scores' }] },
+  { name: 'ui-hud', group: 'ui', states: [{ ui: 'hud-main' }, { ui: 'hud-powerups' }] },
+  {
+    name: 'ui-tutorial-swipe',
+    group: 'ui',
+    states: [{ ui: 'tutorial-swipe-left' }, { ui: 'tutorial-swipe-right' }],
+  },
+  {
+    name: 'ui-tutorial-attack',
+    group: 'ui',
+    states: [{ ui: 'tutorial-punch' }, { ui: 'tutorial-kick' }],
+  },
+);
 
 const chosen = asked.length ? views.filter((v) => asked.includes(v.name) || asked.includes(v.group)) : views;
 const unknown = asked.filter((a) => !views.some((v) => v.name === a || v.group === a));
@@ -422,7 +440,9 @@ try {
       await page.run(
         typeof state === 'number'
           ? `stickarcadeShot.live(${state})`
-          : `stickarcadeShot.stage(${JSON.stringify(state)})`,
+          : 'ui' in state
+            ? `stickarcadeShot.ui(${JSON.stringify(state.ui)})`
+            : `stickarcadeShot.stage(${JSON.stringify(state)})`,
       );
       const part = { model: `${scratch}/${v.name}.${i}.3d.png`, sprite: `${scratch}/${v.name}.${i}.2d.png` };
       await shoot(part.model, false, v);
