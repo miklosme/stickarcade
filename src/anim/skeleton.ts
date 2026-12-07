@@ -59,10 +59,11 @@ const GUARD = 11.5;
 const POINT = 87;
 
 // The drawing, measured on the idle frame.
+/** The shield model's bottom point is this far below its grip along -Y. */
+const SHIELD_BOTTOM = 78;
 /**
  * The shield's grip is this far down the shield from the middle of its top edge in the drawing.
- * The model's shield is 7 px taller than the drawn one, so it is hung by the grip, as the model
- * was built: its bottom point is on `shieldTip` and its top edge stands above `shieldTop`.
+ * Used when the shield is loose (in the death, where the ground cuts off its bottom point).
  */
 const GRIP_DOWN = 28.5;
 /** The shield model's face is this far in front of its grip. The rig's line is on the face. */
@@ -78,11 +79,18 @@ const SKULL_LEVEL = -105 * RAD;
 /** The skull looks at the game camera and a little ahead, as in every frame. */
 const SKULL_YAW = -75 * RAD;
 /**
- * The shield is drawn about 25 px wide while it stands upright and about 40 px wide once it
+ * The shield is drawn about 25 px wide while it stands upright and about 35–40 px wide once it
  * swings in front of the body or falls: it turns its face to the camera. The rig has only the
  * shield's two end points, so that turn is taken from its lean. Degrees from edge-on.
  */
-const SHIELD_TURN = { upright: 35, swung: 65, from: 5, to: 25 };
+const SHIELD_TURN = { upright: 35, swung: 45, from: 5, to: 25 };
+/**
+ * Forward pitch of the shield's top toward the camera (degrees), while held. The model's shield
+ * is 115 px tall against the drawing's ~106 px and has raised top corners; pitching it forward
+ * foreshortens its height to the drawing's and levels its top edge when the shield leans in the
+ * attack, while keeping its upper face in front of the torso and sword arm.
+ */
+const SHIELD_PITCH = { upright: 20, swung: 28 };
 /** A planted or stepping foot stays level; past this lean of the shin it turns with the shin. */
 const ANKLE = 30 * RAD;
 /**
@@ -92,14 +100,17 @@ const ANKLE = 30 * RAD;
  * shorter than the model's by this factor; no other part changes length from frame to frame.
  */
 const TORSO = 0.75;
-/** The skull sits this far below the drawn head, toward the shoulders. */
-const SKULL_DROP = 4;
 /**
- * From the shoulder line to the skull's centre. At 26 the jaw (19.5 under the centre) clears the
- * shoulder balls (3.6 thick); at 36 the neck (26 long) still reaches into the skull. In between
+ * The model's skull is 39 px tall against the sprite head's 35 px. A single uniform scale on every
+ * frame matches the sprite's size without squashing the skull, just as `TORSO` scales the spine.
+ */
+const SKULL_SCALE = 0.86;
+/**
+ * From the shoulder line to the skull's centre. At 23 the scaled jaw (17.4 under the centre) clears
+ * the shoulder balls (3.6 thick); at 36 the neck (26 long) still reaches into the skull. In between
  * the skull follows the drawn head; outside, it is held at the limit.
  */
-const NECK_RANGE = [26, 36] as const;
+const NECK_RANGE = [23, 36] as const;
 /**
  * A limb whose drawn hand or foot is out of its reach is stretched by up to this factor, so that a
  * planted foot stays on the ground (the run reaches up to 6% past the leg's length); further out,
@@ -238,6 +249,44 @@ function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode:
   const sunk = (...ids: string[]) => !whole && ids.every((id) => source[id]![1] >= SUNK);
   const boneOf = new Map(rest.bones.map((b) => [b.spec.part, b]));
 
+  // The shield stands on the line from `shieldTip` to `shieldTop`, its face ahead and partly
+  // toward the camera. While held, its top pitches forward toward the camera (`SHIELD_PITCH`) so
+  // its projected height and top edge match the drawing and its upper face stays in front of the
+  // torso and sword arm.
+  const top = at('shieldTop'),
+    tip = at('shieldTip'),
+    up2d = top.clone().sub(tip).setZ(0).normalize();
+  const ahead = new THREE.Vector3(up2d.y, -up2d.x, 0);
+  const swing = THREE.MathUtils.smoothstep(up2d.angleTo(UP) / RAD, SHIELD_TURN.from, SHIELD_TURN.to);
+  const turn = THREE.MathUtils.lerp(SHIELD_TURN.upright, SHIELD_TURN.swung, swing) * RAD;
+  const pitch = whole ? THREE.MathUtils.lerp(SHIELD_PITCH.upright, SHIELD_PITCH.swung, swing) * RAD : 0;
+  const up = up2d.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(CAMERA, Math.sin(pitch));
+  const camPerp = new THREE.Vector3().crossVectors(ahead, up);
+  const face = ahead.clone().multiplyScalar(Math.cos(turn)).addScaledVector(camPerp, Math.sin(turn));
+  const shield = new THREE.Quaternion().setFromRotationMatrix(
+    new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, face), up, face),
+  );
+  const wrist = at('farHand');
+  let handle: THREE.Vector3;
+  if (whole) {
+    // Anchor the shield's bottom point `(0, -SHIELD_BOTTOM, FACE)` on `shieldTip`, with the grip at `wrist.z`.
+    handle = tip.clone().setZ(0).addScaledVector(up, SHIELD_BOTTOM).addScaledVector(face, -FACE);
+    const dz = wrist.z - handle.z;
+    handle.z = wrist.z;
+    tip.z = dz;
+    top.z = tip.z + top.clone().sub(tip).setZ(0).length() * Math.tan(pitch);
+  } else {
+    handle = top
+      .clone()
+      .addScaledVector(up2d, -GRIP_DOWN)
+      .addScaledVector(ahead, -FACE * Math.cos(turn))
+      .setZ(wrist.z);
+    top.z = tip.z = handle.z + face.z * FACE;
+  }
+  // While the body is whole the far fist holds the shield; in the death it falls away once the
+  // wrist leaves the grip.
+  const holding = whole || Math.hypot(handle.x - wrist.x, handle.y - wrist.y) <= REACH;
+
   // The sword lies from `swordHilt` to `swordTip` with its flat toward the camera. It is rigid: a
   // blade drawn short (the stab, and wherever the frame's edge cuts it off) leans toward the
   // camera instead, so its point stays where it is drawn. The near fist is shaped around the
@@ -248,31 +297,18 @@ function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode:
   blade.z = Math.sqrt(Math.max(0, (POINT - GUARD - 1.5) ** 2 - blade.lengthSq()));
   const sword = frameOf(blade, CAMERA, UP);
   const bladeAxis = new THREE.Vector3(0, 1, 0).applyQuaternion(sword);
+  // When the shield swings across the body in the attack (frames 6–9, lean > 28°), keep the sword
+  // arm behind the shield and place the sword fist just in front of the shield's face at the grip,
+  // as the sprite draws it.
+  const armBehindShield = whole && up2d.angleTo(UP) / RAD > 28;
   const grip = hilt.clone().addScaledVector(bladeAxis, -GUARD).setZ(at('nearHand').z);
+  if (armBehindShield && grip.y < top.y && face.z > 0.2) {
+    const p0 = handle.clone().addScaledVector(face, FACE);
+    const shieldZAtGrip = p0.z - (face.x * (grip.x - p0.x) + face.y * (grip.y - p0.y)) / face.z;
+    grip.z = Math.min(at('nearHand').z, shieldZAtGrip + 9);
+  }
   hilt.z = grip.z + bladeAxis.z * GUARD;
   at('swordTip').z = grip.z + bladeAxis.z * POINT;
-
-  // The shield stands on the line from `shieldTip` to `shieldTop`, its face ahead and partly
-  // toward the camera.
-  const top = at('shieldTop'),
-    up = top.clone().sub(at('shieldTip')).setZ(0).normalize();
-  const ahead = new THREE.Vector3(up.y, -up.x, 0);
-  const swing = THREE.MathUtils.smoothstep(up.angleTo(UP) / RAD, SHIELD_TURN.from, SHIELD_TURN.to);
-  const turn = THREE.MathUtils.lerp(SHIELD_TURN.upright, SHIELD_TURN.swung, swing) * RAD;
-  const face = ahead.clone().multiplyScalar(Math.cos(turn)).addScaledVector(CAMERA, Math.sin(turn));
-  const shield = new THREE.Quaternion().setFromRotationMatrix(
-    new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(up, face), up, face),
-  );
-  const wrist = at('farHand');
-  const handle = top
-    .clone()
-    .addScaledVector(up, -GRIP_DOWN)
-    .addScaledVector(ahead, -FACE * Math.cos(turn))
-    .setZ(wrist.z);
-  top.z = at('shieldTip').z = handle.z + face.z * FACE;
-  // The far fist holds the handle. In the death the forearm falls away from the shield, and the
-  // fist goes with the forearm.
-  const holding = Math.hypot(handle.x - wrist.x, handle.y - wrist.y) <= REACH;
 
   // Where each bone starts, which way it points and its length factor.
   const plan: Record<string, { from: THREE.Vector3; dir: THREE.Vector3; stretch: number }> = {};
@@ -289,11 +325,8 @@ function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode:
     const shoulders = bend.clone().addScaledVector(chest, TORSO * CHEST);
     plan.lowerSpine = { from: pelvis, dir: lean, stretch: TORSO };
     plan.chest = { from: bend, dir: chest, stretch: TORSO };
-    // The skull: at the drawn head, a little lower, and at the neck's distance from the shoulders.
-    const wanted = at('head')
-      .clone()
-      .add(flat(shoulders.clone().sub(at('head'))).setLength(SKULL_DROP));
-    const neck = flat(wanted.clone().sub(shoulders));
+    // The skull: at the drawn head, held within the neck's distance from the shoulders.
+    const neck = flat(at('head').clone().sub(shoulders));
     skull = shoulders
       .clone()
       .addScaledVector(neck.clone().normalize(), THREE.MathUtils.clamp(neck.length(), ...NECK_RANGE));
@@ -302,14 +335,15 @@ function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode:
     const fists = { near: grip, far: holding ? handle : wrist };
     for (const side of SIDES) {
       const shoulder = shoulders.clone().setZ(at(`${side}Shoulder`).z);
-      // Elbows bend toward the camera: the far arm reaches round in front of the body to the
-      // shield's handle. Knees bend to their own side.
+      // The far elbow bends toward the camera to reach round to the shield's handle; the near elbow
+      // bends away from the camera while the shield swings in front of the body so the sword arm
+      // stays behind the shield. Knees bend to their own side.
       const arm = twoBones(
         shoulder,
         fists[side],
         at(`${side}Elbow`),
         [boneOf.get(`${side}UpperArm`)!.length, boneOf.get(`${side}Forearm`)!.length],
-        1,
+        side === 'near' && armBehindShield ? -1 : 1,
       );
       plan[`${side}UpperArm`] = {
         from: shoulder,
@@ -370,6 +404,7 @@ function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode:
     orientation: THREE.Quaternion,
     stretch = 1,
     gone = false,
+    size = 1,
   ) => {
     const above = rest.parent[part];
     turned[part] = orientation;
@@ -378,7 +413,7 @@ function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode:
     parts[part] = {
       quaternion: back.clone().multiply(orientation),
       stretch,
-      scale: gone ? (bones.has(part) ? GONE_BONE : GONE).clone() : new THREE.Vector3(1, 1, 1),
+      scale: gone ? (bones.has(part) ? GONE_BONE : GONE).clone() : new THREE.Vector3(size, size, size),
       position: above ? where.clone().sub(origins[above]!).applyQuaternion(back) : where.clone(),
     };
   };
@@ -408,6 +443,7 @@ function solve(rest: Rest, source: Pose, origin: { x: number; y: number }, mode:
     aboutZ(Math.atan2(neck.y, neck.x) - SKULL_LEVEL).multiply(aboutY(SKULL_YAW)),
     1,
     sunk('head'),
+    SKULL_SCALE,
   );
 
   for (const side of SIDES) {

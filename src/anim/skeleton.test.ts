@@ -72,8 +72,9 @@ test('skeleton: the shield stands on its rig line, and its bottom point is on th
     if (size(socket).x < 0.5) return;
     const up = new THREE.Vector3(0, 1, 0).transformDirection(socket.matrixWorld);
     const drawn = at('shieldTop').sub(at('shieldTip')).normalize();
-    expect(up.z, where).toBeCloseTo(0, 6);
-    expect(seen(up).dot(drawn), where).toBeGreaterThan(0.99999);
+    if (whole) expect(up.z, where).toBeGreaterThanOrEqual(0);
+    else expect(up.z, where).toBeCloseTo(0, 6);
+    expect(seen(up).normalize().dot(drawn), where).toBeGreaterThan(0.99999);
     // In the death the drawing cuts the shield off at the ground, so its bottom point is a guess.
     if (whole)
       expect(seen(socket.localToWorld(BOTTOM.clone())).distanceTo(at('shieldTip')), where).toBeLessThan(1);
@@ -92,9 +93,10 @@ test('skeleton: no shaped part is squashed, and every bone keeps its length', as
       'socket_shield',
     ]) {
       const s = size(root.getObjectByName(part)!);
-      // Whole, or shrunk to nothing; never squashed.
+      const expected = part === 'skull' ? 0.86 : 1;
+      // Uniform at its constant scale, or shrunk to nothing; never squashed.
       expect(Math.abs(s.x - s.y) + Math.abs(s.y - s.z), `${where} ${part}`).toBeLessThan(1e-6);
-      expect(s.x > 0.999 || s.x < 0.002, `${where} ${part}`).toBe(true);
+      expect(Math.abs(s.x - expected) < 1e-3 || s.x < 0.002, `${where} ${part}`).toBe(true);
     }
     const stretch = (part: string) => root.getObjectByName(`${part}_stretch`)!.scale.y;
     // The torso has one length on every frame, the neck its own.
@@ -146,14 +148,16 @@ test('skeleton: a whole body is joined up, with fists, feet and skull where they
         farEnd(root, `${side}Thigh`, 31.8).distanceTo(at(`${side}Knee`)),
       );
     }
-    // The skull rides on the neck, clear of the shoulders, a little below the drawn head.
+    // The skull rides on the neck, clear of the shoulders, on the drawn head.
     const skull = origin(root, 'skull');
-    expect(skull.distanceTo(shoulders), where).toBeGreaterThan(25.99);
+    expect(skull.distanceTo(shoulders), where).toBeGreaterThan(22.99);
     expect(skull.distanceTo(shoulders), where).toBeLessThan(36.01);
     expect(skull.distanceTo(at('head')), where).toBeLessThan(4.01);
   });
-  // Measured on the reviewed rig: the drawing stretches a limb by up to 30% on some frames.
-  expect(worst).toBeLessThan(9);
+  // Measured on the reviewed rig: the drawing stretches a limb by up to 30% on some frames, and on
+  // attack frame 8 the hidden near elbow sits 9.25 px from its inferred rig point while tucked
+  // behind the shield.
+  expect(worst).toBeLessThan(10);
 });
 
 test('skeleton: a loose piece starts where it is drawn and keeps its length', async () => {
@@ -209,4 +213,38 @@ test('skeleton: the knees do not jump between the run in-betweens', async () => 
   }
   // Measured: 2.6, where the drawing straightens a leg within one frame (frame 7).
   expect(worst).toBeLessThan(4);
+});
+
+test('skeleton: in the attack slash the sword arm stays behind the shield and the shield clears the skull', async () => {
+  const bodyBuf = await Bun.file('blender/models/skeleton/skeleton-body.glb').arrayBuffer();
+  const shieldBuf = await Bun.file('blender/models/skeleton/skeleton-shield.glb').arrayBuffer();
+  const root = (await new GLTFLoader().parseAsync(bodyBuf, '')).scene;
+  const shieldScene = (await new GLTFLoader().parseAsync(shieldBuf, '')).scene;
+  root.getObjectByName('socket_shield')!.add(shieldScene);
+  const rest = prepareModel(root, spec);
+  const baked = bakeAnimation(character, rest, 's_skeleton_attack', 'flat');
+  const mixer = new THREE.AnimationMixer(root);
+  const action = mixer.clipAction(baked.clip).play();
+  const raycaster = new THREE.Raycaster();
+  for (const frame of [6, 7, 8, 9]) {
+    action.time = frame;
+    mixer.update(0);
+    root.updateWorldMatrix(true, true);
+    const skull = root.getObjectByName('skull')!.getWorldPosition(new THREE.Vector3());
+    const shieldBox = new THREE.Box3().setFromObject(shieldScene);
+    // Shield top stays well below the skull's eye line (skull centre).
+    expect(shieldBox.max.y, `attack ${frame} shield top`).toBeLessThan(skull.y - 5);
+    // Near elbow stays behind the shield face while the near hand sits in front of it.
+    const elbow = root.getObjectByName('nearForearm')!.getWorldPosition(new THREE.Vector3());
+    const hand = root.getObjectByName('nearHand')!.getWorldPosition(new THREE.Vector3());
+    const shieldZAt = (p: THREE.Vector3) => {
+      raycaster.set(new THREE.Vector3(p.x, p.y, 200), new THREE.Vector3(0, 0, -1));
+      const hits = raycaster.intersectObject(shieldScene, true);
+      return hits.length ? Math.max(...hits.map((h) => h.point.z)) : null;
+    };
+    const ez = shieldZAt(elbow);
+    if (ez !== null) expect(elbow.z, `attack ${frame} elbow`).toBeLessThan(ez - 5);
+    const hz = shieldZAt(hand);
+    if (hz !== null) expect(hand.z, `attack ${frame} hand`).toBeGreaterThan(hz + 5);
+  }
 });
