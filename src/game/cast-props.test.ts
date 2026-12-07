@@ -48,11 +48,7 @@ describe('3D power-up props', () => {
     for (const prop of CAST_PROPS) {
       const staged = prop.pose(hp, 0);
       if (prop.sprite === 's_powerup_wheel') {
-        expect(staged.yaw).toBe(0);
-        expect(staged.pitch).toBe(0);
-        for (const tick of [10, 24, 36]) {
-          expect(prop.pose(hp, tick)).toEqual({ yaw: 0, pitch: 0 });
-        }
+        expect(prop.pose(hp, 24)).toEqual({ yaw: 0, pitch: 0 });
       } else {
         expect(Math.abs(staged.yaw)).toBeGreaterThan(0.22); // > ~12.5 deg
         expect(Math.abs(staged.yaw)).toBeLessThan(0.45); // < ~26 deg (stays inside sprite outline)

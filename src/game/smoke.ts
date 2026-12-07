@@ -242,12 +242,9 @@ export function emitSmokeActor(actor: SmokeActorInput, viewX: number, out: Smoke
     const radius = peakR * scale * grow * Math.pow(shrink, 0.74);
     if (radius < 1.35) continue;
 
-    // Cartoon smoke stays crisp and opaque for most of its life, fading gently only at the tail end
-    // (and right as delayed satellite pufflets emerge) so puffs never look like ghostly grey fog.
-    const fadeIn = tStart > 0 ? smoothstep(0.0, 0.12, u) : 1.0;
-    const fadeOut = 1 - smoothstep(0.76, 1.0, u);
-    const alpha = actorAlpha * fadeIn * fadeOut;
-    if (alpha <= 0.01) continue;
+    // Cartoon smoke stays opaque for its whole life and leaves by shrinking to nothing, as the
+    // Original's does. A see-through puff would show its neighbours' contour lines through its fill.
+    const alpha = actorAlpha;
 
     // Macro lighting bias: puffs on the upper-right of the cluster catch more sun; lower-left puffs
     // sit slightly deeper in cool shade, unifying overlapping billows into one 3D cloud mass.
@@ -397,8 +394,9 @@ void main() {
     float outAa = aa * 0.65;
     float outerCov = 1.0 - smoothstep(-outAa, outAa, sdf - outerWidth);
     if (outerCov <= 0.004) discard;
-    // Draw solid inside when opaque so overlapping puffs erase interior outlines; switch to an
-    // outer ring as the puff fades so semi-transparent wisps never darken through their own outline.
+    // Draw solid inside when opaque so overlapping puffs erase interior outlines. Puffs are opaque
+    // in play (they leave by shrinking); only a see-through smoke actor, which the engine never
+    // makes, takes the outer ring, so that it does not darken through its own fill.
     float innerRing = smoothstep(-aa, aa, sdf);
     float solidKeep = smoothstep(0.65, 0.98, vTint.a);
     float cov = outerCov * max(innerRing, solidKeep);

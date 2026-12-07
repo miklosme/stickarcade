@@ -189,8 +189,9 @@ texture. Its painted wood surface is added by a shader at load time:
   1.2–1.85 game px on full billows, tapering on tiny wisps and slightly heavier on the underside)
   behind all fills, then all shaded fills sorted back-to-front by particle layer. Because all
   outlines precede all fills, the line wraps around the outer boundary of each merged cloud cluster
-  with no interior overlap rings; as a puff fades (`alpha < 1`), its contour transitions to an outer
-  ring so semi-transparent wisps stay clean. Both `s_smoke` and `s_smoke_bordered` receive the
+  with no interior overlap rings. Puffs stay opaque for their whole life and leave by shrinking to
+  nothing, as the Original's smoke does: a see-through puff would show its neighbours' contours
+  through its fill. Both `s_smoke` and `s_smoke_bordered` receive the
   contour so crate bursts and saw-wheel trails read consistently against the bright sky and sun.
 - **Cartoon puff shader.** Each quad evaluates a 5-lobe smooth-union silhouette in rotated local
   space (an expanded silhouette for the outline pass, and a smooth paraboloid height field for 3D
