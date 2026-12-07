@@ -40,7 +40,6 @@ sprite it replaces, so the parallax is the Original's.
 
 - The wheel is its own picture and turns about its hub by `g.windmill`, as the sprite does.
 - The ground is drawn after the Cast, like `bg_ground`, so its grass stands in front of their feet.
-  It is opaque: the Original's pools of water are gone (`concept-art/README.md`).
 - The Haze of a far Layer is painted into its picture. The renderer adds none.
 - `s_hero_highlight` is still the Original's sprite, between the trees and the bushes.
 
@@ -67,6 +66,14 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
   the barn, and the cypresses, whose first render on magenta came back with a pink gradient).
 - **The barn is not an isolation edit.** The frame cuts it at the right edge. It is painted from a
   card of the sprite on a blue backdrop, with the frame as the look.
+- **What the frame does not show is painted separately.** The frame shows 853 of a layer's 1000 to
+  2000 game pixels.
+  - `trees-more` holds the three trees that stand outside the frame. It is painted from a card of
+    those trees in `bg_trees`, with the finished `trees` piece as the look.
+  - An extension (`hedge-left`, `bushes-right`, `ground-left`, ...) continues a strip past one end.
+    Its card shows the last 30% of the finished strip (`OVERLAP`) at the near side of an empty
+    backdrop, and the image model paints on from the cut. `bushes-right2` extends `bushes-right`.
+    Paint a strip before its extensions, and an extension before the one that extends it.
 - The model is the default Google image model at 16:9 and 2K (2752 × 1536, about 3.2 picture pixels
   to a game pixel). `AGENTS.md`, "Image models" applies. The run needs the `ai` CLI, the gateway
   key and ImageMagick, as in `concept-art/README.md`, "Regenerating".
@@ -76,6 +83,8 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
     full colour. The build matches them to the frame again.
   - It painted a row of grass under the bushes and thin trunks under the cypresses. The build cuts
     the grass row off; the hedge hides the trunks.
+  - An extension came back with a step in the outline at the cut, with another kind of leaf, or
+    much taller than the strip. The build does not repair these: render it again.
 
 ### 2. The build (`scripts/stage-build.ts`)
 
@@ -88,12 +97,15 @@ numbers that place things are in `LAYOUT` at the top of the script.
   nearest paint, so a filtered edge has no fringe.
 - **Frame to layer.** The Concept frame is the game's view at its starting camera (`viewX` 574).
   A kept pixel's column in its layer follows from that layer's parallax rate.
-- **Past the frame.** The frame shows 853 of a layer's 1000 to 2000 game pixels.
-  - Cypresses, hedge, bushes and ground continue to both sides as mirrored copies of the strip.
-  - Trees are placed one by one: the frame's two trees stay, and copies of them stand where
-    `bg_trees` has its other three, scaled to those trees' heights.
-- **Put back.** The hedge and the bushes are scaled as a whole to stand between the rows the frame
-  has them in. The tower is scaled to the height of `s_windmill` and centred on its origin. The barn
+- **Past the frame.**
+  - Hedge, bushes and ground: the extensions are stitched onto the frame's strip. Each one lies
+    over the strip's last 30% and takes over in a short cross-fade, after its colours are matched
+    to the strip's.
+  - Trees are placed one by one: the frame's two trees stay, and the three of `trees-more` stand
+    where `bg_trees` has its other three, at those trees' heights, in the colours of the frame's.
+  - Cypresses continue to both sides as mirrored copies of the frame's row.
+- **Put back.** The hedge and the bushes are scaled as a whole so that the frame's part stands
+  between the rows the frame has it in; an extension that is painted taller stands taller. The tower is scaled to the height of `s_windmill` and centred on its origin. The barn
   is scaled to the frame's barn and set where the frame has its left edge.
 - **Colours.** Cypresses, hedge and bushes are matched to the frame: the mean and spread of each
   colour channel are moved onto those of rectangles of the frame where that Layer shows unhidden
@@ -130,7 +142,7 @@ bun run stage:render [out.png] [--view X] [--wheel DEG] [--size WxH]
 
 Writes a Stage render: the Stage alone, 1376 × 768 like the Concept frame, at the frame's camera by
 default (`.cache/stage/stage.png`). Read it beside the Concept frame to judge a change, and render
-`--view 0` and `--view 1147` too: the ends of the world show the mirrored and copied parts.
+`--view 0` and `--view 1147` too: the ends of the world show the parts the frame does not.
 
 ## Changing the Stage
 
@@ -143,9 +155,9 @@ default (`.cache/stage/stage.png`). Read it beside the Concept frame to judge a 
 
 ## Known faults
 
-- The barn's gable end is a dark purple-brown; the frame's is red-brown. Its drawing is also a
-  little more detailed than the rest of the Stage.
+- The barn's drawing is a little more detailed than the rest of the Stage.
 - The tower's foot is wider than the frame's.
-- The hedge and the bushes repeat as mirrored copies. The joins are at the edges of the Concept
-  frame's view, and a mound that the edge cut is symmetric there.
-- The ground repeats the same way, every 853 game pixels.
+- The cypresses repeat as mirrored copies past the frame's view.
+- The bushes stand taller toward the right end of the world than in the frame, and hide the foot of
+  the barn there.
+- The hedge has a faint vertical join where its right extension begins.

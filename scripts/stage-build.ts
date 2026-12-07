@@ -10,11 +10,12 @@
 // a key colour (stage/jobs.ts). The Concept frame is the game's view at its starting camera, so a
 // kept pixel is already in its place: frame x maps to a column of the game's layer through that
 // layer's parallax rate. The frame shows 853 of a layer's 1000 to 2000 game pixels; the rest is
-// filled with mirrored copies of the strip, or, for the trees, with copies of the two trees.
+// painted separately (stage/jobs.ts): extensions of the hedge, the bushes and the ground, which are
+// stitched onto the frame's strip here, and the three trees that stand outside the frame.
 import { PNG } from 'pngjs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { FRAME, KEYS, jobs } from '../stage/jobs';
+import { FRAME, KEYS, OVERLAP, jobs } from '../stage/jobs';
 
 const root = resolve(import.meta.dir, '..');
 const art = `${root}/stage/art`;
@@ -36,23 +37,41 @@ const LAYOUT = {
   // strips: [layer width, parallax rate, lowest row kept]
   cypresses: { width: 1000, rate: 0.9, bottom: 384 },
   // top: the image model painted the hedge taller and higher than the frame has it, so the strip is
-  // scaled down until it stands between the frame's rows (its highest mound reaches about 300)
-  hedge: { width: 1250, rate: 0.7, bottom: 384, top: 304 },
+  // scaled down until it stands between the frame's rows (its highest mound reaches about 300).
+  // keep: only the upper part of the hedge's height is used; the rest would stand below the ground
+  // line, and with all of it the mounds come out too small.
+  hedge: {
+    width: 1250,
+    rate: 0.7,
+    bottom: 384,
+    top: 304,
+    keep: 0.65,
+    left: ['hedge-left'],
+    right: ['hedge-right'],
+  },
   // the bushes came back taller too; 322 is the top of the frame's highest bush
   // cut: the art has a row of grass under the bushes, from frame row 364 down; it is dropped
-  bushes: { width: 1700, rate: 0.3, bottom: 372, top: 322, cut: 364 },
+  bushes: {
+    width: 1700,
+    rate: 0.3,
+    bottom: 372,
+    top: 322,
+    cut: 364,
+    left: ['bushes-left'],
+    right: ['bushes-right', 'bushes-right2'],
+  },
   trees: { width: 1440, rate: 0.5, bottom: 384 },
   // the ground is in world coordinates: the frame shows world x 574..1427
-  ground: { width: 2000, x0: FRAME_VIEW_X },
+  ground: { width: 2000, x0: FRAME_VIEW_X, left: ['ground-left'], right: ['ground-right'] },
   // the windmill's origin on the frame: 480 + layer(0.8), on the ground line; the hub is 170 above
   // tower: the height of s_windmill, which the Concept frame keeps
   windmill: { x: 480 + ((FRAME_VIEW_X * 0.8 - 8) | 0) - FRAME_VIEW_X, hub: 170, tower: 246 },
-  // The trees outside the frame, where bg_trees has them: [centre x, height, which tree, mirrored].
-  // The frame's two trees are bg_trees' second (179 tall) and third (249 tall).
-  trees_extra: [
-    { x: 169, height: 361, of: 1, flip: false },
-    { x: 1232, height: 145, of: 0, flip: true },
-    { x: 1371, height: 224, of: 1, flip: true },
+  // The trees outside the frame (stage/art/trees-more), left to right: where bg_trees has each one
+  // (the middle of its foot) and how tall. The frame's own two are bg_trees' second and third.
+  trees_more: [
+    { x: 169, height: 361 },
+    { x: 1232, height: 145 },
+    { x: 1375, height: 224 },
   ],
   // The barn: 222 tall with its foot 5 below the ground line (the ground strip hides it), its left
   // edge 114 left of the sprite origin, where the frame has it.
@@ -303,6 +322,78 @@ async function matchColours(img: Img, name: string, part: [number, number, numbe
     }
 }
 
+/** Move an image's colours onto another's: the mean and spread of each channel over their paint. */
+function matchTo(img: Img, ref: Img) {
+  const of = (im: Img) =>
+    stats((visit) => {
+      for (let i = 0; i < im.w * im.h; i += 7)
+        if (im.a[i]! > 0.95) visit(im.rgb[i * 3]!, im.rgb[i * 3 + 1]!, im.rgb[i * 3 + 2]!);
+    });
+  const own = of(img),
+    to = of(ref);
+  for (let i = 0; i < img.w * img.h; i++)
+    for (let c = 0; c < 3; c++) {
+      const gain = Math.min(1.3, Math.max(0.7, to.dev[c]! / own.dev[c]!));
+      img.rgb[i * 3 + c] = Math.min(
+        255,
+        Math.max(0, (img.rgb[i * 3 + c]! - own.mean[c]!) * gain + to.mean[c]!),
+      );
+    }
+}
+
+/**
+ * A strip with its extensions stitched on, as one wide picture. An extension's picture shows the
+ * end of the piece it continues in its first (or last) OVERLAP of the width, so it lies that far
+ * over it. Inside the overlap the older picture is used, up to a short cross-fade at its end.
+ * Returns the picture, the column of the strip's own left edge in it, and the strip's own width.
+ */
+async function panorama(name: string, left: string[], right: string[]) {
+  const base = keyed(await source(name), name);
+  // the frame's own painted rows, measured before an extension is laid over its ends
+  let y0 = base.h,
+    y1 = 0;
+  for (let y = 0; y < base.h; y++) {
+    let n = 0;
+    for (let x = 0; x < base.w; x += 16) if (base.a[y * base.w + x]! > 0.5) n++;
+    if (n > 4) ((y0 = Math.min(y0, y)), (y1 = y));
+  }
+  const W = base.w,
+    step = Math.round(W * (1 - OVERLAP)),
+    over = W - step,
+    fade = Math.round(over * 0.25);
+  const x0 = step * left.length;
+  const img = canvas(W + step * (left.length + right.length), base.h);
+  const put = (src: Img, at: number, weight: (x: number) => number) => {
+    for (let x = 0; x < src.w; x++) {
+      const w = weight(x);
+      if (w <= 0) continue;
+      for (let y = 0; y < src.h; y++) {
+        const si = y * src.w + x,
+          di = y * img.w + at + x;
+        const sa = src.a[si]! * w,
+          da = img.a[di]! * (1 - w),
+          oa = sa + da;
+        for (let c = 0; c < 3; c++)
+          img.rgb[di * 3 + c] = oa > 0 ? (src.rgb[si * 3 + c]! * sa + img.rgb[di * 3 + c]! * da) / oa : 0;
+        img.a[di] = oa;
+      }
+    }
+  };
+  const ramp = (t: number) => Math.min(1, Math.max(0, t));
+  put(base, x0, () => 1);
+  for (const [i, n] of right.entries()) {
+    const ext = keyed(await source(n), n);
+    matchTo(ext, base);
+    put(ext, x0 + step * (i + 1), (x) => ramp((x - (over - fade)) / fade));
+  }
+  for (const [i, n] of left.entries()) {
+    const ext = keyed(await source(n), n);
+    matchTo(ext, base);
+    put(ext, x0 - step * (i + 1), (x) => ramp((step + fade - x) / fade));
+  }
+  return { img, x0, w: W, y0, y1 };
+}
+
 type Entry = { file: string; x: number; y: number; w: number; h: number };
 const manifest: Record<string, Entry> = {};
 
@@ -396,44 +487,44 @@ async function save(name: string, img: Img, originX = 0, originY = 0, opaque = f
   console.log(name.padEnd(10), `${w} x ${h}`, `at ${manifest[name]!.x}, ${manifest[name]!.y}`);
 }
 
-/** A frame-aligned strip, continued to both ends of its layer with mirrored copies. */
+/**
+ * A strip that is aligned with the frame. The cypresses continue to both ends of their layer as
+ * mirrored copies; the hedge and the bushes have extensions, and are scaled to their rows.
+ */
 async function strip(name: 'cypresses' | 'hedge' | 'bushes', part?: [number, number, number, number]) {
   const { width, rate, bottom } = LAYOUT[name];
-  const src = keyed(await source(name), name);
-  await matchColours(src, name, part);
+  const { top, cut, keep, left, right } = LAYOUT[name] as {
+    top?: number;
+    cut?: number;
+    keep?: number;
+    left?: string[];
+    right?: string[];
+  };
   const dst = canvas(width * K, bottom * K);
   const x0 = frameX(rate);
-  const { top, cut } = LAYOUT[name] as { top?: number; cut?: number };
-  if (cut) src.a.fill(0, Math.round((cut / VIEW.h) * src.h) * src.w);
   if (top === undefined) {
+    const src = keyed(await source(name), name);
+    await matchColours(src, name, part);
     const rows = Math.round((bottom / VIEW.h) * src.h);
     for (let k = -2; k <= 2; k++)
       draw(dst, src, 0, 0, src.w, rows, (x0 + k * VIEW.w) * K, 0, VIEW.w * K, bottom * K, k % 2 !== 0);
   } else {
-    // the strip's own painted rows, scaled as a whole to stand between `top` and `bottom`
-    let y0 = src.h,
-      y1 = 0;
-    for (let y = 0; y < src.h; y++) {
-      let n = 0;
-      for (let x = 0; x < src.w; x += 16) if (src.a[y * src.w + x]! > 0.5) n++;
-      if (n > 4) ((y0 = Math.min(y0, y)), (y1 = y));
+    const pano = await panorama(name, left ?? [], right ?? []);
+    const { img: src, x0: own, y0 } = pano;
+    let y1 = pano.y1;
+    await matchColours(src, name, part);
+    if (cut) {
+      const row = Math.round((cut / VIEW.h) * src.h);
+      src.a.fill(0, row * src.w);
+      y1 = Math.min(y1, row - 1);
     }
-    const s = ((bottom - top) * K) / (y1 - y0 + 1);
-    const period = src.w * s;
-    for (let k = -Math.ceil((x0 * K) / period) - 1; x0 * K + k * period < dst.w; k++)
-      draw(
-        dst,
-        src,
-        0,
-        y0,
-        src.w,
-        y1 - y0 + 1,
-        x0 * K + k * period,
-        top * K,
-        period,
-        (bottom - top) * K,
-        k % 2 !== 0,
-      );
+    // the frame's own painted rows are scaled as a whole to stand between `top` and `bottom`; an
+    // extension that is painted taller does not change the scale
+    const rows = Math.round((y1 - y0 + 1) * (keep ?? 1));
+    const s = ((bottom - top) * K) / rows;
+    // the strip's own left edge stays on the frame's left edge
+    // rows above `y0` are drawn too: an extension may stand taller than the frame's part
+    draw(dst, src, 0, 0, src.w, y0 + rows, x0 * K - own * s, top * K - y0 * s, src.w * s, (y0 + rows) * s);
   }
   await save(name, dst);
 }
@@ -444,41 +535,36 @@ async function trees() {
   const found = blobs(src);
   if (found.length !== 2) throw new Error(`trees: ${found.length} trees in the art, expected 2`);
   keepOnly(src, found);
-  const sx = src.w / VIEW.w,
-    sy = src.h / VIEW.h;
+  const sy = src.h / VIEW.h;
   const pad = 200; // a tree may reach past the layer's ends
   const dst = canvas((width + 2 * pad) * K, bottom * K);
   const x0 = frameX(rate);
   draw(dst, src, 0, 0, src.w, src.h, (x0 + pad) * K, 0, VIEW.w * K, VIEW.h * K);
-  for (const t of LAYOUT.trees_extra) {
-    const b = found[t.of]!;
-    const bw = (b.x1 - b.x0 + 1) / sx,
-      bh = (b.y1 - b.y0 + 1) / sy,
-      foot = (b.y1 + 1) / sy;
-    const s = t.height / bh;
-    draw(
-      dst,
-      src,
-      b.x0,
-      b.y0,
-      b.x1 - b.x0 + 1,
-      b.y1 - b.y0 + 1,
-      (t.x + pad - (bw * s) / 2) * K,
-      (foot - bh * s) * K,
-      bw * s * K,
-      bh * s * K,
-      t.flip,
-    );
+  // The other three trees have art of their own. Each is put where bg_trees has it, by its own
+  // box: that tall, its foot on the row of the frame's trees. Their colours follow the frame's trees.
+  const more = keyed(await source('trees-more'), 'trees-more');
+  const others = blobs(more);
+  if (others.length !== LAYOUT.trees_more.length)
+    throw new Error(`trees-more: ${others.length} trees in the art, expected ${LAYOUT.trees_more.length}`);
+  keepOnly(more, others);
+  matchTo(more, src);
+  const foot = (Math.max(...found.map((b) => b.y1)) + 1) / sy;
+  for (const [i, t] of LAYOUT.trees_more.entries()) {
+    const b = others[i]!;
+    const bw = b.x1 - b.x0 + 1,
+      bh = b.y1 - b.y0 + 1;
+    const w = (t.height * bw) / bh;
+    draw(dst, more, b.x0, b.y0, bw, bh, (t.x + pad - w / 2) * K, (foot - t.height) * K, w * K, t.height * K);
   }
   await save('trees', dst, -pad);
 }
 
 async function ground() {
-  const { width, x0 } = LAYOUT.ground;
-  const src = keyed(await source('ground'), 'ground');
+  const { width, x0, left, right } = LAYOUT.ground;
+  const { img: src, x0: own, w } = await panorama('ground', left, right);
   const dst = canvas(width * K, VIEW.h * K);
-  for (let k = -2; k <= 2; k++)
-    draw(dst, src, 0, 0, src.w, src.h, (x0 + k * VIEW.w) * K, 0, VIEW.w * K, VIEW.h * K, k % 2 !== 0);
+  const s = (VIEW.w * K) / w;
+  draw(dst, src, 0, 0, src.w, src.h, x0 * K - own * s, 0, src.w * s, VIEW.h * K);
   await save('ground', dst);
 }
 

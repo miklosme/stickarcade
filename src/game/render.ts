@@ -466,50 +466,28 @@ export class GameRenderer {
   /** Dev clean mode (R): draw the game without its UI (render-only; gameplay is unaffected). */
   hideUI = false;
   world = new THREE.Scene();
-  surface = new THREE.Scene();
   screen = new THREE.Scene();
   camera = new THREE.OrthographicCamera(0, VIEW_WIDTH, 0, HEIGHT, 0.1, 100);
   worldTarget = new THREE.WebGLRenderTarget(VIEW_WIDTH, HEIGHT, { depthBuffer: false });
-  surfaceTarget = new THREE.WebGLRenderTarget(VIEW_WIDTH, HEIGHT, { depthBuffer: false });
   worldBatch: Batch;
   groundBatch: Batch;
   uiBatch: Batch;
   screenGeometry = new THREE.PlaneGeometry(2, 2);
-  waterMaterial: THREE.ShaderMaterial;
   displayMaterial: THREE.ShaderMaterial;
   constructor(textures: THREE.Texture[]) {
     this.camera.position.z = 10;
     this.worldBatch = new Batch(textures);
     this.groundBatch = new Batch(textures);
     this.uiBatch = new Batch(textures);
-    this.world.add(this.worldBatch.mesh);
-    this.waterMaterial = screenMaterial(
-      `
-      uniform sampler2D image;uniform float time;varying vec2 at;
-      void main(){
-        vec2 uv=vec2(at.x,1.-at.y);vec4 color=texture2D(image,at);
-        if(uv.y>=380./480.) {
-          float t=(uv.y-380./480.)/(100./480.);
-          vec2 pos=vec2(uv.x,mix(.79,2.*.79-1.,t));
-          vec2 wave=vec2(sin((time+t*40.)*.6)/4.,sin((time+uv.x*40.)*.85));
-          wave*=min(t*5.,1.)/200.;pos+=wave;
-          color=texture2D(image,vec2(pos.x,1.-pos.y))*.6+vec4(.31,.64,.84,1.)*.4;
-        }
-        gl_FragColor=color;
-      }`,
-      { image: { value: this.worldTarget.texture }, time: { value: 0 } },
-    );
-    const water = new THREE.Mesh(this.screenGeometry, this.waterMaterial);
-    water.frustumCulled = false;
-    water.renderOrder = -10;
-    this.groundBatch.mesh.renderOrder = 0;
-    this.surface.add(water, this.groundBatch.mesh);
+    // the ground goes over the Cast: its grass stands in front of their feet
+    this.groundBatch.mesh.renderOrder = 1;
+    this.world.add(this.worldBatch.mesh, this.groundBatch.mesh);
     this.displayMaterial = screenMaterial(
       `
       uniform sampler2D image;uniform float rate;varying vec2 at;
       void main(){vec4 tex=texture2D(image,at);float gray=dot(tex.rgb,vec3(.21,.71,.07));gl_FragColor=vec4(mix(tex.rgb,vec3(gray),rate),tex.a);}
     `,
-      { image: { value: this.surfaceTarget.texture }, rate: { value: 0 } },
+      { image: { value: this.worldTarget.texture }, rate: { value: 0 } },
     );
     const display = new THREE.Mesh(this.screenGeometry, this.displayMaterial);
     display.frustumCulled = false;
@@ -523,20 +501,15 @@ export class GameRenderer {
     const drawSize = gl.getDrawingBufferSize(new THREE.Vector2());
     if (this.worldTarget.width !== drawSize.x || this.worldTarget.height !== drawSize.y) {
       this.worldTarget.setSize(drawSize.x, drawSize.y);
-      this.surfaceTarget.setSize(drawSize.x, drawSize.y);
     }
     drawWorld(this.worldBatch, g, this.hideUI);
     drawGround(this.groundBatch, g);
     drawUI(this.uiBatch, g, this.hideUI);
-    this.waterMaterial.uniforms.time!.value = (g.tickCount / 30) * 5;
     this.displayMaterial.uniforms.rate!.value = g.grayscale;
     gl.setClearColor(0x000000, 1);
     gl.setRenderTarget(this.worldTarget);
     gl.clear();
     gl.render(this.world, this.camera);
-    gl.setRenderTarget(this.surfaceTarget);
-    gl.clear();
-    gl.render(this.surface, this.camera);
     gl.setRenderTarget(null);
     gl.clear();
     gl.render(this.screen, this.camera);
@@ -546,9 +519,7 @@ export class GameRenderer {
     this.groundBatch.dispose();
     this.uiBatch.dispose();
     this.worldTarget.dispose();
-    this.surfaceTarget.dispose();
     this.screenGeometry.dispose();
-    this.waterMaterial.dispose();
     this.displayMaterial.dispose();
   }
 }

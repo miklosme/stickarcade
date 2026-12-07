@@ -1,0 +1,8 @@
+This image shows the right end of a long row of bright yellow-green bushes with a dark olive outline, with a row of grass under it, on a flat magenta backdrop. It fills the left part of the image and stops at a straight vertical cut; right of the cut there is only the backdrop.
+
+Continue it from the cut all the way to the right edge of the image, as one seamless piece: the same height, the same top and bottom levels, the same scale, the same colours, the same brushwork and the same drawn lines. Paint new shapes; do not repeat the existing ones. Do not change the existing part at all: it stays exactly where and as it is.
+
+Above and below it the backdrop stays one flat, uniform pure magenta (#ff00ff): no gradient, no shadow, nothing else in the picture.
+
+refs: extend:bushes:right
+model: google/gemini-nano-banana-2.1, 16:9, 2K

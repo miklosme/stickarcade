@@ -32,30 +32,30 @@
     "hedge": {
       "file": "assets/stage/hedge.webp",
       "x": 0,
-      "y": 304,
+      "y": 301,
       "w": 1250,
-      "h": 80
+      "h": 83
     },
     "barn": {
       "file": "assets/stage/barn.webp",
       "x": -114,
       "y": -222,
-      "w": 259,
+      "w": 344,
       "h": 222
     },
     "trees": {
       "file": "assets/stage/trees.webp",
-      "x": 51,
+      "x": 39,
       "y": 11,
-      "w": 1393,
+      "w": 1421,
       "h": 362
     },
     "bushes": {
       "file": "assets/stage/bushes.webp",
       "x": 0,
-      "y": 322,
+      "y": 303,
       "w": 1700,
-      "h": 50
+      "h": 69
     },
     "ground": {
       "file": "assets/stage/ground.webp",

@@ -8,7 +8,7 @@
 import { PNG } from 'pngjs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { jobs, KEYS, type Job } from '../stage/jobs';
+import { jobs, KEYS, OVERLAP, type Job } from '../stage/jobs';
 
 const MODEL = 'google/gemini-nano-banana-2.1';
 const root = resolve(import.meta.dir, '..');
@@ -50,8 +50,82 @@ async function barnCard() {
   return path;
 }
 
+/**
+ * The layout card of the trees outside the frame: the first, fourth and fifth tree of bg_trees, at
+ * game size, each at its own height above the ground line. TREE_CARD lists their columns in the
+ * layer and where the card puts them.
+ */
+export const TREE_CARD = [
+  { from: 62, to: 276, at: 40 },
+  { from: 1178, to: 1287, at: 340 },
+  { from: 1303, to: 1439, at: 540 },
+];
+async function treesCard() {
+  const original = await Bun.file(`${root}/src/game/original.json`).json();
+  const r = original.backgrounds.bg_trees;
+  const page = PNG.sync.read(
+    Buffer.from(await Bun.file(`${root}/public/${original.pages[r.page]}`).arrayBuffer()),
+  );
+  const K = 2;
+  const card = new PNG({ width: 853 * K, height: 480 * K });
+  const [kr, kg, kb] = KEYS.magenta.rgb;
+  for (let i = 0; i < card.data.length; i += 4) card.data.set([kr, kg, kb, 255], i);
+  for (const t of TREE_CARD)
+    for (let y = 0; y < r.h * K; y++)
+      for (let x = 0; x < (t.to - t.from + 1) * K; x++) {
+        const si = ((r.y + ((y / K) | 0)) * page.width + r.x + t.from + ((x / K) | 0)) * 4;
+        const a = page.data[si + 3]! / 255;
+        const di = (y * card.width + t.at * K + x) * 4;
+        for (let c = 0; c < 3; c++)
+          card.data[di + c] = Math.round(page.data[si + c]! * a + card.data[di + c]! * (1 - a));
+      }
+  const path = `${cache}/card-trees.png`;
+  await Bun.write(path, PNG.sync.write(card));
+  return path;
+}
+
+/** An extension card: the `side` end of a finished piece, moved to the other side of the picture. */
+async function extendCard(of: string, side: string) {
+  const src = `${cache}/${of}.src.png`;
+  await Bun.$`magick ${art}/${of}.webp ${src}`.quiet();
+  const [w, h] = (await Bun.$`magick identify -format %w,%h ${src}`.text()).split(',').map(Number) as [
+    number,
+    number,
+  ];
+  const keep = Math.round(w * OVERLAP);
+  // the backdrop as this piece has it, so the cut shows no step in the backdrop
+  const backdrop = new TextDecoder()
+    .decode(Bun.spawnSync(['magick', src, '-format', '%[pixel:p{3,3}]', 'info:']).stdout)
+    .trim();
+  const path = `${cache}/card-${of}-${side}.png`;
+  const crop = side === 'right' ? `${keep}x${h}+${w - keep}+0` : `${keep}x${h}+0+0`;
+  const at = side === 'right' ? '+0+0' : `+${w - keep}+0`;
+  // spawned without a shell: the parentheses and braces are ImageMagick's
+  const made = Bun.spawnSync([
+    'magick',
+    '-size',
+    `${w}x${h}`,
+    `xc:${backdrop}`,
+    '(',
+    src,
+    '-crop',
+    crop,
+    '+repage',
+    ')',
+    '-geometry',
+    at,
+    '-composite',
+    path,
+  ]);
+  if (made.exitCode !== 0) throw new Error(`magick failed: ${made.stderr.toString()}`);
+  return path;
+}
+
 async function ref(rel: string) {
   if (rel === 'card:barn') return barnCard();
+  if (rel === 'card:trees') return treesCard();
+  if (rel.startsWith('extend:')) return extendCard(rel.split(':')[1]!, rel.split(':')[2]!);
+  if (rel.endsWith('.webp')) return `${root}/${rel}`;
   const path = `${root}/${rel}`;
   // a fresh clone has only the WebP copy of a concept render
   return (await Bun.file(path).exists()) ? path : path.replace(/\.png$/, '.webp');
