@@ -10,6 +10,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { steppedClipTime, type BakedAnimation } from '../anim/clip';
 import type { RigSpec } from '../anim/solve';
 import { clamp, GROUND, HEIGHT, VIEW_WIDTH } from './assets';
+import { CrateWoodMaterial } from './cast-crate';
 import type { Actor } from './engine';
 
 export interface PreparedModel {
@@ -74,6 +75,7 @@ interface ModelInstance {
   materials: MaterialSlot[];
   appliedColor: number;
   appliedGhost: boolean;
+  appliedCrateId: number;
 }
 
 const STICKMAN_ID = 'models/stickman';
@@ -87,6 +89,7 @@ const TEMP_NORMAL = new THREE.Vector3();
 const TEMP_POINT = new THREE.Vector3();
 const TEMP_EULER = new THREE.Euler();
 const TEMP_QUAT = new THREE.Quaternion();
+const TEMP_SAVED_QUAT = new THREE.Quaternion();
 
 const compositeVertex = `
 varying vec2 at;
@@ -479,6 +482,7 @@ function cloneInstance(model: PreparedModel): ModelInstance {
     materials,
     appliedColor: -1,
     appliedGhost: false,
+    appliedCrateId: -1,
   };
 }
 
@@ -744,17 +748,31 @@ export class CastRenderer {
 
     // A crate dropping from the sky holds frame 0 while vy > 0; add a smooth, deterministic 3D
     // tumble driven solely by altitude and actor id, easing to 0 before impact so landing never pops.
-    if (model.id === CRATE_ID && draw.actor && draw.actor.vy > 0 && draw.y < GROUND) {
-      const crateNode = inst.root.getObjectByName('crate');
-      if (crateNode) {
-        const fallT = clamp((GROUND - draw.y) / GROUND, 0, 1);
-        const ease = fallT * fallT;
-        const phase = (draw.actor.id * 2.3999632) % (Math.PI * 2);
-        const tumbleYaw = Math.sin(fallT * Math.PI * 1.5 + phase) * 0.45 * ease;
-        const tumblePitch = Math.cos(fallT * Math.PI * 1.2 + phase * 0.7) * 0.34 * ease;
-        TEMP_EULER.set(tumblePitch, tumbleYaw, 0, 'XYZ');
-        TEMP_QUAT.setFromEuler(TEMP_EULER);
-        crateNode.quaternion.premultiply(TEMP_QUAT);
+    // Restore the mixer's quaternion after rendering so paused/held frames never accumulate tumble
+    // across Three.js PropertyMixer cache hits.
+    let tumbledCrate: THREE.Object3D | null = null;
+    if (model.id === CRATE_ID) {
+      const crateId = draw.actor?.id ?? 0;
+      if (inst.appliedCrateId !== crateId) {
+        inst.appliedCrateId = crateId;
+        for (const slot of inst.materials) {
+          if (slot.material instanceof CrateWoodMaterial) slot.material.setVariantForActor(crateId);
+        }
+      }
+      if (draw.actor && draw.actor.vy > 0 && draw.y < GROUND) {
+        const crateNode = inst.root.getObjectByName('crate');
+        if (crateNode) {
+          tumbledCrate = crateNode;
+          TEMP_SAVED_QUAT.copy(crateNode.quaternion);
+          const fallT = clamp((GROUND - draw.y) / GROUND, 0, 1);
+          const ease = fallT * fallT;
+          const phase = (draw.actor.id * 2.3999632) % (Math.PI * 2);
+          const tumbleYaw = Math.sin(fallT * Math.PI * 1.5 + phase) * 0.45 * ease;
+          const tumblePitch = Math.cos(fallT * Math.PI * 1.2 + phase * 0.7) * 0.34 * ease;
+          TEMP_EULER.set(tumblePitch, tumbleYaw, 0, 'XYZ');
+          TEMP_QUAT.setFromEuler(TEMP_EULER);
+          crateNode.quaternion.premultiply(TEMP_QUAT);
+        }
       }
     }
 
@@ -786,6 +804,7 @@ export class CastRenderer {
     gl.clear(true, true, false);
     gl.render(this.scene, this.camera);
     this.scene.remove(inst.wrapper);
+    if (tumbledCrate) tumbledCrate.quaternion.copy(TEMP_SAVED_QUAT);
 
     // Composite onto worldTarget with NeutralToneMapping, linear -> sRGB, and actor alpha.
     this.compositeMaterial.uniforms.opacity!.value = alpha;
