@@ -22,9 +22,12 @@ power-ups: hp, shield, bonus, and the saw wheel) are drawn as lit 3D models by `
 (`src/game/cast.ts`, interleaved by depth inside `GameRenderer` in `src/game/render.ts`), with soft
 contact shadows under grounded objects (`src/game/shadow.ts`). Sprites not in the registry stay on
 `drawActor` (the Three.js sprite batch, which draws new-style 2D art from `src/game/art.json` when
-available, and falls back to the Original's sprites when `GameRenderer.sprites = true` or in the
-HUD). The stage is already repainted: `drawWorld` and `drawGround` draw its painted layers. When a
-graphics change seems to need a gameplay change, stop and ask the user.
+available, and falls back to the Original's sprites when `GameRenderer.sprites = true`). The UI
+batch draws remade 2D UI sprites from `src/game/ui.json` (built from `concept-art/renders/08-ui/`
+by `bun run ui:build`) when `GameRenderer.sprites = false`, and falls back to the Original's UI
+sprites when `GameRenderer.sprites = true`. The stage is already repainted: `drawWorld` and
+`drawGround` draw its painted layers. When a graphics change seems to need a gameplay change, stop
+and ask the user.
 
 ## Scope
 
@@ -42,7 +45,14 @@ graphics change seems to need a gameplay change, stop and ask the user.
   as painted parallax layers taken from the concept art. Also the logo of the title screen: one
   picture, cut out of the concept the user chose (`bun run logo:build`; the header of
   `scripts/logo-build.ts` has the steps).
-- **Stays 2D, as in the original:** menus, HUD, buttons, prompts and fonts.
+- **2D, remade UI:** the 25 drawn UI sprites (34 frames: menu and pause buttons, social buttons,
+  pause icon, skull lives, HUD shield and bonus icons, BONUS pop-up, score signboard, monster
+  counter splat, tutorial line, score digits `s_font_score`, floating text banners and tutorial
+  gesture hands), rendered by the image model in the wood-graffiti logo's look (`bun run ui:art`)
+  and packed at 2× game size on the exact Original sizes and origins (`bun run ui:build`, `ART.md`).
+- **Stays 2D, as in the original:** the high-score bitmap fonts (`font_highscore`, `font_bigscore`),
+  the single-colour alpha-gradient overlays (`s_pause_fade`, `s_tutorial_fade`, `s_glow_immortal`,
+  `s_hero_highlight`), and unused sprites.
 
 ## Order of work
 
@@ -120,9 +130,10 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   pipeline from the concept frame to the game, the widget that shows the stage inline in a T3 Code
   thread, and `bun run stage:render`, which renders the stage to a PNG the size of the concept frame.
 - `ART.md`: read it before touching `art/`, `scripts/art-build.ts`, `scripts/art-pickups.ts`,
-  `scripts/art-particles.ts` or `src/game/art.json`, or adding new-style 2D sprite art (pick-ups,
-  particles, effects). It holds the 4× source layout, the generators, the atlas packer
-  (`bun run art:build`) and how `Batch` draws the packed pages.
+  `scripts/art-particles.ts`, `src/game/art.json`, `concept-art/prompts/jobs-ui.ts`,
+  `scripts/ui-art.ts`, `scripts/ui-build.ts` or `src/game/ui.json`, or adding new-style 2D sprite
+  art (pick-ups, particles, effects, UI). It holds the 4× source layout, the generators, the atlas
+  packers (`bun run art:build`, `bun run ui:build`) and how `Batch` draws the packed pages.
 - `RENDERING.md`: read it before touching `src/game/render.ts`, `src/game/cast.ts`,
   `src/game/cast-load.ts`, `src/game/cast-crate.ts`, `src/game/cast-props.ts`,
   `src/game/cast-bean-ink.ts`, `src/game/shadow.ts`, `src/game/smoke.ts`, `src/shot.ts` or

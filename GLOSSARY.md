@@ -213,6 +213,9 @@ A 3D object made in Blender that replaces a Sprite of the Cast or of a Prop.
 **New-style art**:
 2D sprites in the Cast's Look (4× resolution, no black outline) that replace the Original's sprites for Props and effects without Blender Models: the pick-up glow, planks, mud and the swing trail.
 
+**UI art**:
+The 2D UI sprites (buttons, HUD panels, HUD icons, score digits, text banners and tutorial gesture hands) remade in the wood-graffiti logo's Look at 2× resolution (`src/game/ui.json`, `public/assets/ui-*.webp`), matching each Original sprite's exact size and origin.
+
 ## Rendering
 
 **Cast layer**:

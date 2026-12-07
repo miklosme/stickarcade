@@ -16,6 +16,8 @@
 //                    (every frame with --all-frames) in rows on the ground, left to right, then
 //                    one more frame facing left
 //   live-<tick>      (group "live") the scripted run of src/shot.ts at that tick, with the HUD
+//   ui-<screen>      (group "ui") fixed UI screens (menu, pause, scores, hud, tutorial-swipe,
+//                    tutorial-attack)
 //
 // Written to DIR (default .cache/shot), per view:
 //   <view>.3d.png    the game as it draws now

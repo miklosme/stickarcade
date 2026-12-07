@@ -12,9 +12,12 @@ Read this before touching `src/game/render.ts`, `src/game/cast.ts`, `src/game/ca
 screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` on top.
 
 1. **`drawGround`** fills `groundBatch` with the painted `ground` layer (`STAGE.md`).
-2. **`drawUI`** fills `uiBatch`: `s_bean_mud` is drawn first (using new-style 2D art when
-   `GameRenderer.sprites` is `false`), then `drawHud` sets `Batch.original = true` so the HUD,
-   menus, buttons, prompts and fonts stay the Original's 2D art.
+2. **`drawUI`** fills `uiBatch`: `s_bean_mud` is drawn first (using new-style 2D art from
+   `src/game/art.json` when `GameRenderer.sprites` is `false`), then `drawHud`, menus, buttons,
+   prompts and score digits draw the remade 2D UI sprites from `src/game/ui.json` (`uiBatch.useUI =
+true`, `ART.md`), leaving only the high-score bitmap fonts and single-colour fade/glow gradients
+   on the Original's atlas. When `GameRenderer.sprites` is `true`, `uiBatch.original = true` draws
+   the Original's UI sprites everywhere.
 3. **World pass:**
    - When `GameRenderer.sprites` is `false` and the `CastLibrary` has loaded, `planWorld` walks the
      painted Stage back layers (`drawStageBack`), the bonus-mode red ghost (`g.bonus > 0`), and all
@@ -196,18 +199,19 @@ against its reference. Needs `google-chrome` and ImageMagick (`magick`).
 bun run game:shot [--out DIR] [--all-frames] [view ...]
 ```
 
-Default output directory is `.cache/shot`. Omitting `view` runs all 40 views. A group name (`scenes`,
-`anim`, `live`) expands to every view in that group. `--all-frames` makes an `anim-<sprite>` view
+Default output directory is `.cache/shot`. Omitting `view` runs all 46 views. A group name (`scenes`,
+`anim`, `live`, `ui`) expands to every view in that group. `--all-frames` makes an `anim-<sprite>` view
 show every frame of its animation, not eight of them.
 
-| View                                                                   | Group    | What it shows                                                                                                                     | `<view>.png`                                     |
-| ---------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `action`, `burst`                                                      | `scenes` | The two gameplay frames (`concept-art/tools/scenes.ts`)                                                                           | Game above the concept frame (`1376 × 768` each) |
-| `effects`                                                              | `scenes` | Swing trail, shielded player + bonus ghost, sheepball, fading corpse; below it, the player's death in the grey death fade         | Game above its 2D picture (`1376 × 768` each)    |
-| `powerups`                                                             | `scenes` | All four 3D power-ups (`hp`, `shield`, `bonus`, `wheel`) at four ticks/angles across their rock and spin cycle                    | Each row of the game above the same row in 2D    |
-| `crates`                                                               | `scenes` | All five Crate surface variants side by side at rest (facing right and left), plus falling and rolling Crates                     | Game above its 2D picture (`1376 × 768` each)    |
-| `anim-<sprite>` (27 views)                                             | `anim`   | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left                      | Each row of the game above the same row in 2D    |
-| `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI) | `live`   | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD | Game above its 2D picture                        |
+| View                                                                                              | Group    | What it shows                                                                                                                     | `<view>.png`                                     |
+| ------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `action`, `burst`                                                                                 | `scenes` | The two gameplay frames (`concept-art/tools/scenes.ts`)                                                                           | Game above the concept frame (`1376 × 768` each) |
+| `effects`                                                                                         | `scenes` | Swing trail, shielded player + bonus ghost, sheepball, fading corpse; below it, the player's death in the grey death fade         | Game above its 2D picture (`1376 × 768` each)    |
+| `powerups`                                                                                        | `scenes` | All four 3D power-ups (`hp`, `shield`, `bonus`, `wheel`) at four ticks/angles across their rock and spin cycle                    | Each row of the game above the same row in 2D    |
+| `crates`                                                                                          | `scenes` | All five Crate surface variants side by side at rest (facing right and left), plus falling and rolling Crates                     | Game above its 2D picture (`1376 × 768` each)    |
+| `anim-<sprite>` (27 views)                                                                        | `anim`   | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left                      | Each row of the game above the same row in 2D    |
+| `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI)                            | `live`   | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD | Game above its 2D picture                        |
+| `ui-menu`, `ui-pause`, `ui-scores`, `ui-hud`, `ui-tutorial-swipe`, `ui-tutorial-attack` (6 views) | `ui`     | Fixed UI screens (title menu, pause screen, scoreboard, main HUD + power-up timers, swipe and attack tutorial prompts)            | Each screen of the game above its 2D picture     |
 
 Each view writes three files: `<view>.3d.png` (current game), `<view>.2d.png` (Original 2D art via
 `GameRenderer.sprites = true`), and `<view>.png` (the stacked comparison).
@@ -222,7 +226,7 @@ across GPUs) on free ports.
   new-style 2D sprites (`Batch.original = true`), no contact shadows.
 - **`GameRenderer.ready`** resolves only once all 3D models and baked clips are loaded.
 - **`window.stickarcadeShot`** (`src/shot.ts`, dev-only, omitted from production builds) exposes
-  `stage`, `live`, `sprites` and `settle`. `live(tick)` always replays from tick 0 with a fixed seed
+  `stage`, `live`, `ui`, `sprites` and `settle`. `live(tick)` always replays from tick 0 with a fixed seed
   (`seeded(1)`) so a view never depends on prior views' loop counts or RNG state.
 - **Dispatch by sprite name.** A staged actor may carry any `kind`; `CastRenderer` and `Batch`
   decide what to draw from `actor.sprite`, matching the Original's sprite path.
