@@ -47,9 +47,13 @@ Adding a sprite is adding `art/<sprite>/0.png` (and any further frames) and runn
   `GameRenderer.sprites` is `true` (the 2D reference mode of `bun run game:shot`), and `drawHud`
   sets it so HUD icons (`s_powerup_shield`, `s_powerup_bonus_icon`, etc.) stay the Original's 2D art.
 
-## Regenerating the pick-ups
+## Regenerating the sources
+
+Both generator scripts need ImageMagick (`magick`). Run `bun run art:build` after either one to
+repack `public/assets/art-*.webp` and `src/game/art.json`.
 
 ```sh
-bun scripts/art-pickups.ts   # cuts s_powerup_{hp,shield,bonus,wheel} from concept-art/renders/03-objects/ and generates s_powerup_glow
+bun scripts/art-pickups.ts   # s_powerup_{hp,shield,bonus,wheel} (cut from concept-art/renders/03-objects/) and s_powerup_glow
+bun run art:particles        # s_smoke (13), s_smoke_bordered (18), s_plank (4), s_bean_mud (11), s_swing (1)
 bun run art:build            # packs public/assets/art-*.webp and src/game/art.json
 ```

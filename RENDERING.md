@@ -1,0 +1,156 @@
+# Rendering: the 3D Cast layer, shadows and `game:shot`
+
+Read this before touching `src/game/render.ts`, `src/game/cast.ts`, `src/game/cast-load.ts`,
+`src/game/cast-crate.ts`, `src/game/shadow.ts`, `src/shot.ts` or `scripts/game-shot.ts`.
+`DESIGN.md` defines the target look; this file describes how the game renders it and how
+`bun run game:shot` verifies it.
+
+## Frame pipeline (`src/game/render.ts`)
+
+`GameRenderer.render` draws one frame into an off-screen `worldTarget`, then blits it to the
+screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` on top.
+
+1. **`drawGround`** fills `groundBatch` with the painted `ground` layer (`STAGE.md`).
+2. **`drawUI`** fills `uiBatch`: `s_bean_mud` is drawn first (using new-style 2D art when
+   `GameRenderer.sprites` is `false`), then `drawHud` sets `Batch.original = true` so the HUD,
+   menus, buttons, prompts and fonts stay the Original's 2D art.
+3. **World pass:**
+   - When `GameRenderer.sprites` is `false` and the `CastLibrary` has loaded, `planWorld` walks the
+     painted Stage back layers (`drawStageBack`), the bonus-mode red ghost (`g.bonus > 0`), and all
+     visible actors sorted by `depth` descending then `id` ascending.
+   - Actors whose `sprite` is in `library.bySprite` (the five rigged characters and the crate) flush
+     the preceding 2D batch segment and emit a `cast` step for `CastRenderer.renderActor`. All other
+     world actors stay in `worldBatch` (drawing new-style 2D sprites from `src/game/art.json` when
+     available, or the Original's atlas). 3D models and 2D sprites thus interleave in exact
+     GameMaker depth order.
+   - `groundScene` draws the painted `ground` layer over the Cast so the grass blades stand in front
+     of their feet.
+   - `ShadowRenderer.render` draws soft contact shadows over the grass strip.
+   - When `GameRenderer.sprites` is `true` (or before `cast` finishes loading), `drawWorld` and
+     `drawGround` draw everything through the 2D batch (`Batch.original = this.sprites`), skipping
+     `CastRenderer` and `ShadowRenderer`.
+
+## Loading models (`src/game/cast-load.ts`)
+
+`src/game/cast.ts` is plain-Bun safe (no Vite `import.meta.glob` or `?url`). Browser loading lives
+in `src/game/cast-load.ts`:
+
+- `loadCastLibrary()` discovers every GLB under `blender/models/*/*.glb` via Vite's
+  `import.meta.glob` (`?url`, eager) so production builds bundle them.
+- For each model registered in `src/anim/index.ts`, it composes the base (`body`) with gear parts
+  on `socket_<part>` empties, calls `prepareModel(template, spec)` once (`ANIMATION.md`), calls
+  `applyCrateSurface(template)` for `models/crate`, and bakes every animation clip once in `'flat'`
+  depth mode.
+- `GameRenderer.ready` resolves when `loadCastLibrary()` finishes and the library is attached.
+
+## The Cast layer (`src/game/cast.ts`)
+
+- **Per-actor render and composite.** `CastRenderer.renderActor` renders each actor alone into an
+  MSAA half-float HDR `WebGLRenderTarget` with a depth buffer, then composites it onto `worldTarget`
+  with Three.js's `NeutralToneMapping` and linear-to-sRGB conversion after un-premultiplying alpha.
+  This gives exact self-occlusion, zero 3D interpenetration between actors, and clean silhouette
+  edges with no dark halo.
+- **Coordinates, mirroring and clipping.** Game `(x, y)` (+Y down) maps to 3D `(x, -y, 0)` (+Y up,
+  +Z toward the orthographic camera). Facing left (`sx = -1`) mirrors the wrapper directly, matching
+  the sprite flip. Models with `groundClip` (the octopus) carry a per-instance `THREE.Plane` moved
+  with the actor (`gl.localClippingEnabled = true`).
+- **Instance pooling.** `CastRenderer` pools `ModelInstance` clones per actor across frames
+  (`beginFrame` / `endFrame`) and tracks each actor's animation loop count (`loopOf`) for
+  `alternate` half-cycle clips.
+- **Stepped poses (`steppedClipTime`).** In the game, `CastRenderer` samples each clip at
+  `steppedClipTime(anim, pos, loop)` (`src/anim/clip.ts`), holding the reviewed pose of
+  `floor(frame)` rather than blending between frames. Blending between frames lets limbs run ahead
+  of or deviate from the 2D sprite's stride and silhouette between whole frames. The viewer and
+  animation widget still offer blending via `clipTime`.
+- **Lights, environment and rim.**
+  - `CastRenderer`'s constructor sets up one warm directional sun key up and to the right and a
+    sky/ground-bounce `HemisphereLight` (no second directional light, so glossy jelly keeps a single
+    round highlight).
+  - `createStageEnvironment()` builds a PMREM environment map: a sky-to-ground gradient sphere with
+    concentric warm sun discs aligned with the key light.
+  - `prepareCastMaterial()` tunes per-material properties (colour, roughness, metalness,
+    `envMapIntensity`) by material name and model id, and attaches a world-oriented sun/sky Fresnel
+    rim shader via `onBeforeCompile`. Because the rim uses world normals, the sun side stays up and
+    to the right for both facings. It chains after any existing `onBeforeCompile` /
+    `customProgramCacheKey` (such as the crate's wood shader) so it never replaces a material's own
+    shader.
+- **Appearance states (`applyAppearance`).**
+  - **Normal Stickman (`color === 0`):** uses the model's authored materials untouched (the frozen
+    engine tints the white Stickman sprite black).
+  - **Shield state (Stickman, `color === 0xffffff`):** switches body and face to a glowing white
+    look (`SHIELD_BODY_COLOR`, `SHIELD_FACE_COLOR`, `SHIELD_EMISSIVE`) while keeping the dark eyes
+    (`face_2`) readable.
+  - **Bonus ghost (`ghost: true`):** solid red with `GHOST_EMISSIVE` and no rim, drawn behind the
+    Cast at the player's pose, loop count and `alpha = 0.5`.
+  - **Other actors:** `color === 0xffffff` keeps base colours; any other hex tint multiplies
+    `baseColor`. Actor `alpha` is applied during the composite pass.
+
+## Crate wood shader (`src/game/cast-crate.ts`)
+
+The crate GLB (`blender/models/crate/crate-body.glb`) is one mesh of 43 disconnected bevelled pieces
+with vertex colours and no UVs or image texture. Its painted wood surface is added by a shader at
+load time so the reviewed Blender model stays untouched:
+
+- `applyCrateSurface(template)` runs once in `loadCastLibrary()`. It finds the connected components
+  in object space, classifies each piece (`CratePartKind`: `Core`, `InnerBoard`, `RearBrace`,
+  `FrontBrace`, `Frame`), writes object-space `aCrateGrain` and `aCrateFace` vertex attributes, and
+  replaces the material with `CrateWoodMaterial`.
+- `CrateWoodMaterial` subclasses `THREE.MeshStandardMaterial` so Three.js's `clone()` keeps the
+  shader intact when `CastRenderer` clones per-actor instances. Its fragment hook adds broad painted
+  wood grain, 45° frame corner mitres, plank seams and analytical contact crevices in object space,
+  so the surface turns and rolls with the crate.
+- All wood colours live in `CRATE_WOOD_PALETTE` in `src/game/cast-crate.ts` so they can be retuned
+  together with the Cast light rig.
+
+## Contact shadows (`src/game/shadow.ts`)
+
+- `ShadowRenderer` draws one multiplicative quad over the grass blade band (`BAND_TOP` to
+  `BAND_BOTTOM`), masked by the painted `ground` layer's alpha so only painted grass pixels darken
+  (never bushes, sky, Cast legs in gaps, or the bright grass lip below).
+- `collectShadows` reads the exact stepped whole-frame `SolvedPose`
+  (`Math.floor(Math.max(0, e.frame)) % anim.count`) that `CastRenderer` draws, so shadows stay in
+  lockstep with the 3D models.
+- Covers the five rigged characters, crates, sheepballs and the saw wheel (`s_powerup_wheel`). Skips
+  floating pick-ups, the bonus ghost, particles, HUD skulls, mud and hidden/sunk parts
+  (`VISIBLE_SCALE`).
+- Overlapping shadows combine with `max` (never crushing to black), multiply by the cool-olive
+  `SHADOW_TINT`, lean slightly left (`SUN_LEAN_X`) away from the upper-right sun, and fade and
+  shrink with height (`airborneScale`).
+- Skipped when `GameRenderer.sprites = true`.
+
+## Photographing the game: `bun run game:shot`
+
+`scripts/game-shot.ts` photographs the game's own renderer in fixed states and stacks each picture
+against its reference. Needs `google-chrome` and ImageMagick (`magick`).
+
+```sh
+bun run game:shot [--out DIR] [view ...]
+```
+
+Default output directory is `.cache/shot`. Omitting `view` runs all 38 views. A group name (`scenes`,
+`anim`, `live`) expands to every view in that group.
+
+| View | Group | What it shows | `<view>.png` |
+| --- | --- | --- | --- |
+| `action`, `burst` | `scenes` | The two gameplay frames (`concept-art/tools/scenes.ts`) | Game above the concept frame (`1376 × 768` each) |
+| `effects` | `scenes` | Swing trail, shielded player + bonus ghost, sheepball, fading corpse; below it, the player's death in the grey death fade | Game above its 2D picture (`1376 × 768` each) |
+| `anim-<sprite>` (27 views) | `anim` | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left | Each row of the game above the same row in 2D |
+| `live-<tick>` (8 views) | `live` | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800, with HUD | Game above its 2D picture |
+
+Each view writes three files: `<view>.3d.png` (current game), `<view>.2d.png` (Original 2D art via
+`GameRenderer.sprites = true`), and `<view>.png` (the stacked comparison).
+
+Each run starts and stops its own Vite server (`configFile: false`, `watch: null`, so parallel runs
+do not exhaust file watchers) and headless Chrome with SwiftShader (software GL, deterministic
+across GPUs) on free ports.
+
+### What must stay true for `game:shot`
+
+- **`GameRenderer.sprites = true`** draws every actor with the Original's 2D art: no 3D models, no
+  new-style 2D sprites (`Batch.original = true`), no contact shadows.
+- **`GameRenderer.ready`** resolves only once all 3D models and baked clips are loaded.
+- **`window.stickarcadeShot`** (`src/shot.ts`, dev-only, omitted from production builds) exposes
+  `stage`, `live`, `sprites` and `settle`. `live(tick)` always replays from tick 0 with a fixed seed
+  (`seeded(1)`) so a view never depends on prior views' loop counts or RNG state.
+- **Dispatch by sprite name.** A staged actor may carry any `kind`; `CastRenderer` and `Batch`
+  decide what to draw from `actor.sprite`, matching the Original's sprite path.

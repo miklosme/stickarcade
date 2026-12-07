@@ -2,16 +2,16 @@
 
 The next step of the concept art: each character and prop as a 3D model in the look of
 `concept-art/`. **What that look is, is in `DESIGN.md`; read it first.** This file is how to build
-it. Models registered in `src/anim/index.ts` are loaded by `src/game/cast-load.ts` and drawn in the
-game by `src/game/cast.ts` (`GameRenderer`); the crate is not registered there yet. `ANIMATION.md`
-covers driving the models with the rig (`RIGGING.md`).
+it. All six models registered in `src/anim/index.ts` (the five characters and the crate) are loaded
+by `src/game/cast-load.ts` and drawn in the game by `src/game/cast.ts` (`GameRenderer`,
+`RENDERING.md`). `ANIMATION.md` covers driving the models with the rig (`RIGGING.md`).
 
 **The stage is not modelled.** It is 2D, painted layers taken from the concept frame; see
 `STAGE.md`. Don't model a piece of the stage.
 
 **Every 3D model is made in Blender, through the Blender MCP server.** There was an earlier route
 that wrote models as Three.js code in `src/models/`; it was removed on 2026-12-03, and its models
-(stickman, octopus, bean) will be rebuilt in Blender. Don't bring it back.
+were rebuilt in Blender. Don't bring it back.
 
 ## The Blender MCP server
 
@@ -126,7 +126,9 @@ The octopus follows `concept-art/renders/06-charsheets/charsheet-octopus.webp`.
 The sheep follows `concept-art/renders/06-charsheets/charsheet-sheep.webp`.
 
 The crate follows its renders in `concept-art/renders/03-objects/` and `05-sheets/`
-(`turnaround-crate`). The planks and power-ups are not modelled in Blender yet. `blender/experiments/sheep-mcp/` is an early test of the MCP server, not a model.
+(`turnaround-crate`). Pick-ups, the saw wheel, smoke, planks, mud and the swing trail are drawn as
+new-style 2D sprites (`ART.md`), not Blender models. `blender/experiments/sheep-mcp/` is an early
+test of the MCP server, not a model.
 
 ### Skeleton
 
@@ -362,7 +364,8 @@ has its own shade.
   43 above the ground at rest. Every face has the same design: a frame of 12 rounded beams 11 wide,
   three upright boards and an X brace, with the board from bottom left to top right in front
   (`crates.json`: the brace always runs bottomLeft → topRight). The rig's four corners drive it.
-  6,276 triangles.
+  6,276 triangles. The GLB carries no UVs or image texture; in the game, `src/game/cast-crate.ts`
+  applies a procedural painted wood shader at load time (`RENDERING.md`).
 
 ### Textures
 

@@ -17,17 +17,20 @@ original.
 
 Graphics work is rendering only: it reads the `Game` state the engine produces and draws it. Actors
 whose sprite is covered by a pose solver registered in `src/anim/index.ts` (the five rigged
-characters) are drawn as lit 3D models by `CastRenderer` (`src/game/cast.ts`, interleaved by depth
-inside `GameRenderer` in `src/game/render.ts`); sprites not yet in the registry stay on `drawActor`
-(the Three.js sprite batch, which `GameRenderer.sprites = true` also uses for 2D comparison). The
-stage is already repainted: `drawWorld` and `drawGround` draw its painted layers. When a graphics
-change seems to need a gameplay change, stop and ask the user.
+characters and the crate) are drawn as lit 3D models by `CastRenderer` (`src/game/cast.ts`,
+interleaved by depth inside `GameRenderer` in `src/game/render.ts`), with soft contact shadows
+under grounded objects (`src/game/shadow.ts`). Sprites not in the registry stay on `drawActor` (the
+Three.js sprite batch, which draws new-style 2D art from `src/game/art.json` when available, and
+falls back to the Original's sprites when `GameRenderer.sprites = true` or in the HUD). The stage
+is already repainted: `drawWorld` and `drawGround` draw its painted layers. When a graphics change
+seems to need a gameplay change, stop and ask the user.
 
 ## Scope
 
 - **3D, driven by rigs:** stickman (player), Skeleton, octopus, sheep, bean, and the falling and
   rolling crates.
-- **3D, without rigs:** planks, smoke and power-ups, as rigid objects or effects.
+- **2D, new-style sprites:** pick-ups (hp, shield, bonus), the pick-up glow, the saw wheel, and
+  particles (smoke, planks, mud, swing trail), packed into 4× atlases (`ART.md`).
 - **2D, repainted:** the stage (sky, sun, cypresses, windmill, hedge, barn, trees, bushes, ground),
   as painted parallax layers taken from the concept art. Also the logo of the title screen: one
   picture, cut out of the concept the user chose (`bun run logo:build`; the header of
@@ -72,8 +75,9 @@ The current phase is in the Status section of `RIGGING.md`.
   (`bun run music:widget <song>`, then `html_preview` and `html_render`) after every change they
   should hear. `MUSIC.md` has the steps.
 - **One pose per original frame.** The 3D model plays the reviewed poses frame for frame, so hit
-  frames stay on their original frame numbers. Blending between poses is allowed for smoothness and
-  is visual only.
+  frames stay on their original frame numbers. In the game, `CastRenderer` steps poses on whole
+  frames (`steppedClipTime`) so 3D silhouettes and strides stay locked to the sprite; blending
+  between poses remains available in the viewer and animation preview.
 - **Facing left is a mirror image** of the model, the same as the sprite flip (`image_xscale = -1`).
   The Skeleton's sword switches hands; silhouettes and hitboxes keep matching.
 - **The look is defined in `DESIGN.md`:** the polished look of a top-earning stylized mobile game,
@@ -108,9 +112,15 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   changing a piece of the stage, or showing the stage to the user. It holds the layers, the
   pipeline from the concept frame to the game, the widget that shows the stage inline in a T3 Code
   thread, and `bun run stage:render`, which renders the stage to a PNG the size of the concept frame.
-- `ART.md`: read it before touching `art/`, `scripts/art-build.ts` or `src/game/art.json`, or adding
-  new-style 2D sprite art (pick-ups, particles, effects). It holds the 4× source layout, the atlas
-  packer (`bun run art:build`) and how `Batch` draws the packed pages.
+- `ART.md`: read it before touching `art/`, `scripts/art-build.ts`, `scripts/art-pickups.ts`,
+  `scripts/art-particles.ts` or `src/game/art.json`, or adding new-style 2D sprite art (pick-ups,
+  particles, effects). It holds the 4× source layout, the generators, the atlas packer
+  (`bun run art:build`) and how `Batch` draws the packed pages.
+- `RENDERING.md`: read it before touching `src/game/render.ts`, `src/game/cast.ts`,
+  `src/game/cast-load.ts`, `src/game/cast-crate.ts`, `src/game/shadow.ts`, `src/shot.ts` or
+  `scripts/game-shot.ts`. It holds the 3D Cast layer (interleaving, lights, stage environment,
+  per-material rim, shield and bonus-ghost states), the crate's wood shader, contact shadows, and
+  `bun run game:shot`.
 - `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,
   or showing a model to the user. It holds the build conventions, textures (`bun run texture`), the
   viewer (`bun run viewer`) and the widget that shows a model inline in a T3 Code thread.

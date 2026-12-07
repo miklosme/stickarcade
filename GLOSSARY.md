@@ -83,6 +83,12 @@ The Enemy with a body made of two halves hinged at the mouth, which bites.
 An object a character holds, such as the Skeleton's sword and shield.
 _Avoid_: weapon (for the shield), equipment
 
+**Shield state**:
+The glowing white look the Stickman takes while the shield power-up is active, keeping the dark eyes readable.
+
+**Bonus ghost**:
+The translucent red trailing copy of the Stickman drawn behind the Cast while the bonus power-up is active.
+
 ## The stage
 
 **Stage**:
@@ -202,6 +208,17 @@ _Avoid_: concept art, model sheet
 **Model**:
 A 3D object made in Blender that replaces a Sprite of the Cast or of a Prop.
 
+**New-style art**:
+2D sprites in the Cast's Look (4× resolution, no black outline) that replace the Original's sprites for Props and effects without Blender Models: pick-ups, the saw wheel, the pick-up glow, smoke, planks, mud and the swing trail.
+
+## Rendering
+
+**Cast layer**:
+The 3D rendering pass (`CastRenderer`) that draws the rigged Models (the Cast and Crates) lit by the Stage's sun, interleaved by depth with the 2D sprite batch.
+
+**Contact shadow**:
+The soft shadow drawn on the grass blades where a grounded character, Crate, sheepball or saw wheel meets the Ground (`ShadowRenderer`).
+
 ## Showing work
 
 **HTML preview**:
@@ -222,6 +239,9 @@ The dev page for Reviewing Poses.
 
 **Stage render**:
 A still picture of the Stage alone, at the size of the Concept frame.
+
+**Game shot**:
+A comparison photograph of the game rendered in headless Chrome (`bun run game:shot`) beside the Original's 2D art or a Concept frame.
 
 ## Music
 
