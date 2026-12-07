@@ -1,7 +1,8 @@
 # Rendering: the 3D Cast layer, shadows and `game:shot`
 
 Read this before touching `src/game/render.ts`, `src/game/cast.ts`, `src/game/cast-load.ts`,
-`src/game/cast-crate.ts`, `src/game/shadow.ts`, `src/shot.ts` or `scripts/game-shot.ts`.
+`src/game/cast-crate.ts`, `src/game/shadow.ts`, `src/game/smoke.ts`, `src/shot.ts` or
+`scripts/game-shot.ts`.
 `DESIGN.md` defines the target look; this file describes how the game renders it and how
 `bun run game:shot` verifies it.
 
@@ -19,16 +20,18 @@ screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` 
      painted Stage back layers (`drawStageBack`), the bonus-mode red ghost (`g.bonus > 0`), and all
      visible actors sorted by `depth` descending then `id` ascending.
    - Actors whose `sprite` is in `library.bySprite` (the five rigged characters and the crate) flush
-     the preceding 2D batch segment and emit a `cast` step for `CastRenderer.renderActor`. All other
-     world actors stay in `worldBatch` (drawing new-style 2D sprites from `src/game/art.json` when
-     available, or the Original's atlas). 3D models and 2D sprites thus interleave in exact
-     GameMaker depth order.
+     the preceding 2D batch segment and emit a `cast` step for `CastRenderer.renderActor`. Smoke
+     actors (`s_smoke`, `s_smoke_bordered`) flush the preceding 2D batch segment and queue into a
+     contiguous `smoke` step drawn by `SmokeRenderer`. All other world actors stay in `worldBatch`
+     (drawing new-style 2D sprites from `src/game/art.json` when available, or the Original's
+     atlas). 3D models, smoke particles and 2D sprites thus interleave in exact GameMaker depth
+     order.
    - `groundScene` draws the painted `ground` layer over the Cast so the grass blades stand in front
      of their feet.
    - `ShadowRenderer.render` draws soft contact shadows over the grass strip.
    - When `GameRenderer.sprites` is `true` (or before `cast` finishes loading), `drawWorld` and
      `drawGround` draw everything through the 2D batch (`Batch.original = this.sprites`), skipping
-     `CastRenderer` and `ShadowRenderer`.
+     `CastRenderer`, `SmokeRenderer` and `ShadowRenderer`.
 
 ## Loading models (`src/game/cast-load.ts`)
 
@@ -120,6 +123,26 @@ load time so the reviewed Blender model stays untouched:
   shrink with height (`airborneScale`).
 - Skipped when `GameRenderer.sprites = true`.
 
+## Smoke particles (`src/game/smoke.ts`)
+
+- `SmokeRenderer` replaces static 2D smoke frames (`s_smoke`, `s_smoke_bordered`) with a stylized
+  cartoon particle system for both crate breaks and the rolling saw wheel's trail.
+- **Pure and deterministic (`emitSmokeActor`).** Each smoke actor emits 15 particles (back shadow
+  billows, chunky hero billows, sunlit crown lobes and detached satellite pufflets/wisps) whose
+  positions, radii, rotations, shapes and shade biases are a pure function of the frozen actor's
+  `id`, `sprite`, position, `angle`, `frame`, scale, `alpha` and `color` (hashed via 32-bit
+  integer mixing, never wall-clock time or `Math.random()`). Pausing freezes the smoke, and
+  replaying to a tick (`live(tick)`) produces identical frames.
+- **Coalesced depth batches.** Adjacent smoke actors at the same depth (such as the 8 actors from
+  `breakBox` at depth 145) merge into one `smoke` step sorted back-to-front by particle layer, so
+  all underside billows draw behind all sunlit foreground billows in one indexed draw call while
+  interleaving cleanly with planks and the Cast.
+- **Cartoon puff shader.** Each quad evaluates a 5-lobe smooth-union silhouette in rotated local
+  space and a smooth paraboloid height field for 3D normals, shaded with world-locked upper-right
+  sun light in soft warm-cream to cool-slate tone steps (`DESIGN.md`).
+- Skipped when `GameRenderer.sprites = true`, so 2D reference mode draws the Original's smoke
+  sprites.
+
 ## Photographing the game: `bun run game:shot`
 
 `scripts/game-shot.ts` photographs the game's own renderer in fixed states and stacks each picture
@@ -137,7 +160,7 @@ Default output directory is `.cache/shot`. Omitting `view` runs all 38 views. A 
 | `action`, `burst` | `scenes` | The two gameplay frames (`concept-art/tools/scenes.ts`) | Game above the concept frame (`1376 × 768` each) |
 | `effects` | `scenes` | Swing trail, shielded player + bonus ghost, sheepball, fading corpse; below it, the player's death in the grey death fade | Game above its 2D picture (`1376 × 768` each) |
 | `anim-<sprite>` (27 views) | `anim` | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left | Each row of the game above the same row in 2D |
-| `live-<tick>` (8 views) | `live` | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800, with HUD | Game above its 2D picture |
+| `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI) | `live` | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD | Game above its 2D picture |
 
 Each view writes three files: `<view>.3d.png` (current game), `<view>.2d.png` (Original 2D art via
 `GameRenderer.sprites = true`), and `<view>.png` (the stacked comparison).

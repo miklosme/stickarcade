@@ -209,7 +209,7 @@ _Avoid_: concept art, model sheet
 A 3D object made in Blender that replaces a Sprite of the Cast or of a Prop.
 
 **New-style art**:
-2D sprites in the Cast's Look (4× resolution, no black outline) that replace the Original's sprites for Props and effects without Blender Models: pick-ups, the saw wheel, the pick-up glow, smoke, planks, mud and the swing trail.
+2D sprites in the Cast's Look (4× resolution, no black outline) that replace the Original's sprites for Props and effects without Blender Models: pick-ups, the saw wheel, the pick-up glow, planks, mud and the swing trail.
 
 ## Rendering
 

@@ -146,6 +146,12 @@ for (const id of rigs) {
     if (name !== 's_bean_mud') views.push(rows(name, poses.length));
 }
 for (const tick of LIVE) views.push({ name: `live-${tick}`, group: 'live', states: [tick] });
+for (const a of asked) {
+  const m = /^live-(\d+)$/.exec(a);
+  if (m && !views.some((v) => v.name === a)) {
+    views.push({ name: a, group: 'live', states: [Number(m[1])] });
+  }
+}
 
 const chosen = asked.length ? views.filter((v) => asked.includes(v.name) || asked.includes(v.group)) : views;
 const unknown = asked.filter((a) => !views.some((v) => v.name === a || v.group === a));
