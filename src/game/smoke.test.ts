@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test';
+import * as THREE from 'three';
 import { GROUND } from './assets';
-import { emitSmokeActor, type SmokeActorInput, type SmokeParticle } from './smoke';
+import {
+  emitSmokeActor,
+  smokeOutlinePx,
+  SmokeRenderer,
+  type SmokeActorInput,
+  type SmokeParticle,
+} from './smoke';
 
 function makeSmoke(overrides: Partial<SmokeActorInput> = {}): SmokeActorInput {
   return {
@@ -71,5 +78,47 @@ describe('smoke particle system', () => {
     for (const p of low) {
       expect(p.y).toBeLessThan(GROUND + 12);
     }
+  });
+
+  test('flushSegment emits an expanded outline pass behind all fills for both smoke sprites', () => {
+    const renderer = new SmokeRenderer();
+    renderer.begin();
+    const a1 = makeSmoke({ id: 10, sprite: 's_smoke_bordered', frame: 3 });
+    const a2 = makeSmoke({ id: 11, sprite: 's_smoke', frame: 3 });
+    const emitted: SmokeParticle[] = [];
+    emitSmokeActor(a1, 574, emitted);
+    emitSmokeActor(a2, 574, emitted);
+    renderer.addActor(a1, 574);
+    renderer.addActor(a2, 574);
+
+    const range = renderer.flushSegment();
+    expect(range).not.toBeNull();
+    // Each particle produces 2 quads (outline + fill) = 12 indices.
+    expect(range!.start).toBe(0);
+    expect(range!.count).toBe(emitted.length * 12);
+
+    const mesh = (renderer as unknown as { mesh: THREE.Mesh }).mesh;
+    const uvAttr = mesh.geometry.getAttribute('aUv') as THREE.BufferAttribute;
+    const posAttr = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const n = emitted.length;
+
+    // First n quads are outline pass (outlineSdf > 0), next n quads are fill pass (outlineSdf == 0),
+    // and each outline quad spans strictly wider than its matching fill quad.
+    for (let i = 0; i < n; i++) {
+      const outVert = i * 4;
+      const fillVert = (n + i) * 4;
+      expect(uvAttr.getW(outVert)).toBeGreaterThan(0);
+      expect(uvAttr.getW(fillVert)).toBe(0);
+      const outWidth = posAttr.getX(outVert + 1) - posAttr.getX(outVert);
+      const fillWidth = posAttr.getX(fillVert + 1) - posAttr.getX(fillVert);
+      expect(outWidth).toBeGreaterThan(fillWidth);
+    }
+
+    // Contour width stays within DESIGN.md bounds (<= 2 game px) and tapers smoothly for tiny wisps.
+    expect(smokeOutlinePx(20)).toBeGreaterThanOrEqual(1.2);
+    expect(smokeOutlinePx(20)).toBeLessThanOrEqual(2.0);
+    expect(smokeOutlinePx(2)).toBeLessThan(smokeOutlinePx(20));
+
+    renderer.dispose();
   });
 });

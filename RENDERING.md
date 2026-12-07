@@ -65,13 +65,13 @@ in `src/game/cast-load.ts`:
   (`beginFrame` / `endFrame`) and tracks each actor's animation loop count (`loopOf`) for
   `alternate` half-cycle clips.
 - **Rigid props (`src/game/cast-props.ts`).** The four power-ups (`s_powerup_hp`, `s_powerup_shield`,
-  `s_powerup_bonus`, `s_powerup_wheel`) are rigid models without skeletons or rig clips. To reveal
-  their 3D volume under the orthographic camera while staying inside each Original sprite's outline,
-  `CastRenderer` applies a deterministic render-only `YXZ` Euler orientation (`pitch`, `yaw`, and
-  the engine's Z `angle`) computed purely from game state: floating pick-ups gently rock about Y
-  and X on `g.tickCount` alone (6° per tick; not the actor's `pulse`, which restarts when a
-  collected pick-up becomes its `fade` actor and would snap the model), and the saw wheel spins
-  around its local Z axle with a slight three-quarter tilt. Freezing the game freezes the motion.
+  `s_powerup_bonus`, `s_powerup_wheel`) are rigid models without skeletons or rig clips. `CastRenderer`
+  applies a deterministic render-only `YXZ` Euler orientation (`pitch`, `yaw`, and the engine's Z
+  `angle`) computed purely from game state: floating pick-ups gently rock about Y and X on
+  `g.tickCount` alone (6° per tick; not the actor's `pulse`, which restarts when a collected pick-up
+  becomes its `fade` actor and would snap the model) so their 3D volume reads inside each Original
+  sprite's outline, while the saw wheel stays parallel to the camera (`yaw = 0`, `pitch = 0`) and
+  spins purely around its Z axle from `actor.angle`. Freezing the game freezes the motion.
 - **Stepped poses (`steppedClipTime`) and falling-Crate tumble.** In the game, `CastRenderer` samples
   each clip at `steppedClipTime(anim, pos, loop)` (`src/anim/clip.ts`), holding the reviewed pose of
   `floor(frame)` rather than blending between frames. Blending between frames lets limbs run ahead
@@ -95,7 +95,9 @@ in `src/game/cast-load.ts`:
   deterministic blob field from `beanDeathField(frame)` (`src/anim/bean.ts`) through `BeanInkRenderer`,
   a raymarched 3D smooth-union (`smin`) metaball shader lit by the Stage's upper-right sun and
   composited through the same HDR tone-mapping pass. The upper and lower ink spheres merge on impact,
-  pull apart with a concave liquid neck, and disintegrate into round glossy drops.
+  pull apart with a concave liquid neck, and disintegrate into round matte charcoal-black drops
+  shaded to match the living bean's matte rubber material (`models/bean`, soft broad sheen and warm
+  sun Fresnel rim, no clearcoat glint or mirror sky reflection).
   The quad it shades is fitted to the frame's ink, and the field of each whole frame is computed
   once. The ink spheres in the bean's GLB play the death in the viewer and the animation preview
   only: `loadCastLibrary()` hides them in the game's template.
@@ -177,13 +179,19 @@ texture. Its painted wood surface is added by a shader at load time:
   `id`, `sprite`, position, `angle`, `frame`, scale, `alpha` and `color` (hashed via 32-bit
   integer mixing, never wall-clock time or `Math.random()`). Pausing freezes the smoke, and
   replaying to a tick (`live(tick)`) produces identical frames.
-- **Coalesced depth batches.** Adjacent smoke actors at the same depth (such as the 8 actors from
-  `breakBox` at depth 145) merge into one `smoke` step sorted back-to-front by particle layer, so
-  all underside billows draw behind all sunlit foreground billows in one indexed draw call while
-  interleaving cleanly with planks and the Cast.
+- **Coalesced depth batches and cartoon contour.** Adjacent smoke actors at the same depth (such as
+  the 8 actors from `breakBox` at depth 145) merge into one `smoke` step drawn in two passes inside
+  one indexed draw call: first an expanded cool-slate cartoon contour pass (`DESIGN.md` "The line",
+  1.2–1.85 game px on full billows, tapering on tiny wisps and slightly heavier on the underside)
+  behind all fills, then all shaded fills sorted back-to-front by particle layer. Because all
+  outlines precede all fills, the line wraps around the outer boundary of each merged cloud cluster
+  with no interior overlap rings; as a puff fades (`alpha < 1`), its contour transitions to an outer
+  ring so semi-transparent wisps stay clean. Both `s_smoke` and `s_smoke_bordered` receive the
+  contour so crate bursts and saw-wheel trails read consistently against the bright sky and sun.
 - **Cartoon puff shader.** Each quad evaluates a 5-lobe smooth-union silhouette in rotated local
-  space and a smooth paraboloid height field for 3D normals, shaded with world-locked upper-right
-  sun light in soft warm-cream to cool-slate tone steps (`DESIGN.md`).
+  space (an expanded silhouette for the outline pass, and a smooth paraboloid height field for 3D
+  normals in the fill pass), shaded with world-locked upper-right sun light in soft warm-cream to
+  cool-slate tone steps (`DESIGN.md`).
 - Skipped when `GameRenderer.sprites = true`, so 2D reference mode draws the Original's smoke
   sprites.
 
