@@ -25,11 +25,24 @@ export interface Shot {
   ready: Promise<void> | null;
 }
 
+export type UiScreen =
+  | 'menu'
+  | 'pause'
+  | 'scores'
+  | 'hud-main'
+  | 'hud-powerups'
+  | 'tutorial-swipe-left'
+  | 'tutorial-swipe-right'
+  | 'tutorial-punch'
+  | 'tutorial-kick';
+
 export interface ShotHook {
   /** Show a staged scene, without the HUD. */
   stage(scene: StagedScene): void;
   /** Play the scripted run from its start to this tick and stop there, with the HUD. */
   live(tick: number): void;
+  /** Show a fixed UI screen (title menu, pause, scores, HUD states, tutorial prompts). */
+  ui(screen: UiScreen): void;
   sprites(on: boolean): void;
   /** Resolves when the frame on screen shows the current state with everything loaded. */
   settle(): Promise<void>;
@@ -86,6 +99,83 @@ export function createShot(game: Game, shot: { current: Shot | null }): ShotHook
         input();
         game.accumulator = 0;
         game.advance(STEP);
+      }
+      game.sounds.length = 0;
+      set(true);
+    },
+    ui(screen) {
+      game.random = seeded(1);
+      game.reset();
+      game.hudFlash = 0;
+      if (screen === 'menu') {
+        set(true);
+        return;
+      }
+      if (screen === 'scores') {
+        game.score = 12400;
+        game.showScores();
+        set(true);
+        return;
+      }
+      game.start();
+      game.tutorial = null;
+      game.logoX = 2400;
+      game.menuAlpha = 0;
+      game.guiVisible = true;
+      game.guiShift = 0;
+      game.pauseAlpha = 1;
+      for (const a of game.actors) if (a.kind === 'skull') a.sx = a.sy = 1;
+      if (screen === 'pause') {
+        game.guiScore = 12340;
+        game.killed = 27;
+        game.paused = true;
+        game.pauseOpaque = 0.7;
+      } else if (screen === 'hud-main') {
+        // Shows score signboard, pause icon, monster counter splat, skull lives, BONUS popup,
+        // all ten digits (0..9) across score/killed/floats, and bonus HUD icon.
+        game.guiScore = 123456;
+        game.killed = 7890;
+        game.bonus = 180;
+        game.hudBonusPush = 60;
+        game.bonusSign = 1;
+        const f1 = game.create('float', game.player.x - 160, GROUND - 150);
+        f1.value = 100;
+        f1.color = 0xffffff;
+        const f2 = game.create('float', game.player.x + 170, GROUND - 170);
+        f2.value = 200;
+        f2.color = 0x2b80d5;
+      } else if (screen === 'hud-powerups') {
+        game.shield = 240;
+        game.bonus = 180;
+        game.hudBonusPush = 60;
+      } else if (screen === 'tutorial-swipe-left' || screen === 'tutorial-swipe-right') {
+        game.guiVisible = false;
+        game.guiShift = -140;
+        game.pauseAlpha = 0;
+        game.tutorial = {
+          move: false,
+          left: 0,
+          right: 0,
+          alpha: 1,
+          pulse: screen === 'tutorial-swipe-left' ? 225 : 45,
+          taught: new Set(),
+          teaching: null,
+          type: null,
+        };
+      } else if (screen === 'tutorial-punch' || screen === 'tutorial-kick') {
+        game.guiVisible = false;
+        game.guiShift = -140;
+        game.pauseAlpha = 0;
+        game.tutorial = {
+          move: true,
+          left: 500,
+          right: 500,
+          alpha: 1,
+          pulse: 0,
+          taught: new Set(),
+          teaching: null,
+          type: screen === 'tutorial-punch' ? 'warrior' : 'bean',
+        };
       }
       game.sounds.length = 0;
       set(true);
