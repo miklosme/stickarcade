@@ -46,10 +46,10 @@ describe('3D power-up props', () => {
     // Floating pick-ups show a clear non-zero three-quarter turn at tick 0; the saw wheel faces
     // the camera flat (zero yaw and pitch) and spins purely around its Z axle.
     for (const prop of CAST_PROPS) {
-      const staged = prop.pose(hp, 0);
       if (prop.sprite === 's_powerup_wheel') {
         expect(prop.pose(hp, 24)).toEqual({ yaw: 0, pitch: 0 });
       } else {
+        const staged = prop.pose(hp, 0);
         expect(Math.abs(staged.yaw)).toBeGreaterThan(0.22); // > ~12.5 deg
         expect(Math.abs(staged.yaw)).toBeLessThan(0.45); // < ~26 deg (stays inside sprite outline)
       }

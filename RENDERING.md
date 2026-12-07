@@ -14,8 +14,8 @@ screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` 
 1. **`drawGround`** fills `groundBatch` with the painted `ground` layer (`STAGE.md`).
 2. **`drawUI`** fills `uiBatch`: `s_bean_mud` is drawn first (using new-style 2D art from
    `src/game/art.json` when `GameRenderer.sprites` is `false`), then `drawHud`, menus, buttons,
-   prompts and score digits draw the remade 2D UI sprites from `src/game/ui.json` (`uiBatch.useUI =
-true`, `ART.md`), leaving only the high-score bitmap fonts and single-colour fade/glow gradients
+   prompts and score digits draw the remade 2D UI sprites from `src/game/ui.json`
+   (`uiBatch.useUI = true`, `ART.md`), leaving only the high-score bitmap fonts and single-colour fade/glow gradients
    on the Original's atlas. When `GameRenderer.sprites` is `true`, `uiBatch.original = true` draws
    the Original's UI sprites everywhere.
 3. **World pass:**

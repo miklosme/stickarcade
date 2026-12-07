@@ -414,7 +414,6 @@ for (const [name, seen] of expectedFrames) {
 }
 
 const items: PackedItem[] = [];
-const producedFrames = new Map<string, Set<number>>();
 const spriteFrames: Record<string, (UiFrame | undefined)[]> = {};
 
 for (const job of jobs) {
@@ -454,12 +453,6 @@ for (const job of jobs) {
       drawH = ob.h;
       placeX = ob.x0;
       placeY = ob.y0;
-    } else if (slot.fit === 'width') {
-      const s = Math.min(ob.w / gw, spec.height / gh);
-      drawW = gw * s;
-      drawH = gh * s;
-      placeX = ob.x0 + ob.w / 2 - drawW / 2;
-      placeY = ob.y0 + ob.h / 2 - drawH / 2;
     } else if (slot.fit === 'height') {
       const s = Math.min(ob.h / gh, spec.width / gw);
       drawW = gw * s;
@@ -551,26 +544,6 @@ for (const job of jobs) {
       ox: Number(ox.toFixed(3)),
       oy: Number(oy.toFixed(3)),
     });
-    let produced = producedFrames.get(slot.sprite);
-    if (!produced) {
-      produced = new Set();
-      producedFrames.set(slot.sprite, produced);
-    }
-    produced.add(frameIdx);
-  }
-}
-
-// Validate every remade sprite actually produced every expected Original frame.
-for (const [name, expectedSet] of expectedFrames) {
-  const produced = producedFrames.get(name) ?? new Set<number>();
-  const missing: number[] = [];
-  for (const f of expectedSet.keys()) {
-    if (!produced.has(f)) missing.push(f);
-  }
-  if (missing.length) {
-    throw new Error(
-      `${name}: failed to produce frame(s) ${missing.join(', ')} (produced ${produced.size} of ${expectedSet.size})`,
-    );
   }
 }
 

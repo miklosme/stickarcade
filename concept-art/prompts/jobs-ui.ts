@@ -39,14 +39,14 @@ export interface CardSlot {
   /**
    * How scripts/ui-build.ts fits the sliced sprite onto the Original's 2x frame:
    * - 'painted': scale to fit inside the Original sprite's non-transparent bounding box, centered on it.
-   * - 'width': scale to match the Original sprite's painted width, centered on its painted middle.
+   * - 'height': scale to match the Original sprite's painted height, centered on its painted middle.
    * - 'stretch': scale X and Y independently to match the Original's painted bbox (for thin lines/bars).
    * - 'corner-tr': anchor top-right flush to the Original sprite's top-right corner (s_hud_monsters).
    * - 'hang-top': match the Original's painted width and anchor flush to y = 0 at the top edge (s_hud_score).
    * - 'digit': fit inside digitMetrics[frame] horizontally and the Original digit's vertical band.
    * - 'hand': align on the Original sprite's full painted bounding box preserving fingertip origin.
    */
-  fit: 'painted' | 'width' | 'height' | 'stretch' | 'corner-tr' | 'hang-top' | 'digit' | 'hand';
+  fit: 'painted' | 'height' | 'stretch' | 'corner-tr' | 'hang-top' | 'digit' | 'hand';
   /** Optional fraction (0..1) of the extracted slot height to trim from the top (e.g. long hanging posts). */
   trimTop?: number;
 }

@@ -205,7 +205,6 @@ async function buildCard(job: UiJob): Promise<string> {
             if (labels[localY * pw + localX] !== c.id) continue;
             const si = ((region.y + y0 + localY) * page.width + (region.x + x0 + localX)) * 4;
             const a = page.data[si + 3]! / 255;
-            if (a <= 0) continue;
             const di = (ty * CARD_W + tx) * 4;
             card.data[di] = Math.round(page.data[si]! * a + card.data[di]! * (1 - a));
             card.data[di + 1] = Math.round(page.data[si + 1]! * a + card.data[di + 1]! * (1 - a));
@@ -313,9 +312,21 @@ if (!selected.length) {
   process.exit(1);
 }
 
-const queue = [...selected];
-await Promise.all(
-  Array.from({ length: Math.min(4, queue.length) }, async () => {
-    for (let j = queue.shift(); j; j = queue.shift()) console.log(await runJob(j));
-  }),
-);
+// A job that takes another selected job's sheet as a reference waits for it: those run second.
+const selectedSheets = new Set(selected.map((j) => `concept-art/renders/08-ui/${j.name}.webp`));
+const dependent = (j: UiJob) => (j.extraRefs ?? []).some((ref) => selectedSheets.has(ref));
+let failed = 0;
+for (const phase of [selected.filter((j) => !dependent(j)), selected.filter(dependent)]) {
+  const queue = [...phase];
+  await Promise.all(
+    Array.from({ length: Math.min(4, queue.length) }, async () => {
+      for (let j = queue.shift(); j; j = queue.shift()) {
+        const result = await runJob(j);
+        if (result.startsWith('FAIL')) failed++;
+        console.log(result);
+      }
+    }),
+  );
+}
+// A failed sheet must stop a chained `ui:build` from repacking the sheet it was meant to replace.
+if (failed) process.exit(1);

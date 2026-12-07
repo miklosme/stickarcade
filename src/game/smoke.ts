@@ -236,8 +236,9 @@ export function emitSmokeActor(actor: SmokeActorInput, viewX: number, out: Smoke
       px += (dx >= 0 ? 1 : -1) * over * 0.35;
     }
 
-    // Size envelope: snappy cartoon burst pop-in, plump plateau, smooth shrink to zero.
-    const grow = lerp(0.52, 1.0, smoothstep(0.0, 0.16, u));
+    // Size envelope: snappy cartoon burst pop-in, plump plateau, smooth shrink to zero. A puff that
+    // starts after the burst grows from nothing, since it is opaque from its first tick.
+    const grow = lerp(tStart > 0 ? 0 : 0.52, 1.0, smoothstep(0.0, 0.16, u));
     const shrink = 1 - smoothstep(0.46, 1.0, u);
     const radius = peakR * scale * grow * Math.pow(shrink, 0.74);
     if (radius < 1.35) continue;
