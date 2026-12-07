@@ -9,6 +9,8 @@
 //   effects          (group "scenes") what those two leave out, with no concept frame: the swing
 //                    trail, the shielded player and the bonus ghost, a sheepball, a fading corpse;
 //                    below it, the player's death in the grey of the death fade
+//   crates           (group "scenes") every procedural crate surface variant side by side at rest
+//                    (facing right and left), plus falling and rolling crates
 //   anim-<sprite>    (group "anim") one animation of a rigged sprite: up to eight of its frames
 //                    in rows on the ground, left to right, then one more frame facing left
 //   live-<tick>      (group "live") the scripted run of src/shot.ts at that tick, with the HUD
@@ -28,6 +30,7 @@ import { PNG } from 'pngjs';
 import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
 import { assets, GROUND, HEIGHT, VIEW_WIDTH, WORLD_WIDTH } from '../src/game/assets';
+import { CRATE_VARIANTS, crateVariantIndex } from '../src/game/cast-crate';
 import type { Place, StagedScene } from '../src/shot';
 import { action, burst, death, effects } from '../concept-art/tools/scenes';
 
@@ -155,6 +158,103 @@ const powerupStates: StagedScene[] = [
     ],
   };
 });
+/** Stages every Crate surface variant side by side (facing right & left), plus falling and rolling crates. */
+function crateShowcase(): StagedScene[] {
+  const n = CRATE_VARIANTS.length;
+  const idsByVariant: number[][] = Array.from({ length: n }, () => []);
+  for (let id = 1; idsByVariant.some((list) => list.length < 3); id++) {
+    const v = crateVariantIndex(id);
+    if (idsByVariant[v]!.length < 3) idsByVariant[v]!.push(id);
+  }
+  const slotX = (i: number) => Math.round(viewX + ((i + 0.5) * VIEW_WIDTH) / n);
+  const restRight: Place[] = CRATE_VARIANTS.map((_, i) => ({
+    id: idsByVariant[i]![0]!,
+    kind: 'box',
+    depth: 200,
+    sprite: 's_box1',
+    frame: 17,
+    x: slotX(i),
+    y: GROUND,
+    sx: 1,
+  }));
+  const fallingRight: Place[] = [1, 2, 4].map((v, i) => ({
+    id: idsByVariant[v]![1]!,
+    kind: 'box',
+    depth: 200,
+    sprite: 's_box2',
+    frame: 0,
+    x: Math.round(viewX + ((i + 0.5) * VIEW_WIDTH) / 3),
+    y: 135 + (i % 2) * 32,
+    vy: 14,
+    sx: 1,
+  }));
+
+  const leftGround: Place[] = [
+    {
+      id: idsByVariant[0]![1]!,
+      kind: 'box',
+      depth: 200,
+      sprite: 's_box1',
+      frame: 17,
+      x: slotX(0),
+      y: GROUND,
+      sx: -1,
+    },
+    {
+      id: idsByVariant[1]![2]!,
+      kind: 'box',
+      depth: 200,
+      sprite: 's_box1',
+      frame: 17,
+      x: slotX(1),
+      y: GROUND,
+      sx: -1,
+    },
+    {
+      id: idsByVariant[2]![2]!,
+      kind: 'box',
+      depth: 200,
+      sprite: 's_box_roll1',
+      frame: 2,
+      x: slotX(2) + 25,
+      y: GROUND,
+      sx: -1,
+    },
+    {
+      id: idsByVariant[3]![1]!,
+      kind: 'box',
+      depth: 200,
+      sprite: 's_box_roll2',
+      frame: 4,
+      x: slotX(3) + 45,
+      y: GROUND,
+      sx: -1,
+    },
+    {
+      id: idsByVariant[4]![2]!,
+      kind: 'box',
+      depth: 200,
+      sprite: 's_box_roll1',
+      frame: 6,
+      x: slotX(4) + 55,
+      y: GROUND,
+      sx: -1,
+    },
+  ];
+  const fallingLeft: Place[] = [0, 3].map((v, i) => ({
+    id: idsByVariant[v]![2]!,
+    kind: 'box',
+    depth: 200,
+    sprite: 's_box3',
+    frame: 0,
+    x: Math.round(viewX + ((i + 0.5) * VIEW_WIDTH) / 2),
+    y: 140 + i * 24,
+    vy: 16,
+    sx: -1,
+  }));
+
+  return [{ actors: [...restRight, ...fallingRight] }, { actors: [...leftGround, ...fallingLeft] }];
+}
 
 const rigs = ['stickman', 'skeleton', 'octopus', 'sheep', 'bean', 'crates'];
 const views: View[] = [
@@ -162,6 +262,7 @@ const views: View[] = [
   { name: 'burst', group: 'scenes', states: [burst], target: '04-scenes/scene-crate-burst.webp' },
   { name: 'effects', group: 'scenes', states: [effects, death] },
   { name: 'powerups', group: 'scenes', states: powerupStates, band: [215, 415] },
+  { name: 'crates', group: 'scenes', states: crateShowcase() },
 ];
 for (const id of rigs) {
   const rig = (await Bun.file(`${root}/src/rig/data/${id}.json`).json()) as {

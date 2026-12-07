@@ -376,7 +376,9 @@ has its own shade.
   right in front (`crates.json`: the brace always runs bottomLeft → topRight). Face-area-weighted
   normals keep beam and board faces planar while rounded bevels catch crisp light. The rig's four
   corners drive it (`ANIMATION.md`). 6,564 triangles. The GLB carries no UVs or image texture; in the
-  game, `src/game/cast-crate.ts` applies a procedural painted wood shader at load time (`RENDERING.md`).
+  game, `src/game/cast-crate.ts` applies a procedural painted wood shader at load time with five
+  deterministic surface variants (`honey`, `cedar`, `walnut`, `driftwood`, `birch`) chosen per Crate
+  actor from its stable id (`RENDERING.md`).
 - **Power-up HP** (`blender/scripts/powerup-hp.py`, `s_powerup_hp`). Chunky rounded first-aid tile,
   59.2 × 59.6 × 29.4 game pixels, origin at its centre. A 20 px-deep rounded dark charcoal outer
   bezel (`powerupBezel`), a pillowed warm-ivory inner cushion (`powerupIvory`), and a raised glossy

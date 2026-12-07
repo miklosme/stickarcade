@@ -143,7 +143,9 @@ The shadow of the Wheel on the Tower. The renderer draws it from the Wheel's sil
 A moving object that is not part of the Cast: Crates, planks, smoke and power-ups.
 
 **Crate**:
-A Prop that falls or rolls into the Cast.
+A Prop that falls or rolls into the Cast. One Model drawn in five procedural painted-wood surface
+variants (**honey**, **cedar**, **walnut**, **driftwood**, **birch**), chosen deterministically from
+each Crate's actor id.
 _Avoid_: box
 
 ## Rigging
