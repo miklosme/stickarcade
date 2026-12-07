@@ -1,0 +1,14 @@
+STYLE: UI assets for a top-earning stylized action game on a phone, matching the exact look and material family of Image 1 (the game's title logo). Chunky, confident, slightly exaggerated shapes with soft round corners and wide bevels, like a well-made wooden toy and hand-crafted arcade sign. Surfaces are smooth hand-painted materials: warm painted crate wood with subtle broad wood grain, bold painted red wood with raised cream-white bevelled rims, satin charcoal-black sawn wood with lighter warm worn edges, matte ivory bone/gloved shapes. Clean, saturated, warm colour; shadows are darker, cooler shades of the same hue, never muddy grey or black. One warm sun from the upper right, a cool soft fill from the sky, and a bright warm rim of light along top-right bevels. No ink outlines, no photo textures, no scratches, no noise, no fine clutter: every piece must read crisply at a glance on a phone screen.
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed for the hand-cut painted-wood look and bevelled chunky forms.
+Image 2 is a layout card showing the ten arcade score digits in two rows on a flat green backdrop: top row 0, 1, 2, 3, 4; bottom row 5, 6, 7, 8, 9.
+
+Remake all ten digits (0, 1, 2, 3, 4 on the top row; 5, 6, 7, 8, 9 on the bottom row) in their exact positions and matching the chunky hand-cut silhouette and width of each digit in Image 2:
+- Each digit is a thick, chunky, hand-cut 3D bevelled slab with a BRIGHT NEUTRAL OFF-WHITE / LIGHT CREAM face (#f5f2ec on the lit upper-right face, soft pale neutral shading #dcd6cc on the lower-left bevel) — keep the face very bright and nearly neutral white so the game engine can tint the digits red, blue, green or white cleanly!
+- Around and slightly behind every digit is a thick, chunky, rounded bevelled rim/backing in deep satin charcoal (#252322), matching the dark charcoal wood edge of Image 1, so every digit stands out clearly against bright sky, brown wood, and black splats alike.
+- Every digit must be unmistakable at small game size (33 pixels tall): clear open counters inside 0, 4, 6, 8, 9, crisp flat foot on 1 and 2, open curves on 3 and 5, clean diagonal on 7. Keep all ten digits matching in height, stroke thickness, bevel depth, and lighting.
+
+BACKDROP: Keep the exact grid layout, positions, and proportions of Image 2. Replace ONLY the elements of Image 2 with their remade versions in the exact same places. Every background pixel outside the UI elements MUST be one completely flat, uniform pure chroma-key green (#00ff00): no gradient, no drop shadows on the green, no ambient glow on the green, no outlines, no labels, no dividing lines, no grid boxes, nothing else in the picture. Leave generous flat pure green (#00ff00) empty space between every element so none touch.
+
+refs: concept-art/renders/07-logo/logo-graffiti-wood.webp, card:ui-digits
+model: google/gemini-nano-banana-2.1, 16:9, 2K

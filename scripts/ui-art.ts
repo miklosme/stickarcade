@@ -150,11 +150,7 @@ async function runJob(job: UiJob): Promise<string> {
     if (code === 0 && (await Bun.file(pngTarget).exists())) {
       // Lossless WebP preserves the flat #00ff00 key colour cleanly for scripts/ui-build.ts.
       await Bun.$`magick ${pngTarget} -define webp:lossless=true ${webpTarget}`.quiet();
-      const refNames = [
-        `${LOGO_REF}.webp`,
-        `card:${job.name}`,
-        ...(job.extraRefs ?? []),
-      ];
+      const refNames = [`${LOGO_REF}.webp`, `card:${job.name}`, ...(job.extraRefs ?? [])];
       await Bun.write(
         `${outDir}/${job.name}.prompt.txt`,
         `${job.prompt}\n\nrefs: ${refNames.join(', ')}\nmodel: ${MODEL}, 16:9, 2K\n`,
