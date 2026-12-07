@@ -48,7 +48,16 @@ const CHIN = {
  * The mouth's plane against the muzzle: the model's head is cut 22.8 degrees below level, from the
  * hinge to the front of the muzzle.
  */
-const RIM = Math.tan(THREE.MathUtils.degToRad(-22.8) - MUZZLE.angle());
+const CUT_ANGLE = THREE.MathUtils.degToRad(-22.8);
+const RIM = Math.tan(CUT_ANGLE - MUZZLE.angle());
+/**
+ * `head_1` extends 9.69 px along `MUZZLE` (1.13 px past the rest `snout` length of 8.56), with its
+ * frontmost lower-rim corner 2.8 px below `MUZZLE`. On long stretches that overhang must not scale
+ * linearly past the sprite's muzzle.
+ */
+const HEAD_TIP = 9.69;
+const RIM_PERP = 2.8;
+const REST_OVERHANG = HEAD_TIP - MUZZLE.length();
 /**
  * The mouth counts as open from this gap between the two rims. The rig's `snout` and `jaw` are
  * corners of a drawn blob, and on the closed frames they wander a few degrees apart.
@@ -88,6 +97,27 @@ export const girthOf = (stretch: number) => Math.max(1, stretch) ** 0.25;
 const chinBelow = (stretch: number, girth: number) => Math.atan2(CHIN.across * girth, CHIN.along * stretch);
 /** The same for the rim of the mouth, on the skull or on the jaw. */
 const rimBelow = (stretch: number, girth: number) => Math.atan((RIM * girth) / stretch);
+
+/**
+ * Head stretch along `MUZZLE` so the mesh's front tip reaches `snout` without stretching the rest
+ * nose-pad overhang (1.13 px) linearly past the sprite's muzzle on long or upward-pitched frames.
+ */
+export function snoutStretch(snout: THREE.Vector2) {
+  const len = snout.length();
+  const raw = len / MUZZLE.length();
+  if (len <= MUZZLE.length()) return raw;
+  const t = Math.min(1, (len - MUZZLE.length()) / 6);
+  const pad = REST_OVERHANG * (1 - t) + 0.5 * t;
+  let stretch = Math.min(raw, (len + pad) / HEAD_TIP);
+  const theta = snout.angle();
+  const cosT = Math.cos(theta),
+    sinT = Math.sin(theta);
+  if (cosT > 0.2 && sinT > 0) {
+    const pitchCap = (snout.x + pad - girthOf(raw) * RIM_PERP * sinT) / (HEAD_TIP * cosT);
+    stretch = Math.min(stretch, Math.max(0.5, pitchCap));
+  }
+  return stretch;
+}
 
 /**
  * The jaw for a mouth whose skull is at `skull` (direction and stretch) and whose chin is drawn at
@@ -175,8 +205,9 @@ function solve(
   else {
     aim(boneOf.get('neck')!, onBody('neck'), neck);
     const flat = (to: THREE.Vector3) => new THREE.Vector2(to.x - neck.x, to.y - neck.y);
-    const stretch = flat(snout).length() / MUZZLE.length();
-    const skull = { angle: flat(snout).angle(), stretch, girth: girthOf(stretch) };
+    const snoutVec = flat(snout);
+    const stretch = snoutStretch(snoutVec);
+    const skull = { angle: snoutVec.angle(), stretch, girth: girthOf(stretch) };
     const lower = solveJaw(skull, flat(jaw));
     place('head', about(skull.angle - MUZZLE.angle()), neck, skull.stretch);
     place('jaw', about(lower.angle - MUZZLE.angle()), neck, lower.stretch);
@@ -194,6 +225,22 @@ export const spec: RigSpec = {
   // middle of the fleece.
   depth: { hips: 0, shoulders: 0 },
   solve,
+  // Hide the red inner mouth and tongue meshes (`head_2`, `jaw_2`, `jaw_3`) whenever the mouth is
+  // closed so they can never bleed through the black rubber rim seam.
+  extra: {
+    measure: () => ({ joints }) => {
+      const { neck, snout, jaw } = joints;
+      let open = false;
+      if (neck && snout && jaw) {
+        const snoutVec = new THREE.Vector2(snout.x - neck.x, snout.y - neck.y);
+        const stretch = snoutStretch(snoutVec);
+        const skull = { angle: snoutVec.angle(), stretch, girth: girthOf(stretch) };
+        open = solveJaw(skull, new THREE.Vector2(jaw.x - neck.x, jaw.y - neck.y)).open;
+      }
+      const s = open ? [1, 1, 1] : [0, 0, 0];
+      return { 'head_2.scale': s, 'jaw_2.scale': s, 'jaw_3.scale': s };
+    },
+  },
 };
 
 /**
@@ -203,6 +250,7 @@ export const spec: RigSpec = {
 export const offRig = {
   hips: 'the back legs start on their own pivots, either side of it',
   shoulders: 'the front legs and the neck start on their own pivots, beside it',
+  snout: 'the mesh tip extends past the rest snout; long stretches are capped so the tip stays on the sprite',
   jaw: 'the chin is on it only while the mouth is open',
   head: 'the centre of the drawn head; the model follows neck, snout and jaw',
 };
