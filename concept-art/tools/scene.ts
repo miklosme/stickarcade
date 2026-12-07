@@ -3,7 +3,8 @@
 // Three.js batch. The result is the "current look" plate for scene renders.
 //   bun concept-art/tools/scene.ts
 import { blit, canvas, original, out, pages, save, sprite, type Region } from './lib';
-import { Game, type Actor, type Kind } from '../../src/game/engine';
+import { Game, type Actor } from '../../src/game/engine';
+import { action, burst, type Place } from './scenes';
 import { drawGround, drawWorld, type Batch } from '../../src/game/render';
 import { GROUND, HEIGHT } from '../../src/game/assets';
 import { PNG } from 'pngjs';
@@ -83,7 +84,6 @@ class Soft {
   }
 }
 
-type Place = Partial<Actor> & { kind: Kind; sprite: string; x: number };
 async function scene(file: string, actors: Place[], player?: Partial<Actor>) {
   const g = new Game();
   g.started = true;
@@ -100,9 +100,6 @@ async function scene(file: string, actors: Place[], player?: Partial<Actor>) {
   return b.img;
 }
 
-const enemy = { depth: -50 },
-  box = { kind: 'box' as const, depth: 200 };
-
 // The empty stage: sky, sun, windmill, barn, the parallax greenery and ground.
 const stage = await scene('scene-environment', []);
 
@@ -113,60 +110,6 @@ const stage = await scene('scene-environment', []);
   await save(crop, `${out}/inputs/ref-ground.png`);
 }
 
-// A busy fight: one of everything, in poses taken from the original frames.
-await scene(
-  'scene-action',
-  [
-    { ...box, sprite: 's_box1', frame: 17, x: 640 },
-    { ...box, sprite: 's_box2', frame: 3, x: 1060, y: 150 },
-    { kind: 'bean', ...enemy, sprite: 's_bean_run', frame: 3, x: 735, sx: 1 },
-    { kind: 'oct', ...enemy, sprite: 's_oct_attack', frame: 15, x: 860, sx: 1 },
-    { kind: 'warrior', ...enemy, sprite: 's_skeleton_attack', frame: 4, x: 1175, sx: -1 },
-    { kind: 'sheep', ...enemy, sprite: 's_sheep_jump', frame: 1, x: 1300, y: GROUND - 120, sx: -1 },
-    { kind: 'oct', ...enemy, sprite: 's_oct_create', frame: 30, x: 1370, sx: -1 },
-    { kind: 'hp', depth: 150, sprite: 's_powerup_hp', x: 880, y: GROUND - 150 },
-  ],
-  { sprite: 's_stickman_punch', frame: 5, sx: 1, x: 1000 },
-);
-
-// A crate bursting open: planks and smoke in the air, the saw wheel rolling
-// out, a shield pickup floating, the hero mid-kick, a bean's mud splat.
-const burst: Place[] = [];
-const rnd = (() => {
-  let s = 7;
-  return (n: number) => ((s = (s * 16807) % 2147483647), s % n);
-})();
-for (let i = 0; i < 6; i++)
-  burst.push({
-    kind: 'smoke',
-    depth: 145,
-    sprite: i % 2 ? 's_smoke' : 's_smoke_bordered',
-    frame: 2 + (i % 3),
-    x: 1090 + rnd(110),
-    y: GROUND - 30 - rnd(90),
-    angle: rnd(360),
-  });
-for (let i = 0; i < 11; i++)
-  burst.push({
-    kind: 'plank',
-    depth: rnd(400) - 200,
-    sprite: 's_plank',
-    frame: rnd(4),
-    x: 1060 + rnd(190),
-    y: GROUND - 20 - rnd(170),
-    angle: rnd(360),
-  });
-await scene(
-  'scene-crate-burst',
-  [
-    ...burst,
-    { kind: 'wheel', depth: 150, sprite: 's_powerup_wheel', x: 1245, y: GROUND - 45, angle: 20 },
-    { kind: 'shield', depth: 150, sprite: 's_powerup_shield', x: 850, y: GROUND - 80 },
-    { kind: 'bonus', depth: 150, sprite: 's_powerup_bonus', x: 740, y: GROUND - 80 },
-    { ...box, sprite: 's_box_roll1', frame: 3, x: 1400, sx: -1 },
-    { kind: 'mud', depth: 0, sprite: 's_bean_mud', frame: 10, x: 930 },
-    { kind: 'dead', depth: 0, sprite: 's_bean_die', frame: 4, x: 930, sx: -1 },
-    { kind: 'dead', depth: 0, sprite: 's_sheep_dead', frame: 0, x: 640, sx: 1 },
-  ],
-  { sprite: 's_stickman_kick', frame: 4, sx: 1, x: 1010 },
-);
+// The two gameplay moments are in scenes.ts; `bun run game:shot` stages the same ones.
+await scene('scene-action', action.actors, action.player);
+await scene('scene-crate-burst', burst.actors, burst.player);

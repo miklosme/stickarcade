@@ -522,6 +522,13 @@ function screenMaterial(fragment: string, uniforms: Record<string, THREE.IUnifor
 export class GameRenderer {
   /** Dev clean mode (R): draw the game without its UI (render-only; gameplay is unaffected). */
   hideUI = false;
+  /**
+   * Draw the Cast as the Original's sprites, not as 3D models. `bun run game:shot` sets it to make
+   * the 2D picture of a frame, which the 3D picture's outline, size and place are checked against.
+   */
+  sprites = false;
+  /** Resolves when everything the renderer draws with is loaded; a frame drawn before may lack models. */
+  ready: Promise<void> = Promise.resolve();
   world = new THREE.Scene();
   screen = new THREE.Scene();
   camera = new THREE.OrthographicCamera(0, VIEW_WIDTH, 0, HEIGHT, 0.1, 100);

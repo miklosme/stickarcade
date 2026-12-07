@@ -7,6 +7,7 @@ import { Scoreboard } from './game/scores';
 import { GameAudio } from './game/audio';
 import { buttons, GameRenderer, type GameButton } from './game/render';
 import { stage as paintedStage, stageNames } from './game/stage';
+import type { Shot } from './shot';
 
 function Scene({
   game,
@@ -16,6 +17,7 @@ function Scene({
   requestName,
   afterRender,
   hideUI,
+  shot,
 }: {
   game: Game;
   textures: THREE.Texture[];
@@ -26,17 +28,24 @@ function Scene({
   afterRender?: (game: Game) => void;
   /** Draw the game without its UI this frame (dev rig overlay). */
   hideUI?: () => boolean;
+  /** While set, the game stands still in the state `bun run game:shot` gave it (dev). */
+  shot?: { current: Shot | null };
 }) {
   const renderer = useMemo(() => new GameRenderer(textures), [textures]);
   const fingerprint = useRef('');
   const asking = useRef(false);
   useEffect(() => () => renderer.dispose(), [renderer]);
   useFrame(({ gl }, delta) => {
-    if (!document.hidden && !asking.current) game.advance(delta);
+    const still = shot?.current;
+    if (!still && !document.hidden && !asking.current) game.advance(delta);
     audio.play(game.sounds.splice(0));
-    renderer.hideUI = hideUI?.() ?? false;
+    renderer.hideUI = still ? !still.hud : (hideUI?.() ?? false);
+    renderer.sprites = still?.sprites ?? false;
     renderer.render(gl, game);
-    afterRender?.(game);
+    if (still) {
+      still.ready ??= renderer.ready;
+      still.drawn++;
+    } else afterRender?.(game);
     const next = [
       game.mode,
       game.started,
@@ -52,7 +61,7 @@ function Scene({
       fingerprint.current = next;
       update();
     }
-    if (game.needsName && !asking.current) {
+    if (game.needsName && !asking.current && !still) {
       asking.current = true;
       // The original game also asks for a name after the death animation.
       void requestName().then((name) => {
@@ -99,6 +108,17 @@ export default function App() {
       };
     }
   }, []);
+  // Dev builds can hold the game still in a given state for `bun run game:shot` (src/shot.ts).
+  const shot = useRef<Shot | null>(null);
+  useEffect(() => {
+    if (import.meta.env.DEV) {
+      const host = window as unknown as { stickarcadeShot?: unknown };
+      void import('./shot').then(({ createShot }) => (host.stickarcadeShot = createShot(game, shot)));
+      return () => {
+        delete host.stickarcadeShot;
+      };
+    }
+  }, [game]);
   const gestures = useRef(new Map<number, { anchor: number; movement: boolean }>());
   const [dialog, setDialog] = useState<'name' | 'leave' | null>(null);
   const answer = useRef<(value: string | null) => void>(() => {});
@@ -325,6 +345,7 @@ export default function App() {
               requestName={requestName}
               afterRender={(g) => rigOverlay.current?.draw(g)}
               hideUI={() => rigOverlay.current?.clean ?? false}
+              shot={shot}
             />
           </Canvas>
         )}
