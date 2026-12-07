@@ -6,6 +6,9 @@
 // Views (default: all of them; a group name stands for its views):
 //   action, burst    (group "scenes") the two gameplay frames of the concept art
 //                    (concept-art/renders/04-scenes), staged as concept-art/tools/scene.ts stages them
+//   effects          (group "scenes") what those two leave out, with no concept frame: the swing
+//                    trail, the shielded player and the bonus ghost, a sheepball, a fading corpse;
+//                    below it, the player's death in the grey of the death fade
 //   anim-<sprite>    (group "anim") one animation of a rigged sprite: up to eight of its frames
 //                    in rows on the ground, left to right, then one more frame facing left
 //   live-<tick>      (group "live") the scripted run of src/shot.ts at that tick, with the HUD
@@ -25,7 +28,7 @@ import { PNG } from 'pngjs';
 import { createServer } from 'vite';
 import { assets, GROUND, HEIGHT, VIEW_WIDTH, WORLD_WIDTH } from '../src/game/assets';
 import type { Place, StagedScene } from '../src/shot';
-import { action, burst } from '../concept-art/tools/scenes';
+import { action, burst, death, effects } from '../concept-art/tools/scenes';
 
 const root = resolve(import.meta.dir, '..');
 const args = process.argv.slice(2);
@@ -130,6 +133,7 @@ const rigs = ['stickman', 'skeleton', 'octopus', 'sheep', 'bean', 'crates'];
 const views: View[] = [
   { name: 'action', group: 'scenes', states: [action], target: '04-scenes/scene-action.webp' },
   { name: 'burst', group: 'scenes', states: [burst], target: '04-scenes/scene-crate-burst.webp' },
+  { name: 'effects', group: 'scenes', states: [effects, death] },
 ];
 for (const id of rigs) {
   const rig = (await Bun.file(`${root}/src/rig/data/${id}.json`).json()) as {

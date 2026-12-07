@@ -10,6 +10,8 @@ export interface StagedScene {
   actors: Place[];
   /** The player's pose. Left out, the player is hidden. */
   player?: Partial<Actor>;
+  /** The game's own state: the shield and bonus timers, the grey of the death fade, the tick. */
+  game?: Partial<Pick<Game, 'shield' | 'bonus' | 'grayscale' | 'tickCount'>>;
 }
 
 /** What the game's frame loop reads while a shot is set up. */
@@ -68,6 +70,7 @@ export function createShot(game: Game, shot: { current: Shot | null }): ShotHook
       game.reset();
       game.started = true;
       game.mode = 'playing';
+      Object.assign(game, scene.game);
       Object.assign(game.player, { visible: !!scene.player, ...scene.player });
       for (const a of scene.actors) Object.assign(game.create(a.kind, a.x, a.y ?? GROUND, a.sprite), a);
       set(false);

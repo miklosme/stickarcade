@@ -64,3 +64,30 @@ export const burst: StagedScene = {
   ],
   player: { sprite: 's_stickman_kick', frame: 4, sx: 1, x: 1010 },
 };
+
+// What the two gameplay frames leave out, for `bun run game:shot` only (no concept frame shows
+// them): the Skeleton's swing trail, the shielded player (white) with the red ghost of bonus mode,
+// a sheepball, and a fading corpse.
+export const effects: StagedScene = {
+  actors: [
+    { kind: 'warrior', ...enemy, sprite: 's_skeleton_attack', frame: 7, x: 1150, sx: -1 },
+    { kind: 'swing', depth: -45, sprite: 's_swing', x: 1150, sx: -1 },
+    { kind: 'warrior', ...enemy, sprite: 's_skeleton_attack', frame: 8, x: 700, sx: 1 },
+    { kind: 'swing', depth: -45, sprite: 's_swing', x: 700, sx: 1, alpha: 0.6 },
+    { kind: 'dead', depth: 0, sprite: 's_skeleton_die', frame: 6, x: 1290, sx: 1, alpha: 0.5 },
+    { kind: 'sheepball', depth: 150, sprite: 's_sheep_dead', frame: 0, x: 860, y: GROUND - 140, angle: 120 },
+  ],
+  player: { sprite: 's_stickman_punch', frame: 4, sx: 1, x: 980, color: 0xffffff },
+  game: { shield: 200, bonus: 200, tickCount: 4 },
+};
+
+// The player's death: the corpse, and the whole picture turning grey.
+export const death: StagedScene = {
+  actors: [
+    { kind: 'deadplayer', depth: 0, sprite: 's_stickman_die', frame: 18, x: 1000, sx: 1, color: 0 },
+    { kind: 'bean', ...enemy, sprite: 's_bean_bite', frame: 3, x: 1200, sx: -1 },
+    { kind: 'oct', ...enemy, sprite: 's_oct_stand', frame: 0, x: 820, sx: 1 },
+    { ...box, sprite: 's_box1', frame: 17, x: 1340 },
+  ],
+  game: { grayscale: 0.7 },
+};
