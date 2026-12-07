@@ -15,11 +15,13 @@ is identical to the 2D port's and stays that way: coordinates, collision masks, 
 timers, animation speeds and frame counts. `PORTING.md` lists each number and its source in the
 original.
 
-Graphics work is rendering only: it reads the `Game` state the engine produces and draws it. The
-sprites are drawn today by `drawActor` in `src/game/render.ts` (a Three.js sprite batch under an
-orthographic camera); that is the part 3D replaces. The stage is already repainted: `drawWorld` and
-`drawGround` draw its painted layers. When a graphics change seems to need a gameplay change, stop
-and ask the user.
+Graphics work is rendering only: it reads the `Game` state the engine produces and draws it. Actors
+whose sprite is covered by a pose solver registered in `src/anim/index.ts` (the five rigged
+characters) are drawn as lit 3D models by `CastRenderer` (`src/game/cast.ts`, interleaved by depth
+inside `GameRenderer` in `src/game/render.ts`); sprites not yet in the registry stay on `drawActor`
+(the Three.js sprite batch, which `GameRenderer.sprites = true` also uses for 2D comparison). The
+stage is already repainted: `drawWorld` and `drawGround` draw its painted layers. When a graphics
+change seems to need a gameplay change, stop and ask the user.
 
 ## Scope
 

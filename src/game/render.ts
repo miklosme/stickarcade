@@ -3,6 +3,7 @@ import { assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
 import type { Region } from './types';
 import { Game, type Actor } from './engine';
 import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } from './stage';
+import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
 import logo from './logo.json';
 import artManifest from './art.json';
 
@@ -482,12 +483,7 @@ function drawActor(b: Batch, e: Actor, g: Game) {
   if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y);
   b.sprite(e.sprite, e.frame, (e.x | 0) - g.viewX, e.y, e.sx, e.sy, e.angle, e.color, e.alpha);
 }
-/**
- * `painted`: draw the painted Stage (STAGE.md). Without it the Original's background layers and
- * sprites are drawn, which the concept-art tools use to make their reference frames.
- */
-export function drawWorld(b: Batch, g: Game, hideUI = false, painted = true) {
-  b.begin();
+function drawStageBack(b: Batch, g: Game, painted = true) {
   const layer = (rate: number) => ((g.viewX * rate - 8) | 0) - g.viewX;
   if (painted) {
     // every layer but the near bushes; the hero highlight goes between
@@ -508,6 +504,14 @@ export function drawWorld(b: Batch, g: Game, hideUI = false, painted = true) {
     for (let i = 0; i <= g.width; i += 25) b.sprite('s_hero_highlight', 0, i, 0);
     b.background('bg_smallbushes', layer(0.3));
   }
+}
+/**
+ * `painted`: draw the painted Stage (STAGE.md). Without it the Original's background layers and
+ * sprites are drawn, which the concept-art tools use to make their reference frames.
+ */
+export function drawWorld(b: Batch, g: Game, hideUI = false, painted = true) {
+  b.begin();
+  drawStageBack(b, g, painted);
   if (g.bonus > 0 && g.player.visible) {
     // Cosmetic noise must not consume the gameplay RNG stream.
     b.sprite(
@@ -666,6 +670,8 @@ function screenMaterial(fragment: string, uniforms: Record<string, THREE.IUnifor
     toneMapped: false,
   });
 }
+type WorldStep = { kind: 'batch'; start: number; count: number } | { kind: 'cast'; draw: CastDraw };
+
 export class GameRenderer {
   /** Dev clean mode (R): draw the game without its UI (render-only; gameplay is unaffected). */
   hideUI = false;
@@ -676,7 +682,8 @@ export class GameRenderer {
   sprites = false;
   /** Resolves when everything the renderer draws with is loaded; a frame drawn before may lack models. */
   ready: Promise<void> = Promise.resolve();
-  world = new THREE.Scene();
+  batchScene = new THREE.Scene();
+  groundScene = new THREE.Scene();
   screen = new THREE.Scene();
   camera = new THREE.OrthographicCamera(0, VIEW_WIDTH, 0, HEIGHT, 0.1, 100);
   worldTarget = new THREE.WebGLRenderTarget(VIEW_WIDTH, HEIGHT, { depthBuffer: false });
@@ -685,14 +692,17 @@ export class GameRenderer {
   uiBatch: Batch;
   screenGeometry = new THREE.PlaneGeometry(2, 2);
   displayMaterial: THREE.ShaderMaterial;
-  constructor(textures: THREE.Texture[]) {
+  private cast: CastLibrary | null = null;
+  private castRenderer = new CastRenderer();
+  private drawSize = new THREE.Vector2();
+  private disposed = false;
+  constructor(textures: THREE.Texture[], cast?: Promise<CastLibrary>) {
     this.camera.position.z = 10;
     this.worldBatch = new Batch(textures);
     this.groundBatch = new Batch(textures);
     this.uiBatch = new Batch(textures);
-    // the ground goes over the Cast: its grass stands in front of their feet
-    this.groundBatch.mesh.renderOrder = 1;
-    this.world.add(this.worldBatch.mesh, this.groundBatch.mesh);
+    this.batchScene.add(this.worldBatch.mesh);
+    this.groundScene.add(this.groundBatch.mesh);
     this.displayMaterial = screenMaterial(
       `
       uniform sampler2D image;uniform float rate;varying vec2 at;
@@ -705,29 +715,140 @@ export class GameRenderer {
     display.renderOrder = -10;
     this.uiBatch.mesh.renderOrder = 0;
     this.screen.add(display, this.uiBatch.mesh);
+    if (cast) {
+      this.ready = cast.then((library) => {
+        if (!this.disposed) this.cast = library;
+      });
+    }
+  }
+  private planWorld(g: Game, library: CastLibrary): WorldStep[] {
+    const b = this.worldBatch;
+    b.begin();
+    const steps: WorldStep[] = [];
+    let segStart = 0;
+    const flush = () => {
+      if (b.count > segStart) {
+        steps.push({ kind: 'batch', start: segStart, count: b.count - segStart });
+        segStart = b.count;
+      }
+    };
+    drawStageBack(b, g, true);
+    if (g.bonus > 0 && g.player.visible) {
+      const gx = g.player.x - g.viewX + Math.sin(g.tickCount * 13) * 5;
+      const gy = g.player.y + Math.cos(g.tickCount * 7) * 5;
+      if (library.bySprite.has(g.player.sprite)) {
+        flush();
+        steps.push({
+          kind: 'cast',
+          draw: {
+            actor: null,
+            loopSource: g.player,
+            sprite: g.player.sprite,
+            frame: g.player.frame,
+            x: gx,
+            y: gy,
+            sx: g.player.sx,
+            sy: 1,
+            angle: 0,
+            color: 0xff0000,
+            alpha: 0.5,
+            ghost: true,
+          },
+        });
+      } else {
+        b.sprite(g.player.sprite, g.player.frame, gx, gy, g.player.sx, 1, 0, 0xff0000, 0.5);
+      }
+    }
+    for (const e of [...g.actors].sort((a, b) => b.depth - a.depth || a.id - b.id)) {
+      if (e.kind === 'skull' || e.kind === 'mud' || (this.hideUI && e.kind === 'float')) continue;
+      if (!e.visible || !e.alive) continue;
+      if (e.kind !== 'float' && e.sprite && library.bySprite.has(e.sprite)) {
+        if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y);
+        flush();
+        if (e.alpha > 0 && e.sx !== 0 && e.sy !== 0) {
+          steps.push({
+            kind: 'cast',
+            draw: {
+              actor: e,
+              loopSource: e,
+              sprite: e.sprite,
+              frame: e.frame,
+              x: (e.x | 0) - g.viewX,
+              y: e.y,
+              sx: e.sx,
+              sy: e.sy,
+              angle: e.angle,
+              color: e.color,
+              alpha: e.alpha,
+            },
+          });
+        }
+      } else {
+        drawActor(b, e, g);
+      }
+    }
+    flush();
+    b.end();
+    return steps;
   }
   render(gl: THREE.WebGLRenderer, g: Game) {
     this.camera.right = g.width;
     this.camera.updateProjectionMatrix();
-    const drawSize = gl.getDrawingBufferSize(new THREE.Vector2());
-    if (this.worldTarget.width !== drawSize.x || this.worldTarget.height !== drawSize.y) {
-      this.worldTarget.setSize(drawSize.x, drawSize.y);
+    gl.getDrawingBufferSize(this.drawSize);
+    if (this.worldTarget.width !== this.drawSize.x || this.worldTarget.height !== this.drawSize.y) {
+      this.worldTarget.setSize(this.drawSize.x, this.drawSize.y);
     }
     this.worldBatch.original = this.sprites;
     this.uiBatch.original = this.sprites;
-    drawWorld(this.worldBatch, g, this.hideUI);
     drawGround(this.groundBatch, g);
     drawUI(this.uiBatch, g, this.hideUI);
     this.displayMaterial.uniforms.rate!.value = g.grayscale;
-    gl.setClearColor(0x000000, 1);
-    gl.setRenderTarget(this.worldTarget);
-    gl.clear();
-    gl.render(this.world, this.camera);
+
+    const prevAutoClear = gl.autoClear;
+    const prevClipping = gl.localClippingEnabled;
+    gl.autoClear = false;
+
+    if (this.sprites || !this.cast) {
+      drawWorld(this.worldBatch, g, this.hideUI);
+      gl.setRenderTarget(this.worldTarget);
+      gl.setClearColor(0x000000, 1);
+      gl.clear(true, true, false);
+      gl.render(this.batchScene, this.camera);
+      // the ground goes over the Cast: its grass stands in front of their feet
+      gl.render(this.groundScene, this.camera);
+    } else {
+      gl.localClippingEnabled = true;
+      const steps = this.planWorld(g, this.cast);
+      gl.setRenderTarget(this.worldTarget);
+      gl.setClearColor(0x000000, 1);
+      gl.clear(true, true, false);
+      this.castRenderer.beginFrame();
+      for (const step of steps) {
+        if (step.kind === 'batch') {
+          this.worldBatch.geometry.setDrawRange(step.start, step.count);
+          gl.setRenderTarget(this.worldTarget);
+          gl.render(this.batchScene, this.camera);
+        } else {
+          this.castRenderer.renderActor(gl, this.cast, step.draw, g.width, this.worldTarget);
+        }
+      }
+      this.castRenderer.endFrame();
+      // the ground goes over the Cast: its grass stands in front of their feet
+      gl.setRenderTarget(this.worldTarget);
+      gl.render(this.groundScene, this.camera);
+    }
+
     gl.setRenderTarget(null);
-    gl.clear();
+    gl.setClearColor(0x000000, 1);
+    gl.clear(true, true, false);
     gl.render(this.screen, this.camera);
+
+    gl.autoClear = prevAutoClear;
+    gl.localClippingEnabled = prevClipping;
   }
   dispose() {
+    this.disposed = true;
+    this.castRenderer.dispose();
     this.worldBatch.dispose();
     this.groundBatch.dispose();
     this.uiBatch.dispose();

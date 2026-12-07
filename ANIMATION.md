@@ -120,8 +120,9 @@ preview returned. `<model>` is a folder under `blender/models/` that has a solve
 | Skeleton | `src/anim/skeleton.ts` | awaiting review; rigid parts, passes near the rig      |
 | Crate    | `src/anim/crate.ts`    |                                                        |
 
-Not done yet: the other four characters, facing left (the mirror), and the game itself, which still
-draws sprites.
+All five characters are drawn as posed 3D models in the game (`src/game/cast.ts`,
+`src/game/cast-load.ts`), including facing left (mirrored via `sx = -1`) and fractional-frame
+blending. Not done yet: a solver for the crate (`models/crate`).
 
 Known gaps on the stickman:
 

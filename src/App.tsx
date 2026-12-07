@@ -6,6 +6,8 @@ import { Game } from './game/engine';
 import { Scoreboard } from './game/scores';
 import { GameAudio } from './game/audio';
 import { art, buttons, GameRenderer, type GameButton } from './game/render';
+import type { CastLibrary } from './game/cast';
+import { loadCastLibrary } from './game/cast-load';
 import { stage as paintedStage, stageNames } from './game/stage';
 import type { Shot } from './shot';
 import logo from './game/logo.json';
@@ -13,6 +15,7 @@ import logo from './game/logo.json';
 function Scene({
   game,
   textures,
+  cast,
   audio,
   update,
   requestName,
@@ -22,6 +25,7 @@ function Scene({
 }: {
   game: Game;
   textures: THREE.Texture[];
+  cast: Promise<CastLibrary>;
   audio: GameAudio;
   update: () => void;
   requestName: () => Promise<string | null>;
@@ -32,7 +36,7 @@ function Scene({
   /** While set, the game stands still in the state `bun run game:shot` gave it (dev). */
   shot?: { current: Shot | null };
 }) {
-  const renderer = useMemo(() => new GameRenderer(textures), [textures]);
+  const renderer = useMemo(() => new GameRenderer(textures, cast), [textures, cast]);
   const fingerprint = useRef('');
   const asking = useRef(false);
   useEffect(() => () => renderer.dispose(), [renderer]);
@@ -88,6 +92,7 @@ export default function App() {
   }, []);
   const audio = useMemo(() => new GameAudio(), []);
   const [textures, setTextures] = useState<THREE.Texture[] | null>(null);
+  const castRef = useRef<Promise<CastLibrary> | null>(null);
   const [, refresh] = useState(0);
   const update = () => refresh((n) => n + 1);
   const stage = useRef<HTMLDivElement>(null);
@@ -179,7 +184,16 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     let loaded: THREE.Texture[] = [];
+    let loadedCast: CastLibrary | null = null;
     const loader = new THREE.TextureLoader();
+    const castPromise = loadCastLibrary();
+    castRef.current = castPromise;
+    void castPromise
+      .then((library) => {
+        if (cancelled) library.dispose();
+        else loadedCast = library;
+      })
+      .catch((error) => console.error('Unable to load the 3D cast models', error));
     // the Original's atlas pages, the painted Stage's layers, the logo, then new-style 2D sprite
     // art pages, in the order the batch numbers them
     const paths = [
@@ -206,6 +220,7 @@ export default function App() {
     return () => {
       cancelled = true;
       loaded.forEach((t) => t.dispose());
+      loadedCast?.dispose();
       audio.dispose();
     };
   }, [audio]);
@@ -333,13 +348,13 @@ export default function App() {
         onLostPointerCapture={endGesture}
         onContextMenu={(event) => event.preventDefault()}
       >
-        {textures && (
+        {textures && castRef.current && (
           <Canvas
             orthographic
             camera={{ position: [0, 0, 10] }}
             dpr={[1, 2]}
             gl={{
-              antialias: false,
+              antialias: true,
               alpha: false,
               powerPreference: 'high-performance',
               toneMapping: THREE.NoToneMapping,
@@ -348,6 +363,7 @@ export default function App() {
             <Scene
               game={game}
               textures={textures}
+              cast={castRef.current}
               audio={audio}
               update={update}
               requestName={requestName}

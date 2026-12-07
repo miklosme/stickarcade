@@ -2,8 +2,9 @@
 
 The next step of the concept art: each character and prop as a 3D model in the look of
 `concept-art/`. **What that look is, is in `DESIGN.md`; read it first.** This file is how to build
-it. Nothing here is drawn by the game yet. `ANIMATION.md` covers driving the models with the rig
-(`RIGGING.md`).
+it. Models registered in `src/anim/index.ts` are loaded by `src/game/cast-load.ts` and drawn in the
+game by `src/game/cast.ts` (`GameRenderer`); the crate is not registered there yet. `ANIMATION.md`
+covers driving the models with the rig (`RIGGING.md`).
 
 **The stage is not modelled.** It is 2D, painted layers taken from the concept frame; see
 `STAGE.md`. Don't model a piece of the stage.
