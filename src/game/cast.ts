@@ -44,6 +44,12 @@ export interface CastDraw {
   ghost?: boolean;
 }
 
+interface RimUniforms {
+  uRimSunColor: { value: THREE.Vector3 };
+  uRimSkyColor: { value: THREE.Vector3 };
+  uRimParams: { value: THREE.Vector4 };
+}
+
 interface MaterialSlot {
   material: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial;
   baseColor: THREE.Color;
@@ -52,6 +58,8 @@ interface MaterialSlot {
   baseRoughness: number;
   materialName: string;
   isStickmanEye: boolean;
+  rimUniforms: RimUniforms;
+  baseRimScale: number;
 }
 
 interface ModelInstance {
@@ -137,15 +145,15 @@ function createStageEnvironment() {
   const scene = new THREE.Scene();
   const sky = new THREE.SphereGeometry(40, 32, 16);
   const colors: number[] = [];
-  const top = new THREE.Color(0.42, 0.66, 0.92);
-  const horizon = new THREE.Color(0.84, 0.90, 0.92);
-  const ground = new THREE.Color(0.28, 0.33, 0.40);
+  const top = new THREE.Color(0.28, 0.48, 0.74);
+  const horizon = new THREE.Color(0.54, 0.65, 0.72);
+  const ground = new THREE.Color(0.08, 0.11, 0.16);
   const c = new THREE.Color();
   const y = sky.attributes.position!;
   for (let i = 0; i < y.count; i++) {
     const h = y.getY(i) / 40;
-    if (h >= 0) c.lerpColors(horizon, top, Math.pow(h, 0.6));
-    else c.lerpColors(horizon, ground, Math.pow(-h, 0.4));
+    if (h >= 0) c.lerpColors(horizon, top, Math.pow(h, 0.65));
+    else c.lerpColors(horizon, ground, Math.pow(-h, 0.35));
     colors.push(c.r, c.g, c.b);
   }
   sky.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -160,13 +168,136 @@ function createStageEnvironment() {
     mesh.lookAt(0, 0, 0);
     scene.add(mesh);
   };
-  // Upper-right-front warm sun panel (gives glossy jelly and steel one broad highlight).
-  panel(24, 20, [14, 22, 18], new THREE.Color(1, 0.95, 0.85).multiplyScalar(5.8));
-  // Upper-right-back warm sun-side rim panel (catches grazing top/right edges of dark rubber limbs).
-  panel(16, 24, [16, 22, -16], new THREE.Color(1, 0.90, 0.72).multiplyScalar(6.0));
-  // Upper-left-back cool sky strip (soft separation on the shadow side).
-  panel(10, 20, [-19, 14, -18], new THREE.Color(0.76, 0.88, 1.0).multiplyScalar(1.8));
+  // Upper-right-front warm sun panel (gives glossy jelly and steel one crisp highlight).
+  panel(18, 16, [15, 22, 19], new THREE.Color(1, 0.94, 0.80).multiplyScalar(7.5));
+  // Upper-right-back warm sun-side rim panel.
+  panel(18, 22, [16, 22, -16], new THREE.Color(1, 0.90, 0.72).multiplyScalar(5.0));
+  // Upper-left-back pale cyan-sky crown panel (separates glossy jelly & steel on the shadow side).
+  panel(18, 20, [-15, 22, -14], new THREE.Color(0.70, 0.92, 1.0).multiplyScalar(3.6));
   return scene;
+}
+
+const CAST_RIM_VERTEX_GLSL = /* glsl */ `
+uniform vec3 uRimSunColor;
+uniform vec3 uRimSkyColor;
+uniform vec4 uRimParams;
+`;
+
+const CAST_RIM_FRAGMENT_GLSL = /* glsl */ `
+{
+  float castNdv = clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 );
+  float castFresnel = pow( 1.0 - castNdv, uRimParams.x );
+  float castSunMask = smoothstep( uRimParams.y, 0.80, dot( geometryNormal, normalize( vec3( 0.42, 0.86, 0.28 ) ) ) );
+  float castSkyMask = smoothstep( uRimParams.z, 0.76, dot( geometryNormal, normalize( vec3( -0.62, 0.75, 0.22 ) ) ) );
+  outgoingLight += ( uRimSunColor * castSunMask + uRimSkyColor * castSkyMask ) * castFresnel * uRimParams.w;
+}
+#include <opaque_fragment>
+`;
+
+/**
+ * Tunes GLB material response for the game's stage lighting and attaches the screen-space
+ * (world-oriented) sun/sky Fresnel rim shader so the sun stays up-and-right for both facings.
+ */
+function prepareCastMaterial(
+  mat: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial,
+  modelId: string,
+  isStickmanEye: boolean,
+): { rimUniforms: RimUniforms; baseRimScale: number } {
+  let sunColor = new THREE.Vector3(0.18, 0.14, 0.08);
+  let skyColor = new THREE.Vector3(0.0, 0.0, 0.0);
+  let fresnelPow = 2.6;
+  let sunBias = 0.15;
+  let skyBias = 0.4;
+  let baseRimScale = 1.0;
+
+  if (isStickmanEye || mat.name === 'pupil') {
+    baseRimScale = 0.0;
+    mat.envMapIntensity = 0.25;
+  } else if (mat.name === 'rubber' || mat.name === 'grip') {
+    // Charcoal-black rubber: core stays black while sun-side grazing edge catches a bright warm rim
+    // and the upper-left curve catches a softer cool sky sheen.
+    mat.envMapIntensity = 0.45;
+    sunColor.set(1.16, 1.00, 0.72);
+    skyColor.set(0.12, 0.21, 0.30);
+    fresnelPow = 1.95;
+    sunBias = 0.0;
+    skyBias = 0.08;
+  } else if (mat.name === 'jelly') {
+    // Glossy cerulean jelly: lift green/red slightly from the GLB's deep cobalt toward the sheet &
+    // frame's sunlit cerulean, with a luminous pale cyan crown rim wrapping both left and right.
+    mat.color.setRGB(0.020, 0.265, 0.620);
+    mat.envMapIntensity = 1.05;
+    sunColor.set(0.95, 1.15, 1.25);
+    skyColor.set(0.82, 1.08, 1.22);
+    fresnelPow = 1.85;
+    sunBias = -0.10;
+    skyBias = -0.05;
+  } else if (mat.name === 'bone') {
+    // Matte warm ivory bone: keep low diffuse IBL so the shadow side drops to a ~3:1 ratio.
+    mat.envMapIntensity = 0.12;
+    sunColor.set(0.24, 0.19, 0.10);
+    fresnelPow = 2.8;
+    sunBias = 0.20;
+  } else if (mat.name === 'steelPanel') {
+    // Recessed shield body: darker neutral gunmetal so the bright bevel pops against it.
+    mat.color.r *= 1.00;
+    mat.color.g *= 0.95;
+    mat.color.b *= 0.84;
+    mat.metalness = 0.38;
+    mat.roughness = 0.45;
+    mat.envMapIntensity = 0.85;
+    sunColor.set(0.16, 0.14, 0.10);
+    fresnelPow = 2.5;
+    sunBias = 0.18;
+  } else if (mat.name === 'steel') {
+    // Shield bevel and sword blade: crisp semi-gloss steel with a bright warm sun-side bevel rim.
+    mat.color.r *= 1.18;
+    mat.color.g *= 1.12;
+    mat.color.b *= 1.00;
+    mat.metalness = 0.52;
+    mat.roughness = 0.24;
+    mat.envMapIntensity = 1.35;
+    sunColor.set(0.92, 0.82, 0.60);
+    skyColor.set(0.18, 0.24, 0.30);
+    fresnelPow = 1.45;
+    sunBias = -0.05;
+    skyBias = 0.12;
+  } else if (mat.name === 'steelDark') {
+    mat.envMapIntensity = 0.85;
+    sunColor.set(0.45, 0.38, 0.28);
+    fresnelPow = 2.2;
+    sunBias = 0.10;
+  } else if (mat.name === 'wool' || mat.name === 'face' || mat.name === 'eyeWhite') {
+    // Matte light surfaces: keep low diffuse IBL to preserve the 3:1 warm-lit / cool-shadow form.
+    mat.envMapIntensity = 0.18;
+    sunColor.set(0.20, 0.17, 0.10);
+    fresnelPow = 2.8;
+    sunBias = 0.20;
+  } else if (modelId === 'models/crate') {
+    mat.envMapIntensity = 0.24;
+    sunColor.set(0.18, 0.14, 0.08);
+    fresnelPow = 2.6;
+    sunBias = 0.15;
+  } else {
+    mat.envMapIntensity = 0.35;
+  }
+
+  const rimUniforms: RimUniforms = {
+    uRimSunColor: { value: sunColor },
+    uRimSkyColor: { value: skyColor },
+    uRimParams: { value: new THREE.Vector4(fresnelPow, sunBias, skyBias, baseRimScale) },
+  };
+  mat.customProgramCacheKey = () => 'cast-rim-v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uRimSunColor = rimUniforms.uRimSunColor;
+    shader.uniforms.uRimSkyColor = rimUniforms.uRimSkyColor;
+    shader.uniforms.uRimParams = rimUniforms.uRimParams;
+    shader.fragmentShader =
+      CAST_RIM_VERTEX_GLSL +
+      shader.fragmentShader.replace('#include <opaque_fragment>', CAST_RIM_FRAGMENT_GLSL);
+  };
+  mat.needsUpdate = true;
+  return { rimUniforms, baseRimScale };
 }
 
 function disposeObjectTree(object: THREE.Object3D, disposeGeometry: boolean) {
@@ -208,6 +339,7 @@ function cloneInstance(model: PreparedModel): ModelInstance {
         mat.clippingPlanes = [clipPlane];
         mat.clipShadows = true;
       }
+      const { rimUniforms, baseRimScale } = prepareCastMaterial(mat, model.id, isStickmanEye);
       const slot: MaterialSlot = {
         material: mat,
         baseColor: mat.color ? mat.color.clone() : new THREE.Color(0xffffff),
@@ -216,6 +348,8 @@ function cloneInstance(model: PreparedModel): ModelInstance {
         baseRoughness: mat.roughness ?? 0.5,
         materialName: mat.name,
         isStickmanEye,
+        rimUniforms,
+        baseRimScale,
       };
       cloned.set(key, slot);
       materials.push(slot);
@@ -255,6 +389,7 @@ function applyAppearance(inst: ModelInstance, color: number, ghost: boolean) {
         material.emissive.copy(GHOST_EMISSIVE);
         material.emissiveIntensity = 1;
       }
+      slot.rimUniforms.uRimParams.value.w = 0;
       continue;
     }
     if (isStickman) {
@@ -265,6 +400,7 @@ function applyAppearance(inst: ModelInstance, color: number, ghost: boolean) {
           material.emissive.copy(slot.baseEmissive);
           material.emissiveIntensity = slot.baseEmissiveIntensity;
         }
+        slot.rimUniforms.uRimParams.value.w = slot.baseRimScale;
       } else if (color === 0xffffff) {
         // Shield state: reads as the Original's glowing white stickman, keeping dark eyes readable.
         if (slot.isStickmanEye) {
@@ -273,12 +409,14 @@ function applyAppearance(inst: ModelInstance, color: number, ghost: boolean) {
             material.emissive.copy(slot.baseEmissive);
             material.emissiveIntensity = slot.baseEmissiveIntensity;
           }
+          slot.rimUniforms.uRimParams.value.w = 0;
         } else {
           material.color.copy(slot.materialName === 'face' ? SHIELD_FACE_COLOR : SHIELD_BODY_COLOR);
           if (material.emissive) {
             material.emissive.copy(SHIELD_EMISSIVE);
             material.emissiveIntensity = 1;
           }
+          slot.rimUniforms.uRimParams.value.w = 0.15;
         }
       } else {
         TEMP_COLOR.setHex(color);
@@ -287,6 +425,7 @@ function applyAppearance(inst: ModelInstance, color: number, ghost: boolean) {
           material.emissive.copy(slot.baseEmissive);
           material.emissiveIntensity = slot.baseEmissiveIntensity;
         }
+        slot.rimUniforms.uRimParams.value.w = slot.baseRimScale;
       }
     } else if (color === 0xffffff) {
       material.color.copy(slot.baseColor);
@@ -294,6 +433,7 @@ function applyAppearance(inst: ModelInstance, color: number, ghost: boolean) {
         material.emissive.copy(slot.baseEmissive);
         material.emissiveIntensity = slot.baseEmissiveIntensity;
       }
+      slot.rimUniforms.uRimParams.value.w = slot.baseRimScale;
     } else {
       TEMP_COLOR.setHex(color);
       material.color.copy(slot.baseColor).multiply(TEMP_COLOR);
@@ -301,6 +441,7 @@ function applyAppearance(inst: ModelInstance, color: number, ghost: boolean) {
         material.emissive.copy(slot.baseEmissive);
         material.emissiveIntensity = slot.baseEmissiveIntensity;
       }
+      slot.rimUniforms.uRimParams.value.w = slot.baseRimScale;
     }
   }
 }
@@ -326,15 +467,13 @@ export class CastRenderer {
     this.camera.position.set(0, 0, 300);
 
     // Lighting rig matching DESIGN.md "Light" and the two gameplay frames:
-    // warm sun key up and to the right (+X, +Y, +Z), cool sky/shadow hemisphere fill (~3:1
-    // light-to-shadow ratio), and a warm sun-side grazing rim so dark shapes separate cleanly.
-    const hemi = new THREE.HemisphereLight(0xc4e0ff, 0x627080, 0.55);
-    const key = new THREE.DirectionalLight(0xfff0d4, 2.05);
-    key.position.set(280, 420, 240);
-    const sunRim = new THREE.DirectionalLight(0xffe8b0, 3.2);
-    sunRim.position.set(260, 400, -320);
-    this.scene.add(hemi, key, sunRim);
-    this.scene.environmentIntensity = 0.58;
+    // warm sun key up and to the right (+X, +Y, +Z), restrained cool sky/shadow hemisphere fill
+    // (~3:1 light-to-shadow ratio), and per-material Fresnel rims in prepareCastMaterial.
+    const hemi = new THREE.HemisphereLight(0xa8c8e8, 0x384556, 0.18);
+    const key = new THREE.DirectionalLight(0xffe6b6, 3.15);
+    key.position.set(340, 360, 150);
+    this.scene.add(hemi, key);
+    this.scene.environmentIntensity = 0.55;
 
     this.compositeMaterial = new THREE.ShaderMaterial({
       vertexShader: compositeVertex,
