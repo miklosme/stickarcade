@@ -81,10 +81,11 @@ test('crate: stays uniformly scaled, turned in 3D, aligned to the rig footprint 
     expect(scale.z).toBeCloseTo(CRATE_SCALE, 6);
 
     const q = crate.getWorldQuaternion(new THREE.Quaternion());
-    // Turned in 3D so front, side, and top/bottom depth faces are visible (never flat dead-on).
+    // Turned subtly in 3D so front dominates while side and a thin top sliver remain visible.
     const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
-    expect(normal.z, `${name} ${frame}`).toBeGreaterThan(0.7);
-    expect(Math.hypot(normal.x, normal.y), `${name} ${frame}`).toBeGreaterThan(0.25);
+    expect(normal.z, `${name} ${frame}`).toBeGreaterThan(0.9);
+    expect(Math.hypot(normal.x, normal.y), `${name} ${frame}`).toBeGreaterThan(0.11);
+    expect(Math.hypot(normal.x, normal.y), `${name} ${frame}`).toBeLessThan(0.32);
 
     // Centre X matches rig centroid; lowest visible Y stays grounded on the rig's bottom edge.
     const pos = crate.getWorldPosition(new THREE.Vector3());
@@ -136,12 +137,10 @@ test('crate: resting frames sit upright on the ground with a faithful 86 px scre
     expect(maxY - minY, `${name} ${frame} height`).toBeGreaterThan(82);
     expect(maxY - minY, `${name} ${frame} height`).toBeLessThan(92);
 
-    // Front face points slightly right (+X) and down (-Y) per BASE_YAW_DEG / BASE_PITCH_DEG.
+    // Front face points subtly right (+X) and down (-Y) per BASE_YAW_DEG / BASE_PITCH_DEG.
     const front = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
-    expect(front.x, `${name} ${frame}`).toBeCloseTo(Math.sin(THREE.MathUtils.degToRad(BASE_YAW_DEG)), 1);
-    expect(front.y, `${name} ${frame}`).toBeLessThan(
-      -Math.sin(THREE.MathUtils.degToRad(BASE_PITCH_DEG)) * 0.7,
-    );
+    expect(front.x, `${name} ${frame}`).toBeCloseTo(Math.sin(THREE.MathUtils.degToRad(BASE_YAW_DEG)), 2);
+    expect(front.y, `${name} ${frame}`).toBeCloseTo(-Math.sin(THREE.MathUtils.degToRad(BASE_PITCH_DEG)), 2);
   });
 });
 
