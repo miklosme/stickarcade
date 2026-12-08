@@ -11,6 +11,7 @@ import { steppedClipTime, type BakedAnimation } from '../anim/clip';
 import type { RigSpec } from '../anim/solve';
 import { clamp, GROUND, HEIGHT, VIEW_WIDTH } from './assets';
 import { BeanInkRenderer } from './cast-bean-ink';
+import { addContour, applyContourAppearance, CONTOUR_MODELS, type ContourShell } from './cast-contour';
 import { CrateWoodMaterial } from './cast-crate';
 import type { Actor } from './engine';
 import type { PropDef } from './cast-props';
@@ -78,6 +79,8 @@ interface ModelInstance {
   actions: Map<string, THREE.AnimationAction>;
   activeSprite: string | null;
   activeAction: THREE.AnimationAction | null;
+  /** Contour shells (src/game/cast-contour.ts); empty for models without the contour. */
+  contour: ContourShell[];
   clipPlane: THREE.Plane;
   materials: MaterialSlot[];
   appliedColor: number;
@@ -734,6 +737,8 @@ function cloneInstance(model: PreparedModel): ModelInstance {
     };
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(remap) : remap(mesh.material);
   });
+  const shade = CONTOUR_MODELS.get(model.id);
+  const contour = shade === undefined ? [] : addContour(root, shade);
 
   return {
     model,
@@ -743,6 +748,7 @@ function cloneInstance(model: PreparedModel): ModelInstance {
     actions: new Map(),
     activeSprite: null,
     activeAction: null,
+    contour,
     clipPlane,
     materials,
     appliedColor: -1,
@@ -755,6 +761,7 @@ function applyAppearance(inst: ModelInstance, color: number, ghost: boolean) {
   if (inst.appliedColor === color && inst.appliedGhost === ghost) return;
   inst.appliedColor = color;
   inst.appliedGhost = ghost;
+  applyContourAppearance(inst.contour, color, ghost);
 
   const isStickman = inst.model.id === STICKMAN_ID;
   for (const slot of inst.materials) {

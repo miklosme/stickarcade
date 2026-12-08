@@ -2,7 +2,7 @@
 
 Read this before touching `src/game/render.ts`, `src/game/cast.ts`, `src/game/cast-load.ts`,
 `src/game/cast-crate.ts`, `src/game/cast-props.ts`, `src/game/cast-bean-ink.ts`,
-`src/game/shadow.ts`, `src/game/mud.ts`, `src/game/smoke.ts`, `src/shot.ts` or `scripts/game-shot.ts`.
+`src/game/cast-contour.ts`, `src/game/shadow.ts`, `src/game/mud.ts`, `src/game/smoke.ts`, `src/shot.ts` or `scripts/game-shot.ts`.
 `DESIGN.md` defines the target look; this file describes how the game renders it and how
 `bun run game:shot` verifies it.
 
@@ -105,6 +105,18 @@ in `src/game/cast-load.ts`:
     Skeletons read identically to facing-right without turning dark or blowing out. It chains after any existing `onBeforeCompile` /
     `customProgramCacheKey` (such as the crate's wood shader) so it never replaces a material's own
     shader.
+- **Silhouette contour (`src/game/cast-contour.ts`).** The Skeleton and the Sheep
+  (`CONTOUR_MODELS`) carry a thin line around their outer silhouette, `CONTOUR_PX` = 0.7 game px,
+  drawn the way the smoke draws its contour. `cloneInstance` gives every mesh a shell: the same
+  geometry, pushed out in view space along normals averaged over vertices at the same position (so
+  hard edges and UV seams don't split it), in a darker, greyer shade of the mesh's own colour
+  (`contourColor`: same hue, 40% saturation, and 40% lightness on the Skeleton, 28% on the
+  near-white fleece of the Sheep). The shells write no depth and draw
+  before every fill (`renderOrder = -1`), so fills cover them wherever the model is and only the
+  outer edge keeps a line, with no lines where parts overlap. The Cast camera's view units are
+  game px, so the width does not change with the actor's scale; mirroring is handled by the normal
+  matrix. `applyAppearance` hides the shells on the bonus-mode ghost and tints them like the fills
+  for a coloured actor. The animation widget previews it (`bun run anim:widget <model> --contour`).
 - **Bean death ink shader (`src/game/cast-bean-ink.ts`).** For `s_bean_die`, `CastRenderer` draws the
   deterministic blob field from `beanDeathField(frame, flightDistance)` (`src/anim/bean.ts`) through
   `BeanInkRenderer`, a raymarched 3D smooth-union (`smin`) metaball shader lit by the Stage's

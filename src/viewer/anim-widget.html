@@ -34,6 +34,9 @@
     <div class="wv-group"><span class="wv-label">Speed</span>
       <button data-speed="1">Game</button><button data-speed="0.5">0.5×</button><button data-speed="0.2">0.2×</button></div>
     <div class="wv-group"><button id="wv-blend" aria-pressed="true" title="Blend each pose into the next. Off: hold each pose for its frame, as the sprite does.">Blend frames</button></div>
+    <div class="wv-group" title="A thin line around the outer silhouette, a darker shade of each part's own colour. Drawn like the smoke's contour: every part's widened shell first, then every fill, so only the outer edge keeps a line. Width in game pixels."><span class="wv-label">Contour</span>
+      <button data-contour="0">Off</button><button data-contour="0.4">0.4 px</button>
+      <button data-contour="0.7">0.7 px</button><button data-contour="1.2">1.2 px</button></div>
     <div class="wv-group"><span class="wv-label">View</span>
       <button data-view="side">Side (game view)</button><button data-view="tq">Three-quarter</button>
       <button data-view="front">Front</button></div>
@@ -99,6 +102,43 @@ if (setup.groundClip) {
   base.traverse((o) => { if (o.isMesh) { o.material.clippingPlanes = under; o.material.clipShadows = true; } });
 }
 base.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+// The contour (the smoke's method, src/game/smoke.ts): each mesh gets a shell pushed out along
+// smoothed normals by contourWidth game px, in a darker shade of its own colour. Shells draw first
+// and write no depth, then the fills cover them, so only the outer silhouette keeps a line.
+const contourWidth = { value: DATA.contour ?? 0 };
+const shells = [];
+function smoothNormals(geometry) {
+  const pos = geometry.attributes.position, nrm = geometry.attributes.normal, sums = new Map(), keys = [];
+  for (let i = 0; i < pos.count; i++) {
+    const k = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`; keys.push(k);
+    const v = sums.get(k) ?? new THREE.Vector3(); v.x += nrm.getX(i); v.y += nrm.getY(i); v.z += nrm.getZ(i); sums.set(k, v);
+  }
+  const out = new Float32Array(pos.count * 3);
+  keys.forEach((k, i) => { const v = sums.get(k).clone().normalize(); out.set([v.x, v.y, v.z], i * 3); });
+  return new THREE.BufferAttribute(out, 3);
+}
+// A skinned mesh (the octopus's tentacle) gets no shell: a plain shell would stay in the bind pose.
+const contourMeshes = []; base.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh) contourMeshes.push(o); });
+for (const mesh of contourMeshes) {
+  if (!mesh.geometry.attributes.contourNormal) mesh.geometry.setAttribute('contourNormal', smoothNormals(mesh.geometry));
+  const hsl = mesh.material.color.getHSL({});
+  const color = new THREE.Color().setHSL(hsl.h, hsl.s * 0.4, hsl.l * (DATA.contourShade ?? 0.4));
+  const material = new THREE.MeshBasicMaterial({ color, depthWrite: false, clippingPlanes: mesh.material.clippingPlanes ?? null });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.contourWidth = contourWidth;
+    shader.vertexShader = 'attribute vec3 contourNormal;\nuniform float contourWidth;\n' + shader.vertexShader.replace('#include <project_vertex>',
+      `vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+       mvPosition.xyz += normalize(normalMatrix * contourNormal) * contourWidth;
+       gl_Position = projectionMatrix * mvPosition;`);
+  };
+  const shell = new THREE.Mesh(mesh.geometry, material);
+  shell.name = `${mesh.name}_contour`; shell.renderOrder = -1; shell.raycast = () => {};
+  mesh.add(shell); shells.push(shell);
+}
+function setContour(width) {
+  contourWidth.value = width; shells.forEach((s) => (s.visible = width > 0));
+  document.querySelectorAll('[data-contour]').forEach((b) => press(b, +b.dataset.contour === width));
+}
 const mixer = new THREE.AnimationMixer(base);
 const animations = DATA.animations.map((a) => ({ ...a, clip: THREE.AnimationClip.parse(a.clip) }));
 
@@ -196,6 +236,8 @@ document.getElementById('wv-prev').addEventListener('click', () => step(-1));
 document.getElementById('wv-next').addEventListener('click', () => step(1));
 document.getElementById('wv-blend').addEventListener('click', (e) => { state.blend = !state.blend; press(e.currentTarget, state.blend); });
 group('[data-speed]', 1);
+document.querySelectorAll('[data-contour]').forEach((b) => b.addEventListener('click', () => setContour(+b.dataset.contour)));
+setContour(contourWidth.value);
 setPlaying(true);
 select(animations.find((a) => a.label === 'run') ?? animations[0]);
 show('model');

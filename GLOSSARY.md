@@ -221,6 +221,9 @@ The 2D UI sprites (buttons, sound toggle, HUD panels, HUD icons, score digits, t
 **Cast layer**:
 The 3D rendering pass (`CastRenderer`) that draws the 3D Models (the Cast, Crates, and power-ups) lit by the Stage's sun, interleaved by depth with the 2D sprite batch.
 
+**Contour**:
+The thin line around a Model's outer silhouette only, in a darker shade of each part's own colour, never where parts overlap. The smoke has one, and the Skeleton and the Sheep have one at 0.7 game px (`src/game/cast-contour.ts`). Not an *outline* in the ink-drawing sense, which the Look rules out.
+
 **Contact shadow**:
 The soft shadow drawn on the grass blades where a grounded character, Crate, sheepball or saw wheel meets the Ground (`ShadowRenderer`).
 
