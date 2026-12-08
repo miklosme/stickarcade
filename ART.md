@@ -103,6 +103,6 @@ packed into `public/assets/ui-*.webp` with manifest `src/game/ui.json`.
 
 ```sh
 bun scripts/art-pickups.ts   # s_powerup_glow (warm radial glow behind floating pick-ups)
-bun run art:particles        # s_plank (4), s_swing (1)
+bun run art:particles        # s_plank (4, honey) + s_plank_{cedar,walnut,driftwood,birch} (4 each), s_swing (1)
 bun run art:build            # packs public/assets/art-*.webp and src/game/art.json
 ```

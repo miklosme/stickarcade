@@ -139,31 +139,33 @@ texture. Its painted wood surface is added by a shader at load time:
   writes object-space `aCrateGrain` and `aCrateFace` vertex attributes, and replaces the material
   with `CrateWoodMaterial`.
 - `CrateWoodMaterial` subclasses `THREE.MeshStandardMaterial` so Three.js's `clone()` keeps the
-  shader, `palette` (`CrateWoodPalette`), `wear` (`CrateSurfaceWear`), `marking` (`CrateMarking`),
-  `grainSeed` and live `woodUniforms` intact when `CastRenderer` clones per-actor instances. Its
-  fragment hook adds broad painted wood grain (wrapping seamlessly across each frame beam's rounded
-  outer corner bevel), sparse broad wood knots, optional weathered bevel scuffing, brushed cargo
-  paint markings, 45° miter groove and recessed inner-wall AO, plank seams and analytical contact
-  crevices in object space, so the surface turns and tumbles cleanly with the 3D Crate.
-- **Five deterministic surface variants (`CRATE_VARIANTS`).** Every Crate shares the same single
-  mesh and compiled WebGL shader program (`customProgramCacheKey`), and switches surface look in
-  place via `woodUniforms` (zero shader recompiles, pooling-safe):
-  - **`honey`:** warm honey-caramel pine (`CRATE_WOOD_PALETTE`), unpainted.
-  - **`cedar`:** rich reddish cedar with warm-cream painted corner caps wrapping each mitered corner
-    (`CrateMarkStyle.CornerCaps`).
-  - **`walnut`:** deep chocolate walnut with twin ochre-gold painted bands across the front diagonal
-    brace (`CrateMarkStyle.BraceBands`).
+  shader, `palette` (`CrateWoodPalette`), `wear` (`CrateSurfaceWear`), `grainSeed` and live
+  `woodUniforms` intact when `CastRenderer` clones per-actor instances. Its fragment hook adds broad
+  painted wood grain (wrapping seamlessly across each frame beam's rounded outer corner bevel),
+  sparse broad wood knots, optional weathered bevel scuffing, 45° miter groove and recessed
+  inner-wall AO, plank seams and analytical contact crevices in object space, so the surface turns
+  and tumbles cleanly with the 3D Crate.
+- **Five deterministic plain-wood variants (`CRATE_VARIANTS`).** Every Crate shares the same single
+  mesh and compiled WebGL shader program (`customProgramCacheKey`), and switches wood shade and
+  grain wear in place via `woodUniforms` (zero shader recompiles, pooling-safe). None of the
+  variants carry painted cargo markings or stencils:
+  - **`honey`:** warm honey-caramel pine (`CRATE_WOOD_PALETTE`).
+  - **`cedar`:** rich reddish cedar.
+  - **`walnut`:** deep chocolate walnut with worn bevel edges.
   - **`driftwood`:** sun-bleached weathered taupe timber with stronger plank-to-plank tone drift,
-    deeper aged grain and worn bevel edges, unpainted.
-  - **`birch`:** pale blonde birch with cerulean-teal painted cargo bands wrapping the midpoint of
-    each outer frame beam (`CrateMarkStyle.FrameBands`).
-- **Deterministic per-actor selection (`crateVariantForActor`).** `CastRenderer.renderActor` selects
-  a Crate's variant and per-crate `grainSeed` purely from the frozen actor's stable `id` (a
-  block-shuffled 32-bit integer hash so long-run distribution is uniform and neighbouring crates
-  almost always differ), keeping the same look across falling, landing and rolling (`s_box1..3`,
-  `s_box_roll1..2`) without touching `engine.ts` or using `Math.random()`. Each `ModelInstance`
-  tracks `appliedCrateId` and calls `CrateWoodMaterial.setVariantForActor(id)` when bound to a
-  different crate actor.
+    deeper aged grain and worn bevel edges.
+  - **`birch`:** pale blonde birch with lighter grain contrast.
+- **Deterministic per-actor selection (`crateVariantForActor`) and matching plank debris
+  (`PlankVariantTracker`).** `CastRenderer.renderActor` selects a Crate's variant and per-crate
+  `grainSeed` purely from the frozen actor's stable `id` (a block-shuffled 32-bit integer hash so
+  long-run distribution is uniform and neighbouring crates almost always differ), keeping the same
+  look across falling, landing and rolling (`s_box1..3`, `s_box_roll1..2`) without touching
+  `engine.ts` or using `Math.random()`. Each `ModelInstance` tracks `appliedCrateId` and calls
+  `CrateWoodMaterial.setVariantForActor(id)` when bound to a different crate actor. On the 2D batch
+  side, `GameRenderer` runs `PlankVariantTracker.observe(g)` so when a crate breaks, its newly
+  spawned `s_plank` debris actors are matched deterministically to the broken crate's variant and
+  drawn with the corresponding palette-matched plank sprite (`s_plank` for honey,
+  `s_plank_{cedar,walnut,driftwood,birch}` for the other four, `ART.md`).
 
 ## Contact shadows (`src/game/shadow.ts`)
 
@@ -255,7 +257,8 @@ show every frame of its animation, not eight of them.
 | `action`, `burst`                                                                                 | `scenes` | The two gameplay frames (`concept-art/tools/scenes.ts`)                                                                           | Game above the concept frame (`1376 × 768` each) |
 | `effects`                                                                                         | `scenes` | Swing trail, shielded player + bonus ghost, sheepball, fading corpse; below it, the player's death in the grey death fade         | Game above its 2D picture (`1376 × 768` each)    |
 | `powerups`                                                                                        | `scenes` | All four 3D power-ups (`hp`, `shield`, `bonus`, `wheel`) at four ticks/angles across their rock and spin cycle                    | Each row of the game above the same row in 2D    |
-| `crates`                                                                                          | `scenes` | All five Crate surface variants side by side at rest (facing right and left), plus falling and rolling Crates                     | Game above its 2D picture (`1376 × 768` each)    |
+| `crates`                                                                                          | `scenes` | All five plain-wood Crate variants side by side at rest (facing right and left), plus falling and rolling Crates                  | Game above its 2D picture (`1376 × 768` each)    |
+| `crates-break`                                                                                    | `scenes` | All five Crate variants breaking via `game.breakBox`, each beside an unbroken Crate of the same variant to compare plank colours  | Game above its 2D picture (`1376 × 768` each)    |
 | `mud`                                                                                             | `scenes` | Bean ground splash progression (`frame` 0, 2, 5, 10 and mirrored `sx = -1`) and uniform alpha fade (`1.0, 0.6, 0.3, 0.12`)        | Each row of the game above the same row in 2D    |
 | `anim-<sprite>` (27 views)                                                                        | `anim`   | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left                      | Each row of the game above the same row in 2D    |
 | `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI)                            | `live`   | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD | Game above its 2D picture                        |

@@ -41,33 +41,12 @@ export interface CrateSurfaceWear {
   knotStrength: number;
 }
 
-export const enum CrateMarkStyle {
-  None = 0,
-  /** Painted corner caps wrapping the mitered frame ends. */
-  CornerCaps = 1,
-  /** Twin painted cargo bands across each face's front diagonal brace. */
-  BraceBands = 2,
-  /** Painted cargo band wrapping the midpoint of every outer frame beam. */
-  FrameBands = 3,
-}
-
-export interface CrateMarking {
-  style: CrateMarkStyle;
-  /** Painted cargo accent colour (sRGB hex). */
-  color: number;
-  /** Paint coverage opacity (0..1). */
-  opacity: number;
-  /** Underlying wood-grain bleed / brushed wear through the paint (0..1). */
-  distress: number;
-}
-
 export type CrateVariantId = 'honey' | 'cedar' | 'walnut' | 'driftwood' | 'birch';
 
 export interface CrateVariant {
   id: CrateVariantId;
   palette: Readonly<CrateWoodPalette>;
   wear: Readonly<CrateSurfaceWear>;
-  marking: Readonly<CrateMarking>;
 }
 
 /**
@@ -94,24 +73,16 @@ const DEFAULT_WEAR: Readonly<CrateSurfaceWear> = {
   knotStrength: 0.14,
 };
 
-const NO_MARKING: Readonly<CrateMarking> = {
-  style: CrateMarkStyle.None,
-  color: 0xffffff,
-  opacity: 0.0,
-  distress: 0.0,
-};
-
 /**
- * The five procedural Crate surface variants, all in the same hand-painted toy-wood family
- * (`DESIGN.md`) while clearly distinct at 86 px game size in wood tone, weathering, and painted
- * cargo markings. Lighting stays strictly the renderer's job.
+ * The five procedural Crate wood variants, all plain unpainted wood in the same hand-painted
+ * toy-wood family (`DESIGN.md`) while clearly distinct at 86 px game size in wood shade and grain.
+ * Lighting stays strictly the renderer's job.
  */
 export const CRATE_VARIANTS: readonly CrateVariant[] = [
   {
     id: 'honey',
     palette: CRATE_WOOD_PALETTE,
     wear: DEFAULT_WEAR,
-    marking: NO_MARKING,
   },
   {
     id: 'cedar',
@@ -130,12 +101,6 @@ export const CRATE_VARIANTS: readonly CrateVariant[] = [
       grainContrast: 1.15,
       edgeWear: 0.12,
       knotStrength: 0.28,
-    },
-    marking: {
-      style: CrateMarkStyle.CornerCaps,
-      color: 0xf7e4b6,
-      opacity: 0.9,
-      distress: 0.2,
     },
   },
   {
@@ -156,12 +121,6 @@ export const CRATE_VARIANTS: readonly CrateVariant[] = [
       edgeWear: 0.3,
       knotStrength: 0.36,
     },
-    marking: {
-      style: CrateMarkStyle.BraceBands,
-      color: 0xf0bc46,
-      opacity: 0.92,
-      distress: 0.22,
-    },
   },
   {
     id: 'driftwood',
@@ -181,7 +140,6 @@ export const CRATE_VARIANTS: readonly CrateVariant[] = [
       edgeWear: 0.44,
       knotStrength: 0.48,
     },
-    marking: NO_MARKING,
   },
   {
     id: 'birch',
@@ -200,12 +158,6 @@ export const CRATE_VARIANTS: readonly CrateVariant[] = [
       grainContrast: 0.86,
       edgeWear: 0.08,
       knotStrength: 0.16,
-    },
-    marking: {
-      style: CrateMarkStyle.FrameBands,
-      color: 0x4592a8,
-      opacity: 0.9,
-      distress: 0.2,
     },
   },
 ];
@@ -263,6 +215,173 @@ export function crateVariantForActor(actorId: number): {
   };
 }
 
+/** New-style 2D sprite name for a crate variant's plank debris (`s_plank` for honey). */
+export function plankSpriteForVariant(variantId: CrateVariantId): string {
+  return variantId === 'honey' ? 's_plank' : `s_plank_${variantId}`;
+}
+
+export interface PlankTrackActor {
+  id: number;
+  kind: string;
+  sprite: string;
+  alive: boolean;
+  x: number;
+  hitX: number;
+  sx: number;
+  kicked: boolean;
+}
+
+export interface PlankTrackGame {
+  nextId: number;
+  tickCount: number;
+  actors: readonly PlankTrackActor[];
+}
+
+interface TrackedBox {
+  id: number;
+  x: number;
+  hitX: number;
+  sx: number;
+  kicked: boolean;
+  variant: CrateVariantId;
+}
+
+/**
+ * Render-only tracker that matches newly spawned plank debris (`kind === 'plank'`) to the crate
+ * actor (`kind === 'box'`) that broke to produce them, without modifying `src/game/engine.ts`.
+ *
+ * Each `breakBox` call marks one crate dead and spawns 13 consecutive plank ids around its break
+ * position. Observing the game state as crates live and break lets the renderer draw each plank
+ * with the wood variant of its parent crate.
+ */
+export class PlankVariantTracker {
+  private liveBoxes = new Map<number, TrackedBox>();
+  private plankVariants = new Map<number, CrateVariantId>();
+  private lastNextId = 0;
+  private lastTick = 0;
+
+  reset(): void {
+    this.liveBoxes.clear();
+    this.plankVariants.clear();
+    this.lastNextId = 0;
+    this.lastTick = 0;
+  }
+
+  observe(g: PlankTrackGame): void {
+    if (g.nextId < this.lastNextId || g.tickCount < this.lastTick) {
+      this.liveBoxes.clear();
+      this.plankVariants.clear();
+    }
+    this.lastNextId = g.nextId;
+    this.lastTick = g.tickCount;
+
+    const currBoxes = new Map<number, TrackedBox>();
+    const livePlankIds = new Set<number>();
+    const newPlanks: PlankTrackActor[] = [];
+
+    for (const e of g.actors) {
+      if (!e.alive) continue;
+      if (e.kind === 'box') {
+        currBoxes.set(e.id, {
+          id: e.id,
+          x: e.x,
+          hitX: e.hitX,
+          sx: e.sx,
+          kicked: e.kicked,
+          variant: crateVariantForActor(e.id).variant.id,
+        });
+      } else if (e.kind === 'plank') {
+        livePlankIds.add(e.id);
+        if (!this.plankVariants.has(e.id)) newPlanks.push(e);
+      }
+    }
+
+    const disappearedBoxes: TrackedBox[] = [];
+    for (const [id, box] of this.liveBoxes) {
+      if (!currBoxes.has(id)) disappearedBoxes.push(box);
+    }
+
+    if (newPlanks.length > 0 && disappearedBoxes.length > 0) {
+      newPlanks.sort((a, b) => a.id - b.id);
+      // Group consecutive planks spawned by a single `breakBox()` call (13 planks, id span <= 12).
+      const bursts: PlankTrackActor[][] = [];
+      let current: PlankTrackActor[] = [];
+      let burstStartId = -1;
+      for (const p of newPlanks) {
+        if (current.length === 0 || p.id - burstStartId < 13) {
+          if (current.length === 0) burstStartId = p.id;
+          current.push(p);
+        } else {
+          bursts.push(current);
+          current = [p];
+          burstStartId = p.id;
+        }
+      }
+      if (current.length > 0) bursts.push(current);
+
+      if (disappearedBoxes.length === 1) {
+        const variant = disappearedBoxes[0]!.variant;
+        for (const p of newPlanks) this.plankVariants.set(p.id, variant);
+      } else {
+        const used = new Set<number>();
+        const distToBox = (x: number, b: TrackedBox): number => {
+          if (!b.kicked) return Math.abs(x - b.x);
+          const endX = b.x + b.sx * 210;
+          const lo = Math.min(b.x, b.hitX, endX);
+          const hi = Math.max(b.x, b.hitX, endX);
+          const segDist = x < lo ? lo - x : x > hi ? x - hi : 0;
+          return segDist + Math.min(Math.abs(x - b.hitX), Math.abs(x - endX)) * 0.01;
+        };
+        for (const burst of bursts) {
+          let sumX = 0;
+          for (const p of burst) sumX += p.x;
+          const meanX = sumX / burst.length;
+          let bestBox: TrackedBox | null = null;
+          let bestDist = Infinity;
+          for (const b of disappearedBoxes) {
+            if (used.has(b.id)) continue;
+            const d = distToBox(meanX, b);
+            if (d < bestDist) {
+              bestDist = d;
+              bestBox = b;
+            }
+          }
+          if (!bestBox) {
+            for (const b of disappearedBoxes) {
+              const d = distToBox(meanX, b);
+              if (d < bestDist) {
+                bestDist = d;
+                bestBox = b;
+              }
+            }
+          }
+          if (bestBox) {
+            used.add(bestBox.id);
+            for (const p of burst) this.plankVariants.set(p.id, bestBox.variant);
+          }
+        }
+      }
+    }
+
+    for (const id of this.plankVariants.keys()) {
+      if (!livePlankIds.has(id)) this.plankVariants.delete(id);
+    }
+    this.liveBoxes = currBoxes;
+  }
+
+  /** Returns the matched crate wood variant for a plank actor id, if known. */
+  variantFor(actorId: number): CrateVariantId | undefined {
+    return this.plankVariants.get(actorId);
+  }
+
+  /** Resolves the sprite name to draw for an actor (per-variant plank sprite when tracked). */
+  spriteFor(actor: Pick<PlankTrackActor, 'id' | 'sprite'>): string {
+    if (actor.sprite !== 's_plank') return actor.sprite;
+    const variant = this.plankVariants.get(actor.id);
+    return variant ? plankSpriteForVariant(variant) : 's_plank';
+  }
+}
+
 export interface CrateWoodUniforms {
   uWoodFrame: { value: THREE.Color };
   uWoodFrontBrace: { value: THREE.Color };
@@ -274,8 +393,6 @@ export interface CrateWoodUniforms {
   uWoodCore: { value: THREE.Color };
   uWoodSeed: { value: number };
   uWoodWear: { value: THREE.Vector4 };
-  uWoodMarkColor: { value: THREE.Color };
-  uWoodMarkParams: { value: THREE.Vector4 };
 }
 
 export interface CrateWoodMaterialOptions extends THREE.MeshStandardMaterialParameters {
@@ -285,8 +402,6 @@ export interface CrateWoodMaterialOptions extends THREE.MeshStandardMaterialPara
   palette?: Partial<CrateWoodPalette>;
   /** Optional partial wear overrides on top of `variant`. */
   wear?: Partial<CrateSurfaceWear>;
-  /** Optional partial marking overrides on top of `variant`. */
-  marking?: Partial<CrateMarking>;
   /** Optional grain pattern seed offset (0 for the default crate). */
   grainSeed?: number;
 }
@@ -504,8 +619,6 @@ uniform vec3 uWoodCrevice;
 uniform vec3 uWoodCore;
 uniform float uWoodSeed;
 uniform vec4 uWoodWear;
-uniform vec3 uWoodMarkColor;
-uniform vec4 uWoodMarkParams;
 
 varying vec4 vCrateGrain;
 varying vec4 vCrateFace;
@@ -590,17 +703,6 @@ vec3 paintWoodBoard(vec3 baseCol, float along, float across, float halfW, float 
 
   return col;
 }
-
-// Blends brushed cargo paint onto a board surface with subtle wood-grain bleed-through so the
-// marking reads as painted wood rather than a flat sticker.
-vec3 applyCratePaint(vec3 woodCol, float mask, float along, float across, float seed) {
-  if (mask <= 0.001) return woodCol;
-  float grainBleed = crateNoise(vec2(along * 0.055 + seed * 4.7, across * 0.44 - seed * 2.1));
-  float paintWear = mix(1.0, 0.62 + 0.38 * smoothstep(0.18, 0.74, grainBleed), uWoodMarkParams.z);
-  float tonalDrift = 1.0 + (crateNoise(vec2(along * 0.03 + seed * 1.9, across * 0.12)) - 0.5) * 0.09;
-  vec3 paintCol = uWoodMarkColor * tonalDrift;
-  return mix(woodCol, paintCol, clamp(mask * uWoodMarkParams.y * paintWear, 0.0, 0.96));
-}
 `;
 }
 
@@ -612,7 +714,6 @@ function fragmentColorHook(): string {
     float along = vCrateGrain.x;
     float across = vCrateGrain.y;
     float seed = vCrateGrain.z + uWoodSeed;
-    float markStyle = floor(uWoodMarkParams.x + 0.5);
 
     vec3 woodCol = uWoodFrame;
     float ao = 1.0;
@@ -664,14 +765,6 @@ function fragmentColorHook(): string {
       // pops cleanly over the rear brace and inner boards.
       woodCol = paintWoodBoard(uWoodFrontBrace, along, across, ${FRONT_BRACE_HALF_W.toFixed(2)}, seed, false);
 
-      // Style 2 (BraceBands): twin chunky hand-painted cargo bands across the front diagonal brace.
-      if (abs(markStyle - 2.0) < 0.5) {
-        float wobble = (crateNoise(vec2(along * 0.12 + seed * 2.1, across * 0.16)) - 0.5) * 1.4;
-        float bandDist = abs(abs(along) + wobble - 17.0);
-        float bandMask = 1.0 - smoothstep(3.8, 4.9, bandDist);
-        woodCol = applyCratePaint(woodCol, bandMask, along, across, seed);
-      }
-
       float edgeDist = ${FRONT_BRACE_HALF_W.toFixed(2)} - abs(across);
       float edgeWearRim = smoothstep(0.5, 1.6, edgeDist) * (1.0 - smoothstep(1.6, 3.0, edgeDist));
       float scuff = 0.4 + 0.6 * crateNoise(vec2(along * 0.05 + seed * 2.7, seed * 4.3));
@@ -693,33 +786,16 @@ function fragmentColorHook(): string {
       float dMiter = vCrateFace.x;
       float cavityDepth = vCrateFace.y;
       float outerRidge = vCrateFace.z;
-      float onOuterPaint = 1.0 - smoothstep(2.4, 6.0, cavityDepth);
-
-      // Painted frame markings applied before ridge scuff & miter crevice AO so corners wrap in 3D.
-      float paintMask = 0.0;
-      if (abs(markStyle - 1.0) < 0.5) {
-        // Style 1 (CornerCaps): chunky painted corner caps wrapping each 45° mitered corner end.
-        float wobble = (crateNoise(vec2(along * 0.14 + seed * 3.1, across * 0.14)) - 0.5) * 1.5;
-        paintMask = smoothstep(25.0, 26.4, abs(along) + wobble) * onOuterPaint;
-        woodCol = applyCratePaint(woodCol, paintMask, along, across, seed);
-      } else if (abs(markStyle - 3.0) < 0.5) {
-        // Style 3 (FrameBands): bold painted cargo band wrapping the midpoint of each frame beam.
-        float wobble = (crateNoise(vec2(along * 0.12 - seed * 2.3, across * 0.14)) - 0.5) * 1.4;
-        paintMask = (1.0 - smoothstep(8.2, 9.4, abs(along + wobble))) * onOuterPaint;
-        woodCol = applyCratePaint(woodCol, paintMask, along, across, seed);
-      }
 
       // Subtle warm catchlight + optional weathered scuffing along the rounded outer cube ridge.
       float ridgeScuff = 0.45 + 0.55 * crateNoise(vec2(along * 0.045 + seed * 1.7, across * 0.09));
-      float woodRidge = outerRidge * (1.0 - paintMask * 0.72);
-      woodCol = mix(woodCol, uWoodGrainLight, woodRidge * (0.28 + uWoodWear.z * 0.30 * ridgeScuff));
-      woodCol = mix(woodCol, woodCol * 1.15 + vec3(0.025), outerRidge * paintMask * 0.42);
+      woodCol = mix(woodCol, uWoodGrainLight, outerRidge * (0.28 + uWoodWear.z * 0.30 * ridgeScuff));
 
       // Crisp warm-umber shadow tucked into the physical 45° miter V-groove on outer faces.
       float onOuter = 1.0 - smoothstep(1.2, 3.2, cavityDepth);
       float miterGroove = (1.0 - smoothstep(0.25, 1.45, dMiter)) * onOuter;
       float miterLip = smoothstep(1.2, 2.2, dMiter) * (1.0 - smoothstep(2.2, 3.6, dMiter)) * onOuter;
-      woodCol = mix(woodCol, uWoodGrainLight, miterLip * 0.22 * (1.0 - paintMask * 0.65));
+      woodCol = mix(woodCol, uWoodGrainLight, miterLip * 0.22);
       ao *= mix(1.0, 0.28, miterGroove);
 
       // Progressive cavity AO down the inner step-in walls toward the recessed opening.
@@ -746,13 +822,12 @@ function fragmentColorHook(): string {
 export class CrateWoodMaterial extends THREE.MeshStandardMaterial {
   readonly palette: CrateWoodPalette;
   readonly wear: CrateSurfaceWear;
-  readonly marking: CrateMarking;
   readonly woodUniforms: CrateWoodUniforms;
   grainSeed: number;
   variantId: CrateVariantId;
 
   constructor(options?: CrateWoodMaterialOptions) {
-    const { variant, palette, wear, marking, grainSeed = 0, ...parameters } = options ?? {};
+    const { variant, palette, wear, grainSeed = 0, ...parameters } = options ?? {};
     const base = variant ?? CRATE_VARIANTS[0]!;
     super({
       color: 0xffffff,
@@ -765,7 +840,6 @@ export class CrateWoodMaterial extends THREE.MeshStandardMaterial {
     this.variantId = base.id;
     this.palette = { ...base.palette, ...palette };
     this.wear = { ...base.wear, ...wear };
-    this.marking = { ...base.marking, ...marking };
     this.grainSeed = grainSeed;
     this.woodUniforms = {
       uWoodFrame: { value: new THREE.Color(this.palette.frame) },
@@ -785,12 +859,8 @@ export class CrateWoodMaterial extends THREE.MeshStandardMaterial {
           this.wear.knotStrength,
         ),
       },
-      uWoodMarkColor: { value: new THREE.Color(this.marking.color) },
-      uWoodMarkParams: {
-        value: new THREE.Vector4(this.marking.style, this.marking.opacity, this.marking.distress, 0),
-      },
     };
-    this.customProgramCacheKey = () => 'stickarcade-crate-wood-v3';
+    this.customProgramCacheKey = () => 'stickarcade-crate-wood-v4';
     this.onBeforeCompile = (shader) => {
       shader.uniforms.uWoodFrame = this.woodUniforms.uWoodFrame;
       shader.uniforms.uWoodFrontBrace = this.woodUniforms.uWoodFrontBrace;
@@ -802,8 +872,6 @@ export class CrateWoodMaterial extends THREE.MeshStandardMaterial {
       shader.uniforms.uWoodCore = this.woodUniforms.uWoodCore;
       shader.uniforms.uWoodSeed = this.woodUniforms.uWoodSeed;
       shader.uniforms.uWoodWear = this.woodUniforms.uWoodWear;
-      shader.uniforms.uWoodMarkColor = this.woodUniforms.uWoodMarkColor;
-      shader.uniforms.uWoodMarkParams = this.woodUniforms.uWoodMarkParams;
 
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\n${vertexDeclarations()}`)
@@ -815,7 +883,7 @@ export class CrateWoodMaterial extends THREE.MeshStandardMaterial {
     };
   }
 
-  /** Syncs the live WebGL uniform values from `palette`, `wear`, `marking`, and `grainSeed`. */
+  /** Syncs the live WebGL uniform values from `palette`, `wear`, and `grainSeed`. */
   syncUniforms(): void {
     const u = this.woodUniforms;
     u.uWoodFrame.value.setHex(this.palette.frame);
@@ -833,8 +901,6 @@ export class CrateWoodMaterial extends THREE.MeshStandardMaterial {
       this.wear.edgeWear,
       this.wear.knotStrength,
     );
-    u.uWoodMarkColor.value.setHex(this.marking.color);
-    u.uWoodMarkParams.value.set(this.marking.style, this.marking.opacity, this.marking.distress, 0);
   }
 
   /** Applies a variant preset and grain seed in-place (pooling-safe, no shader recompile). */
@@ -842,7 +908,6 @@ export class CrateWoodMaterial extends THREE.MeshStandardMaterial {
     this.variantId = variant.id;
     Object.assign(this.palette, variant.palette);
     Object.assign(this.wear, variant.wear);
-    Object.assign(this.marking, variant.marking);
     this.grainSeed = grainSeed;
     this.syncUniforms();
   }
@@ -859,7 +924,6 @@ export class CrateWoodMaterial extends THREE.MeshStandardMaterial {
     this.variantId = source.variantId;
     Object.assign(this.palette, source.palette);
     Object.assign(this.wear, source.wear);
-    Object.assign(this.marking, source.marking);
     this.grainSeed = source.grainSeed;
     this.syncUniforms();
     return this;

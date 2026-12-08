@@ -5,9 +5,20 @@ import { GROUND, STEP } from './game/assets';
 import { isEnemy, type Actor, type Game, type Kind } from './game/engine';
 
 export type Place = Partial<Actor> & { kind: Kind; sprite: string; x: number };
+/** A crate created with a fixed id, observed by the renderer, then broken via `game.breakBox`. */
+export interface BreakBox {
+  id: number;
+  x: number;
+  y?: number;
+  sx?: number;
+  /** Number of ticks to advance the spawned debris after breaking (default 5). */
+  ticks?: number;
+}
 /** Actors placed by hand, as concept-art/tools/scene.ts places them. */
 export interface StagedScene {
   actors: Place[];
+  /** Crates to break through the real `game.breakBox` + plank-tracker path. */
+  breakBoxes?: BreakBox[];
   /** The player's pose. Left out, the player is hidden. */
   player?: Partial<Actor>;
   /** The game's own state: the shield and bonus timers, the grey of the death fade, the tick. */
@@ -58,7 +69,11 @@ function seeded(seed: number) {
   };
 }
 
-export function createShot(game: Game, shot: { current: Shot | null }): ShotHook {
+export function createShot(
+  game: Game,
+  shot: { current: Shot | null },
+  observe?: { current: (() => void) | null },
+): ShotHook {
   const set = (hud: boolean) => {
     shot.current = { sprites: shot.current?.sprites ?? false, hud, drawn: 0, ready: null };
   };
@@ -78,12 +93,54 @@ export function createShot(game: Game, shot: { current: Shot | null }): ShotHook
   const frame = () => new Promise((done) => requestAnimationFrame(done));
   return {
     stage(scene) {
+      game.random = seeded(1);
       game.reset();
+      observe?.current?.();
       game.started = true;
       game.mode = 'playing';
       Object.assign(game, scene.game);
       Object.assign(game.player, { visible: !!scene.player, ...scene.player });
       for (const a of scene.actors) Object.assign(game.create(a.kind, a.x, a.y ?? GROUND, a.sprite), a);
+      if (scene.breakBoxes?.length) {
+        // Create each crate with its exact variant id, let the renderer observe it live, then break
+        // it through the real engine `breakBox` path and advance the debris a few ticks.
+        const maxId = Math.max(game.nextId, ...scene.breakBoxes.map((b) => b.id + 1));
+        game.nextId = maxId;
+        const boxes = scene.breakBoxes.map((b) => {
+          const box = game.create('box', b.x, b.y ?? GROUND, 's_box1');
+          box.id = b.id;
+          box.sx = b.sx ?? 1;
+          box.hitX = b.x;
+          return { box, ticks: b.ticks ?? 5 };
+        });
+        observe?.current?.();
+        const maxTicks = Math.max(...boxes.map((b) => b.ticks));
+        for (const { box } of boxes) game.breakBox(box);
+        game.actors = game.actors.filter((e) => e.alive);
+        observe?.current?.();
+        for (let t = 0; t < maxTicks; t++) {
+          for (const e of game.actors) {
+            if (!e.alive) continue;
+            if (e.kind === 'plank') {
+              e.angle += e.rotate;
+              if (e.y < GROUND) e.vy += 1;
+              if (e.y > GROUND) {
+                e.y = GROUND;
+                e.vy = e.vx = e.rotate = 0;
+              }
+              e.x += e.vx;
+              e.y += e.vy;
+            } else if (e.kind === 'smoke') {
+              e.frame += e.imageSpeed;
+            } else if (['wheel', 'hp', 'shield', 'bonus'].includes(e.kind)) {
+              e.alive = false;
+            }
+          }
+          game.actors = game.actors.filter((e) => e.alive);
+          observe?.current?.();
+        }
+        game.sounds.length = 0;
+      }
       set(false);
     },
     live(to) {
@@ -91,6 +148,7 @@ export function createShot(game: Game, shot: { current: Shot | null }): ShotHook
       // loop of its animation it is on), so a picture must not depend on the pictures before it.
       game.random = seeded(1);
       game.reset();
+      observe?.current?.();
       game.start();
       // skip the tutorial, as a player with a high score does
       game.tutorial = null;
@@ -99,6 +157,7 @@ export function createShot(game: Game, shot: { current: Shot | null }): ShotHook
         input();
         game.accumulator = 0;
         game.advance(STEP);
+        observe?.current?.();
       }
       game.sounds.length = 0;
       set(true);

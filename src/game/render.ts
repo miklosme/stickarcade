@@ -4,6 +4,7 @@ import type { Region } from './types';
 import { Game, type Actor } from './engine';
 import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } from './stage';
 import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
+import { PlankVariantTracker } from './cast-crate';
 import { ShadowRenderer } from './shadow';
 import { isSmokeSprite, SmokeRenderer } from './smoke';
 import { isMudSprite, MudSplashRenderer } from './mud';
@@ -520,15 +521,15 @@ export function buttons(g: Game): GameButton[] {
     b.push({ id: 'pause', label: 'Pause', sprite: 's_button_pause', x: 0, y: g.guiShift });
   return b;
 }
-function drawActor(b: Batch, e: Actor, g: Game) {
+function drawActor(b: Batch, e: Actor, g: Game, sprite = e.sprite) {
   if (!e.visible || !e.alive) return;
   if (e.kind === 'float') {
     b.text(e.value, (e.x | 0) - g.viewX, e.y - 25, 'digits', 'center', e.color, e.alpha);
     return;
   }
-  if (!e.sprite) return;
+  if (!sprite) return;
   if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y);
-  b.sprite(e.sprite, e.frame, (e.x | 0) - g.viewX, e.y, e.sx, e.sy, e.angle, e.color, e.alpha);
+  b.sprite(sprite, e.frame, (e.x | 0) - g.viewX, e.y, e.sx, e.sy, e.angle, e.color, e.alpha);
 }
 function drawStageBack(b: Batch, g: Game, painted = true) {
   const layer = (rate: number) => ((g.viewX * rate - 8) | 0) - g.viewX;
@@ -738,6 +739,7 @@ export class GameRenderer {
   displayMaterial: THREE.ShaderMaterial;
   private cast: CastLibrary | null = null;
   private castRenderer = new CastRenderer();
+  private plankTracker = new PlankVariantTracker();
   private shadowRenderer: ShadowRenderer;
   private mudRenderer: MudSplashRenderer;
   private smokeRenderer = new SmokeRenderer();
@@ -854,7 +856,7 @@ export class GameRenderer {
         this.smokeRenderer.addActor(e, g.viewX);
       } else {
         flushSmoke();
-        drawActor(b, e, g);
+        drawActor(b, e, g, this.plankTracker.spriteFor(e));
       }
     }
     flush();
@@ -863,7 +865,12 @@ export class GameRenderer {
     this.smokeRenderer.end();
     return steps;
   }
+  /** Observe the current game state so plank debris matches its broken crate's wood variant. */
+  observe(g: Game) {
+    this.plankTracker.observe(g);
+  }
   render(gl: THREE.WebGLRenderer, g: Game) {
+    this.plankTracker.observe(g);
     this.camera.right = g.width;
     this.camera.updateProjectionMatrix();
     gl.getDrawingBufferSize(this.drawSize);

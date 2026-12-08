@@ -1,6 +1,7 @@
 // Generate the new-style 2D particle sprites at 4x the Original's size, aligned to each Original
 // frame's shape and origin:
-//   art/s_plank/0..3.png            (280x280, origin 140,160)
+//   art/s_plank/0..3.png            (280x280, origin 140,160 — honey pine, default)
+//   art/s_plank_<variant>/0..3.png  (280x280, origin 140,160 — cedar, walnut, driftwood, birch)
 //   art/s_swing/0.png               (840x1040, origin 188,1040)
 //
 // Smoke (`s_smoke`, `s_smoke_bordered`) is drawn by the procedural particle system in `src/game/smoke.ts`.
@@ -11,6 +12,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { PNG } from 'pngjs';
 import { pages, root, save, sprite, type Region } from '../concept-art/tools/lib';
+import { CRATE_VARIANTS, type CrateWoodPalette } from '../src/game/cast-crate';
 
 const SCALE = 4;
 const ART_DIR = resolve(root, 'art');
@@ -502,6 +504,77 @@ function fitPlankToOriginal(cutout: PNG, orig: PNG): PNG {
   return out;
 }
 
+type Rgb = [number, number, number];
+
+function hexToRgb(hex: number): Rgb {
+  return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+}
+
+function lerpRgb(a: Rgb, b: Rgb, t: number): Rgb {
+  return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+}
+
+function scaleRgb(c: Rgb, s: number): Rgb {
+  return [c[0] * s, c[1] * s, c[2] * s];
+}
+
+/**
+ * Remaps a honey-pine plank sprite into another CrateWoodPalette by evaluating a piecewise-linear
+ * sRGB wood ramp calibrated to the honey plank's luminance stops (crevice -> grainDark -> frame ->
+ * frontBrace -> grainLight -> warm sunlit bevel). Keeps exact alpha, bevel geometry, and wood
+ * grain detail without muddy multiplicative tinting.
+ */
+function recolorPlankToPalette(base: PNG, palette: Readonly<CrateWoodPalette>): PNG {
+  const crevice = hexToRgb(palette.crevice);
+  const grainDark = hexToRgb(palette.grainDark);
+  const frame = hexToRgb(palette.frame);
+  const frontBrace = hexToRgb(palette.frontBrace);
+  const grainLight = hexToRgb(palette.grainLight);
+  const stops: [number, Rgb][] = [
+    [36, lerpRgb(crevice, grainDark, 0.25)],
+    [95, scaleRgb(grainDark, 0.92)],
+    [152, scaleRgb(frame, 0.92)],
+    [178, scaleRgb(frontBrace, 0.96)],
+    [200, grainLight],
+    [216, lerpRgb(grainLight, [252, 244, 224], 0.34)],
+  ];
+
+  const out = new PNG({ width: base.width, height: base.height });
+  for (let i = 0; i < base.width * base.height; i++) {
+    const oi = i * 4;
+    const a = base.data[oi + 3]!;
+    if (a === 0) continue;
+    const r = base.data[oi]!;
+    const g = base.data[oi + 1]!;
+    const b = base.data[oi + 2]!;
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+
+    let col: Rgb;
+    if (lum <= stops[0]![0]) {
+      col = stops[0]![1];
+    } else if (lum >= stops[stops.length - 1]![0]) {
+      col = stops[stops.length - 1]![1];
+    } else {
+      col = stops[0]![1];
+      for (let k = 0; k < stops.length - 1; k++) {
+        const [l0, c0] = stops[k]!;
+        const [l1, c1] = stops[k + 1]!;
+        if (lum <= l1) {
+          const t = (lum - l0) / (l1 - l0);
+          col = lerpRgb(c0, c1, t);
+          break;
+        }
+      }
+    }
+
+    out.data[oi] = Math.round(clamp(col[0], 18, 250));
+    out.data[oi + 1] = Math.round(clamp(col[1], 10, 244));
+    out.data[oi + 2] = Math.round(clamp(col[2], 6, 226));
+    out.data[oi + 3] = a;
+  }
+  return out;
+}
+
 // ============================================================================
 // 2. SWING TRAIL (s_swing) — luminous blue-white ribbon from 03-objects/swing.webp
 // ============================================================================
@@ -615,19 +688,34 @@ async function main() {
 
   let totalWritten = 0;
 
-  // 1. s_plank (4 frames)
+  // 1. s_plank (4 frames, honey default + per-variant wood shades matching CRATE_VARIANTS)
   {
     const s = sprite('s_plank');
     const dir = `${ART_DIR}/s_plank`;
     await mkdir(dir, { recursive: true });
     const cutouts = extractPlankCutouts(planksWebp);
+    const honeyFrames: PNG[] = [];
     for (let i = 0; i < s.frames.length; i++) {
       const orig = extractFrame(s.frames[i]!);
       const img = fitPlankToOriginal(cutouts[i]!, orig);
+      honeyFrames.push(img);
       await save(img, `${dir}/${i}.png`);
       totalWritten++;
     }
     console.log(`s_plank: ${s.frames.length} frames (${s.width * SCALE}x${s.height * SCALE})`);
+
+    for (const variant of CRATE_VARIANTS) {
+      if (variant.id === 'honey') continue;
+      const vName = `s_plank_${variant.id}`;
+      const vDir = `${ART_DIR}/${vName}`;
+      await mkdir(vDir, { recursive: true });
+      for (let i = 0; i < honeyFrames.length; i++) {
+        const img = recolorPlankToPalette(honeyFrames[i]!, variant.palette);
+        await save(img, `${vDir}/${i}.png`);
+        totalWritten++;
+      }
+      console.log(`${vName}: ${honeyFrames.length} frames (${s.width * SCALE}x${s.height * SCALE})`);
+    }
   }
 
   // 2. s_swing (1 frame)
