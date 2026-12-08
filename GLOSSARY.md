@@ -90,6 +90,17 @@ The glowing white look the Stickman takes while the shield power-up is active, k
 What the Stickman gives off, grown from his own silhouette (`src/game/cast-aura.ts`). The **Immortal aura** is a white-hot body with a cool blue halo; the **Bonus aura** is a translucent red envelope licking upward around him while the bonus power-up is active.
 _Avoid_: glow (that is a Glow light or the pick-up glow sprite), fire
 
+**Expression**:
+One look of the Stickman's eyes, such as Deadpan, Annoyed or Dead. The game picks it from what is happening to him.
+_Avoid_: emotion, mood, face (for one look)
+
+**Gaze**:
+Where the Stickman looks: the face ball turned inside the head's shell toward a thing, with the pupils slid the same way.
+_Avoid_: eye tracking, look-at
+
+**Mark**:
+A shape that stands in for an eye in some Expressions: a cross, a chevron, a spiral, or the wide eye.
+
 **Bonus ghost**:
 The Original's bonus look: a translucent red, jittering copy of the Stickman drawn behind the Cast. With the Cast layer the **Bonus aura** takes its place; the ghost is drawn only in the 2D reference.
 

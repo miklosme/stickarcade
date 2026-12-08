@@ -37,6 +37,16 @@ are the visual reference for the 3D models of the cast and the props. The stage 
   the four `charsheet-stickman-*` renders beside it: the body in a T-pose with the head facing forward
   (front, three-quarter, side, back), the game's idle pose with the head turned to the camera, the
   head alone, and the rod ends and joints enlarged.
+- `renders/06-charsheets/charsheet-stickman-faces.webp`: the stickman's expressions, sixteen faces
+  seen from the front, laid out from the four `charsheet-stickman-faces-*` renders beside it. He is a
+  grumpy man who wants the monsters to leave him alone. Only the eyes move: the lids (tilt, height),
+  the pupils (where they sit, how much shows) and, for a few, a mark in place of each eye (chevron,
+  spiral, cross, closed arc). `tools/faces-stickman.ts` lists the expressions, what the game would
+  use each for, and the numbers of each eye. The game's face system is built from them
+  (`RENDERING.md`, "The stickman's face"): Side-eye, Look up and Glare are its gaze, Blink its
+  blink. Of the other twelve it has ten: the user dropped Bored and Content (2026-12-09). Its
+  Furious keeps large pupils under the lids and its Unimpressed is two heavy lids, both changed
+  from the sheet at the user's request, and Annoyed is for a punch or a kick that hit nothing.
 - `renders/06-charsheets/charsheet-octopus.webp`: the character sheet of the octopus, laid out from the
   four `charsheet-octopus-*` renders beside it. It has no arms or legs, so there is no T-pose: the
   rest pose is the dome at rest (front, three-quarter, side, back), with the dome from above and one
@@ -215,6 +225,18 @@ bun concept-art/tools/charsheet.ts stickman
 ```
 
 All four of its panels held on the default Google model, both poses from their diagrams.
+
+The stickman's expressions, from their own diagrams and job file:
+
+```sh
+bun concept-art/tools/faces-stickman.ts   # one diagram per row of four faces, into inputs/
+bun concept-art/tools/gen.ts concept-art/prompts/jobs-faces-stickman.ts
+bun concept-art/tools/charsheet.ts stickman-faces
+```
+
+All four rows held on the default Google model. It levelled the lids of Annoyed at a tilt of 12
+degrees, and kept them at 16. On Glare the pupils sit under the middle of the lids; the diagram has
+them toward the right.
 
 The octopus's sheet, from its own diagrams and job file:
 

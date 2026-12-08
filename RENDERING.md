@@ -155,7 +155,7 @@ in `src/game/cast-load.ts`:
     engine tints the white Stickman sprite black).
   - **Shield state (Stickman, `color === 0xffffff`):** switches body and face to a white look
     (`SHIELD_BODY_COLOR`, `SHIELD_FACE_COLOR`, `SHIELD_EMISSIVE`) while keeping the dark eyes
-    (`face_2`) readable. The Immortal aura ("Auras") then turns it into a light.
+    (the parts with the `eye` material) readable. The Immortal aura ("Auras") then turns it into a light.
   - **Other actors:** `color === 0xffffff` keeps base colours; any other hex tint multiplies
     `baseColor`. Actor `alpha` is applied during the composite pass.
 
@@ -183,6 +183,61 @@ the tick that moves them.
   body, and is laid over what is behind like paint, so it stays red on the bright sky. His edges
   catch the red (`uCastAuraRim`). It takes the place of the Original's bonus ghost in 3D.
 - `bun run game:shot light-aura` shows both, and both together, at two ticks each.
+
+## The stickman's face (`src/game/face.ts`, `src/game/cast-face.ts`)
+
+The stickman changes his expression and follows things with his eyes. It is rendering only: the
+`FaceDirector` reads the `Game` state once a frame (`GameRenderer.render`) and changes nothing in
+it. He is a grumpy man who wants the monsters to leave him alone. The face has two eyes and nothing
+else; the expressions are those of
+`concept-art/renders/06-charsheets/charsheet-stickman-faces.webp`.
+
+- **A `FacePose`** is the two eyes (`near` is toward the camera and behind him on screen, `far` is
+  ahead of him), the turn of the face ball inside the shell (`yaw` toward where he faces, `pitch`
+  up, in degrees) and how far the pupils slide along the lids (`slide`). An `Eye` is its lid
+  (`tilt`, `dy`, `len`, `thick`), its pupil (`pupil` is its size, `sink` pushes it behind the lid)
+  and a `mark` that stands in for both: `cross`, `chevron`, `spiral` or `wide` (a raised
+  brow over a whole pupil). `EXPRESSIONS` holds the ten expressions as pairs of eyes.
+- **Which expression.** The first that applies, in this order:
+
+  | Expression    | When                                                                  |
+  | ------------- | --------------------------------------------------------------------- |
+  | `wince`       | 8 ticks from a hit (`Game.damage` sets `shake` to 8)                  |
+  | `dizzy`       | the 24 ticks after that                                               |
+  | `alarmed`     | 14 ticks from the first time each kind of enemy is on screen in a run |
+  | `strain`      | frames 4 to 6 of the kick                                             |
+  | `furious`     | the bonus power-up is running, or the combo is 4 or more              |
+  | `angry`       | during a punch or a kick, and 18 ticks after one that hit something   |
+  | `annoyed`     | 30 ticks from the end of a punch or a kick that hit nothing           |
+  | `unimpressed` | the shield is up                                                      |
+  | `deadpan`     | otherwise, and outside a run                                          |
+
+  The death animation (`s_stickman_die`) does not ask the director: `deathFace` gives `wince` on
+  its first three frames and `dead` (crosses) after them.
+
+- **A miss.** The game does not say whether a punch or a kick landed, so the director watches
+  the enemies, crates, saw wheels and sheepballs from the attack's first frame to its end. One
+  that dies, is kicked or starts or stops moving from 30 game pixels behind him to 130 ahead is a hit;
+  what changes further off or behind him, such as a rolling saw's kill, is not. Nothing changed is a miss. A queued
+  attack starts on the tick the one before it ends; the player's frame falling back marks it.
+- **The gaze.** He looks at the nearest enemy on screen, and keeps to it until another is 40 game
+  pixels nearer. A crate falling within 130 game pixels of him takes his eyes off it and up. The
+  face ball turns toward the thing, up to 11 degrees ahead and 22 behind (the face already shows a
+  little ahead of the camera; further and the far eye leaves the shell's opening), and the pupils
+  slide up to 2.6 game pixels the same way. It is worked out from where he faces, so the mirror
+  image of a left-facing stickman needs nothing more. During a punch the face keeps still: the
+  solver moves the head there.
+- **Easing and the blink.** The lids and pupils go half the way to a new expression each tick,
+  the gaze a quarter. A mark appears and goes at once. Every 50 to 140 ticks the pupils are hidden
+  for 3 ticks; the gaps are a fixed sequence. A paused game holds the face.
+- **On the model** (`cast-face.ts`). The eye parts are children of `face` with their origin on the
+  centre of the ball (`MODELS.md`, Stickman). `applyFace` turns `face` for the gaze and each lid
+  and pupil over the ball, scales them, and brings the marks of the expression to full size;
+  `releaseFace` gives `face` its turn back after the draw, because the animation mixer owns it.
+  `CastDraw.face` carries the pose; every stickman drawn in a frame wears the same one.
+- **Staged stills.** `StagedScene.faces` names the face of a stickman by its actor's `id`
+  (`staged` in `face.ts`); `bun run game:shot faces` shows every expression, the gaze and the
+  blink that way.
 
 ## Crate wood shader (`src/game/cast-crate.ts`)
 
@@ -409,22 +464,23 @@ against its reference. Needs `google-chrome` and ImageMagick (`magick`).
 bun run game:shot [--out DIR] [--all-frames] [view ...]
 ```
 
-Default output directory is `.cache/shot`. Omitting `view` runs all 55 views. A group name (`scenes`,
+Default output directory is `.cache/shot`. Omitting `view` runs all 58 views. A group name (`scenes`,
 `anim`, `light`, `live`, `ui`) expands to every view in that group. `--all-frames` makes an `anim-<sprite>` view
 show every frame of its animation, not eight of them.
 
-| View                                                                                              | Group    | What it shows                                                                                                                     | `<view>.png`                                     |
-| ------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `action`, `burst`                                                                                 | `scenes` | The two gameplay frames (`concept-art/tools/scenes.ts`)                                                                           | Game above the concept frame (`1376 × 768` each) |
-| `effects`                                                                                         | `scenes` | Swing trail, the player Immortal and in the bonus (both auras), sheepball, fading corpse; below it, the player's death in the grey death fade | Game above its 2D picture (`1376 × 768` each)    |
-| `powerups`                                                                                        | `scenes` | All four 3D power-ups (`hp`, `shield`, `bonus`, `wheel`) at four ticks/angles across their rock and spin cycle                    | Each row of the game above the same row in 2D    |
-| `crates`                                                                                          | `scenes` | All five plain-wood Crate variants side by side at rest (facing right and left), plus falling and rolling Crates                  | Game above its 2D picture (`1376 × 768` each)    |
-| `crates-break`                                                                                    | `scenes` | All five Crate variants breaking via `game.breakBox`, each beside an unbroken Crate of the same variant to compare plank colours  | Game above its 2D picture (`1376 × 768` each)    |
-| `mud`                                                                                             | `scenes` | Bean ground splash progression (`frame` 0, 2, 5, 10 and mirrored `sx = -1`) and uniform alpha fade (`1.0, 0.6, 0.3, 0.12`)        | Each row of the game above the same row in 2D    |
-| `anim-<sprite>` (27 views)                                                                        | `anim`   | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left                      | Each row of the game above the same row in 2D    |
-| `light-clear`, `light-peek`, `light-hidden`, `light-glow`, `light-aura`, `light-barn`, `light-wheel` (7 views) | `light`  | The light system: the sun clear of the trees, peeking past a crown and hidden behind it, with Skeletons across the screen and in the shade; the glow lights; the Stickman's auras (Immortal, bonus, both); the barn's roof crossing the sun at three camera positions; the wheel at four angles | Game above its 2D picture, which has no light system |
-| `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI)                            | `live`   | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD | Game above its 2D picture                        |
-| `ui-menu`, `ui-pause`, `ui-scores`, `ui-hud`, `ui-tutorial-swipe`, `ui-tutorial-attack`, `ui-tutorial-keys-move`, `ui-tutorial-keys-attack` (8 views) | `ui` | Fixed UI screens (title menu, pause screen, scoreboard, main HUD + power-up timers, touch and keyboard tutorial prompts) | Each screen of the game above its 2D picture |
+| View                                                                                                                                                  | Group    | What it shows                                                                                                                                                                                                                                                                                   | `<view>.png`                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `action`, `burst`                                                                                                                                     | `scenes` | The two gameplay frames (`concept-art/tools/scenes.ts`)                                                                                                                                                                                                                                         | Game above the concept frame (`1376 × 768` each)     |
+| `effects`                                                                                                                                             | `scenes` | Swing trail, the player Immortal and in the bonus (both auras), sheepball, fading corpse; below it, the player's death in the grey death fade                                                                                                                                                   | Game above its 2D picture (`1376 × 768` each)        |
+| `powerups`                                                                                                                                            | `scenes` | All four 3D power-ups (`hp`, `shield`, `bonus`, `wheel`) at four ticks/angles across their rock and spin cycle                                                                                                                                                                                  | Each row of the game above the same row in 2D        |
+| `crates`                                                                                                                                              | `scenes` | All five plain-wood Crate variants side by side at rest (facing right and left), plus falling and rolling Crates                                                                                                                                                                                | Game above its 2D picture (`1376 × 768` each)        |
+| `crates-break`                                                                                                                                        | `scenes` | All five Crate variants breaking via `game.breakBox`, each beside an unbroken Crate of the same variant to compare plank colours                                                                                                                                                                | Game above its 2D picture (`1376 × 768` each)        |
+| `faces`                                                                                                                                               | `scenes` | The stickman's ten expressions, then his gaze (ahead, behind, up), a glare, a blink and a glare facing left                                                                                                                                                                                     | Each row of the game above the same row in 2D        |
+| `mud`                                                                                                                                                 | `scenes` | Bean ground splash progression (`frame` 0, 2, 5, 10 and mirrored `sx = -1`) and uniform alpha fade (`1.0, 0.6, 0.3, 0.12`)                                                                                                                                                                      | Each row of the game above the same row in 2D        |
+| `anim-<sprite>` (27 views)                                                                                                                            | `anim`   | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left                                                                                                                                                                                    | Each row of the game above the same row in 2D        |
+| `light-clear`, `light-peek`, `light-hidden`, `light-glow`, `light-aura`, `light-barn`, `light-wheel` (7 views)                                        | `light`  | The light system: the sun clear of the trees, peeking past a crown and hidden behind it, with Skeletons across the screen and in the shade; the glow lights; the Stickman's auras (Immortal, bonus, both); the barn's roof crossing the sun at three camera positions; the wheel at four angles | Game above its 2D picture, which has no light system |
+| `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI)                                                                                | `live`   | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD                                                                                                                                                               | Game above its 2D picture                            |
+| `ui-menu`, `ui-pause`, `ui-scores`, `ui-hud`, `ui-tutorial-swipe`, `ui-tutorial-attack`, `ui-tutorial-keys-move`, `ui-tutorial-keys-attack` (8 views) | `ui`     | Fixed UI screens (title menu, pause screen, scoreboard, main HUD + power-up timers, touch and keyboard tutorial prompts)                                                                                                                                                                        | Each screen of the game above its 2D picture         |
 
 Each view writes three files: `<view>.3d.png` (current game), `<view>.2d.png` (Original 2D art via
 `GameRenderer.sprites = true`), and `<view>.png` (the stacked comparison).

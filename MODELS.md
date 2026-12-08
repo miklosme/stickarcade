@@ -219,7 +219,7 @@ the only file.
   uses: 34.7 + 17.9 for the arm (the near arm's; the far arm is foreshortened in the sprite), 33.5 + 33.1
   for the leg, 30.5 + 30.5 for the spine and 22.8 from the chest to the centre of the head. The rods are
   4 game pixels thick, as the sprite's strokes.
-- **Tree:** `pelvis` > `lowerSpine` > `chest` > `neck` > `head` > `face`, `chest` > `nearUpperArm` >
+- **Tree:** `pelvis` > `lowerSpine` > `chest` > `neck` > `head` > `face` > the eye parts, `chest` > `nearUpperArm` >
   `nearForearm`, and `pelvis` > `nearThigh` > `nearShin`, with the same `far…` parts on the other side.
   Near is his right, toward the game camera. Every part has its origin on its joint and no rotation, so
   a bone's rest direction is the direction to its child's origin. `chest` is the upper spine and
@@ -241,7 +241,21 @@ the only file.
   rig. The pose check that matched `s_stickman_stand` kept `head` level, turned it 82 degrees about the
   vertical toward the camera, and turned `face` 8 degrees back.
 - **The eyes** are a lid 9 game pixels long and 2 thick with half a pupil under it, 35 degrees either side
-  of straight ahead and 2.5 game pixels below the centre, raised 0.7 game pixels from the ball.
+  of straight ahead and 2.5 game pixels below the centre, raised 0.8 game pixels from the ball.
+- **Each eye is seven parts**, children of `face`, built by `blender/scripts/stickman-face.py`:
+  `nearLid` and `nearPupil`, and the marks that stand in for the eye in some expressions,
+  `nearCross`, `nearChevron`, `nearSpiral`, `nearBrow` and `nearDot` (the last two are
+  the wide eye), with the same `far…` parts. Every part has its origin on the centre of the ball.
+  Its local +X runs out through the middle of its eye, its local +Z (+Y in the GLB) is up along
+  the ball and its local Y (Z in the GLB) lies along the ball sideways. So turning a part about
+  its X tilts it, turning it about the other two slides it over the ball, and scaling those two
+  resizes it where it is. The game moves the parts (`RENDERING.md`, "The stickman's face").
+- **The marks have a scale of 0.001 in the file**, which leaves them as specks inside the ball,
+  so the viewer and the previews show the rest face. Set a mark's scale to 1 to see it. A scale
+  of 0 would lose the part's rotation in the GLB.
+- **Materials:** `rubber`, `face` (the pale ball) and `eye`, a copy of `rubber` for the eye
+  parts: with the shield the game whitens the body and leaves the eyes dark. The eye parts are
+  6,824 triangles; only two to four of the fourteen are drawn at a time.
 - **Checked against the sprite.** Posed to the rig's idle frame and seen from the game view, the
   outline is within 3 px of `s_stickman_stand`'s on 164 of its 170 rows, 1.2 px on average. The other
   rows are at the top and bottom of the head and at the tip of the near hand. The sprite's ring is not

@@ -6,10 +6,13 @@
 //                                                    panels of jobs-charsheets-skeleton.ts
 //   bun concept-art/tools/charsheet.ts bean       -> charsheet-bean.png, from jobs-charsheets-bean.ts
 //   bun concept-art/tools/charsheet.ts stickman   -> charsheet-stickman.png, from jobs-charsheets-stickman.ts
+//   bun concept-art/tools/charsheet.ts stickman-faces -> charsheet-stickman-faces.png, from jobs-faces-stickman.ts
 //   bun concept-art/tools/charsheet.ts sheep      -> charsheet-sheep.png, from jobs-charsheets-sheep.ts
 //   bun concept-art/tools/charsheet.ts octopus    -> charsheet-octopus.png, from jobs-charsheets-octopus.ts
 // Needs ImageMagick (`magick`).
+import { existsSync } from 'node:fs';
 import { out } from './lib';
+import { FACES } from './faces-stickman';
 import { webp } from './webp';
 
 const dir = `${out}/renders/06-charsheets`;
@@ -294,16 +297,31 @@ const octopus: Sheet = {
   ],
 };
 
+/** The stickman's expressions: a row of four faces a panel, labelled from tools/faces-stickman.ts. */
+const stickmanFaces: Sheet = {
+  name: 'charsheet-stickman-faces',
+  title: 'Stickman: expressions',
+  subtitle:
+    'A grumpy man who wants the monsters to leave him alone. Only the eyes move: the lids, the pupils and, for a few, a mark in place of each eye.',
+  panels: Object.entries(FACES).map(([row, { title, faces }]) => ({
+    file: `charsheet-stickman-faces-${row}`,
+    title,
+    labels: faces.map((f, i) => [(PW / faces.length) * (i + 0.5), `${f.name}\n${f.use}`]),
+  })),
+};
+
 const sheet =
-  which === 'octopus'
-    ? octopus
-    : which === 'sheep'
-      ? sheep
-      : which === 'stickman'
-        ? stickman
-        : which === 'bean'
-          ? bean
-          : warrior(which === 'skeleton' ? 'skeleton' : undefined);
+  which === 'stickman-faces'
+    ? stickmanFaces
+    : which === 'octopus'
+      ? octopus
+      : which === 'sheep'
+        ? sheep
+        : which === 'stickman'
+          ? stickman
+          : which === 'bean'
+            ? bean
+            : warrior(which === 'skeleton' ? 'skeleton' : undefined);
 const panels = sheet.panels;
 
 const cellH = TITLE + PH + LABEL;
@@ -331,7 +349,9 @@ panels.forEach((p, i) => {
   const x = MARGIN + (i % 2) * (PW + MARGIN),
     y = HEAD + Math.floor(i / 2) * (cellH + MARGIN);
   text('Helvetica-Bold', 28, '#1c1c1e', 'NorthWest', x, y + 12, p.title);
-  args.push('(', `${dir}/${p.file}.png`, '-resize', `${PW}x${PH}!`, ')');
+  // a fresh clone has only the WebP copy of a render, as in gen.ts
+  const png = `${dir}/${p.file}.png`;
+  args.push('(', existsSync(png) ? png : png.replace(/\.png$/, '.webp'), '-resize', `${PW}x${PH}!`, ')');
   args.push('-gravity', 'NorthWest', '-geometry', `+${x}+${y + TITLE}`, '-composite');
   // Centre each label on its view: annotate from the top centre of the canvas.
   for (const [lx, label] of p.labels)

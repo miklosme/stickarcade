@@ -14,6 +14,8 @@ import { type Aura, AURA, CastAura } from './cast-aura';
 import { BeanInkRenderer } from './cast-bean-ink';
 import { addContour, applyContourAppearance, CONTOUR_MODELS, type ContourShell } from './cast-contour';
 import { CrateWoodMaterial } from './cast-crate';
+import { applyFace, findFaceRig, releaseFace, type FaceRig } from './cast-face';
+import { REST_FACE, type FacePose } from './face';
 import type { Actor } from './engine';
 import type { PropDef } from './cast-props';
 import { glintSlide, glowLightsFor, sunDirection, TREE_SHADE, treeShadeUv, type GlowLight } from './light';
@@ -54,6 +56,8 @@ export interface CastDraw {
   beanFlight?: number;
   /** The Stickman's aura (src/game/cast-aura.ts): drawn behind him, and his body lit by it. */
   aura?: Aura;
+  /** The stickman's expression and gaze (src/game/face.ts); the rest face without it. */
+  face?: FacePose;
 }
 
 /**
@@ -118,6 +122,8 @@ interface ModelInstance {
   activeAction: THREE.AnimationAction | null;
   /** Contour shells (src/game/cast-contour.ts); empty for models without the contour. */
   contour: ContourShell[];
+  /** The stickman's eye parts (src/game/cast-face.ts); null for every other model. */
+  face: FaceRig | null;
   clipPlane: THREE.Plane;
   materials: MaterialSlot[];
   appliedColor: number;
@@ -804,7 +810,8 @@ function cloneInstance(model: PreparedModel): ModelInstance {
     const mesh = o as THREE.Mesh;
     if ((o as THREE.SkinnedMesh).isSkinnedMesh) o.frustumCulled = false;
     if (!mesh.isMesh) return;
-    const isStickmanEye = model.id === STICKMAN_ID && mesh.name === 'face_2';
+    // The eyes have their own material, so that they stay dark when the shield whitens the body.
+    const isStickmanEye = model.id === STICKMAN_ID && [mesh.material].flat().some((m) => m.name === 'eye');
     const remap = (src: THREE.Material): THREE.Material => {
       const key = `${src.uuid}:${isStickmanEye ? 'eye' : 'std'}`;
       const existing = cloned.get(key);
@@ -843,6 +850,7 @@ function cloneInstance(model: PreparedModel): ModelInstance {
     activeSprite: null,
     activeAction: null,
     contour,
+    face: model.id === STICKMAN_ID ? findFaceRig(root) : null,
     clipPlane,
     materials,
     appliedColor: -1,
@@ -1177,6 +1185,10 @@ export class CastRenderer {
       inst.mixer.update(0);
     }
 
+    // The stickman's eyes take the expression, and the face ball turns with his gaze. The mixer
+    // owns the face's turn, so it is given back after the draw.
+    if (inst.face) applyFace(inst.face, draw.face ?? REST_FACE);
+
     // A crate dropping from the sky holds frame 0 while vy > 0; add a smooth, deterministic 3D
     // tumble driven solely by altitude and actor id, easing to 0 before impact so landing never pops.
     // Restore the mixer's quaternion after rendering so paused/held frames never accumulate tumble
@@ -1243,6 +1255,7 @@ export class CastRenderer {
     gl.render(this.scene, this.camera);
     this.scene.remove(inst.wrapper);
     if (tumbledCrate) tumbledCrate.quaternion.copy(TEMP_SAVED_QUAT);
+    if (inst.face) releaseFace(inst.face);
 
     // The aura goes behind him, before he is laid over it.
     if (draw.aura) this.aura.render(gl, target, worldTarget, draw.aura, logicalWidth, HEIGHT);
