@@ -1,6 +1,14 @@
-Edit this image. Keep only the two trees with golden crowns and brown trunks: the small one at the left and the large one in the middle. Complete each trunk straight down to the ground where bushes hide its foot, ending at the level where the grass begins.
+Image 1 is a layout card: two trees of a 2D side-scrolling game (a smaller tree on the left and a larger tree in the middle) on a flat magenta backdrop. Image 2 is the game's painted stage showing the sun direction (up and to the right), the golden-ochre tree palette, and the hand-painted finish of the barn, windmill tower and ground.
 
-Replace everything else in the image (sky, sun, cypresses, windmill, hedges, bushes, barn, grass, soil) with one flat, uniform pure magenta (#ff00ff): no gradient, no shadow, no texture, no outline around what is kept. Do not move, resize, restyle or repaint what is kept: same place, same size, same colours, same brushwork, same drawn lines.
+Paint the two trees of image 1 from scratch in a richer, less cartoony hand-painted gouache illustration style consistent with the finished painted barn, windmill tower and ground of image 2 — do NOT copy the puffy smooth clay-like tree blobs of image 2, no flat cel-shading, and no photorealistic micro-noise. Keep each tree's exact position, height, scale and overall silhouette footprint from image 1 (ending both trunks cleanly at the bottom level of image 1; omit the dark knot hole on the middle tree).
 
-refs: concept-art/renders/04-scenes/scene-environment.png
+Crowns: build both crowns from layered, painterly clustered leaf masses with visible medium-sized leaf shapes and broad directional gouache brushwork that reads crisply at game size, with organic scalloped leaf-cluster silhouettes around the outer and lower edges. Light them softly from the upper-right sun: warm sunlit golden-ochre leaf clusters and a soft pale-gold rim on the upper-right (#d8b452, #cda33e), rich warm golden-ochre midtone leaf clusters across the body (#b68a30, #987329), and a deeper warm olive-ochre shaded core and lower underside (#6b571c, #48390a), with gentle dappled hue and value variation between leaf bunches (keeping the smaller left tree slightly softer and paler).
+
+Trunks and branches: paint warm terracotta-brown bark with visible vertical painterly brushwork (#b5714b lit on the right, #a66343 body, #8f5b49 shaded left), flaring naturally at the foot and fanning into dark warm-brown branches (#4d3a30) tucking into the shaded underside of the crown.
+
+Outlines: use softer, thinner organic hand-painted edge lines in dark olive-brown around foliage recesses and dark warm brown along the trunk — gentler on sunlit edges, never a thick cartoon sticker border or black ink. Keep each tree as one single connected painted shape with no floating detached leaves anywhere around it.
+
+The backdrop is one flat, uniform pure magenta (#ff00ff) everywhere around the two trees: no gradient, no ground, no grass, no shadow, nothing else in the picture.
+
+refs: card:trees-frame, concept-art/renders/04-scenes/scene-environment.png
 model: google/gemini-nano-banana-2.1, 16:9, 2K

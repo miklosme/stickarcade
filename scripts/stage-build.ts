@@ -49,14 +49,12 @@ const LAYOUT = {
     left: ['hedge-left'],
     right: ['hedge-right'],
   },
-  // the bushes came back taller too; 322 is the top of the frame's highest bush
-  // cut: the art has a row of grass under the bushes, from frame row 364 down; it is dropped
+  // 322 is the top of the frame's highest bush; 376 tucks the base cleanly behind the solid grass lip
   bushes: {
     width: 1700,
     rate: 0.3,
-    bottom: 372,
+    bottom: 376,
     top: 322,
-    cut: 364,
     left: ['bushes-left'],
     right: ['bushes-right', 'bushes-right2'],
   },
@@ -670,7 +668,7 @@ await strip('cypresses');
 // Measured on the cap, the frame's colour is the art's darkened to 0.72 under 0.24 of Haze.
 await piece('tower', LAYOUT.windmill.x, GROUND + 4, { height: LAYOUT.windmill.tower + 4 }, 0.24, 0.72);
 await piece('wheel', LAYOUT.windmill.x, GROUND - LAYOUT.windmill.hub);
-// the hedge and the bushes are measured on their upper part, which is what the frame shows of them
+// the hedge is measured on its upper part, which is what the frame shows of it
 await strip('hedge', [0, 0, 1, 0.45]);
 // the barn's anchor in the frame: 1000 + layer(0.6), on the ground line
 await piece('barn', 1000 + ((FRAME_VIEW_X * 0.6 - 8) | 0) - FRAME_VIEW_X, GROUND + LAYOUT.barn.foot, {
@@ -678,7 +676,7 @@ await piece('barn', 1000 + ((FRAME_VIEW_X * 0.6 - 8) | 0) - FRAME_VIEW_X, GROUND
   left: LAYOUT.barn.left,
 });
 await trees();
-await strip('bushes', [0, 0, 1, 0.55]);
+await strip('bushes');
 await ground();
 
 // back to front, the order the game draws them in

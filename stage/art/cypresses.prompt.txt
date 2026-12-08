@@ -1,6 +1,12 @@
-Edit this image. Keep only the far row of tall, pale, hazy grey-green cypress columns, exactly as many as there are, exactly as pale and soft as they are, each with its own shape. Where a cypress is hidden behind the windmill, a tree, the hedge or the barn, complete it in the same pale colour, so every column is whole and runs straight down, at its full width and without a trunk, to the level where the grass begins. A cypress cut by the edge of the image stays cut by it. The haze belongs to the cypresses only: the backdrop is exactly the same blue at the top, in the middle and at the bottom.
+Image 1 is a layout card showing 8 tall far-distance cypress tree silhouettes (6 grouped on the left third with the first cut by the left edge, a wide empty space in the middle, 1 solitary cypress on the right, and 1 near the far right edge) on a flat blue backdrop. Image 2 shows two trees of the same game in its rich hand-painted gouache illustration style, lit softly from the upper-right sun.
 
-Replace everything else in the image (sky, sun, windmill, hedges, trees, bushes, barn, grass, soil) with one flat, uniform pure blue (#0000ff): no gradient, no shadow, no texture, no outline around what is kept. Do not move, resize, restyle or repaint what is kept: same place, same size, same colours, same brushwork, same drawn lines.
+Paint ONLY the 8 cypress trees of image 1 in the same rich hand-painted gouache illustration style and brushwork quality as image 2 (do NOT copy image 2's golden colours or round shapes). Keep all 8 cypresses in their exact positions, widths, heights and tapering silhouettes from image 1, and leave the wide empty middle completely empty pure blue — do NOT add any extra trees.
 
-refs: concept-art/renders/04-scenes/scene-environment.png
+Foliage and light: paint graceful tapering Mediterranean cypress columns with gently pointed-rounded tops, built from soft layered upward-sweeping foliage tufts, visible broad gouache brushstrokes and delicate organically tufted outer edges. Keep them pale, low-contrast and heavily hazed for far atmospheric distance: a slightly warmer pale sunlit right side (#c6d5be), pale hazy sage-green body (#b0c8b7), and a cooler hazy sage-blue shaded left core (#94b1a6), with gentle internal brush texture.
+
+Outlines and base: use almost no outline — soft painterly edges fading gently into the atmospheric distance, never a dark outline or cartoon border. Keep full foliage smoothly all the way down to the bottom of each silhouette in image 1, with NO skinny stick trunks at the bottom.
+
+The backdrop is one flat, uniform pure blue (#0000ff) everywhere around the 8 cypresses: no gradient, no ground, no sky, no shadow, nothing else in the picture.
+
+refs: card:cypresses, stage/art/trees.webp
 model: google/gemini-nano-banana-2.1, 16:9, 2K
