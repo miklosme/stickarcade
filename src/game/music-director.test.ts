@@ -109,7 +109,7 @@ test('the first combo kill takes the first step before the third Bean', () => {
   expect(run(director, game, 5).intensity).toBeCloseTo(MILESTONES.bean);
 });
 
-test('the Bean count and the combo kill start over at the menu', () => {
+test('the Bean count starts over at the menu', () => {
   const game = playing();
   const director = new MusicDirector(game);
   for (let i = 1; i < BEAN_KILLS; i++) punch(game, 'bean');
