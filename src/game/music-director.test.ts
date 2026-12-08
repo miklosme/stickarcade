@@ -1,6 +1,13 @@
 import { expect, test } from 'bun:test';
 import { Game, type EnemyKind } from './engine';
-import { HEAT_RANGE, LATE_INTENSITY, LATE_KILLS, MILESTONES, MusicDirector } from './music-director';
+import {
+  BEAN_KILLS,
+  HEAT_RANGE,
+  LATE_INTENSITY,
+  LATE_KILLS,
+  MILESTONES,
+  MusicDirector,
+} from './music-director';
 import { Scoreboard } from './scores';
 
 const FRAME = 1 / 60;
@@ -22,6 +29,10 @@ function punch(game: Game, kind: EnemyKind) {
   expect(e.alive).toBe(false);
   game.combo = 1; // the kill started a combo: these tests read the milestone without its heat
 }
+/** The player kills enough Beans, one at a time, for the Bean milestone. */
+function beans(game: Game) {
+  for (let i = 0; i < BEAN_KILLS; i++) punch(game, 'bean');
+}
 /** Run the director for some seconds; the music's bar line passes every `barSeconds`. */
 function run(director: MusicDirector, game: Game, seconds: number, barSeconds = 1) {
   let mix = director.update(game, 0, 0);
@@ -42,7 +53,7 @@ test('the first punch or kick kill of each kind raises the intensity, and it nev
   const game = playing();
   const director = new MusicDirector(game);
   expect(run(director, game, 5).intensity).toBe(0); // enemies on the field, none killed yet
-  punch(game, 'bean');
+  beans(game);
   expect(run(director, game, 5).intensity).toBeCloseTo(MILESTONES.bean);
   punch(game, 'sheep');
   expect(run(director, game, 5).intensity).toBeCloseTo(MILESTONES.sheep);
@@ -59,7 +70,7 @@ test('the first punch or kick kill of each kind raises the intensity, and it nev
 test('a kill by a sheepball, crate or saw wheel is no milestone', () => {
   const game = playing();
   const director = new MusicDirector(game);
-  punch(game, 'bean');
+  beans(game);
   // those kill in the collision step, through Game.kill, not in the player's hit
   for (const kind of ['sheep', 'oct', 'warrior'] as const) game.kill(game.spawnEnemy(kind, 1500));
   game.combo = 1;
@@ -71,11 +82,51 @@ test('a kill by a sheepball, crate or saw wheel is no milestone', () => {
   expect([...director.meleeKills]).toEqual(['bean']);
 });
 
+test('the first step waits for the third Bean', () => {
+  const game = playing();
+  const director = new MusicDirector(game);
+  for (let i = 1; i < BEAN_KILLS; i++) {
+    punch(game, 'bean');
+    expect(run(director, game, 5).intensity).toBe(0);
+  }
+  punch(game, 'bean');
+  expect(run(director, game, 5).intensity).toBeCloseTo(MILESTONES.bean);
+});
+
+test('the first combo kill takes the first step before the third Bean', () => {
+  const game = playing();
+  const director = new MusicDirector(game);
+  const first = game.spawnEnemy('bean', game.player.x + 42);
+  game.hit('kick');
+  expect(first.alive).toBe(false);
+  expect(game.combo).toBe(2); // a kill at x1 is no combo kill
+  run(director, game, 0.2);
+  expect(director.base).toBe(0); // only the heat of the running combo
+  const second = game.spawnEnemy('bean', game.player.x + 42);
+  game.hit('kick'); // the combo is still running: this kill is at x2
+  expect(second.alive).toBe(false);
+  game.combo = 1;
+  expect(run(director, game, 5).intensity).toBeCloseTo(MILESTONES.bean);
+});
+
+test('the Bean count and the combo kill start over at the menu', () => {
+  const game = playing();
+  const director = new MusicDirector(game);
+  for (let i = 1; i < BEAN_KILLS; i++) punch(game, 'bean');
+  game.reset();
+  director.update(game, FRAME, 0);
+  game.start();
+  game.tutorial = null;
+  game.canSpawn = true;
+  punch(game, 'bean');
+  expect(run(director, game, 5).intensity).toBe(0);
+});
+
 test('a milestone rise waits for the next bar line', () => {
   const game = playing();
   const director = new MusicDirector(game);
   director.update(game, FRAME, 3);
-  punch(game, 'bean');
+  beans(game);
   director.update(game, FRAME, 3);
   director.update(game, FRAME, 3);
   expect(director.intensity).toBe(0);
@@ -86,7 +137,7 @@ test('a milestone rise waits for the next bar line', () => {
 test('a combo streak adds heat on top of the milestone, and it cools down', () => {
   const game = playing();
   const director = new MusicDirector(game);
-  punch(game, 'bean');
+  beans(game);
   run(director, game, 5);
   game.combo = 5;
   const hot = run(director, game, 6).intensity;
