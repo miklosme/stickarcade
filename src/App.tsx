@@ -3,6 +3,7 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { assets, assetUrl, HEIGHT, layout, TOUCH_THRESHOLD } from './game/assets';
 import { Game } from './game/engine';
+import { InputDeviceTracker, KEYBOARD_MEDIA_QUERY } from './game/input-device';
 import { Scoreboard } from './game/scores';
 import { GameAudio } from './game/audio';
 import { art, buttons, GameRenderer, ui, uiSpriteStyle, type GameButton } from './game/render';
@@ -17,6 +18,7 @@ function Scene({
   textures,
   cast,
   audio,
+  inputDevice,
   update,
   requestName,
   shot,
@@ -26,6 +28,7 @@ function Scene({
   textures: THREE.Texture[];
   cast: Promise<CastLibrary>;
   audio: GameAudio;
+  inputDevice: InputDeviceTracker;
   update: () => void;
   requestName: () => Promise<string | null>;
   /** While set, the game stands still in the state `bun run game:shot` gave it (dev). */
@@ -49,6 +52,7 @@ function Scene({
     audio.play(game.sounds.splice(0));
     renderer.hideUI = still ? !still.hud : false;
     renderer.sprites = still?.sprites ?? false;
+    renderer.tutorialVariant = still?.tutorialVariant ?? inputDevice.current;
     renderer.render(gl, game);
     if (still) {
       still.ready ??= renderer.ready;
@@ -94,6 +98,14 @@ export default function App() {
     return new Game(size.logicalWidth, board);
   }, []);
   const audio = useMemo(() => new GameAudio(), []);
+  const inputDevice = useMemo(
+    () =>
+      new InputDeviceTracker({
+        matchMedia: window.matchMedia.bind(window),
+        maxTouchPoints: navigator.maxTouchPoints,
+      }),
+    [],
+  );
   const [textures, setTextures] = useState<THREE.Texture[] | null>(null);
   const castRef = useRef<Promise<CastLibrary> | null>(null);
   const [, refresh] = useState(0);
@@ -215,22 +227,27 @@ export default function App() {
   }, [audio]);
   useEffect(() => {
     const media = window.matchMedia('(pointer: coarse)');
+    const fineMedia = window.matchMedia(KEYBOARD_MEDIA_QUERY);
     const resize = () => {
       const next = layout(window.innerWidth, window.innerHeight);
       game.resize(next.logicalWidth);
       game.mobile = media.matches || navigator.maxTouchPoints > 0;
+      inputDevice.refresh();
       setSize(next);
       update();
     };
     resize();
     window.addEventListener('resize', resize);
     media.addEventListener('change', resize);
+    fineMedia.addEventListener('change', resize);
     const handled = (key: string) =>
       ['ArrowLeft', 'ArrowRight', 's', 'S', 'd', 'D', 'Escape', 'Backspace', 'Enter'].includes(key);
     const down = (event: KeyboardEvent) => {
-      if (event.target instanceof Element && event.target.closest('dialog')) return;
+      if (event.target instanceof Element && event.target.closest('dialog, input, textarea, [contenteditable]'))
+        return;
       if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) return;
       if (!handled(event.key)) return;
+      inputDevice.onKeyDown();
       event.preventDefault();
       audio.unlock();
       game.keyDown(event.key);
@@ -260,12 +277,13 @@ export default function App() {
     return () => {
       window.removeEventListener('resize', resize);
       media.removeEventListener('change', resize);
+      fineMedia.removeEventListener('change', resize);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', blur);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [game, audio]);
+  }, [game, audio, inputDevice]);
   const action = (id: string) => {
     audio.unlock();
     if (id === 'sound') audio.setEnabled(!audio.enabled);
@@ -297,6 +315,7 @@ export default function App() {
     audio.unlock();
     if (event.pointerType === 'touch') {
       game.mobile = true;
+      inputDevice.onTouch();
       update();
     }
     const p = point(event);
@@ -329,6 +348,9 @@ export default function App() {
         role="application"
         aria-label="StickArcade. Left and right arrows to move, S to punch, D to kick. On touch screens, swipe the left side to move; tap the right side above the ground line to punch or below it to kick."
         style={{ width: size.width, height: size.height }}
+        onPointerDownCapture={(event) => {
+          if (event.pointerType === 'touch') inputDevice.onTouch();
+        }}
         onPointerDown={startGesture}
         onPointerMove={moveGesture}
         onPointerUp={endGesture}
@@ -353,6 +375,7 @@ export default function App() {
               textures={textures}
               cast={castRef.current}
               audio={audio}
+              inputDevice={inputDevice}
               update={update}
               requestName={requestName}
               shot={shot}

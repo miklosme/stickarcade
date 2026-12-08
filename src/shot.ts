@@ -3,6 +3,7 @@
 // module out of production builds.
 import { GROUND, STEP } from './game/assets';
 import { isEnemy, type Actor, type Game, type Kind } from './game/engine';
+import type { TutorialVariant } from './game/input-device';
 
 export type Place = Partial<Actor> & { kind: Kind; sprite: string; x: number };
 /** A crate created with a fixed id, observed by the renderer, then broken via `game.breakBox`. */
@@ -30,6 +31,8 @@ export interface Shot {
   /** Draw the Cast as the Original's sprites, not as 3D models. */
   sprites: boolean;
   hud: boolean;
+  /** Optional forced tutorial variant ('keyboard' or 'touch') for deterministic UI screenshots. */
+  tutorialVariant?: TutorialVariant;
   /** Frames drawn since the state last changed. */
   drawn: number;
   /** The renderer's `ready`, filled in by the frame loop. */
@@ -53,7 +56,7 @@ export interface ShotHook {
   /** Play the scripted run from its start to this tick and stop there, with the HUD. */
   live(tick: number): void;
   /** Show a fixed UI screen (title menu, pause, scores, HUD states, tutorial prompts). */
-  ui(screen: UiScreen): void;
+  ui(screen: UiScreen, variant?: TutorialVariant): void;
   sprites(on: boolean): void;
   /** Resolves when the frame on screen shows the current state with everything loaded. */
   settle(): Promise<void>;
@@ -74,8 +77,14 @@ export function createShot(
   shot: { current: Shot | null },
   observe?: { current: (() => void) | null },
 ): ShotHook {
-  const set = (hud: boolean) => {
-    shot.current = { sprites: shot.current?.sprites ?? false, hud, drawn: 0, ready: null };
+  const set = (hud: boolean, tutorialVariant?: TutorialVariant) => {
+    shot.current = {
+      sprites: shot.current?.sprites ?? false,
+      hud,
+      tutorialVariant,
+      drawn: 0,
+      ready: null,
+    };
   };
   /** The scripted run's input: walk to the nearest enemy, face it, and punch or kick it. */
   const input = () => {
@@ -162,18 +171,18 @@ export function createShot(
       game.sounds.length = 0;
       set(true);
     },
-    ui(screen) {
+    ui(screen, variant) {
       game.random = seeded(1);
       game.reset();
       game.hudFlash = 0;
       if (screen === 'menu') {
-        set(true);
+        set(true, variant);
         return;
       }
       if (screen === 'scores') {
         game.score = 12400;
         game.showScores();
-        set(true);
+        set(true, variant);
         return;
       }
       game.start();
@@ -237,7 +246,7 @@ export function createShot(
         };
       }
       game.sounds.length = 0;
-      set(true);
+      set(true, variant);
     },
     sprites(on) {
       if (!shot.current) throw new Error('Set up a shot first');

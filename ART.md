@@ -53,18 +53,21 @@ Adding a sprite is adding `art/<sprite>/0.png` (and any further frames) and runn
 
 ## Remade 2D UI sprites (`src/game/ui.json`)
 
-The 25 drawn UI sprites (35 frames: 24 remade Original UI sprites across buttons, HUD panels, HUD
+The 32 drawn UI sprites (46 frames: 24 remade Original UI sprites across buttons, HUD panels, HUD
 icons, score digits `s_font_score`, text banners and tutorial gesture hands, plus the 2-frame
-sound-toggle button `s_button_sound`) are remade in the same painted-wood look as the title logo
-(`concept-art/renders/07-logo/logo-graffiti-wood.webp`, `DESIGN.md`), stored at **2×** game size on
-each Original sprite's exact size and origin (or explicit `customSize` for custom UI sprites), and
-packed into `public/assets/ui-*.webp` with manifest `src/game/ui.json`.
+sound-toggle button `s_button_sound`, 4 two-frame keyboard tutorial keycaps `s_key_{left,right,s,d}`,
+and 3 keyboard tutorial text banners `s_text_{move_keys,punch_key,kick_key}`) are remade in the same
+painted-wood look as the title logo (`concept-art/renders/07-logo/logo-graffiti-wood.webp`,
+`DESIGN.md`), stored at **2×** game size on each Original sprite's exact size and origin (or
+explicit `customSize` for custom UI sprites), and packed into `public/assets/ui-*.webp` with
+manifest `src/game/ui.json`.
 
-- **Source sheets:** `concept-art/prompts/jobs-ui.ts` defines eight 16:9 layout-card jobs
+- **Source sheets:** `concept-art/prompts/jobs-ui.ts` defines ten 16:9 layout-card jobs
   (`ui-buttons-main`, `ui-icons`, `ui-tiles`, `ui-hud-panels`, `ui-digits`, `ui-texts`,
-  `ui-banners`, `ui-hands`) on flat chroma-key green (`#00ff00`). `bun run ui:art [name ...] [--force]`
+  `ui-banners`, `ui-hands`, `ui-keys`, `ui-texts-keyboard`) on flat chroma-key green (`#00ff00`).
+  `bun run ui:art [name ...] [--force]`
   (`scripts/ui-art.ts`) draws each layout card from `src/game/original.json` (or a procedural
-  `cardGuide` for replaced/custom tiles like the X share tile and sound-toggle frames), invokes the
+  `cardGuide` for replaced/custom tiles, keycaps and banners), invokes the
   Google image model (`google/gemini-nano-banana-2.1`) with the wood logo as style reference, and
   saves lossless WebP copies + `.prompt.txt` under `concept-art/renders/08-ui/`. A slot can space
   its card's glyphs wider without stretching them (`cardGlyphScale`) or thicken a faint guide bar

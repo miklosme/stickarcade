@@ -1,5 +1,6 @@
-// Source-art jobs for the remade 2D UI sprites (25 sprites, 35 frames across 8 sheets: 24 remade
-// Original UI sprites plus the 2-frame sound-toggle button `s_button_sound`).
+// Source-art jobs for the remade 2D UI sprites (32 sprites, 46 frames across 10 sheets: 24 remade
+// Original UI sprites plus the 2-frame sound-toggle button `s_button_sound`, 4 two-frame keyboard
+// tutorial keycaps `s_key_{left,right,s,d}`, and 3 keyboard tutorial text banners).
 // Run with `bun run ui:art [name ...] [--force]`, then pack with `bun run ui:build`.
 //
 // Each job passes the approved title logo (`concept-art/renders/07-logo/logo-graffiti-wood.webp`)
@@ -33,7 +34,21 @@ export interface CardSlot {
    * Optional procedural layout-card guide drawn by `scripts/ui-art.ts` instead of an Original sprite
    * (for custom UI sprites or replaced icons like the X share tile).
    */
-  cardGuide?: 'x-tile' | 'sound-on' | 'sound-off';
+  cardGuide?:
+    | 'x-tile'
+    | 'sound-on'
+    | 'sound-off'
+    | 'key-left-up'
+    | 'key-right-up'
+    | 'key-s-up'
+    | 'key-d-up'
+    | 'key-left-down'
+    | 'key-right-down'
+    | 'key-s-down'
+    | 'key-d-down'
+    | 'text-move-keys'
+    | 'text-punch-key'
+    | 'text-kick-key';
   /** Optional non-uniform Y scale multiplier on the card (used for thin strips like s_tutorial_line). */
   cardScaleY?: number;
   /**
@@ -324,6 +339,154 @@ Remake all three tutorial hand icons of Image 2 in their exact positions, orient
   1. Left: the curved swipe arrow behind the fingertip points LEFT, matching the exact curve and arrowhead position of Image 2.
   2. Middle: the curved swipe arrow behind the fingertip points RIGHT, matching the exact curve and arrowhead position of Image 2.
   3. Right: the circular tap target ring sits right around the pointing fingertip at the upper-left, matching the exact ring position and size of Image 2.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-keys',
+    extraRefs: [
+      'concept-art/renders/08-ui/ui-tiles.webp',
+      'concept-art/renders/08-ui/ui-buttons-main.webp',
+    ],
+    slots: [
+      {
+        sprite: 's_key_left',
+        frame: 0,
+        cell: [24, 24, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-left-up',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_right',
+        frame: 0,
+        cell: [362, 24, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-right-up',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_s',
+        frame: 0,
+        cell: [700, 24, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-s-up',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_d',
+        frame: 0,
+        cell: [1038, 24, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-d-up',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_left',
+        frame: 1,
+        cell: [24, 394, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-left-down',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_right',
+        frame: 1,
+        cell: [362, 394, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-right-down',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_s',
+        frame: 1,
+        cell: [700, 394, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-s-down',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_d',
+        frame: 1,
+        cell: [1038, 394, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-d-down',
+        fit: 'painted',
+      },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing eight chunky square keyboard keycaps arranged in 2 rows of 4 on a flat green backdrop:
+- Top row (UNPRESSED / RAISED keys): Left Arrow (←), Right Arrow (→), letter "S", letter "D".
+- Bottom row (PRESSED / HELD DOWN keys): Left Arrow (←), Right Arrow (→), letter "S", letter "D".
+Image 3 shows the game's remade charcoal painted-wood square icon tiles; Image 4 shows the game's crimson-red and charcoal painted-wood buttons ("PLAY", "SCOREBOARD") so these keycaps match the exact same wood-graffiti material family.
+
+Remake all eight keyboard keycaps of Image 2 in their EXACT grid positions, EXACT identical square footprint width, and front-on slightly top-down arcade keycap view:
+- TOP ROW — UNPRESSED / RAISED KEYCAPS (all 4 share the exact same wooden keycap base): chunky 3D bevelled square keyboard keycaps carved from thick wood and painted rich satin charcoal-black (matching Image 3: deep satin charcoal #282625 with faint horizontal broad wood grain, soft slightly hand-cut rounded corners, warm worn tan-gold bevel highlight along the upper-right rim, and a visible thick dark charcoal-brown lower skirt/wall at the bottom showing the key is standing up unpressed). Centered cleanly on each key face is its bold, chunky, raised warm cream-white painted-wood symbol:
+  1. Top-left: bold chunky LEFT-pointing arrow (←).
+  2. Top-second: bold chunky RIGHT-pointing arrow (→) — exact mirror of the left arrow.
+  3. Top-third: bold chunky capital letter "S".
+  4. Top-right: bold chunky capital letter "D".
+- BOTTOM ROW — PRESSED / DOWN KEYCAPS (all 4 share the exact same pressed wooden keycap style): the exact same four keys pressed firmly down — painted rich glossy crimson-red wood (matching "PLAY" in Image 4 and Image 1: rich crimson red #c2201c with faint broad wood grain, raised warm cream-white bevelled inner border rim catching the upper-right sun, and a visibly SHORTER compressed deep dark-red bottom edge showing the keycap is pushed down). Centered cleanly on each red key face is the exact same bold, chunky, raised warm cream-white painted-wood symbol:
+  5. Bottom-left: bold chunky LEFT-pointing arrow (←).
+  6. Bottom-second: bold chunky RIGHT-pointing arrow (→).
+  7. Bottom-third: bold chunky capital letter "S".
+  8. Bottom-right: bold chunky capital letter "D".
+
+CONSISTENCY: Keep all eight keycaps crisp, chunky, and super legible at 84px game size. No extra icons, no bolts or nails, no glow, no drop shadows onto the green backdrop. Double-check that every arrow points the exact right direction and the letters are strictly "S" and "D" with ZERO typos.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-texts-keyboard',
+    extraRefs: ['concept-art/renders/08-ui/ui-texts.webp'],
+    slots: [
+      {
+        sprite: 's_text_move_keys',
+        cell: [20, 16, 1336, 232],
+        cardScale: 2.55,
+        customSize: [427, 71],
+        cardGuide: 'text-move-keys',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_text_punch_key',
+        cell: [20, 268, 1336, 232],
+        cardScale: 2.7,
+        customSize: [357, 65],
+        cardGuide: 'text-punch-key',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_text_kick_key',
+        cell: [20, 520, 1336, 232],
+        cardScale: 2.7,
+        customSize: [365, 65],
+        cardGuide: 'text-kick-key',
+        fit: 'painted',
+      },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing three two-line floating keyboard tutorial text banners stacked vertically on a flat green backdrop.
+Image 3 shows the game's existing remade touch tutorial text banners ("SWIPE LEFT AND RIGHT / TO MOVE", "TAP ABOVE THE LINE / TO PUNCH ENEMIES", "TAP BELOW THE LINE / TO KICK ENEMIES") — match Image 3's EXACT lettering style, exact warm cream-white painted-wood face, exact bevel thickness, exact warm upper-right sunlight, exact tight dark charcoal-brown back-rim, and exact letter proportions!
+
+Remake all three two-line text banners of Image 2 in their exact positions, line breaks, and EXACT wording (NO wooden plaque behind them — standalone bevelled lettering floating cleanly on the pure green backdrop):
+1. Top: Line 1: "PRESS LEFT AND RIGHT", Line 2: "TO MOVE".
+2. Middle: Line 1: "PRESS S", Line 2: "TO PUNCH ENEMIES".
+3. Bottom: Line 1: "PRESS D", Line 2: "TO KICK ENEMIES".
+
+TYPOGRAPHY: Double-check every single letter of all three banners so there are ZERO typos, ZERO missing letters, and ZERO extra words. Match Image 3's exact font family, stroke weight, tight uniform letter spacing, and compact dark charcoal-brown back-rim so keyboard and touch tutorials look made by the exact same hand. CRITICAL KERNING RULE: Keep the exact same compact letter spacing on the short top lines "PRESS S" and "PRESS D" as on "TO PUNCH ENEMIES", "TO KICK ENEMIES", and "TO MOVE" — do NOT stretch or spread out the letters of "PRESS S" or "PRESS D" with extra gaps between letters!
 
 ${KEY_RULE}`,
   },
