@@ -369,6 +369,9 @@ if (import.meta.main) {
         let result: string;
         try {
           result = await run(job);
+        } catch (error) {
+          console.error(`FAIL ${job.name}:`, error);
+          throw error;
         } finally {
           const next = waiting.shift();
           if (next) next();
