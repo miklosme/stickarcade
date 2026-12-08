@@ -541,11 +541,10 @@ async function save(name: string, img: Img, originX = 0, originY = 0, opaque = f
  * A strip that is aligned with the frame. The cypresses continue to both ends of their layer as
  * mirrored copies; the hedge and the bushes have extensions, and are scaled to their rows.
  */
-async function strip(name: 'cypresses' | 'hedge', part?: [number, number, number, number]) {
+async function strip(name: 'cypresses' | 'hedge') {
   const { width, rate, bottom } = LAYOUT[name];
-  const { top, keep, left, right } = LAYOUT[name] as {
+  const { top, left, right } = LAYOUT[name] as {
     top?: number;
-    keep?: number;
     left?: string[];
     right?: string[];
   };
@@ -594,17 +593,17 @@ async function strip(name: 'cypresses' | 'hedge', part?: [number, number, number
         }
       }
     }
-    await matchColours(src, name, part);
+    await matchColours(src, name);
     const rows = Math.round((bottom / VIEW.h) * src.h);
     for (let k = -2; k <= 2; k++)
       draw(dst, src, 0, 0, src.w, rows, (x0 + k * VIEW.w) * K, 0, VIEW.w * K, bottom * K, k % 2 !== 0);
   } else {
     const pano = await panorama(name, left ?? [], right ?? []);
     const { img: src, x0: own, y0, y1 } = pano;
-    await matchColours(src, name, part);
+    await matchColours(src, name);
     // the frame's own painted rows are scaled as a whole to stand between `top` and `bottom`; an
     // extension that is painted taller does not change the scale
-    const rows = Math.round((y1 - y0 + 1) * (keep ?? 1));
+    const rows = y1 - y0 + 1;
     const s = ((bottom - top) * K) / rows;
     // the strip's own left edge stays on the frame's left edge
     // rows above `y0` are drawn too: an extension may stand taller than the frame's part

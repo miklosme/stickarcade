@@ -82,25 +82,25 @@ if (import.meta.main) {
   const W = WIDTH * K,
     H = (BASE - TOP) * K;
   const png = new PNG({ width: W, height: H });
-  const all = mounds().flatMap((m) => m.lumps.map((l) => ({ l, m })));
+  const all = mounds().flatMap((m) => m.lumps);
   for (let py = 0; py < H; py++)
     for (let px = 0; px < W; px++) {
       const x = (px + 0.5) / K,
         y = TOP + (py + 0.5) / K;
-      const hits = all.filter(({ l }) => inLump(l, x, y));
+      const hits = all.filter((l) => inLump(l, x, y));
       if (!hits.length) continue;
       // a guide: on the edge of a lump drawn in front (later in the list) but inside another
       const d = 1.2 / K;
       const edge = hits.some(
-        ({ l }, i) =>
+        (l, i) =>
+          // an earlier hit: the pixel is inside a lump drawn behind this one
           i > 0 &&
           [
             [d, 0],
             [-d, 0],
             [0, d],
             [0, -d],
-          ].some(([ox, oy]) => !inLump(l, x + ox!, y + oy!)) &&
-          hits.slice(0, i).some((o) => inLump(o.l, x, y)),
+          ].some(([ox, oy]) => !inLump(l, x + ox!, y + oy!)),
       );
       const i = (py * W + px) * 4;
       png.data.set(edge ? [74, 82, 20, 255] : [132, 150, 34, 255], i);
