@@ -57,6 +57,11 @@ are the visual reference for the 3D models of the cast and the props. The stage 
   (`#00ff00`) from layout cards with `logo-graffiti-wood` as style reference (`prompts/jobs-ui.ts`,
   `bun run ui:art`), then keyed, fitted to each sprite's exact size and origin, and packed by
   `bun run ui:build` (`ART.md`).
+- `renders/09-share/`: the four Share illustrations, key art of the fight on Nano Banana 3 from
+  the cast sheet and the Foliage frame (`prompts/jobs-share.ts`). They are illustrations, not
+  references: the beans have faces and the camera has perspective. `bun run share:build` cuts them
+  to 1200 × 630, lays the logo over the sky and writes them to `public/share/` with their Share
+  pages (`src/share.ts`).
 - Each render has a `.prompt.txt` beside it with the exact prompt and reference images.
 - `prompts/`, `tools/`: the job files and scripts that made them.
 
@@ -79,7 +84,9 @@ These came out of the reviews and are not fixed in the images:
   is a few pixels wide. Match the sprite, not the render.
 - The bean sprite has no eyes; the renders give it two small glints.
 - The cast sheet predates two fixes (octopus eyes with pupils, thinner bean limbs). Where it and an
-  object render disagree, the object render is right.
+  object render disagree, the object render is right. It also predates the Skeleton's body of bones
+  (`charsheet-warrior-skeleton`) and leaves out the octopus's tentacle, so a picture of the whole
+  cast needs those two sheets as references beside it, as in `prompts/jobs-share.ts`.
 - Greenery: the `trees` render spaces its five trees evenly and draws them larger than the layer,
   where the layer has two pairs close together on the right; its crowns are more orange than the
   layer's olive-gold. The `hedges` render stops with a straight cut at its right edge; the hedge is a

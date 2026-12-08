@@ -1,13 +1,21 @@
-# StickArcade 3D
+<h1 align="center">
+  <img src="public/share/1.jpg" alt="StickArcade: a stick figure kicks a bean into the sky while four more charge at him across a farm" width="100%" />
+</h1>
 
-A 2009 stick-figure arcade game, rebuilt with 3D graphics. The gameplay stays frame-for-frame the
-original's; the characters and props are redrawn as 3D models, in front of a repainted 2D stage.
+<p align="center">
+  <b>A 2009 stick-figure arcade game, rebuilt with 3D graphics.</b><br />
+  The gameplay stays frame-for-frame the original's. Everything you see is new.
+</p>
 
-![The cast as 3D concept art: bean, sheep, stickman (the player), Skeleton, octopus and crate](concept-art/renders/02-cast/cast--hero-ring-head.webp)
+<p align="center">
+  <a href="https://miklosme.github.io/stickarcade/"><b>▶ Play it in your browser</b></a>
+</p>
 
-_The target look: concept art of the cast at their true relative sizes, made by an image model
-from the original sprites. Left to right: bean, sheep, stickman (the player), Skeleton, octopus,
-crate. More in [`concept-art/`](concept-art/README.md)._
+<p align="center">
+  <img src="public/share/2.jpg" alt="The stickman punches the Skeleton's shield in front of the windmill" width="32%" />
+  <img src="public/share/3.jpg" alt="The stickman punches a falling crate to splinters" width="32%" />
+  <img src="public/share/4.jpg" alt="The stickman stands surrounded by the Skeleton, beans, a sheep and an octopus" width="32%" />
+</p>
 
 [StickArcade](https://github.com/miklosme/stickarcade) is an arcade game I made in highschool. The
 original was a GameMaker project. [`miklosme/stickarcade`](https://github.com/miklosme/stickarcade)
@@ -23,6 +31,21 @@ checked against the original frame by frame. The workflow docs ([RIGGING.md](RIG
 The game draws the five characters and the crates as lit 3D models with soft contact shadows
 ([RENDERING.md](RENDERING.md)), pick-ups and particles as new-style 2D sprites ([ART.md](ART.md)),
 and the stage as repainted 2D parallax layers ([STAGE.md](STAGE.md)). See [Roadmap](#roadmap).
+
+## The cast
+
+![The cast as 3D concept art: bean, sheep, stickman (the player), Skeleton, octopus and crate](concept-art/renders/02-cast/cast--hero-ring-head.webp)
+
+_Concept art of the cast at their true relative sizes, made by an image model from the original
+sprites. Left to right: bean, sheep, stickman (the player), Skeleton, octopus, crate. It set the
+look the 3D models follow. More in [`concept-art/`](concept-art/README.md)._
+
+## The stage
+
+![The stage: a windmill, golden trees, a red barn and cypresses in the haze, over grass and red soil](concept-art/renders/04-scenes/scene-foliage.webp)
+
+_The farm the fight takes place on. It is 2D on purpose: painted parallax layers cut out of concept
+frames like this one ([STAGE.md](STAGE.md))._
 
 ## The idea
 
@@ -79,6 +102,17 @@ bun run preview
 ```
 
 `dist/` is the static production build. There is no server-side game state.
+
+## Publish
+
+The game is published to GitHub Pages at <https://miklosme.github.io/stickarcade/> by the "Deploy
+to GitHub Pages" action, which only runs when started by hand (Actions, "Run workflow").
+
+The X button on the score screen opens a post with the score and a link to one of four Share
+pages, picked at random. Each page shows one of the illustrations at the top of this file as the
+post's picture and sends the visitor on to the game. `bun run share:build` writes the pages and
+their pictures from `concept-art/renders/09-share/`; the address and the post's text are in
+`src/share.ts`.
 
 ## Controls
 

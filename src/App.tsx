@@ -20,6 +20,7 @@ import { GameAudio } from './game/audio';
 import { GameMusic } from './game/music';
 import { MusicDirector } from './game/music-director';
 import { song, songName } from './game/music-song';
+import { shareIntentUrl } from './share';
 import {
   art,
   buttons,
@@ -156,7 +157,9 @@ export default function App() {
   useEffect(() => {
     if (import.meta.env.DEV) {
       const host = window as unknown as { stickarcadeShot?: unknown };
-      void import('./shot').then(({ createShot }) => (host.stickarcadeShot = createShot(game, shot, observe)));
+      void import('./shot').then(
+        ({ createShot }) => (host.stickarcadeShot = createShot(game, shot, observe)),
+      );
       return () => {
         delete host.stickarcadeShot;
       };
@@ -281,7 +284,10 @@ export default function App() {
       ['ArrowLeft', 'ArrowRight', 's', 'S', 'd', 'D', 'Escape', 'Backspace', 'Enter'].includes(key);
     const down = (event: KeyboardEvent) => {
       if (isPromptState(menuStateRef.current)) return;
-      if (event.target instanceof Element && event.target.closest('dialog, input, textarea, [contenteditable]'))
+      if (
+        event.target instanceof Element &&
+        event.target.closest('dialog, input, textarea, [contenteditable]')
+      )
         return;
       if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) return;
       if (!handled(event.key)) return;
@@ -350,7 +356,7 @@ export default function App() {
       update();
     } else if (id === 'x')
       window.open(
-        `https://x.com/intent/tweet?text=${encodeURIComponent(`I just achieved ${game.score || game.board.entries[0]!.score} score in #StickArcade! https://stickarcade.miklos.dev`)}`,
+        shareIntentUrl(game.score || game.board.entries[0]!.score),
         '_blank',
         'noopener,noreferrer',
       );
