@@ -72,10 +72,17 @@ describe('bean ground splash particle system', () => {
       expect(p.y).toBeLessThanOrEqual(MUD_BAND_BOTTOM);
     }
 
+    // Radial spatter has mostly-sideways streaks and at most 3 short drips (no repeating vertical row).
+    const streaks = f10.filter((p) => p.kind === 'streak');
+    const drips = f10.filter((p) => p.kind === 'drip');
+    expect(streaks.length).toBeGreaterThan(6);
+    expect(drips.length).toBeGreaterThan(0);
+    expect(drips.length).toBeLessThanOrEqual(3);
+
     // Drips elongate downward as frames advance from early to late.
     const maxDripY = (ps: MudParticle[]) => {
-      const drips = ps.filter((p) => p.kind === 'drip');
-      return drips.length ? Math.max(...drips.map((p) => p.y + p.ry)) : 0;
+      const ds = ps.filter((p) => p.kind === 'drip');
+      return ds.length ? Math.max(...ds.map((p) => p.y + p.ry)) : 0;
     };
     expect(maxDripY(f5)).toBeGreaterThan(maxDripY(f2));
     expect(maxDripY(f10)).toBeGreaterThanOrEqual(maxDripY(f5));

@@ -209,23 +209,23 @@ texture. Its painted wood surface is added by a shader at load time:
 - `MudSplashRenderer` replaces the static 2D `s_bean_mud` sprite with a deterministic, grass-masked
   liquid particle system drawn onto the painted `ground` layer inside `worldTarget` right after
   `ShadowRenderer.render`.
-- **Pure and deterministic (`emitMudActor`).** Each `s_bean_mud` actor emits 52 ink particles across
-  four tiers (core impact pools, upright grass-blade spray bursts, slender gravity drips / diagonal
-  streaks along hanging grass tufts, and outer satellite droplets) purely from the frozen actor's
-  `id`, `sprite`, position, `sx`, `sy`, `frame`, `alpha` and `color` (hashed via 32-bit integer
-  mixing, never wall-clock time or `Math.random()`). Particles launch from the bean's impact zone
-  and spread/drip across frames `0..10`, holding their settled stain once the engine stops `frame`
-  at `lastFrame` (`2..10`).
-- **Two-pass metaball liquid + grass-blade mask.**
+- **Pure and deterministic (`emitMudActor`).** Each `s_bean_mud` actor emits up to 44 ink particles
+  in an organic radial spatter (one irregular central pool plus an asymmetric secondary pool,
+  mostly-sideways outward streaks, narrow top-blade spatters, varied scattered droplets, and at most
+  3 short tapered drips) purely from the frozen actor's `id`, `sprite`, position, `sx`, `sy`,
+  `frame`, `alpha` and `color` (hashed via 32-bit integer mixing, never wall-clock time or
+  `Math.random()`). Particles launch from the bean's impact zone and spread across frames `0..10`,
+  holding their settled stain once the engine stops `frame` at `lastFrame` (`2..10`).
+- **Two-pass metaball stain + grass-blade mask.**
   - Pass 1 accumulates each actor's particles with additive blending into a compact grass-band
-    `WebGLRenderTarget` (`MUD_BAND_TOP = 360` to `MUD_BAND_BOTTOM = 408`) so overlapping pools,
-    streaks and drips fuse smoothly with concave liquid necks and zero internal overlap seams.
-  - Pass 2 computes scale-independent anti-aliased edges and 3D meniscus normals from the merged
-    field, shades the wet ink in the Bean's charcoal-black palette (`cast-bean-ink.ts`) with warm
-    upper-right sun glints and subtle painted-tuft crease modulation, masks strictly via
-    `grassBladeMask` (using `ground.webp`'s alpha on the standing top grass blades and yellow-green
-    grass chroma vs orange-red soil/shadow on the hanging tufts, so ink never floats in air or
-    spills over soil), and composites uniformly with `actor.alpha` (`alphaLoss = 0.005`).
+    `WebGLRenderTarget` (`MUD_BAND_TOP = 360` to `MUD_BAND_BOTTOM = 408`) so touching pools,
+    streaks and droplets fuse smoothly with zero internal overlap seams.
+  - Pass 2 stains the underlying `ground.webp` pixels toward the Bean's charcoal-black ink colour
+    (multiply/darken-style mix weighted by field density so painted tuft shading and outlines stay
+    readable through the ink), thins/breaks at dark painted tuft outlines on the hanging lip, selects
+    individual standing blades on the top fringe via world-locked modulation, adds crisp upper-right
+    wet specular specks, masks strictly via `grassBladeMask` (zero air or soil leaks), and fades
+    uniformly with `actor.alpha` (`alphaLoss = 0.005`).
 - Skipped when `GameRenderer.sprites = true`, so 2D reference mode draws the Original's `s_bean_mud`
   sprite through `uiBatch`.
 
