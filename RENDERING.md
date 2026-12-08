@@ -15,10 +15,10 @@ screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` 
 2. **`drawUI`** fills `uiBatch`: when `GameRenderer.sprites` is `true` (or before `cast` loads),
    `s_bean_mud` is drawn first from the Original's atlas; in normal 3D mode (`skipMud = true`),
    `MudSplashRenderer` draws it onto the grass inside `worldTarget` instead. Then `drawHud`, menus,
-   buttons, prompts and score digits draw the remade 2D UI sprites from `src/game/ui.json`
-   (`uiBatch.useUI = true`, `ART.md`), leaving only the high-score bitmap fonts and single-colour fade/glow gradients
-   on the Original's atlas. When `GameRenderer.sprites` is `true`, `uiBatch.original = true` draws
-   the Original's UI sprites everywhere.
+   buttons, prompts, scoreboard panels, high-score bitmap fonts and score digits draw the remade 2D
+   UI sprites and fonts from `src/game/ui.json` (`uiBatch.useUI = true`, `ART.md`), leaving only the
+   single-colour fade/glow gradients on the Original's atlas. When `GameRenderer.sprites` is `true`,
+   `uiBatch.original = true` draws the Original's UI sprites and bitmap fonts everywhere.
 3. **World pass:**
    - When `GameRenderer.sprites` is `false` and the `CastLibrary` has loaded, `planWorld` walks the
      painted Stage back layers (`drawStageBack`), the bonus-mode red ghost (`g.bonus > 0`), and all

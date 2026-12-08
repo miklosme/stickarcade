@@ -34,14 +34,29 @@ const atlasPages = await Promise.all(
   orig.pages.map(async (p) => PNG.sync.read(Buffer.from(await Bun.file(`${root}/public/${p}`).bytes()))),
 );
 
-/** Render a procedural layout-card guide (for custom or replaced icon tiles, keycaps, or banners) as an RGBA PNG. */
+/** Render a procedural layout-card guide (for custom or replaced UI pieces: icon tiles, keycaps, banners, scoreboard) as an RGBA PNG. */
 async function renderCardGuide(
   guide: NonNullable<CardSlot['cardGuide']>,
   width: number,
   height: number,
 ): Promise<PNG> {
   let svg: string;
-  if (guide === 'text-move-keys' || guide === 'text-punch-key' || guide === 'text-kick-key') {
+  if (guide === 'scoreboard-panel') {
+    // 816x356 proportional wooden scoreboard frame with top-center red "SCOREBOARD" crest and two 5-row dark panels.
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 816 356">
+      <rect x="6" y="24" width="804" height="326" rx="22" fill="#7d4a26" stroke="#452412" stroke-width="6"/>
+      <rect x="28" y="64" width="366" height="264" rx="12" fill="#252322" stroke="#452412" stroke-width="4"/>
+      <rect x="422" y="64" width="366" height="264" rx="12" fill="#252322" stroke="#452412" stroke-width="4"/>
+      <rect x="268" y="4" width="280" height="52" rx="14" fill="#b4221c" stroke="#f3ebd8" stroke-width="4"/>
+      <text x="408" y="39" text-anchor="middle" font-family="Ubuntu, DejaVu Sans, sans-serif" font-weight="700" font-size="30" letter-spacing="2" fill="#f3ebd8">SCOREBOARD</text>
+    </svg>`;
+  } else if (guide === 'scoreboard-badge') {
+    // 288x56 proportional wooden score badge plaque.
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 288 56">
+      <rect x="3" y="3" width="282" height="50" rx="14" fill="#7d4a26" stroke="#452412" stroke-width="4"/>
+      <rect x="13" y="10" width="262" height="36" rx="9" fill="#252322"/>
+    </svg>`;
+  } else if (guide === 'text-move-keys' || guide === 'text-punch-key' || guide === 'text-kick-key') {
     const lines: [string, string] =
       guide === 'text-move-keys'
         ? ['PRESS LEFT AND RIGHT', 'TO MOVE']
@@ -117,11 +132,19 @@ async function buildCard(job: UiJob): Promise<string> {
   for (const slot of job.slots) {
     if (slot.cardGuide) {
       const [cx, cy, cw, ch] = slot.cell;
+      const isScoreboard = slot.cardGuide.startsWith('scoreboard-');
       const isTextBanner = slot.cardGuide.startsWith('text-');
-      const gw = isTextBanner
+      const sbScale = isScoreboard && slot.customSize
+        ? Math.min((cw - 24) / slot.customSize[0], (ch - 24) / slot.customSize[1], slot.cardScale)
+        : 0;
+      const gw = isScoreboard
+        ? Math.round(slot.customSize![0] * sbScale)
+        : isTextBanner
         ? Math.min(cw - 40, Math.round((slot.customSize?.[0] ?? 400) * slot.cardScale))
         : Math.min(cw - 40, ch - 40, Math.round(76 * slot.cardScale));
-      const gh = isTextBanner
+      const gh = isScoreboard
+        ? Math.round(slot.customSize![1] * sbScale)
+        : isTextBanner
         ? Math.min(ch - 24, Math.round((slot.customSize?.[1] ?? 70) * slot.cardScale))
         : gw;
       const guideImg = await renderCardGuide(slot.cardGuide, gw, gh);

@@ -182,7 +182,20 @@ export function createShot(
         return;
       }
       if (screen === 'scores') {
+        game.board.entries = [
+          { name: 'Champion', score: 24800 },
+          { name: 'Kicker_99', score: 18500 },
+          { name: 'StickHero', score: 12400 },
+          { name: 'Brawler', score: 9600 },
+          { name: 'M.J.', score: 7200 },
+          { name: 'Pixel-Kid', score: 5400 },
+          { name: 'SheepBop', score: 3100 },
+          { name: 'Octo', score: 1800 },
+          { name: '<nobody>', score: 0 },
+          { name: '<nobody>', score: 0 },
+        ];
         game.score = 12400;
+        game.scoreName = 'StickHero';
         game.showScores();
         set(true, variant);
         return;
