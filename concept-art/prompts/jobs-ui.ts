@@ -486,7 +486,7 @@ Remake all three two-line text banners of Image 2 in their exact positions, line
 2. Middle: Line 1: "PRESS S", Line 2: "TO PUNCH ENEMIES".
 3. Bottom: Line 1: "PRESS D", Line 2: "TO KICK ENEMIES".
 
-TYPOGRAPHY: Double-check every single letter of all three banners so there are ZERO typos, ZERO missing letters, and ZERO extra words. Match Image 3's exact font family, stroke weight, open letter spacing, and compact dark charcoal-brown back-rim so keyboard and touch tutorials look made by the exact same hand.
+TYPOGRAPHY: Double-check every single letter of all three banners so there are ZERO typos, ZERO missing letters, and ZERO extra words. Match Image 3's exact font family, stroke weight, tight uniform letter spacing, and compact dark charcoal-brown back-rim so keyboard and touch tutorials look made by the exact same hand. CRITICAL KERNING RULE: Keep the exact same compact letter spacing on the short top lines "PRESS S" and "PRESS D" as on "TO PUNCH ENEMIES", "TO KICK ENEMIES", and "TO MOVE" — do NOT stretch or spread out the letters of "PRESS S" or "PRESS D" with extra gaps between letters!
 
 ${KEY_RULE}`,
   },

@@ -233,10 +233,11 @@ export default function App() {
     const handled = (key: string) =>
       ['ArrowLeft', 'ArrowRight', 's', 'S', 'd', 'D', 'Escape', 'Backspace', 'Enter'].includes(key);
     const down = (event: KeyboardEvent) => {
-      if (event.target instanceof Element && event.target.closest('dialog')) return;
-      inputDevice.onKeyDown();
+      if (event.target instanceof Element && event.target.closest('dialog, input, textarea, [contenteditable]'))
+        return;
       if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) return;
       if (!handled(event.key)) return;
+      inputDevice.onKeyDown();
       event.preventDefault();
       audio.unlock();
       game.keyDown(event.key);

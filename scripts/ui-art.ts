@@ -51,7 +51,7 @@ async function renderCardGuide(
     const vw = 1200;
     const vh = 200;
     svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${vw} ${vh}">
-      <g font-family="DejaVu Sans" font-weight="bold" font-size="74" text-anchor="middle" letter-spacing="4" stroke="#28231e" stroke-width="14" paint-order="stroke" stroke-linejoin="round" fill="#f3ebd8">
+      <g font-family="DejaVu Sans" font-weight="bold" font-size="76" text-anchor="middle" letter-spacing="0" stroke="#28231e" stroke-width="14" paint-order="stroke" stroke-linejoin="round" fill="#f3ebd8">
         <text x="${vw / 2}" y="82">${lines[0]}</text>
         <text x="${vw / 2}" y="176">${lines[1]}</text>
       </g>

@@ -623,8 +623,18 @@ function drawHud(b: Batch, g: Game, half: number, tutorialVariant: TutorialVaria
         const phase = Math.sin((t.pulse * Math.PI) / 180);
         const leftDown = phase < -0.25;
         const rightDown = phase > 0.25;
-        b.sprite('s_key_left', leftDown ? 1 : 0, 128, 285 + (leftDown ? 5 : 0), 1, 1, 0, 0xffffff, promptAlpha);
-        b.sprite('s_key_right', rightDown ? 1 : 0, 226, 285 + (rightDown ? 5 : 0), 1, 1, 0, 0xffffff, promptAlpha);
+        b.sprite('s_key_left', leftDown ? 1 : 0, half - 49, 182 + (leftDown ? 5 : 0), 1, 1, 0, 0xffffff, promptAlpha);
+        b.sprite(
+          's_key_right',
+          rightDown ? 1 : 0,
+          half + 49,
+          182 + (rightDown ? 5 : 0),
+          1,
+          1,
+          0,
+          0xffffff,
+          promptAlpha,
+        );
       } else {
         b.sprite('s_text_swipe', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
         b.sprite(
@@ -647,8 +657,8 @@ function drawHud(b: Batch, g: Game, half: number, tutorialVariant: TutorialVaria
         b.sprite(
           kick ? 's_key_d' : 's_key_s',
           pressed ? 1 : 0,
-          g.width - 175,
-          250 + (pressed ? 5 : 0),
+          half,
+          182 + (pressed ? 5 : 0),
           1,
           1,
           0,
