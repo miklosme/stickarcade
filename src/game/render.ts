@@ -32,10 +32,18 @@ export const art = artManifest as {
   pages: ArtPage[];
   sprites: Record<string, ArtFrame[]>;
 };
+interface UiGlyph extends ArtFrame {
+  shift: number;
+}
+interface UiFont {
+  height: number;
+  glyphs: Record<string, UiGlyph>;
+}
 export const ui = uiManifest as {
   scale: number;
   pages: ArtPage[];
   sprites: Record<string, ArtFrame[]>;
+  fonts?: Record<string, UiFont>;
 };
 /** CSS background slice metrics for drawing a packed remade UI sprite frame inside an HTML element. */
 export function uiSpriteStyle(sprite: string, frame: number, scale: number) {
@@ -438,13 +446,14 @@ export class Batch {
     maxWidth = Infinity,
   ) {
     let chars = [...String(value)];
+    const uiFont = !this.original && this.materials.length > 1 && font !== 'digits' ? ui.fonts?.[font] : undefined;
     const measure = (cs: string[]) =>
       cs.reduce(
         (w, c) =>
           w +
           (font === 'digits'
             ? (assets.digitMetrics[+c]?.width ?? 0) + 5
-            : (assets.fonts[font]!.glyphs[c]?.shift ?? 0)),
+            : (uiFont?.glyphs[c]?.shift ?? assets.fonts[font]!.glyphs[c]?.shift ?? 0)),
         0,
       );
     while (chars.length && measure(chars) > maxWidth) chars.pop();
@@ -467,6 +476,11 @@ export class Batch {
         const region = { ...f, x: f.x + metric.left, w: metric.width };
         this.quad(region, xx, y, region.w, region.h, 0, 0, 1, 1, 0, color, alpha);
         xx += metric.width + 5;
+      } else if (uiFont) {
+        const glyph = uiFont.glyphs[c] ?? uiFont.glyphs['?'];
+        if (!glyph) continue;
+        this.artQuad(glyph, UI_PAGE_OFFSET, xx, y, 1, 1, 0, color, alpha);
+        xx += glyph.shift;
       } else {
         const glyph = assets.fonts[font]!.glyphs[c] ?? assets.fonts[font]!.glyphs['?'];
         if (!glyph) continue;
@@ -646,43 +660,87 @@ export function drawUI(b: Batch, g: Game, hideUI = false, skipMud = false) {
     b.sprite('s_text_paused', 0, half, 110);
   }
   if (g.mode === 'scores') {
-    b.rect(16, 32, half - 24, GROUND - 64, 0, 0.9);
-    b.rect(half + 8, 32, half - 24, GROUND - 64, 0, 0.9);
-    let highlighted = false;
-    g.board.entries.forEach((entry, i) => {
-      const right = i >= 5,
-        x = right ? half + 16 : 24,
-        y = 56 + (i % 5) * 60;
-      const highlight = !highlighted && entry.score === g.score && g.score > 0 && entry.name === g.scoreName;
-      if (highlight) highlighted = true;
-      const color = highlight ? 0xffd200 : 0xffffff;
-      // Clip long names within their original column, leaving scores readable.
-      const scoreWidth = b.text(
-        entry.score,
-        right ? g.width - 32 : half - 24,
-        y,
-        'font_highscore',
-        'right',
-        color,
-      );
-      b.text(
-        `${i < 9 ? ' ' : ''}${i + 1}. ${entry.name}`,
-        x,
-        y,
-        'font_highscore',
-        'left',
-        color,
-        1,
-        half - 64 - scoreWidth - 16,
-      );
-    });
     const value = g.score || g.board.entries[0]!.score;
-    const width = String(value)
-      .split('')
-      .reduce((n, c) => n + (assets.fonts.font_bigscore!.glyphs[c]?.shift || 0), 0);
-    b.roundRect(half - width / 2 - 8, 390, width + 16, assets.fonts.font_bigscore!.height, 10, 0, 0.4);
-    b.text(value, half, 390, 'font_bigscore', 'center', 0xffd200);
-    b.sprite('s_text_sharescore', 0, half, 450);
+    if (b.original || !ui.sprites.s_scoreboard_panel) {
+      b.rect(16, 32, half - 24, GROUND - 64, 0, 0.9);
+      b.rect(half + 8, 32, half - 24, GROUND - 64, 0, 0.9);
+      let highlighted = false;
+      g.board.entries.forEach((entry, i) => {
+        const right = i >= 5,
+          x = right ? half + 16 : 24,
+          y = 56 + (i % 5) * 60;
+        const highlight = !highlighted && entry.score === g.score && g.score > 0 && entry.name === g.scoreName;
+        if (highlight) highlighted = true;
+        const color = highlight ? 0xffd200 : 0xffffff;
+        // Clip long names within their original column, leaving scores readable.
+        const scoreWidth = b.text(
+          entry.score,
+          right ? g.width - 32 : half - 24,
+          y,
+          'font_highscore',
+          'right',
+          color,
+        );
+        b.text(
+          `${i < 9 ? ' ' : ''}${i + 1}. ${entry.name}`,
+          x,
+          y,
+          'font_highscore',
+          'left',
+          color,
+          1,
+          half - 64 - scoreWidth - 16,
+        );
+      });
+      const width = String(value)
+        .split('')
+        .reduce((n, c) => n + (assets.fonts.font_bigscore!.glyphs[c]?.shift || 0), 0);
+      b.roundRect(half - width / 2 - 8, 390, width + 16, assets.fonts.font_bigscore!.height, 10, 0, 0.4);
+      b.text(value, half, 390, 'font_bigscore', 'center', 0xffd200);
+      b.sprite('s_text_sharescore', 0, half, 450);
+    } else {
+      // Native painted-wood arcade scoreboard: chestnut frame with crimson "SCOREBOARD" crest
+      // and two 5-slat charcoal-wood panels, plus a matching wooden plaque for the big score.
+      const panelCy = 192;
+      const panelTop = panelCy - 118.8;
+      const rowH = 271.1 / 5;
+      b.sprite('s_scoreboard_panel', 0, half, panelCy);
+
+      let highlighted = false;
+      g.board.entries.forEach((entry, i) => {
+        const right = i >= 5;
+        const row = i % 5;
+        const colLeft = right ? half + 14 : half - 380;
+        const colRight = right ? half + 385 : half - 13;
+        const colW = colRight - colLeft;
+        const rowTop = panelTop + row * rowH;
+        const textY = Math.round(rowTop + rowH / 2 - 15.5);
+        const highlight = !highlighted && entry.score === g.score && g.score > 0 && entry.name === g.scoreName;
+        if (highlight) highlighted = true;
+        if (highlight) {
+          b.roundRect(colLeft + 4, rowTop + 5, colW - 8, rowH - 10, 8, 0xb82e1c, 0.48);
+          b.roundRect(colLeft + 7, rowTop + 9, 5, rowH - 18, 2.5, 0xffd200, 0.95);
+        }
+        const color = highlight ? 0xffd200 : 0xffffff;
+        const padX = 18;
+        const scoreWidth = b.text(entry.score, colRight - padX, textY, 'font_highscore', 'right', color);
+        b.text(
+          `${i < 9 ? ' ' : ''}${i + 1}. ${entry.name}`,
+          colLeft + padX,
+          textY,
+          'font_highscore',
+          'left',
+          color,
+          1,
+          colW - padX * 2 - scoreWidth - 16,
+        );
+      });
+
+      const badgeCy = 408;
+      b.sprite('s_scoreboard_badge', 0, half, badgeCy);
+      b.text(value, half, badgeCy - 20, 'font_bigscore', 'center', 0xffd200);
+      b.sprite('s_text_sharescore', 0, half, 456);
+    }
   }
   for (const button of buttons(g))
     if (!hideUI || button.id !== 'pause')

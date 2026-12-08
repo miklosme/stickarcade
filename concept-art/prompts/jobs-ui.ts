@@ -33,7 +33,7 @@ export interface CardSlot {
    * Optional procedural layout-card guide drawn by `scripts/ui-art.ts` instead of an Original sprite
    * (for custom UI sprites or replaced icons like the X share tile).
    */
-  cardGuide?: 'x-tile' | 'sound-on' | 'sound-off';
+  cardGuide?: 'x-tile' | 'sound-on' | 'sound-off' | 'scoreboard-panel' | 'scoreboard-badge';
   /** Optional non-uniform Y scale multiplier on the card (used for thin strips like s_tutorial_line). */
   cardScaleY?: number;
   /**
@@ -324,6 +324,47 @@ Remake all three tutorial hand icons of Image 2 in their exact positions, orient
   1. Left: the curved swipe arrow behind the fingertip points LEFT, matching the exact curve and arrowhead position of Image 2.
   2. Middle: the curved swipe arrow behind the fingertip points RIGHT, matching the exact curve and arrowhead position of Image 2.
   3. Right: the circular tap target ring sits right around the pointing fingertip at the upper-left, matching the exact ring position and size of Image 2.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-scoreboard',
+    extraRefs: [
+      'concept-art/renders/08-ui/ui-buttons-main.webp',
+      'concept-art/renders/08-ui/ui-hud-panels.webp',
+    ],
+    slots: [
+      {
+        sprite: 's_scoreboard_panel',
+        cell: [28, 16, 1320, 572],
+        cardScale: 1.55,
+        customSize: [816, 356],
+        cardGuide: 'scoreboard-panel',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_scoreboard_badge',
+        cell: [340, 608, 696, 144],
+        cardScale: 2.2,
+        customSize: [288, 56],
+        cardGuide: 'scoreboard-badge',
+        fit: 'painted',
+      },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing two custom scoreboard UI pieces on a flat green backdrop: top is a large wide wooden scoreboard frame with an integrated red "SCOREBOARD" header plaque and two side-by-side dark charcoal board panels; bottom is a sleek horizontal wooden score badge plaque.
+Image 3 shows the game's remade painted-wood buttons ("PLAY", "SCOREBOARD", "MENU") and Image 4 shows the game's hanging chestnut-wood score signboard so both pieces match the EXACT same painted-wood material family, chestnut wood grain, crimson-red wood with raised cream-white inner border, and satin charcoal-black wood.
+
+Remake both elements of Image 2 in their EXACT positions, EXACT outer proportions, and EXACT layout:
+1. Top (Large wooden scoreboard panel): a chunky, hand-crafted arcade signboard built from thick warm painted chestnut wood (matching the hanging score signboard of Image 4: rich chestnut-brown #7d4a26 with subtle broad wood grain, warm sunlit tan-gold top-right bevels #b87b44, deep umber underside #452412, soft slightly hand-cut rounded corners, gentle hand-made charm, NO nails, NO rivets, NO bolts).
+   - TOP CENTER HEADER: integrated cleanly into the top center of the wooden frame is a bold raised crimson-red painted-wood header plaque with a raised cream-white inner border rim (matching the exact red plaque style of "PLAY" and "MENU" in Image 3), bearing the raised warm cream-white wooden capitals: "SCOREBOARD" (spelled 100% accurately, centered, clean and super legible).
+   - TWO RECESSED BOARD PANELS: inside the chestnut wooden frame are two wide, equal, side-by-side recessed panels (left panel and right panel, separated by a chunky vertical chestnut-wood center beam), made of smooth dark satin charcoal-black painted wood (matching the charcoal wood of "SCOREBOARD" in Image 3: deep satin charcoal #252322 with very faint horizontal wood grain and four very subtle dark plank-seam lines dividing each panel softly into 5 even horizontal row bands). Keep the interior of both dark panels completely clean, dark, and free of any text, numbers, lines, or icons so score rows drawn on top read with maximum contrast!
+   - STRICT PROPORTIONS: keep the exact wide ~2.3:1 outer rectangle and exact inner panel openings of Image 2.
+2. Bottom (Horizontal big-score badge plaque): a sleek, chunky bevelled wooden nameplate plaque matching the exact wide ~5:1 horizontal rectangle of Image 2 — a warm chestnut-brown bevelled wooden outer frame (matching the scoreboard frame above, with sunlit warm tan-gold upper-right bevel rim) surrounding a clean, smooth recessed satin charcoal-black painted-wood center (#252322). Keep the center completely empty (NO text, NO numbers, NO icons) so a large golden score number drawn on top stands out crisply.
+
+No glow, no drop shadows onto the green backdrop, no extra ornaments, no nails or bolts.
 
 ${KEY_RULE}`,
   },

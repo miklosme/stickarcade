@@ -28,6 +28,27 @@ const ui = uiManifest as {
       oy: number;
     }[]
   >;
+  fonts: Record<
+    string,
+    {
+      height: number;
+      glyphs: Record<
+        string,
+        {
+          page: number;
+          x: number;
+          y: number;
+          w: number;
+          h: number;
+          dw: number;
+          dh: number;
+          ox: number;
+          oy: number;
+          shift: number;
+        }
+      >;
+    }
+  >;
 };
 
 const EXPECTED_ORIGINAL_UI_SPRITES = [
@@ -59,6 +80,8 @@ const EXPECTED_ORIGINAL_UI_SPRITES = [
 
 const EXPECTED_CUSTOM_UI_SPRITES: Record<string, { frames: number; width: number; height: number }> = {
   s_button_sound: { frames: 2, width: 48, height: 48 },
+  s_scoreboard_badge: { frames: 1, width: 288, height: 56 },
+  s_scoreboard_panel: { frames: 1, width: 816, height: 356 },
 };
 
 const EXPECTED_UI_SPRITES = [
@@ -67,7 +90,7 @@ const EXPECTED_UI_SPRITES = [
 ].sort();
 
 describe('remade 2D UI atlas (src/game/ui.json)', () => {
-  test('covers all 25 remade UI sprites (35 frames) without Facebook', () => {
+  test('covers all 27 remade UI sprites (37 frames) without Facebook', () => {
     expect(Object.keys(ui.sprites).sort()).toEqual(EXPECTED_UI_SPRITES);
     expect(ui.sprites['s_btn_facebook']).toBeUndefined();
     let totalFrames = 0;
@@ -84,7 +107,31 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
       expect(frames.length).toBe(custom.frames);
       totalFrames += frames.length;
     }
-    expect(totalFrames).toBe(35);
+    expect(totalFrames).toBe(37);
+  });
+
+  test('covers remade 2x bitmap fonts with exact Original metrics and all printable ASCII glyphs', () => {
+    expect(Object.keys(ui.fonts).sort()).toEqual(['font_bigscore', 'font_highscore']);
+    for (const name of ['font_highscore', 'font_bigscore'] as const) {
+      const origFont = orig.fonts[name]!;
+      const remade = ui.fonts[name]!;
+      expect(remade.height).toBe(origFont.height);
+      for (let code = 32; code <= 126; code++) {
+        const ch = String.fromCharCode(code);
+        const origGlyph = origFont.glyphs[ch]!;
+        const g = remade.glyphs[ch];
+        expect(g).toBeDefined();
+        expect(g!.shift).toBe(origGlyph.shift);
+        if (ch !== ' ') {
+          const page = ui.pages[g!.page];
+          expect(page).toBeDefined();
+          expect(g!.w).toBeGreaterThan(0);
+          expect(g!.h).toBeGreaterThan(0);
+          expect(g!.x + g!.w).toBeLessThanOrEqual(page!.w);
+          expect(g!.y + g!.h).toBeLessThanOrEqual(page!.h);
+        }
+      }
+    }
   });
 
   test('every packed frame fits within its atlas page and aligns inside sprite bounds', async () => {
@@ -169,6 +216,8 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
     batch.begin();
     batch.sprite('s_button_play', 0, 100, 100);
     batch.text(42, 200, 50, 'digits');
+    batch.text('1. Hero', 50, 80, 'font_highscore');
+    batch.text(12400, 426, 390, 'font_bigscore', 'center');
     batch.end();
     expect(batch.geometry.groups.length).toBe(1);
     expect(batch.geometry.groups[0]!.materialIndex).toBe(1);
@@ -177,6 +226,8 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
     batch.begin();
     batch.sprite('s_button_play', 0, 100, 100);
     batch.text(42, 200, 50, 'digits');
+    batch.text('1. Hero', 50, 80, 'font_highscore');
+    batch.text(12400, 426, 390, 'font_bigscore', 'center');
     batch.end();
     expect(batch.geometry.groups.length).toBe(1);
     expect(batch.geometry.groups[0]!.materialIndex).toBe(0);
