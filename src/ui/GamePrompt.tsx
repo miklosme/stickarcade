@@ -12,6 +12,24 @@ export interface GamePromptProps {
   onCancel: () => void;
 }
 
+function UiSprite({ name, scale, className }: { name: string; scale: number; className?: string }) {
+  const s = uiSpriteStyle(name, 0, scale);
+  if (!s) return null;
+  return (
+    <span
+      className={className ? `ui-sprite ${className}` : 'ui-sprite'}
+      aria-hidden="true"
+      style={{
+        width: s.width,
+        height: s.height,
+        backgroundImage: `url(${assetUrl(s.file)})`,
+        backgroundSize: s.backgroundSize,
+        backgroundPosition: s.backgroundPosition,
+      }}
+    />
+  );
+}
+
 export function GamePrompt({ kind, defaultName, scale, onConfirm, onCancel }: GamePromptProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -47,10 +65,10 @@ export function GamePrompt({ kind, defaultName, scale, onConfirm, onCancel }: Ga
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [kind, onCancel, onConfirm]);
 
-  const skull = uiSpriteStyle('s_skull', 0, scale * 1.15);
   const isName = kind === 'name-entry';
   const headingId = isName ? 'prompt-name-title' : 'prompt-leave-title';
   const descId = isName ? undefined : 'prompt-leave-desc';
+  const boardSprite = uiSpriteStyle('s_prompt_panel', 0, scale * 1.05);
 
   return (
     <div
@@ -69,19 +87,6 @@ export function GamePrompt({ kind, defaultName, scale, onConfirm, onCancel }: Ga
         aria-labelledby={headingId}
         aria-describedby={descId}
       >
-        {skull && (
-          <span
-            className="prompt-skull"
-            aria-hidden="true"
-            style={{
-              width: skull.width,
-              height: skull.height,
-              backgroundImage: `url(${assetUrl(skull.file)})`,
-              backgroundSize: skull.backgroundSize,
-              backgroundPosition: skull.backgroundPosition,
-            }}
-          />
-        )}
         <form
           className="prompt-form"
           onSubmit={(event) => {
@@ -90,45 +95,80 @@ export function GamePrompt({ kind, defaultName, scale, onConfirm, onCancel }: Ga
           }}
         >
           {isName ? (
-            <>
-              <label id={headingId} htmlFor="player-name" className="prompt-title">
-                Your name is:
-              </label>
-              <input
-                id="player-name"
-                ref={inputRef}
-                className="prompt-input"
-                type="text"
-                defaultValue={defaultName}
-                maxLength={80}
-                autoComplete="nickname"
-                spellCheck={false}
-                placeholder="Player"
-              />
-            </>
+            <label id={headingId} htmlFor="player-name" className="prompt-heading">
+              <span className="sr-only">Your name is:</span>
+              <UiSprite name="s_text_your_name" scale={scale * 1.05} />
+            </label>
           ) : (
-            <>
-              <h2 id={headingId} className="prompt-title prompt-title--danger">
-                Leave game?
-              </h2>
-              <p id={descId} className="prompt-message">
-                Are you sure? Your progress will be lost.
-              </p>
-            </>
+            <h2 id={headingId} className="prompt-heading">
+              <span className="sr-only">Leave game?</span>
+              <UiSprite name="s_text_leave_title" scale={scale * 1.1} />
+            </h2>
           )}
+
+          <div
+            className="prompt-board"
+            style={
+              boardSprite
+                ? {
+                    width: boardSprite.width,
+                    height: boardSprite.height,
+                  }
+                : undefined
+            }
+          >
+            {boardSprite && (
+              <span
+                className="ui-sprite prompt-board-bg"
+                aria-hidden="true"
+                style={{
+                  width: boardSprite.width,
+                  height: boardSprite.height,
+                  backgroundImage: `url(${assetUrl(boardSprite.file)})`,
+                  backgroundSize: boardSprite.backgroundSize,
+                  backgroundPosition: boardSprite.backgroundPosition,
+                }}
+              />
+            )}
+            <div className="prompt-board-content">
+              {isName ? (
+                <div className="prompt-input-slot">
+                  <input
+                    id="player-name"
+                    ref={inputRef}
+                    className="prompt-input"
+                    type="text"
+                    defaultValue={defaultName}
+                    maxLength={80}
+                    autoComplete="nickname"
+                    spellCheck={false}
+                    placeholder="Player"
+                  />
+                </div>
+              ) : (
+                <p id={descId} className="prompt-body">
+                  <span className="sr-only">Are you sure? Your progress will be lost.</span>
+                  <UiSprite name="s_text_leave_body" scale={scale * 1.04} />
+                </p>
+              )}
+            </div>
+          </div>
+
           <div className="prompt-actions">
             <button
               type="submit"
-              className="prompt-btn prompt-btn--primary"
+              className="prompt-sprite-btn"
+              aria-label={isName ? 'OK' : 'Leave'}
             >
-              <span className="prompt-btn-face">{isName ? 'OK' : 'Leave'}</span>
+              <UiSprite name={isName ? 's_button_ok' : 's_button_leave'} scale={scale * 0.86} />
             </button>
             <button
               type="button"
-              className="prompt-btn prompt-btn--secondary"
+              className="prompt-sprite-btn"
+              aria-label="Cancel"
               onClick={onCancel}
             >
-              <span className="prompt-btn-face">Cancel</span>
+              <UiSprite name="s_button_cancel" scale={scale * 0.86} />
             </button>
           </div>
         </form>

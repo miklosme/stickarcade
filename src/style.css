@@ -1,3 +1,19 @@
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/fredoka-bold-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Fredoka';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/fredoka-bold.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 :root {
   color-scheme: dark;
   background: #000;
@@ -94,114 +110,109 @@ main {
   outline-offset: 3px;
   border-radius: 10px;
 }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.ui-sprite {
+  display: block;
+  flex: none;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
 .prompt-backdrop {
   position: absolute;
   inset: 0;
   z-index: 20;
   display: grid;
   place-items: center;
-  padding: calc(16 * var(--s));
+  padding: calc(12 * var(--s));
   background: radial-gradient(
-    ellipse at 50% 42%,
-    rgba(28, 19, 13, 0.56) 0%,
-    rgba(16, 10, 7, 0.8) 100%
+    ellipse at 50% 45%,
+    rgba(24, 15, 10, 0.56) 0%,
+    rgba(14, 9, 6, 0.8) 100%
   );
-  font-family: 'Trebuchet MS', 'Arial Rounded MT Bold', 'Segoe UI', system-ui, sans-serif;
 }
 .prompt-panel {
-  position: relative;
-  width: min(calc(100% - 20 * var(--s)), calc(520 * var(--s)));
-  padding: calc(38 * var(--s)) calc(32 * var(--s)) calc(28 * var(--s));
-  border-radius: calc(18 * var(--s));
   outline: none;
-  background:
-    radial-gradient(ellipse 95% 24% at 72% 16%, rgba(244, 224, 194, 0.07) 0%, transparent 72%),
-    radial-gradient(ellipse 80% 18% at 24% 64%, rgba(16, 10, 7, 0.22) 0%, transparent 75%),
-    linear-gradient(
-      179deg,
-      rgba(244, 224, 194, 0.04) 0%,
-      transparent 19%,
-      rgba(16, 10, 7, 0.14) 37%,
-      transparent 52%,
-      rgba(244, 224, 194, 0.03) 71%,
-      rgba(16, 10, 7, 0.18) 100%
-    ),
-    linear-gradient(155deg, #433b35 0%, #322c28 45%, #26211e 100%);
-  border: calc(4 * var(--s)) solid #6f5f4d;
-  border-top-color: #8b7862;
-  border-right-color: #83715c;
-  border-bottom-color: #3d332a;
-  border-left-color: #4a3f34;
-  box-shadow:
-    inset 0 calc(2 * var(--s)) 0 rgba(242, 226, 196, 0.22),
-    inset 0 calc(-4 * var(--s)) calc(8 * var(--s)) rgba(14, 9, 6, 0.45),
-    0 calc(7 * var(--s)) 0 #1b1613,
-    0 calc(16 * var(--s)) calc(32 * var(--s)) rgba(10, 6, 4, 0.65);
-  color: #f3e7cf;
-  text-align: center;
-}
-.prompt-skull {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translate(-50%, -56%);
-  display: block;
-  background-repeat: no-repeat;
-  pointer-events: none;
-  filter: drop-shadow(0 calc(4 * var(--s)) calc(6 * var(--s)) rgba(14, 9, 6, 0.6));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 .prompt-form {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: calc(16 * var(--s));
+  gap: calc(10 * var(--s));
 }
-.prompt-title {
+.prompt-heading {
   margin: 0;
-  font-size: calc(30 * var(--s));
-  font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: calc(1.2 * var(--s));
-  text-transform: uppercase;
-  color: #f4e8d1;
-  text-shadow:
-    0 calc(2.5 * var(--s)) 0 #2a1d16,
-    0 calc(5 * var(--s)) calc(10 * var(--s)) rgba(14, 9, 6, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 calc(4 * var(--s)) calc(8 * var(--s)) rgba(12, 7, 4, 0.65));
 }
-.prompt-title--danger {
-  color: #d63a31;
-  -webkit-text-stroke: calc(1.4 * var(--s)) #f0e4cc;
-  paint-order: stroke fill;
-  text-shadow:
-    0 calc(3 * var(--s)) 0 #3f100e,
-    0 calc(6 * var(--s)) calc(10 * var(--s)) rgba(14, 9, 6, 0.6);
+.prompt-board {
+  position: relative;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 calc(10 * var(--s)) calc(20 * var(--s)) rgba(10, 5, 3, 0.68));
 }
-.prompt-message {
+.prompt-board-bg {
+  position: absolute;
+  inset: 0;
+}
+.prompt-board-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84%;
+  height: 76%;
+}
+.prompt-body {
   margin: 0;
-  max-width: calc(420 * var(--s));
-  font-size: calc(20 * var(--s));
-  font-weight: 700;
-  line-height: 1.3;
-  color: #ece0c7;
-  text-shadow: 0 calc(2 * var(--s)) 0 rgba(18, 12, 8, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 calc(2 * var(--s)) calc(4 * var(--s)) rgba(18, 10, 5, 0.55));
+}
+.prompt-input-slot {
+  width: calc(436 * var(--s));
+  max-width: 100%;
+  padding: calc(4 * var(--s));
+  border-radius: calc(14 * var(--s));
+  background: linear-gradient(180deg, #2d1b10 0%, #4b2f1c 100%);
+  box-shadow:
+    inset 0 calc(3 * var(--s)) calc(6 * var(--s)) rgba(16, 8, 4, 0.85),
+    0 calc(2 * var(--s)) 0 rgba(242, 206, 152, 0.28);
 }
 .prompt-input {
   width: 100%;
-  height: calc(52 * var(--s));
-  padding: 0 calc(16 * var(--s));
+  height: calc(56 * var(--s));
+  padding: 0 calc(18 * var(--s));
   border-radius: calc(11 * var(--s));
-  border: calc(3 * var(--s)) solid #84725c;
-  background: linear-gradient(180deg, #1b1613 0%, #241e1a 100%);
+  border: calc(3 * var(--s)) solid #382214;
+  background: linear-gradient(180deg, #23150c 0%, #311f13 100%);
   box-shadow:
-    inset 0 calc(3 * var(--s)) calc(7 * var(--s)) rgba(9, 6, 4, 0.72),
-    0 calc(1.5 * var(--s)) 0 rgba(244, 228, 200, 0.14);
+    inset 0 calc(4 * var(--s)) calc(10 * var(--s)) rgba(12, 6, 3, 0.82),
+    inset 0 calc(-2 * var(--s)) calc(4 * var(--s)) rgba(110, 72, 42, 0.25);
   color: #f6ecd7;
   caret-color: #ffd200;
-  font-family: inherit;
-  font-size: calc(23 * var(--s));
-  font-weight: 800;
-  letter-spacing: calc(0.4 * var(--s));
+  font-family: 'Fredoka', 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif;
+  font-size: calc(29 * var(--s));
+  font-weight: 700;
+  letter-spacing: calc(0.8 * var(--s));
   text-align: center;
+  text-shadow: 0 calc(2.5 * var(--s)) 0 #1f120a;
   user-select: text;
   -webkit-user-select: text;
   touch-action: manipulation;
@@ -211,7 +222,7 @@ main {
     box-shadow 100ms ease;
 }
 .prompt-input::placeholder {
-  color: rgba(235, 220, 194, 0.36);
+  color: rgba(240, 224, 196, 0.34);
 }
 .prompt-input::selection {
   background: rgba(255, 210, 0, 0.32);
@@ -220,97 +231,43 @@ main {
 .prompt-input:focus {
   border-color: #ffd200;
   box-shadow:
-    inset 0 calc(3 * var(--s)) calc(7 * var(--s)) rgba(9, 6, 4, 0.72),
-    0 0 0 calc(3 * var(--s)) rgba(255, 210, 0, 0.32);
+    inset 0 calc(4 * var(--s)) calc(10 * var(--s)) rgba(12, 6, 3, 0.82),
+    0 0 0 calc(3 * var(--s)) rgba(255, 210, 0, 0.34);
 }
 .prompt-actions {
   display: flex;
+  align-items: center;
   justify-content: center;
-  gap: calc(18 * var(--s));
-  width: 100%;
-  margin-top: calc(6 * var(--s));
+  gap: calc(22 * var(--s));
+  margin-top: calc(4 * var(--s));
 }
-.prompt-btn {
-  flex: 1 1 0;
-  max-width: calc(200 * var(--s));
-  min-height: calc(58 * var(--s));
-  padding: calc(4 * var(--s));
+.prompt-sprite-btn {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  margin: 0;
   border: 0;
-  border-radius: calc(12 * var(--s));
+  background: transparent;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-  font-family: inherit;
+  filter: drop-shadow(0 calc(6 * var(--s)) calc(10 * var(--s)) rgba(10, 5, 3, 0.58));
   transition:
     transform 80ms ease,
     filter 80ms ease;
 }
-.prompt-btn:hover {
-  filter: brightness(1.07);
+.prompt-sprite-btn:hover {
+  filter: brightness(1.08) drop-shadow(0 calc(6 * var(--s)) calc(10 * var(--s)) rgba(10, 5, 3, 0.58));
+  transform: scale(1.03);
 }
-.prompt-btn:active {
-  transform: translateY(calc(2 * var(--s))) scale(0.97);
+.prompt-sprite-btn:active {
+  transform: translateY(calc(2 * var(--s))) scale(0.95);
 }
-.prompt-btn:focus {
+.prompt-sprite-btn:focus {
   outline: none;
 }
-.prompt-btn:focus-visible {
+.prompt-sprite-btn:focus-visible {
   outline: calc(3 * var(--s)) solid #ffd200;
-  outline-offset: calc(3 * var(--s));
-}
-.prompt-btn-face {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  min-height: calc(50 * var(--s));
-  padding: calc(6 * var(--s)) calc(14 * var(--s));
-  border-radius: calc(9 * var(--s));
-  font-size: calc(23 * var(--s));
-  font-weight: 900;
-  letter-spacing: calc(1.1 * var(--s));
-  text-transform: uppercase;
-  color: #f4ead4;
-  pointer-events: none;
-}
-.prompt-btn--primary {
-  background: linear-gradient(155deg, #bc3a32 0%, #98221e 50%, #741614 100%);
-  box-shadow:
-    inset 0 calc(2 * var(--s)) 0 rgba(255, 228, 204, 0.28),
-    0 calc(5 * var(--s)) 0 #4d100e,
-    0 calc(8 * var(--s)) calc(14 * var(--s)) rgba(12, 6, 4, 0.45);
-}
-.prompt-btn--primary .prompt-btn-face {
-  border: calc(3 * var(--s)) solid #eadec6;
-  background:
-    repeating-linear-gradient(
-      179deg,
-      rgba(255, 230, 206, 0.05) 0px,
-      rgba(255, 230, 206, 0.05) calc(4 * var(--s)),
-      transparent calc(4 * var(--s)),
-      transparent calc(11 * var(--s))
-    ),
-    linear-gradient(160deg, #b12e27 0%, #8f1f1c 65%, #7a1816 100%);
-  text-shadow: 0 calc(2.5 * var(--s)) 0 #470f0e;
-}
-.prompt-btn--secondary {
-  background: linear-gradient(155deg, #625546 0%, #463d34 50%, #2f2924 100%);
-  box-shadow:
-    inset 0 calc(2 * var(--s)) 0 rgba(244, 228, 200, 0.2),
-    0 calc(5 * var(--s)) 0 #1b1714,
-    0 calc(8 * var(--s)) calc(14 * var(--s)) rgba(12, 6, 4, 0.45);
-}
-.prompt-btn--secondary .prompt-btn-face {
-  border: calc(2.5 * var(--s)) solid #7a6a57;
-  background:
-    repeating-linear-gradient(
-      179deg,
-      rgba(244, 224, 194, 0.04) 0px,
-      rgba(244, 224, 194, 0.04) calc(4 * var(--s)),
-      transparent calc(4 * var(--s)),
-      transparent calc(11 * var(--s))
-    ),
-    linear-gradient(160deg, #433d38 0%, #312c29 65%, #272320 100%);
-  text-shadow: 0 calc(2.5 * var(--s)) 0 #191513;
+  outline-offset: calc(4 * var(--s));
+  border-radius: calc(12 * var(--s));
 }
