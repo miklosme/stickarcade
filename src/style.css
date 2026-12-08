@@ -62,26 +62,37 @@ main {
   position: absolute;
   display: grid;
   place-items: center;
-  border: 2px solid #fff;
-  border-radius: 8px;
-  background: #111e;
-  color: #fff;
-  font-family: inherit;
-  font-weight: bold;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
   cursor: pointer;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.sound-button svg {
+.sound-button-sprite {
   display: block;
-  width: 100%;
-  height: 100%;
+  flex: none;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  transition:
+    transform 80ms ease,
+    filter 80ms ease;
 }
-.sound-button:hover {
-  background: #333;
+.sound-button:hover .sound-button-sprite {
+  filter: brightness(1.08);
+}
+.sound-button:active .sound-button-sprite {
+  transform: scale(0.95);
+}
+.sound-button:focus {
+  outline: none;
 }
 .sound-button:focus-visible {
   outline: 3px solid #ffd200;
   outline-offset: 3px;
+  border-radius: 10px;
 }
 .original-dialog {
   color-scheme: light;

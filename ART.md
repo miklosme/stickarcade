@@ -51,41 +51,47 @@ Adding a sprite is adding `art/<sprite>/0.png` (and any further frames) and runn
 
 ## Remade 2D UI sprites (`src/game/ui.json`)
 
-The 25 drawn UI sprites (34 frames across buttons, HUD panels, HUD icons, score digits
-`s_font_score`, text banners and tutorial gesture hands) are remade in the same painted-wood look
-as the title logo (`concept-art/renders/07-logo/logo-graffiti-wood.webp`, `DESIGN.md`), stored at
-**2×** game size on each Original sprite's exact size and origin, and packed into
-`public/assets/ui-*.webp` with manifest `src/game/ui.json`.
+The 25 drawn UI sprites (35 frames: 24 remade Original UI sprites across buttons, HUD panels, HUD
+icons, score digits `s_font_score`, text banners and tutorial gesture hands, plus the 2-frame
+sound-toggle button `s_button_sound`) are remade in the same painted-wood look as the title logo
+(`concept-art/renders/07-logo/logo-graffiti-wood.webp`, `DESIGN.md`), stored at **2×** game size on
+each Original sprite's exact size and origin (or explicit `customSize` for custom UI sprites), and
+packed into `public/assets/ui-*.webp` with manifest `src/game/ui.json`.
 
-- **Source sheets:** `concept-art/prompts/jobs-ui.ts` defines seven 16:9 layout-card jobs
-  (`ui-buttons-main`, `ui-icons`, `ui-hud-panels`, `ui-digits`, `ui-texts`, `ui-banners`,
-  `ui-hands`) on flat chroma-key green (`#00ff00`). `bun run ui:art [name ...] [--force]`
-  (`scripts/ui-art.ts`) draws each layout card from `src/game/original.json`, invokes the Google
-  image model (`google/gemini-nano-banana-2.1`) with the wood logo as style reference, and saves
-  lossless WebP copies + `.prompt.txt` under `concept-art/renders/08-ui/`. A slot can space its
-  card's glyphs wider without stretching them (`cardGlyphScale`) or thicken a faint guide bar
+- **Source sheets:** `concept-art/prompts/jobs-ui.ts` defines eight 16:9 layout-card jobs
+  (`ui-buttons-main`, `ui-icons`, `ui-tiles`, `ui-hud-panels`, `ui-digits`, `ui-texts`,
+  `ui-banners`, `ui-hands`) on flat chroma-key green (`#00ff00`). `bun run ui:art [name ...] [--force]`
+  (`scripts/ui-art.ts`) draws each layout card from `src/game/original.json` (or a procedural
+  `cardGuide` for replaced/custom tiles like the X share tile and sound-toggle frames), invokes the
+  Google image model (`google/gemini-nano-banana-2.1`) with the wood logo as style reference, and
+  saves lossless WebP copies + `.prompt.txt` under `concept-art/renders/08-ui/`. A slot can space
+  its card's glyphs wider without stretching them (`cardGlyphScale`) or thicken a faint guide bar
   (`cardBarScaleY`), so the model paints lettering in the Original's proportions.
 - **Sheets edited after generation:** three checked-in sheets are not what one `ui:art` run gives,
   so don't regenerate them with `--force` unless their sprites should change.
-  `ui-buttons-main.webp` and `ui-icons.webp` each had one slot painted over in key green when
-  `s_button_tutorial` and `s_bonus` moved to `ui-banners`; their `.prompt.txt` files still hold the
-  prompts that made the remaining sprites (six buttons, seven icons), while the jobs now ask for
-  five and six. `ui-banners.webp` is put together from the best cell of several runs of its job.
+  `ui-buttons-main.webp` had one slot painted over in key green when `s_button_tutorial` moved to
+  `ui-banners`; `ui-icons.webp` had slots painted over in key green when `s_bonus` moved to
+  `ui-banners`, Facebook (`s_btn_facebook`) was removed, and `s_button_twitter` moved to `ui-tiles`
+  as the X share tile (its `.prompt.txt` still holds the earlier prompt while `jobs-ui.ts` now asks
+  for the four remaining icons). `ui-banners.webp` is put together from the best cell of several
+  runs of its job.
 - **Building the UI atlas:** `bun run ui:build` (`scripts/ui-build.ts`, needs ImageMagick) keys out
   the green backdrop with green-spill removal and RGB bleeding, segments each sprite by connected
   components mapped to its layout cell, fits each frame onto the exact Original size and origin
-  (and `digitMetrics` for `s_font_score`), shelf-packs `public/assets/ui-*.webp`, and writes
-  `src/game/ui.json`.
+  (or `customSize` for non-Original UI sprites like `s_button_sound`, and `digitMetrics` for
+  `s_font_score`), shelf-packs `public/assets/ui-*.webp`, and writes `src/game/ui.json`.
 - **Rendering:** `src/App.tsx` loads `ui.pages` right after `art.pages`. `Batch` resolves
   `ui.sprites` when `Batch.useUI` is `true` (set on `uiBatch`) and `Batch.original` is `false`, and
   `Batch.text(..., 'digits', ...)` resolves `ui.sprites.s_font_score` on both `uiBatch` and
   `worldBatch` (for floating score pop-ups) using the exact Original `digitMetrics` advances.
-  Setting `GameRenderer.sprites = true` restores the Original's UI sprites everywhere.
+  Setting `GameRenderer.sprites = true` restores the Original's UI sprites everywhere. HTML overlay
+  controls like the sound toggle (`s_button_sound`, frames 0 = on, 1 = off) slice their frame from
+  `ui.pages` via `uiSpriteStyle()` in `src/game/render.ts`.
 - **Left as the Original's:** bitmap fonts (`font_highscore`, `font_bigscore`), single-colour
   alpha-gradient overlays (`s_pause_fade`, `s_tutorial_fade`, `s_glow_immortal`,
-  `s_hero_highlight`), and sprites the game never draws (`s_controll_buttons`, `s_tut_arrow`,
-  `s_glow_sun`). World pick-ups remain 3D Blender models (`src/game/cast-props.ts`); `ui.json`
-  replaces `s_powerup_shield` as the HUD icon only.
+  `s_hero_highlight`), and sprites the game never draws (`s_btn_facebook`, `s_controll_buttons`,
+  `s_tut_arrow`, `s_glow_sun`). World pick-ups remain 3D Blender models (`src/game/cast-props.ts`);
+  `ui.json` replaces `s_powerup_shield` as the HUD icon only.
 
 ## Regenerating the sources
 

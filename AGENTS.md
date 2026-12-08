@@ -45,11 +45,12 @@ and ask the user.
   as painted parallax layers taken from the concept art. Also the logo of the title screen: one
   picture, cut out of the concept the user chose (`bun run logo:build`; the header of
   `scripts/logo-build.ts` has the steps).
-- **2D, remade UI:** the 25 drawn UI sprites (34 frames: menu and pause buttons, social buttons,
-  pause icon, skull lives, HUD shield and bonus icons, BONUS pop-up, score signboard, monster
-  counter splat, tutorial line, score digits `s_font_score`, floating text banners and tutorial
-  gesture hands), rendered by the image model in the wood-graffiti logo's look (`bun run ui:art`)
-  and packed at 2× game size on the exact Original sizes and origins (`bun run ui:build`, `ART.md`).
+- **2D, remade UI:** the 25 drawn UI sprites (35 frames: menu and pause buttons, X share button,
+  sound toggle on/off button, pause icon, skull lives, HUD shield and bonus icons, BONUS pop-up,
+  score signboard, monster counter splat, tutorial line, score digits `s_font_score`, floating text
+  banners and tutorial gesture hands), rendered by the image model in the wood-graffiti logo's look
+  (`bun run ui:art`) and packed at 2× game size on the exact Original sizes and origins (`bun run
+ui:build`, `ART.md`; `s_button_sound` is a custom 2-frame UI sprite not in `original.json`).
 - **Stays 2D, as in the original:** the high-score bitmap fonts (`font_highscore`, `font_bigscore`),
   the single-colour alpha-gradient overlays (`s_pause_fade`, `s_tutorial_fade`, `s_glow_immortal`,
   `s_hero_highlight`), and unused sprites.

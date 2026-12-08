@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import original from './original.json';
 import uiManifest from './ui.json';
 import { assets } from './assets';
-import { art, Batch } from './render';
+import { Game } from './engine';
+import { art, Batch, buttons, uiSpriteStyle } from './render';
+import { Scoreboard } from './scores';
 import { stageNames } from './stage';
 import type { Assets } from './types';
 
@@ -28,9 +30,8 @@ const ui = uiManifest as {
   >;
 };
 
-const EXPECTED_UI_SPRITES = [
+const EXPECTED_ORIGINAL_UI_SPRITES = [
   's_bonus',
-  's_btn_facebook',
   's_button_back',
   's_button_continue',
   's_button_highscore',
@@ -56,21 +57,37 @@ const EXPECTED_UI_SPRITES = [
   's_tutorial_line',
 ] as const;
 
+const EXPECTED_CUSTOM_UI_SPRITES: Record<string, { frames: number; width: number; height: number }> = {
+  s_button_sound: { frames: 2, width: 48, height: 48 },
+};
+
+const EXPECTED_UI_SPRITES = [
+  ...EXPECTED_ORIGINAL_UI_SPRITES,
+  ...Object.keys(EXPECTED_CUSTOM_UI_SPRITES),
+].sort();
+
 describe('remade 2D UI atlas (src/game/ui.json)', () => {
-  test('covers all 25 remade UI sprites with exact Original frame counts', () => {
-    expect(Object.keys(ui.sprites).sort()).toEqual([...EXPECTED_UI_SPRITES]);
+  test('covers all 25 remade UI sprites (35 frames) without Facebook', () => {
+    expect(Object.keys(ui.sprites).sort()).toEqual(EXPECTED_UI_SPRITES);
+    expect(ui.sprites['s_btn_facebook']).toBeUndefined();
     let totalFrames = 0;
-    for (const name of EXPECTED_UI_SPRITES) {
+    for (const name of EXPECTED_ORIGINAL_UI_SPRITES) {
       const spec = orig.sprites[name];
       expect(spec).toBeDefined();
       const frames = ui.sprites[name]!;
       expect(frames.length).toBe(spec!.frames.length);
       totalFrames += frames.length;
     }
-    expect(totalFrames).toBe(34);
+    for (const [name, custom] of Object.entries(EXPECTED_CUSTOM_UI_SPRITES)) {
+      expect(orig.sprites[name]).toBeUndefined();
+      const frames = ui.sprites[name]!;
+      expect(frames.length).toBe(custom.frames);
+      totalFrames += frames.length;
+    }
+    expect(totalFrames).toBe(35);
   });
 
-  test('every packed frame fits within its atlas page and aligns inside Original bounds', async () => {
+  test('every packed frame fits within its atlas page and aligns inside sprite bounds', async () => {
     const root = resolve(import.meta.dir, '../..');
     expect(ui.pages.length).toBeGreaterThan(0);
     for (const page of ui.pages) {
@@ -83,7 +100,16 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
     const MARGIN_TOLERANCE = 1.5;
 
     for (const [name, frames] of Object.entries(ui.sprites)) {
-      const spec = orig.sprites[name]!;
+      const origSpec = orig.sprites[name];
+      const custom = EXPECTED_CUSTOM_UI_SPRITES[name];
+      const spec = origSpec
+        ? origSpec
+        : {
+            width: custom!.width,
+            height: custom!.height,
+            originX: custom!.width / 2,
+            originY: custom!.height / 2,
+          };
       for (const [idx, f] of frames.entries()) {
         const page = ui.pages[f.page];
         expect(page).toBeDefined();
@@ -94,7 +120,7 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
         expect(f.x + f.w).toBeLessThanOrEqual(page!.w);
         expect(f.y + f.h).toBeLessThanOrEqual(page!.h);
 
-        // Drawn quad in Original sprite pixel coordinates: left = originX - ox, top = originY - oy.
+        // Drawn quad in sprite pixel coordinates: left = originX - ox, top = originY - oy.
         const left = spec.originX - f.ox;
         const top = spec.originY - f.oy;
         const right = left + f.dw;
@@ -112,6 +138,26 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
         }
       }
     }
+  });
+
+  test('scores screen buttons show Menu and Share on X without Facebook', () => {
+    const game = new Game(853, new Scoreboard());
+    game.showScores();
+    const list = buttons(game);
+    expect(list.map((b) => b.id)).toEqual(['menu', 'x']);
+    const share = list.find((b) => b.id === 'x')!;
+    expect(share.label).toBe('Share on X');
+    expect(share.sprite).toBe('s_button_twitter');
+  });
+
+  test('sound button exposes distinct on and off CSS sprite slices', () => {
+    const on = uiSpriteStyle('s_button_sound', 0, 1.5);
+    const off = uiSpriteStyle('s_button_sound', 1, 1.5);
+    expect(on).not.toBeNull();
+    expect(off).not.toBeNull();
+    expect(on!.width).toBeGreaterThan(60);
+    expect(off!.width).toBeGreaterThan(60);
+    expect(on!.backgroundPosition).not.toBe(off!.backgroundPosition);
   });
 
   test('Batch draws remade UI when useUI is true and falls back to Original when original is true', () => {

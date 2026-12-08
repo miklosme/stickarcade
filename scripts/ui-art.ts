@@ -9,7 +9,7 @@ import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import original from '../src/game/original.json';
 import type { Assets } from '../src/game/types';
-import { CARD_H, CARD_W, KEY_RGB, jobs, type UiJob } from '../concept-art/prompts/jobs-ui';
+import { CARD_H, CARD_W, KEY_RGB, jobs, type CardSlot, type UiJob } from '../concept-art/prompts/jobs-ui';
 
 const MODEL = 'google/gemini-nano-banana-2.1';
 const LOGO_REF = 'concept-art/renders/07-logo/logo-graffiti-wood';
@@ -34,6 +34,35 @@ const atlasPages = await Promise.all(
   orig.pages.map(async (p) => PNG.sync.read(Buffer.from(await Bun.file(`${root}/public/${p}`).bytes()))),
 );
 
+/** Render a procedural layout-card guide (for custom or replaced icon tiles) as an RGBA PNG. */
+async function renderCardGuide(guide: NonNullable<CardSlot['cardGuide']>, size: number): Promise<PNG> {
+  const tile = `<rect x="8" y="8" width="240" height="240" rx="44" fill="#282625"/>`;
+  // Simple primitives (polygon/rect/circle) so ImageMagick's built-in SVG renders identically everywhere.
+  const notes = (fill: string) => `<g fill="${fill}">
+    <polygon points="100,72 198,52 198,82 100,102"/>
+    <rect x="100" y="72" width="18" height="104"/>
+    <rect x="180" y="54" width="18" height="104"/>
+    <circle cx="92" cy="178" r="24"/>
+    <circle cx="172" cy="162" r="24"/>
+  </g>`;
+  let inner = '';
+  if (guide === 'x-tile') {
+    inner = `<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" transform="translate(41.3 41.6) scale(7.2)" fill="#f3ebd8"/>`;
+  } else if (guide === 'sound-on') {
+    inner = notes('#f3ebd8');
+  } else {
+    // Single bold diagonal slash polygon from upper-left to lower-right over dimmed notes.
+    inner = `${notes('#8e8478')}
+      <polygon points="50,66 66,50 206,190 190,206" fill="#c4221d"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 256 256">${tile}${inner}</svg>`;
+  const svgPath = `${cache}/guide-${guide}.svg`;
+  const pngPath = `${cache}/guide-${guide}.png`;
+  await Bun.write(svgPath, svg);
+  await Bun.$`magick -depth 8 -background none ${svgPath} png32:${pngPath}`.quiet();
+  return PNG.sync.read(Buffer.from(await Bun.file(pngPath).bytes()));
+}
+
 /** Paint a 1376x768 layout card of the Original sprites on flat chroma-key green (#00ff00). */
 async function buildCard(job: UiJob): Promise<string> {
   const card = new PNG({ width: CARD_W, height: CARD_H });
@@ -45,6 +74,30 @@ async function buildCard(job: UiJob): Promise<string> {
   }
 
   for (const slot of job.slots) {
+    if (slot.cardGuide) {
+      const [cx, cy, cw, ch] = slot.cell;
+      const size = Math.min(cw - 40, ch - 40, Math.round(76 * slot.cardScale));
+      const guideImg = await renderCardGuide(slot.cardGuide, size);
+      const ox = cx + Math.round((cw - size) / 2);
+      const oy = cy + Math.round((ch - size) / 2);
+      for (let dy = 0; dy < size; dy++) {
+        const ty = oy + dy;
+        if (ty < 0 || ty >= CARD_H) continue;
+        for (let dx = 0; dx < size; dx++) {
+          const tx = ox + dx;
+          if (tx < 0 || tx >= CARD_W) continue;
+          const si = (dy * size + dx) * 4;
+          const a = guideImg.data[si + 3]! / 255;
+          if (a <= 0) continue;
+          const di = (ty * CARD_W + tx) * 4;
+          card.data[di] = Math.round(guideImg.data[si]! * a + card.data[di]! * (1 - a));
+          card.data[di + 1] = Math.round(guideImg.data[si + 1]! * a + card.data[di + 1]! * (1 - a));
+          card.data[di + 2] = Math.round(guideImg.data[si + 2]! * a + card.data[di + 2]! * (1 - a));
+        }
+      }
+      continue;
+    }
+
     const spec = orig.sprites[slot.sprite];
     if (!spec) throw new Error(`Unknown sprite in ${job.name}: ${slot.sprite}`);
     const frameIdx = slot.frame ?? 0;

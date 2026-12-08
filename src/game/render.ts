@@ -36,6 +36,24 @@ export const ui = uiManifest as {
   pages: ArtPage[];
   sprites: Record<string, ArtFrame[]>;
 };
+/** CSS background slice metrics for drawing a packed remade UI sprite frame inside an HTML element. */
+export function uiSpriteStyle(sprite: string, frame: number, scale: number) {
+  const f = ui.sprites[sprite]?.[frame];
+  if (!f) return null;
+  const page = ui.pages[f.page];
+  if (!page) return null;
+  const width = f.dw * scale;
+  const height = f.dh * scale;
+  const sx = width / f.w;
+  const sy = height / f.h;
+  return {
+    file: page.file,
+    width,
+    height,
+    backgroundSize: `${page.w * sx}px ${page.h * sy}px`,
+    backgroundPosition: `${-f.x * sx}px ${-f.y * sy}px`,
+  };
+}
 const extraPages: ArtPage[] = [...art.pages, ...ui.pages];
 const UI_PAGE_OFFSET = art.pages.length;
 
@@ -482,8 +500,7 @@ export function buttons(g: Game): GameButton[] {
   if (g.mode === 'scores')
     return [
       { id: 'menu', label: 'Menu', sprite: 's_button_menu', x: 110, y: 430 },
-      { id: 'facebook', label: 'Share on Facebook', sprite: 's_btn_facebook', x: g.width - 160, y: 430 },
-      { id: 'twitter', label: 'Share on Twitter', sprite: 's_button_twitter', x: g.width - 70, y: 430 },
+      { id: 'x', label: 'Share on X', sprite: 's_button_twitter', x: g.width - 110, y: 430 },
     ];
   if (!g.started)
     return [
