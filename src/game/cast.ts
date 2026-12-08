@@ -10,6 +10,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { steppedClipTime, type BakedAnimation } from '../anim/clip';
 import type { RigSpec } from '../anim/solve';
 import { clamp, GROUND, HEIGHT, VIEW_WIDTH } from './assets';
+import { type Aura, AURA, CastAura } from './cast-aura';
 import { BeanInkRenderer } from './cast-bean-ink';
 import { addContour, applyContourAppearance, CONTOUR_MODELS, type ContourShell } from './cast-contour';
 import { CrateWoodMaterial } from './cast-crate';
@@ -34,9 +35,9 @@ export interface CastLibrary {
 }
 
 export interface CastDraw {
-  /** Actor that owns this pooled instance, or null for synthetic draws (bonus ghost). */
+  /** Actor that owns this pooled instance, or null for a draw that belongs to no actor. */
   actor: Actor | null;
-  /** Actor whose animation loop count this draw follows (equals `actor`, or `game.player` for the ghost). */
+  /** Actor whose animation loop count this draw follows (usually `actor`). */
   loopSource: Actor | null;
   sprite: string;
   frame: number;
@@ -47,11 +48,12 @@ export interface CastDraw {
   angle: number;
   color: number;
   alpha: number;
-  ghost?: boolean;
   /** Game simulation tick count for deterministic render-only motion on rigid props. */
   tick?: number;
   /** Captured upper-body flight distance (game px) for `s_bean_die`. */
   beanFlight?: number;
+  /** The Stickman's aura (src/game/cast-aura.ts): drawn behind him, and his body lit by it. */
+  aura?: Aura;
 }
 
 /**
@@ -82,6 +84,10 @@ const castLight = {
   /** The two glow lights that reach the actor: place on screen and radius; colour. */
   uCastGlowPos: { value: [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)] },
   uCastGlowColor: { value: [new THREE.Vector3(), new THREE.Vector3()] },
+  /** The Immortal Stickman's own light (cast-aura.ts): its colour at the body's edges, and strength. */
+  uCastBodyGlow: { value: new THREE.Vector4() },
+  /** The bonus aura's light on the Stickman's edges: colour, and strength. */
+  uCastAuraRim: { value: new THREE.Vector4() },
 };
 
 interface RimUniforms {
@@ -115,7 +121,6 @@ interface ModelInstance {
   clipPlane: THREE.Plane;
   materials: MaterialSlot[];
   appliedColor: number;
-  appliedGhost: boolean;
   appliedCrateId: number;
 }
 
@@ -124,7 +129,6 @@ const CRATE_ID = 'models/crate';
 const SHIELD_BODY_COLOR = new THREE.Color(0xf4f6fa);
 const SHIELD_FACE_COLOR = new THREE.Color(0xffffff);
 const SHIELD_EMISSIVE = new THREE.Color(0x555c68);
-const GHOST_EMISSIVE = new THREE.Color(0x550808);
 const TEMP_COLOR = new THREE.Color();
 const TEMP_NORMAL = new THREE.Vector3();
 const TEMP_POINT = new THREE.Vector3();
@@ -267,6 +271,8 @@ uniform vec3 uCastShade;
 uniform vec3 uCastPx;
 uniform vec3 uCastGlowPos[ 2 ];
 uniform vec3 uCastGlowColor[ 2 ];
+uniform vec4 uCastBodyGlow;
+uniform vec4 uCastAuraRim;
 varying float vCastFlat;
 `;
 
@@ -410,8 +416,8 @@ const CAST_RIM_FRAGMENT_GLSL = /* glsl */ `
   float castRimMul = uRimParams.w * ( 1.0 - vCastFlat );
   outgoingLight += ( uRimSunColor * castSunMask * castSun + uRimSkyColor * castSkyMask ) * castFresnel * castRimMul;
   // Glow lights (a floating pick-up, the shielded player): a coloured rim on the side that faces
-  // the light, and a little of the light on the surface itself. A thing without a rim (the bonus
-  // ghost, the eyes) takes none.
+  // the light, and a little of the light on the surface itself. A thing without a rim (the eyes)
+  // takes none.
   float castGlowOn = step( 0.001, uRimParams.w ) * ( 1.0 - vCastFlat );
   for ( int i = 0; i < 2; i ++ ) {
     vec3 castGlow = uCastGlowPos[ i ];
@@ -422,6 +428,17 @@ const CAST_RIM_FRAGMENT_GLSL = /* glsl */ `
     outgoingLight += uCastGlowColor[ i ] * castReach * castGlowOn
       * ( castGlowRim * 1.25 + diffuseColor.rgb * max( castFace, 0.0 ) * 0.75 );
   }
+  // The Stickman's auras (cast-aura.ts). Immortal, he is a light: a white-hot core that keeps a
+  // little of its shading, so the head stays round, going to the glow's colour at the edges, past
+  // white (the tone mapping rolls it off). In the bonus, the flames' red catches his edges.
+  if ( uCastBodyGlow.w > 0.0 ) {
+    float castEdge = smoothstep( 0.2, 0.95, 1.0 - castNdv );
+    vec3 castHot = vec3( 1.25 ) * ( 0.8 + 0.2 * castNdv ) + outgoingLight * 0.25;
+    vec3 castGlowBody = mix( castHot, uCastBodyGlow.rgb * 1.7, castEdge );
+    outgoingLight = mix( outgoingLight, castGlowBody, uCastBodyGlow.w * castGlowOn );
+  }
+  if ( uCastAuraRim.w > 0.0 )
+    outgoingLight += uCastAuraRim.rgb * pow( 1.0 - castNdv, 1.8 ) * uCastAuraRim.w * castGlowOn;
 }
 #include <opaque_fragment>
 `;
@@ -716,7 +733,7 @@ function prepareCastMaterial(
       ? { uMetalParams: { value: metalParams }, uMetalTint: { value: metalTint } }
       : null;
   mat.customProgramCacheKey = () =>
-    `${ownKey.call(mat)}|cast-rim-v3${metalUniforms ? '|stylized-metal-v2' : ''}`;
+    `${ownKey.call(mat)}|cast-rim-v4${metalUniforms ? '|stylized-metal-v2' : ''}`;
   mat.onBeforeCompile = (shader, renderer) => {
     own.call(mat, shader, renderer);
     shader.uniforms.uRimSunColor = rimUniforms.uRimSunColor;
@@ -829,31 +846,19 @@ function cloneInstance(model: PreparedModel): ModelInstance {
     clipPlane,
     materials,
     appliedColor: -1,
-    appliedGhost: false,
     appliedCrateId: -1,
   };
 }
 
-function applyAppearance(inst: ModelInstance, color: number, ghost: boolean) {
-  if (inst.appliedColor === color && inst.appliedGhost === ghost) return;
+function applyAppearance(inst: ModelInstance, color: number) {
+  if (inst.appliedColor === color) return;
   inst.appliedColor = color;
-  inst.appliedGhost = ghost;
-  applyContourAppearance(inst.contour, color, ghost);
+  applyContourAppearance(inst.contour, color);
 
   const isStickman = inst.model.id === STICKMAN_ID;
   for (const slot of inst.materials) {
     const { material } = slot;
     if (!material.color) continue;
-    if (ghost) {
-      TEMP_COLOR.setHex(color);
-      material.color.copy(TEMP_COLOR);
-      if (material.emissive) {
-        material.emissive.copy(GHOST_EMISSIVE);
-        material.emissiveIntensity = 1;
-      }
-      slot.rimUniforms.uRimParams.value.w = 0;
-      continue;
-    }
     if (isStickman) {
       if (color === 0) {
         // Normal black stickman: use the model's authored materials untouched.
@@ -930,10 +935,12 @@ export class CastRenderer {
   private compositeMaterial: THREE.ShaderMaterial;
   // The bean's death ink is lit as the living bean's rubber, so the bean keeps its shine as it bursts.
   private beanInk = new BeanInkRenderer((mat) => prepareCastMaterial(mat, 'models/bean', false));
+  private aura = new CastAura();
 
   private bound = new Map<Actor, ModelInstance>();
   private free = new Map<string, ModelInstance[]>();
-  private ghosts = new Map<string, ModelInstance>();
+  /** One instance per model for draws of no actor. */
+  private unbound = new Map<string, ModelInstance>();
   private usedThisFrame = new Set<Actor>();
   private loops = new WeakMap<Actor, { sprite: string; frame: number; loop: number }>();
   /** The light of the frame being drawn; null draws the Cast lit as the Stage is painted. */
@@ -1015,12 +1022,12 @@ export class CastRenderer {
     return prev.loop;
   }
 
-  private acquire(model: PreparedModel, actor: Actor | null, ghost: boolean): ModelInstance {
-    if (ghost || !actor) {
-      let inst = this.ghosts.get(model.id);
+  private acquire(model: PreparedModel, actor: Actor | null): ModelInstance {
+    if (!actor) {
+      let inst = this.unbound.get(model.id);
       if (!inst) {
         inst = cloneInstance(model);
-        this.ghosts.set(model.id, inst);
+        this.unbound.set(model.id, inst);
       }
       return inst;
     }
@@ -1057,6 +1064,9 @@ export class CastRenderer {
     const u = castLight,
       light = this.light;
     u.uCastPx.value.set(logicalWidth / target.width, HEIGHT / target.height, HEIGHT);
+    const aura = draw.aura;
+    u.uCastBodyGlow.value.set(...AURA.immortal.halo, aura ? clamp(aura.immortal, 0, 1) * 0.85 : 0);
+    u.uCastAuraRim.value.set(...AURA.bonus.mid, aura ? clamp(aura.bonus, 0, 1) * 1.4 : 0);
     const lights = light ? glowLightsFor(light.glow, draw.actor, draw.x, draw.y - 45) : [];
     for (let i = 0; i < 2; i++) {
       const l = lights[i];
@@ -1150,7 +1160,7 @@ export class CastRenderer {
       return;
     }
 
-    const inst = this.acquire(model, draw.actor, !!draw.ghost);
+    const inst = this.acquire(model, draw.actor);
     if (anim) {
       if (inst.activeSprite !== draw.sprite) {
         inst.activeAction?.stop();
@@ -1220,7 +1230,7 @@ export class CastRenderer {
       inst.clipPlane.setFromNormalAndCoplanarPoint(TEMP_NORMAL, TEMP_POINT);
     }
 
-    applyAppearance(inst, draw.color, !!draw.ghost);
+    applyAppearance(inst, draw.color);
 
     this.camera.right = logicalWidth;
     this.camera.updateProjectionMatrix();
@@ -1234,6 +1244,9 @@ export class CastRenderer {
     this.scene.remove(inst.wrapper);
     if (tumbledCrate) tumbledCrate.quaternion.copy(TEMP_SAVED_QUAT);
 
+    // The aura goes behind him, before he is laid over it.
+    if (draw.aura) this.aura.render(gl, target, worldTarget, draw.aura, logicalWidth, HEIGHT);
+
     // Composite onto worldTarget with NeutralToneMapping, linear -> sRGB, and actor alpha.
     this.compositeMaterial.uniforms.opacity!.value = alpha;
     gl.setRenderTarget(worldTarget);
@@ -1243,10 +1256,10 @@ export class CastRenderer {
   dispose() {
     for (const inst of this.bound.values()) disposeObjectTree(inst.root, false);
     for (const bucket of this.free.values()) for (const inst of bucket) disposeObjectTree(inst.root, false);
-    for (const inst of this.ghosts.values()) disposeObjectTree(inst.root, false);
+    for (const inst of this.unbound.values()) disposeObjectTree(inst.root, false);
     this.bound.clear();
     this.free.clear();
-    this.ghosts.clear();
+    this.unbound.clear();
     this.castTarget?.dispose();
     this.castTarget = null;
     this.canvas?.removeEventListener('webglcontextrestored', this.dropEnvironment);
@@ -1255,5 +1268,6 @@ export class CastRenderer {
     this.compositeGeometry.dispose();
     this.compositeMaterial.dispose();
     this.beanInk.dispose();
+    this.aura.dispose();
   }
 }

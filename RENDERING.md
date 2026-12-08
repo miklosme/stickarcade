@@ -23,8 +23,10 @@ screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` 
    `uiBatch.original = true` draws the Original's UI sprites and bitmap fonts everywhere.
 3. **World pass:**
    - When `GameRenderer.sprites` is `false` and the `CastLibrary` has loaded, `planWorld` walks the
-     painted Stage back layers (`drawStageBack`), the bonus-mode red ghost (`g.bonus > 0`), and all
-     visible actors sorted by `depth` descending then `id` ascending.
+     painted Stage back layers (`drawStageBack`) and all visible actors sorted by `depth`
+     descending then `id` ascending. The Stickman's draw carries his aura (`playerAura`,
+     "Auras" below) while he is Immortal or the bonus lasts. The Original's bonus ghost (a red,
+     jittering copy of the player) is drawn only when the player's sprite has no model.
    - Actors whose `sprite` is in `library.bySprite` (the five rigged characters, the crate, and the
      four rigid 3D power-ups) flush the preceding 2D batch segment (after drawing `s_powerup_glow`
      behind floating pick-ups) and emit a `cast` step for `CastRenderer.renderActor`. Smoke
@@ -124,8 +126,7 @@ in `src/game/cast-load.ts`:
   before every fill (`renderOrder = -1`), so fills cover them wherever the model is and only the
   outer edge keeps a line, with no lines where parts overlap. The Cast camera's view units are
   game px, so the width does not change with the actor's scale; mirroring is handled by the normal
-  matrix. `applyAppearance` hides the shells on the bonus-mode ghost and tints them like the fills
-  for a coloured actor. The animation widget previews it (`bun run anim:widget <model> --contour`).
+  matrix. `applyAppearance` tints them like the fills for a coloured actor. The animation widget previews it (`bun run anim:widget <model> --contour`).
 - **Bean death ink shader (`src/game/cast-bean-ink.ts`).** For `s_bean_die`, `CastRenderer` draws the
   deterministic blob field from `beanDeathField(frame, flightDistance)` (`src/anim/bean.ts`) through
   `BeanInkRenderer`, a raymarched 3D smooth-union (`smin`) metaball field composited through the
@@ -152,13 +153,36 @@ in `src/game/cast-load.ts`:
 - **Appearance states (`applyAppearance`).**
   - **Normal Stickman (`color === 0`):** uses the model's authored materials untouched (the frozen
     engine tints the white Stickman sprite black).
-  - **Shield state (Stickman, `color === 0xffffff`):** switches body and face to a glowing white
-    look (`SHIELD_BODY_COLOR`, `SHIELD_FACE_COLOR`, `SHIELD_EMISSIVE`) while keeping the dark eyes
-    (`face_2`) readable.
-  - **Bonus ghost (`ghost: true`):** solid red with `GHOST_EMISSIVE` and no rim, drawn behind the
-    Cast at the player's pose, loop count and `alpha = 0.5`.
+  - **Shield state (Stickman, `color === 0xffffff`):** switches body and face to a white look
+    (`SHIELD_BODY_COLOR`, `SHIELD_FACE_COLOR`, `SHIELD_EMISSIVE`) while keeping the dark eyes
+    (`face_2`) readable. The Immortal aura ("Auras") then turns it into a light.
   - **Other actors:** `color === 0xffffff` keeps base colours; any other hex tint multiplies
     `baseColor`. Actor `alpha` is applied during the composite pass.
+
+## Auras (`src/game/cast-aura.ts`)
+
+The Stickman gives off light while he is Immortal and burns red while the bonus lasts. Both auras
+grow out of his own silhouette, and both are rendering only: `playerAura` (`light.ts`) reads how
+strong each is from `g.shield` and `g.bonus`, each going out over the last `SHIELD_OUT` ticks, and
+the tick that moves them.
+
+- **Where the silhouette comes from.** `CastRenderer` draws every actor alone into the Cast's
+  target before laying it on the world. When the draw carries an `aura`, `CastAura` takes that
+  target's coverage at a quarter of its size, blurs it twice (narrow, then wide on top), and draws
+  the aura onto the world from the two blurs, behind the Stickman, before he is composited over it.
+  The grass is drawn after the Cast, so it stands in front of the aura's foot as of his.
+- **Immortal (`AURA.immortal`).** A white light that hugs the body (the narrow blur) and a wide
+  cool blue halo (the wide blur), added to what is behind; it breathes slowly. His body is lit as a
+  light too (`uCastBodyGlow` in the Cast's rim shader): a white-hot core that keeps a little of its
+  shading, going to the halo's blue at the edges, past white so the tone mapping rolls it off. The
+  eyes take none of it (they have no rim).
+- **Bonus (`AURA.bonus`).** A translucent red envelope around him: a thin bright edge that licks
+  upward in tongues, a fill that thickens toward his body, and streaks of energy rising through it.
+  The wide blur is read a little below each pixel through a noise that scrolls up, and cut at a low
+  level, so the envelope reaches higher above him than beside him. It runs hot orange close to the
+  body, and is laid over what is behind like paint, so it stays red on the bright sky. His edges
+  catch the red (`uCastAuraRim`). It takes the place of the Original's bonus ghost in 3D.
+- `bun run game:shot light-aura` shows both, and both together, at two ticks each.
 
 ## Crate wood shader (`src/game/cast-crate.ts`)
 
@@ -212,7 +236,7 @@ texture. Its painted wood surface is added by a shader at load time:
   animation (the half-cycle runs) `CastRenderer` draws the near and far limbs swapped, which puts
   the feet in the same places on the ground.
 - Covers the five rigged characters, crates, sheepballs and the saw wheel (`s_powerup_wheel`). Skips
-  floating pick-ups, the bonus ghost, particles, HUD skulls, mud and hidden/sunk parts
+  floating pick-ups, particles, HUD skulls, mud and hidden/sunk parts
   (`VISIBLE_SCALE`).
 - Overlapping shadows combine with `max` (never crushing to black), multiply by the cool-olive
   `SHADOW_TINT`, lean slightly left (`SUN_LEAN_X`) away from the upper-right sun, and fade and
@@ -349,6 +373,13 @@ the lit sprites' part in `render.ts`.
   - _The highlight._ Where the surface mirrors the sun to the camera, the shader adds a soft
     highlight (the third number of `gain`; the wheel has one, the planks none). It is worked out
     on screen, so it stays on the sun's side of a round thing however the picture is turned.
+  - _Gloss (`gloss: true`, the wheel)._ A smooth normal map under a broad highlight reads as
+    plastic. The wheel's normal map carries the paint's own grain as relief, and its blue is the
+    surface's gloss instead of how far the normal points out (the shader rebuilds that from red and
+    green). The gloss scales the highlight and how small and bright it is, and a part of the lit
+    edges: the wood is dull and its grooves duller, the cloth takes no highlight and less edge
+    light, the hub is polished. A gloss pair's lit edges ease toward white instead of clipping
+    there, so a light pink sail's edge stays pink.
   - _A lit picture must not have the same light painted in._ The painted wheel has a highlight on
     its hub, and a painted highlight circles the pivot as the wheel turns. The lit material
     draws `wheel.flat.webp`, the wheel with the hub's painted light taken out, and the highlight
@@ -385,13 +416,13 @@ show every frame of its animation, not eight of them.
 | View                                                                                              | Group    | What it shows                                                                                                                     | `<view>.png`                                     |
 | ------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `action`, `burst`                                                                                 | `scenes` | The two gameplay frames (`concept-art/tools/scenes.ts`)                                                                           | Game above the concept frame (`1376 × 768` each) |
-| `effects`                                                                                         | `scenes` | Swing trail, shielded player + bonus ghost, sheepball, fading corpse; below it, the player's death in the grey death fade         | Game above its 2D picture (`1376 × 768` each)    |
+| `effects`                                                                                         | `scenes` | Swing trail, the player Immortal and in the bonus (both auras), sheepball, fading corpse; below it, the player's death in the grey death fade | Game above its 2D picture (`1376 × 768` each)    |
 | `powerups`                                                                                        | `scenes` | All four 3D power-ups (`hp`, `shield`, `bonus`, `wheel`) at four ticks/angles across their rock and spin cycle                    | Each row of the game above the same row in 2D    |
 | `crates`                                                                                          | `scenes` | All five plain-wood Crate variants side by side at rest (facing right and left), plus falling and rolling Crates                  | Game above its 2D picture (`1376 × 768` each)    |
 | `crates-break`                                                                                    | `scenes` | All five Crate variants breaking via `game.breakBox`, each beside an unbroken Crate of the same variant to compare plank colours  | Game above its 2D picture (`1376 × 768` each)    |
 | `mud`                                                                                             | `scenes` | Bean ground splash progression (`frame` 0, 2, 5, 10 and mirrored `sx = -1`) and uniform alpha fade (`1.0, 0.6, 0.3, 0.12`)        | Each row of the game above the same row in 2D    |
 | `anim-<sprite>` (27 views)                                                                        | `anim`   | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left                      | Each row of the game above the same row in 2D    |
-| `light-clear`, `light-peek`, `light-hidden`, `light-glow`, `light-barn`, `light-wheel` (6 views)   | `light`  | The light system: the sun clear of the trees, peeking past a crown and hidden behind it, with Skeletons across the screen and in the shade; the glow lights; the barn's roof crossing the sun at three camera positions; the wheel at four angles | Game above its 2D picture, which has no light system |
+| `light-clear`, `light-peek`, `light-hidden`, `light-glow`, `light-aura`, `light-barn`, `light-wheel` (7 views) | `light`  | The light system: the sun clear of the trees, peeking past a crown and hidden behind it, with Skeletons across the screen and in the shade; the glow lights; the Stickman's auras (Immortal, bonus, both); the barn's roof crossing the sun at three camera positions; the wheel at four angles | Game above its 2D picture, which has no light system |
 | `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI)                            | `live`   | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD | Game above its 2D picture                        |
 | `ui-menu`, `ui-pause`, `ui-scores`, `ui-hud`, `ui-tutorial-swipe`, `ui-tutorial-attack`, `ui-tutorial-keys-move`, `ui-tutorial-keys-attack` (8 views) | `ui` | Fixed UI screens (title menu, pause screen, scoreboard, main HUD + power-up timers, touch and keyboard tutorial prompts) | Each screen of the game above its 2D picture |
 

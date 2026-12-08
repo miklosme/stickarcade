@@ -13,7 +13,7 @@ import {
   WHEEL_NORMAL,
   type StageDraw,
 } from './stage';
-import { glowLights, sunAt, TREE_SHADE, treeShade } from './light';
+import { glowLights, playerAura, sunAt, TREE_SHADE, treeShade } from './light';
 import { LightRenderer } from './light-render';
 import { beanDeathFlightOf } from '../anim/bean';
 import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
@@ -104,10 +104,18 @@ const LIT_COLOUR = TEXTURES + extraPages.length;
  * colour texture and its normal map, drawn by the batch's lit material. The wheel turns and the
  * planks spin, so light painted into them would turn with them. `gain`: how strongly the edges
  * that face the sun are lit, how strongly those that face away are shaded, and how bright the
- * highlight is where the surface mirrors the sun.
+ * highlight is where the surface mirrors the sun. `gloss`: the normal map's blue is the surface's
+ * gloss, not how far the normal points out of the picture (`scripts/stage-normals.ts`): it scales
+ * the highlight and how hard it is, and a part of the lit edges.
  */
-const litPairs: { colour: number; normal: string; bias: number; gain: [number, number, number] }[] = [
-  { colour: LIT_COLOUR, normal: WHEEL_NORMAL, bias: 0, gain: [0.85, 0.5, 0.9] },
+const litPairs: {
+  colour: number;
+  normal: string;
+  bias: number;
+  gain: [number, number, number];
+  gloss?: boolean;
+}[] = [
+  { colour: LIT_COLOUR, normal: WHEEL_NORMAL, bias: 0, gain: [0.85, 0.5, 2.2], gloss: true },
   ...art.pages.flatMap((p, i) =>
     p.normal
       ? [
@@ -206,7 +214,7 @@ function litFragmentShader(pairs: typeof litPairs) {
   const pick = pairs
     .map(
       (p, i) =>
-        `${i ? 'else ' : ''}if(texpage<${i + 0.5}){ pixel=texture2D(colourMap[${i}],texcoord,${p.bias.toFixed(2)}); normal=texture2D(normalMap[${i}],texcoord).xyz; gain=vec3(${p.gain.map((g) => g.toFixed(3)).join(',')}); }`,
+        `${i ? 'else ' : ''}if(texpage<${i + 0.5}){ pixel=texture2D(colourMap[${i}],texcoord,${p.bias.toFixed(2)}); normal=texture2D(normalMap[${i}],texcoord).xyz; gain=vec3(${p.gain.map((g) => g.toFixed(3)).join(',')}); ${p.gloss ? 'gloss=normal.z; normal.z=1.;' : ''} }`,
     )
     .join('\n  ');
   return `
@@ -220,9 +228,11 @@ varying float texpage;
 varying vec4 color;
 varying vec2 screen;
 void main(){
-  vec4 pixel=vec4(1.); vec3 normal=vec3(.5,.5,1.); vec3 gain=vec3(0.);
+  // gloss<0: the map's blue is the normal's own; otherwise it is the gloss, and the normal is one long
+  vec4 pixel=vec4(1.); vec3 normal=vec3(.5,.5,1.); vec3 gain=vec3(0.); float gloss=-1.;
   ${pick}
   normal=normal*2.-1.;
+  if(gloss>=0.) normal.z=sqrt(max(1.-dot(normal.xy,normal.xy),0.));
   // the picture's right and down on screen (+Y up), from how its coordinates change over the screen
   vec2 right=normalize(vec2(dFdx(texcoord.x),dFdy(texcoord.x)));
   vec2 down=-normalize(vec2(dFdx(texcoord.y),dFdy(texcoord.y)));
@@ -236,13 +246,27 @@ void main(){
   float facing=edge>.001?dot(lean/max(length(lean),.001),light):0.;
   float lit=edge*smoothstep(.1,.7,facing)*gain.x;
   float shade=edge*smoothstep(.08,.66,-facing)*gain.y;
-  // lit in the surface's own colour (a screen would turn dark wood orange), with a little of the sun's
-  pixel.rgb=mix(pixel.rgb,min(pixel.rgb*(1.+sunTint*1.5)+sunTint*.07,vec3(1.)),lit);
-  pixel.rgb=mix(pixel.rgb,pixel.rgb*shadeTint,shade);
-  // the highlight, where the surface mirrors the sun to the camera: it stays on the sun's side of
-  // a round thing however the picture is turned
   vec3 half3=normalize(vec3(light*.957,1.28));
-  pixel.rgb+=sunTint*pow(max(dot(normalize(vec3(lean,normal.z)),half3),0.),18.)*gain.z;
+  float mirror=max(dot(normalize(vec3(lean,normal.z)),half3),0.);
+  if(gloss<0.){
+    // lit in the surface's own colour (a screen would turn dark wood orange), with a little of the sun's
+    pixel.rgb=mix(pixel.rgb,min(pixel.rgb*(1.+sunTint*1.5)+sunTint*.07,vec3(1.)),lit);
+    pixel.rgb=mix(pixel.rgb,pixel.rgb*shadeTint,shade);
+    // the highlight, where the surface mirrors the sun to the camera: it stays on the sun's side of
+    // a round thing however the picture is turned
+    pixel.rgb+=sunTint*pow(mirror,18.)*gain.z;
+  } else {
+    // A matte surface (the cloth, the wood's grooves) takes less of the edge light, and the light
+    // eases toward white instead of clipping there: a light pink edge stays pink, not plastic white.
+    lit*=mix(.55,1.,smoothstep(0.,.4,gloss));
+    vec3 lift=(pixel.rgb*sunTint*1.5+sunTint*.07)*(1.-pixel.rgb);
+    pixel.rgb+=lift*lit;
+    pixel.rgb=mix(pixel.rgb,pixel.rgb*shadeTint,shade);
+    // A dull surface mirrors the sun broadly and dimly, a polished one in a small bright spot; the
+    // highlight takes some of the surface's own colour, as wood's sheen does.
+    vec3 sheen=mix(sunTint,pixel.rgb*sunTint*2.,.35);
+    pixel.rgb+=sheen*pow(mirror,mix(8.,30.,gloss))*gain.z*gloss*gloss;
+  }
   gl_FragColor=pixel*color;
 }
 `;
@@ -1098,32 +1122,13 @@ export class GameRenderer {
       if (range) steps.push({ kind: 'smoke', start: range.start, count: range.count });
     };
     drawStageBack(b, g, true);
-    if (g.bonus > 0 && g.player.visible) {
+    // The bonus ghost: in 3D the Stickman's red aura takes its place (cast-aura.ts), drawn with him.
+    if (g.bonus > 0 && g.player.visible && !library.bySprite.has(g.player.sprite)) {
       const gx = g.player.x - g.viewX + Math.sin(g.tickCount * 13) * 5;
       const gy = g.player.y + Math.cos(g.tickCount * 7) * 5;
-      if (library.bySprite.has(g.player.sprite)) {
-        flush();
-        steps.push({
-          kind: 'cast',
-          draw: {
-            actor: null,
-            loopSource: g.player,
-            sprite: g.player.sprite,
-            frame: g.player.frame,
-            x: gx,
-            y: gy,
-            sx: g.player.sx,
-            sy: 1,
-            angle: 0,
-            color: 0xff0000,
-            alpha: 0.5,
-            ghost: true,
-          },
-        });
-      } else {
-        b.sprite(g.player.sprite, g.player.frame, gx, gy, g.player.sx, 1, 0, 0xff0000, 0.5);
-      }
+      b.sprite(g.player.sprite, g.player.frame, gx, gy, g.player.sx, 1, 0, 0xff0000, 0.5);
     }
+    const aura = playerAura(g);
     for (const e of [...g.actors].sort((a, b) => b.depth - a.depth || a.id - b.id)) {
       if (
         e.kind === 'skull' ||
@@ -1154,6 +1159,7 @@ export class GameRenderer {
               alpha: e.alpha,
               tick: g.tickCount,
               beanFlight: e.sprite === 's_bean_die' ? beanDeathFlightOf(e) : undefined,
+              aura: e === g.player && (aura.immortal > 0 || aura.bonus > 0) ? aura : undefined,
             },
           });
         }

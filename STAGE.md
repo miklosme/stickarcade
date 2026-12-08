@@ -202,8 +202,18 @@ bun run stage:normals            # public/assets/stage/wheel.n.webp and wheel.fl
   beside it in `wheel-height.prompt.txt`. Read the height map before building from it: a model
   that keeps the picture's painted light in it makes one side of every spar higher.
 - `scripts/stage-normals.ts` turns it into the normal map (red: lean to the picture's right,
-  green: down the picture, blue: out of it), and adds a bevel along the silhouette, which the
-  height map does not have. `RELIEF`, `BEVEL` and `SMOOTH` set how strong it is.
+  green: down the picture), and adds a bevel along the silhouette, which the height map does not
+  have. `RELIEF`, `BEVEL` and `SMOOTH` set how strong it is.
+  - _The grain._ The height map is smooth by design, and a smooth beam under a highlight reads as
+    plastic. So the paint's own fine light and dark (the picture less a blurred copy) is added as
+    relief: a groove where the paint is darker. On the wood it is drawn out along the line to the
+    pivot, the way every spar's grain runs, which keeps the painted lines and drops the speckle;
+    the cloth takes a little of it as it is, the hub none (`GRAIN`). The cloth is told from the
+    wood by its colour (pink, its blue near its green); its torn edges get a thinner bevel
+    (`CLOTH_BEVEL`).
+  - _Blue is the gloss_ (`SHEEN`), not how far the normal points out of the picture: the game
+    rebuilds that from red and green. The wood's ridges are dull, its grooves duller, the cloth
+    has none and the hub is polished (`RENDERING.md`, the lit material).
 - It also writes `wheel.flat.webp`: `wheel.webp` with the hub made the same all the way round.
   The hub is a round cap in the middle of the turn, so its painted highlight circled the pivot
   as the wheel turned. Each ring of the cap about the pivot gets the ring's mean colour (`HUB`),

@@ -84,10 +84,14 @@ An object a character holds, such as the Skeleton's sword and shield.
 _Avoid_: weapon (for the shield), equipment
 
 **Shield state**:
-The glowing white look the Stickman takes while the shield power-up is active, keeping the dark eyes readable.
+The glowing white look the Stickman takes while the shield power-up is active, keeping the dark eyes readable. With the Cast layer it comes with the **Immortal aura**.
+
+**Aura**:
+What the Stickman gives off, grown from his own silhouette (`src/game/cast-aura.ts`). The **Immortal aura** is a white-hot body with a cool blue halo; the **Bonus aura** is a translucent red envelope licking upward around him while the bonus power-up is active.
+_Avoid_: glow (that is a Glow light or the pick-up glow sprite), fire
 
 **Bonus ghost**:
-The translucent red trailing copy of the Stickman drawn behind the Cast while the bonus power-up is active.
+The Original's bonus look: a translucent red, jittering copy of the Stickman drawn behind the Cast. With the Cast layer the **Bonus aura** takes its place; the ghost is drawn only in the 2D reference.
 
 ## The stage
 

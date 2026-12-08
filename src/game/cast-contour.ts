@@ -101,15 +101,11 @@ export function addContour(root: THREE.Object3D, lightness = 0.4): ContourShell[
   });
 }
 
-/**
- * Match the shells to the actor's look: hidden on the bonus-mode ghost, tinted like the fills when
- * the actor carries a colour other than white.
- */
+/** Match the shells to the actor's look: tinted like the fills when the actor carries a colour other than white. */
 const TINT = new THREE.Color();
 
-export function applyContourAppearance(shells: ContourShell[], color: number, ghost: boolean) {
+export function applyContourAppearance(shells: ContourShell[], color: number) {
   for (const shell of shells) {
-    shell.mesh.visible = !ghost;
     shell.material.color.copy(shell.baseColor);
     if (color !== 0xffffff) shell.material.color.multiply(TINT.setHex(color));
   }
