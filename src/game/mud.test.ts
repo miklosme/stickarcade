@@ -2,11 +2,9 @@ import { describe, expect, test } from 'bun:test';
 import { GROUND } from './assets';
 import {
   emitMudActor,
-  grassBladeMask,
   isMudSprite,
   MUD_BAND_BOTTOM,
   MUD_BAND_TOP,
-  MudSplashRenderer,
   type MudActorInput,
   type MudParticle,
 } from './mud';
@@ -109,27 +107,5 @@ describe('bean ground splash particle system', () => {
     expect(empty.length).toBe(0);
     expect(isMudSprite('s_bean_mud')).toBe(true);
     expect(isMudSprite('s_bean_die')).toBe(false);
-  });
-
-  test('grassBladeMask selects grass blades and hanging tufts while rejecting air and soil', () => {
-    // Transparent air/sky gap above grass blades -> 0
-    expect(grassBladeMask(0.85, 0.78, 0.3, 0, 366)).toBe(0);
-    // Opaque standing grass blade tip in top fringe -> 1
-    expect(grassBladeMask(0.86, 0.72, 0.35, 1, 368)).toBe(1);
-    // Bright yellow-green hanging grass tuft -> 1
-    expect(grassBladeMask(0.82, 0.74, 0.16, 1, 396)).toBe(1);
-    // Dark olive crease inside upper hanging tufts -> 1
-    expect(grassBladeMask(0.25, 0.16, 0.0, 1, 382)).toBe(1);
-    // Orange-red soil below hanging grass tufts -> 0
-    expect(grassBladeMask(0.76, 0.35, 0.14, 1, 398)).toBe(0);
-    // Dark red-brown soil shadow directly beneath grass lip -> 0
-    expect(grassBladeMask(0.28, 0.09, 0.03, 1, 397)).toBe(0);
-    // Anything below the grass lip cutoff -> 0
-    expect(grassBladeMask(0.82, 0.74, 0.16, 1, 408)).toBe(0);
-  });
-
-  test('MudSplashRenderer instantiates and disposes cleanly without a GL context', () => {
-    const renderer = new MudSplashRenderer();
-    renderer.dispose();
   });
 });

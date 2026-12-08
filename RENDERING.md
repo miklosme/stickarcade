@@ -226,12 +226,14 @@ texture. Its painted wood surface is added by a shader at load time:
   - Pass 1 accumulates each actor's particles with additive blending into a compact grass-band
     `WebGLRenderTarget` (`MUD_BAND_TOP = 360` to `MUD_BAND_BOTTOM = 408`) so touching pools,
     streaks and droplets fuse smoothly with zero internal overlap seams.
-  - Pass 2 stains the underlying `ground.webp` pixels toward the Bean's charcoal-black ink colour
-    (multiply/darken-style mix weighted by field density so painted tuft shading and outlines stay
-    readable through the ink), thins/breaks at dark painted tuft outlines on the hanging lip, selects
-    individual standing blades on the top fringe via world-locked modulation, adds crisp upper-right
-    wet specular specks, masks strictly via `grassBladeMask` (zero air or soil leaks), and fades
-    uniformly with `actor.alpha` (`alphaLoss = 0.005`).
+  - Pass 2 composites the stain in two passes onto `worldTarget`: a multiplicative body pass
+    (`dst * mul`, every channel `<= 1`) that darkens the framebuffer toward Bean ink charcoal so
+    overlapping splashes only accumulate darker and painted tuft shading/outlines stay readable
+    through the ink, followed by an additive wet-highlight pass for crisp upper-right sun specks.
+    Both passes thin/break at dark painted tuft outlines on the hanging lip, select individual
+    standing blades on the top fringe via world-locked modulation, mask strictly to `ground.webp`'s
+    grass blades and hanging tufts (zero air or soil leaks), and fade uniformly with `actor.alpha`
+    (`alphaLoss = 0.005`).
 - Skipped when `GameRenderer.sprites = true`, so 2D reference mode draws the Original's `s_bean_mud`
   sprite through `uiBatch`.
 

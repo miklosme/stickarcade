@@ -82,21 +82,6 @@ function rand01(actorId: number, index: number, channel: number): number {
 }
 
 /**
- * Classifies a pixel of `public/assets/stage/ground.webp` (sRGB `[0, 1]` RGBA at `gameY`) as grass
- * blade / hanging grass tuft (`1`) vs air/sky/bushes (`0`) or orange-red soil / soil shadow (`0`).
- * Mirrors `grassMask` in `compositeFragmentShader`.
- */
-export function grassBladeMask(r: number, g: number, b: number, a: number, gameY: number): number {
-  if (a <= 0.01 || gameY >= 406) return 0;
-  const topBlade = 1 - smoothstep(372.5, 374.0, gameY);
-  const upperTuft = 1 - smoothstep(389.5, 391.5, gameY);
-  const gr = g / Math.max(r, 0.004);
-  const chroma = smoothstep(0.56, 0.7, gr) * smoothstep(0.03, 0.08, g - b);
-  const yCut = 1 - smoothstep(404.5, 406.0, gameY);
-  return a * Math.max(topBlade, Math.max(upperTuft, chroma)) * yCut;
-}
-
-/**
  * Pure, stateless radial spatter emitter for one `s_bean_mud` actor. Depends only on `actor` and
  * `viewX` (never wall-clock time or Math.random).
  */
@@ -371,7 +356,7 @@ void main() {
 }
 `;
 
-const compositeFragmentShader = /* glsl */ `
+const compositeCommonGlsl = /* glsl */ `
 precision highp float;
 
 uniform sampler2D uField;
@@ -399,16 +384,26 @@ float domeHeight(float v) {
   return 1.0 - exp(-2.8 * max(v - ISO, 0.0));
 }
 
-void main() {
+bool sampleSplash(
+  out vec3 gndRgb,
+  out float lum,
+  out float mask,
+  out float effF,
+  out float edgeCov,
+  out float fx1,
+  out float fx0,
+  out float fy1,
+  out float fy0
+) {
   vec2 bandUv = vec2(
     vPos.x / max(uBandRect.x, 1.0),
     1.0 - (vPos.y - uBandRect.y) / max(uBandRect.z, 1.0)
   );
   float f = texture2D(uField, bandUv).r * 4.0;
-  if (f <= 0.08) discard;
+  if (f <= 0.08) return false;
 
-  vec3 gndRgb = vec3(0.78, 0.72, 0.22);
-  float mask = 1.0;
+  gndRgb = vec3(0.78, 0.72, 0.22);
+  mask = 1.0;
   if (uBandRect.w > 0.5) {
     vec2 gUv = vec2(
       (vPos.x + uGroundRect.x) / uGroundRect.z,
@@ -417,11 +412,11 @@ void main() {
     float inside = step(0.0, gUv.x) * step(gUv.x, 1.0) * step(0.0, gUv.y) * step(gUv.y, 1.0);
     vec4 gnd = texture2D(uGround, gUv);
     mask = grassMask(gnd, vPos.y) * inside;
-    if (mask <= 0.01) discard;
+    if (mask <= 0.01) return false;
     gndRgb = gnd.rgb;
   }
 
-  float lum = dot(gndRgb, vec3(0.299, 0.587, 0.114));
+  lum = dot(gndRgb, vec3(0.299, 0.587, 0.114));
   float isLip = smoothstep(372.2, 374.2, vPos.y);
   float isTop = 1.0 - isLip;
 
@@ -436,32 +431,56 @@ void main() {
   float bladeWave = 0.5 + 0.5 * sin(wx * 1.55 + sin(wx * 0.43) * 1.9);
   float bladeMod = mix(1.0, mix(0.14, 1.32, smoothstep(0.28, 0.70, bladeWave)), isTop);
 
-  float effF = f * tuftMod * bladeMod;
-  if (effF <= 0.12) discard;
+  effF = f * tuftMod * bladeMod;
+  if (effF <= 0.12) return false;
 
   vec2 dUv = uTexel * 1.35;
-  float fx1 = texture2D(uField, bandUv + vec2(dUv.x, 0.0)).r * 4.0;
-  float fx0 = texture2D(uField, bandUv - vec2(dUv.x, 0.0)).r * 4.0;
-  float fy1 = texture2D(uField, bandUv + vec2(0.0, dUv.y)).r * 4.0;
-  float fy0 = texture2D(uField, bandUv - vec2(0.0, dUv.y)).r * 4.0;
+  fx1 = texture2D(uField, bandUv + vec2(dUv.x, 0.0)).r * 4.0;
+  fx0 = texture2D(uField, bandUv - vec2(dUv.x, 0.0)).r * 4.0;
+  fy1 = texture2D(uField, bandUv + vec2(0.0, dUv.y)).r * 4.0;
+  fy0 = texture2D(uField, bandUv - vec2(0.0, dUv.y)).r * 4.0;
 
   vec2 gradF = vec2(fx1 - fx0, -(fy1 - fy0)) * (tuftMod * bladeMod / (2.0 * 1.35));
   float gradLen = max(length(gradF), 0.02);
-  float edgeCov = smoothstep(-0.85, 0.85, (effF - ISO) / gradLen);
-  if (edgeCov <= 0.004) discard;
+  edgeCov = smoothstep(-0.85, 0.85, (effF - ISO) / gradLen);
+  return edgeCov > 0.004;
+}
+`;
 
-  // Stain the underlying painted grass toward Bean ink charcoal (multiply/darken style):
-  // thin edges tint the yellow-green grass visibly; thick cores reach deep charcoal-black while
-  // scaling by the grass's own painted luminance so lit tuft tops, shaded undersides and dark
-  // olive tuft creases remain clearly readable through the ink.
+// Pass 2a (multiplicative): strictly darkens the framebuffer (`dst * mul`, every channel <= 1)
+// so overlapping splashes only accumulate darker and never brighten an older stain.
+const stainFragmentShader =
+  compositeCommonGlsl +
+  /* glsl */ `
+void main() {
+  vec3 gndRgb;
+  float lum, mask, effF, edgeCov, fx1, fx0, fy1, fy0;
+  if (!sampleSplash(gndRgb, lum, mask, effF, edgeCov, fx1, fx0, fy1, fy0)) discard;
+
   float thick = smoothstep(ISO, ISO + 0.55, effF);
-  vec3 edgeStain = gndRgb * vec3(0.34, 0.33, 0.25);
-  vec3 coreInk = mix(gndRgb * vec3(0.11, 0.105, 0.085), vec3(0.095, 0.090, 0.075) * (0.30 + 1.15 * lum), 0.72);
-  vec3 stained = mix(edgeStain, coreInk, smoothstep(0.0, 0.78, thick));
-  // Preserve painted tuft shadow contrast along thin edges as well.
-  stained = mix(gndRgb, stained, mix(0.68, 0.96, thick));
+  vec3 edgeMul = vec3(0.34, 0.33, 0.25);
+  vec3 targetCore = mix(
+    gndRgb * vec3(0.11, 0.105, 0.085),
+    vec3(0.095, 0.090, 0.075) * (0.30 + 1.15 * lum),
+    0.72
+  );
+  vec3 coreMul = clamp(targetCore / max(gndRgb, vec3(0.02)), vec3(0.0), vec3(1.0));
+  vec3 stainMul = mix(edgeMul, coreMul, smoothstep(0.0, 0.78, thick));
+  float strength = mix(0.68, 0.96, thick) * edgeCov * mask * uTint.a;
+  vec3 mul = mix(vec3(1.0), stainMul * uTint.rgb, strength);
+  gl_FragColor = vec4(mul, 1.0);
+}
+`;
 
-  // Crisp small wet highlight specks from the upper-right sun so it reads as wet liquid ink, not a shadow.
+// Pass 2b (additive): crisp small wet highlight specks from the upper-right sun over the darkened stain.
+const specFragmentShader =
+  compositeCommonGlsl +
+  /* glsl */ `
+void main() {
+  vec3 gndRgb;
+  float lum, mask, effF, edgeCov, fx1, fx0, fy1, fy0;
+  if (!sampleSplash(gndRgb, lum, mask, effF, edgeCov, fx1, fx0, fy1, fy0)) discard;
+
   float hx = (domeHeight(fx1) - domeHeight(fx0)) * 0.5;
   float hy = -(domeHeight(fy1) - domeHeight(fy0)) * 0.5;
   vec3 N = normalize(vec3(-hx * 3.0, -hy * 3.0, 1.0));
@@ -470,9 +489,8 @@ void main() {
   float ndh = clamp(dot(N, H), 0.0, 1.0);
   float specMask = smoothstep(ISO + 0.04, ISO + 0.30, effF) * smoothstep(0.34, 0.66, lum);
   float wetSpec = pow(max(ndh, 0.0), 36.0) * 0.68 * specMask;
-  stained += vec3(0.88, 0.82, 0.68) * wetSpec;
-
-  gl_FragColor = vec4(stained * uTint.rgb, edgeCov * mask * uTint.a);
+  if (wetSpec <= 0.004) discard;
+  gl_FragColor = vec4(vec3(0.88, 0.82, 0.68) * wetSpec * uTint.rgb, edgeCov * mask * uTint.a);
 }
 `;
 
@@ -488,7 +506,8 @@ export class MudSplashRenderer {
   private bandTarget: THREE.WebGLRenderTarget | null = null;
   private compositeScene = new THREE.Scene();
   private compositeGeometry = new THREE.PlaneGeometry(1, 1);
-  private compositeMaterial: THREE.ShaderMaterial;
+  private stainMaterial: THREE.ShaderMaterial;
+  private specMaterial: THREE.ShaderMaterial;
   private compositeMesh: THREE.Mesh;
 
   private groundRect = new THREE.Vector4(
@@ -540,25 +559,43 @@ export class MudSplashRenderer {
     this.fieldScene.add(fieldMesh);
 
     this.bandRect.w = groundTexture ? 1 : 0;
-    this.compositeMaterial = new THREE.ShaderMaterial({
+    const sharedUniforms = {
+      uField: { value: null as THREE.Texture | null },
+      uGround: { value: groundTexture ?? null },
+      uGroundRect: { value: this.groundRect },
+      uBandRect: { value: this.bandRect },
+      uTexel: { value: this.texel },
+      uTint: { value: this.tint },
+    };
+    this.stainMaterial = new THREE.ShaderMaterial({
       vertexShader: compositeVertexShader,
-      fragmentShader: compositeFragmentShader,
-      uniforms: {
-        uField: { value: null },
-        uGround: { value: groundTexture ?? null },
-        uGroundRect: { value: this.groundRect },
-        uBandRect: { value: this.bandRect },
-        uTexel: { value: this.texel },
-        uTint: { value: this.tint },
-      },
+      fragmentShader: stainFragmentShader,
+      uniforms: sharedUniforms,
       transparent: true,
-      blending: THREE.NormalBlending,
+      blending: THREE.CustomBlending,
+      blendEquation: THREE.AddEquation,
+      blendSrc: THREE.ZeroFactor,
+      blendDst: THREE.SrcColorFactor,
+      blendEquationAlpha: THREE.AddEquation,
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneFactor,
       depthTest: false,
       depthWrite: false,
       side: THREE.DoubleSide,
       toneMapped: false,
     });
-    this.compositeMesh = new THREE.Mesh(this.compositeGeometry, this.compositeMaterial);
+    this.specMaterial = new THREE.ShaderMaterial({
+      vertexShader: compositeVertexShader,
+      fragmentShader: specFragmentShader,
+      uniforms: sharedUniforms,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    this.compositeMesh = new THREE.Mesh(this.compositeGeometry, this.stainMaterial);
     this.compositeMesh.frustumCulled = false;
     this.compositeScene.add(this.compositeMesh);
   }
@@ -576,14 +613,15 @@ export class MudSplashRenderer {
         magFilter: THREE.LinearFilter,
         generateMipmaps: false,
       });
-      this.compositeMaterial.uniforms.uField!.value = this.bandTarget.texture;
+      this.stainMaterial.uniforms.uField!.value = this.bandTarget.texture;
+      this.specMaterial.uniforms.uField!.value = this.bandTarget.texture;
     } else if (this.bandTarget.width !== worldWidth || this.bandTarget.height !== bandPxH) {
       this.bandTarget.setSize(worldWidth, bandPxH);
     }
     this.texel.set(1 / this.bandTarget.width, 1 / this.bandTarget.height);
   }
 
-  private uploadParticles(particles: MudParticle[]) {
+  private uploadParticles(particles: MudParticle[], flipU: number) {
     const count = Math.min(particles.length, MAX_PARTICLES);
     const corners = [
       [-1, -1],
@@ -607,7 +645,7 @@ export class MudSplashRenderer {
         this.positions[po + 1] = p.y + lx * s + ly * c;
         this.positions[po + 2] = 0;
         const uo = (vBase + k) * 4;
-        this.uvs[uo] = cx * QUAD_PAD;
+        this.uvs[uo] = cx * flipU * QUAD_PAD;
         this.uvs[uo + 1] = cy * QUAD_PAD;
         this.uvs[uo + 2] = p.shape;
         this.uvs[uo + 3] = p.seed;
@@ -652,7 +690,7 @@ export class MudSplashRenderer {
         this.compositeMesh.scale.set(g.width, BAND_HEIGHT, 1);
       }
 
-      this.uploadParticles(this.staging);
+      this.uploadParticles(this.staging, e.sx < 0 ? -1 : 1);
       gl.setRenderTarget(this.bandTarget);
       gl.setClearColor(0x000000, 0);
       gl.clear(true, false, false);
@@ -665,6 +703,9 @@ export class MudSplashRenderer {
         clamp(e.alpha, 0, 1),
       );
       gl.setRenderTarget(worldTarget);
+      this.compositeMesh.material = this.stainMaterial;
+      gl.render(this.compositeScene, camera);
+      this.compositeMesh.material = this.specMaterial;
       gl.render(this.compositeScene, camera);
     }
   }
@@ -675,6 +716,7 @@ export class MudSplashRenderer {
     this.fieldGeometry.dispose();
     this.fieldMaterial.dispose();
     this.compositeGeometry.dispose();
-    this.compositeMaterial.dispose();
+    this.stainMaterial.dispose();
+    this.specMaterial.dispose();
   }
 }
