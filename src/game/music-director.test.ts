@@ -84,6 +84,17 @@ test('the high scores play the milestone reached, without the heat, and the menu
   expect(run(director, game, 5).intensity).toBe(0);
 });
 
+test('the heat of one run does not reach the tutorial of the next', () => {
+  const director = new MusicDirector();
+  const game = playing();
+  game.combo = 5;
+  run(director, game, 6);
+  game.reset(); // left through the pause menu: no death, no high scores
+  director.update(game, FRAME, 0);
+  game.start(true);
+  expect(run(director, game, 5).intensity).toBe(0);
+});
+
 test('the power-ups and the pause reach the mix', () => {
   const director = new MusicDirector();
   const game = playing();

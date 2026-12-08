@@ -115,6 +115,7 @@ let solo = null;                   // id of the soloed stem, or null
 const states = { bonus: false, immortal: false };   // the power-up states, as the game would set them
 // An overlay stem (a state stem that replaces nothing) is what is left when the low end drops away.
 const overlay = (id) => { const s = song.stems.find((x) => x.id === id); return !!s.state && s.replaces === undefined; };
+let ready = false;                 // the audio graph is built: `ctx` exists from the start of loading
 let ctx = null, out = null, highpass = null, gains = {}, meters = {}, sources = [];
 const clock = new SongClock();     // where the song is, while the bonus state changes its rate
 const buffers = {};                // decoded once, reused by every AudioContext
@@ -125,7 +126,7 @@ const audible = () =>
   Object.fromEntries(STEM_IDS.map((id) => [id, !solo ? levels[id] : solo === id ? levels[id] || 1 : 0]));
 
 function applyLevels() {
-  if (!ctx) return;
+  if (!ready) return;
   const a = audible();
   for (const id of STEM_IDS) gains[id].gain.setTargetAtTime(a[id], ctx.currentTime, 0.05);
 }
@@ -162,7 +163,7 @@ function applyMix() {
 
 // The bonus state plays the song faster (and so higher); every stem glides together.
 function applyRate() {
-  if (!ctx) return;
+  if (!ready) return;
   const rate = songRate(song, states);
   if (rate === clock.rate) return;
   const time = ctx.currentTime + 0.03;
@@ -173,7 +174,7 @@ function applyRate() {
 const highpassHz = () => (states.immortal && song.immortal ? song.immortal.highpass : 20);
 function applyHighpass() {
   // The low end sweeps away as the shield comes up, and slams back the moment it ends.
-  if (ctx) highpass.frequency.setTargetAtTime(highpassHz(), ctx.currentTime, states.immortal ? 0.35 : 0.03);
+  if (ready) highpass.frequency.setTargetAtTime(highpassHz(), ctx.currentTime, states.immortal ? 0.35 : 0.03);
 }
 
 function bytes(b64) {
@@ -212,12 +213,14 @@ async function start() {
     src.start(t0);
     sources.push(src);
   }
+  ready = true;
   applyRate();
   $('play').textContent = 'Stop';
   requestAnimationFrame(draw);
 }
 
 function stop() {
+  ready = false;
   ctx.close();
   ctx = null;
   $('play').textContent = 'Play';

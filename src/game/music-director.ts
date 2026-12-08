@@ -47,20 +47,22 @@ export class MusicDirector {
   update(game: Game, seconds: number, bar: number): MusicMix {
     seconds = Math.min(seconds, 0.25); // a frame after a hidden tab is not a jump in the music
     const playing = game.mode === 'playing';
-    if (game.mode === 'menu') this.base = 0;
-    else if (playing && game.canSpawn) this.base = Math.max(this.base, milestone(game));
+    // The run is on once enemies spawn: the movement tutorial before that stays at 0.
+    const running = playing && game.canSpawn;
+    if (game.mode === 'menu') this.base = this.heat = 0;
+    else if (running) this.base = Math.max(this.base, milestone(game));
 
     // A rise starts on a bar line, so a new stem enters in time. A fall starts right away.
     if (this.base < this.applied || bar < 0 || bar !== this.lastBar) this.applied = this.base;
     this.lastBar = bar;
 
     if (!game.paused) {
-      const hot = playing ? (game.combo - 1) / 4 : 0;
+      const hot = running ? (game.combo - 1) / 4 : 0;
       const tau = hot > this.heat ? HEAT_ATTACK : HEAT_RELEASE;
       this.heat += (hot - this.heat) * (1 - Math.exp(-seconds / tau));
     }
 
-    const target = Math.min(1, this.applied + (playing ? HEAT_RANGE * this.heat : 0));
+    const target = Math.min(1, this.applied + (running ? HEAT_RANGE * this.heat : 0));
     const step = SLEW * seconds;
     this.intensity += Math.max(-step, Math.min(step, target - this.intensity));
 

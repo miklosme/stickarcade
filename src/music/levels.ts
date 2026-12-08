@@ -79,24 +79,33 @@ export const RATE_GLIDE = 0.12;
  * audio context's. The position keeps counting past the loop; divide it into bars or wrap it.
  */
 export class SongClock {
+  /** The rate the song plays at, or is gliding to. */
   rate = 1;
-  private time = 0;
-  private at = 0;
+  private from = 1; // the rate before the glide
+  private time = 0; // when the glide starts (or the song, with no glide)
+  private at = 0; // the position at `time`
+  private glide = 0;
   /** The song starts (position 0) at this time. */
   start(time: number) {
     this.time = time;
     this.at = 0;
-    this.rate = 1;
+    this.rate = this.from = 1;
+    this.glide = 0;
   }
   /** The rate glides to `rate` over RATE_GLIDE seconds from `time`. */
   setRate(rate: number, time: number) {
-    this.at = this.position(time) + (RATE_GLIDE * (this.rate + rate)) / 2;
-    this.time = time + RATE_GLIDE;
+    this.at = this.position(time);
+    this.time = time;
+    this.from = this.rate;
     this.rate = rate;
+    this.glide = RATE_GLIDE;
   }
-  /** Negative before the start. During a glide it stands still at the glide's end. */
+  /** Negative before the start. */
   position(time: number) {
-    return time < this.time && this.at > 0 ? this.at : this.at + (time - this.time) * this.rate;
+    const t = time - this.time;
+    if (t <= 0 || this.glide === 0) return this.at + t * this.from;
+    if (t < this.glide) return this.at + this.from * t + ((this.rate - this.from) * t * t) / (2 * this.glide);
+    return this.at + ((this.from + this.rate) / 2) * this.glide + (t - this.glide) * this.rate;
   }
 }
 

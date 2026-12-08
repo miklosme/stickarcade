@@ -23,24 +23,14 @@ test('every song gives each stem a level between 0 and 1 at every intensity and 
   }
 });
 
-test('a variant plays in place of its stem and an overlay comes on top', async () => {
-  const song = await load('neon-chainsaw.js');
-  const plain = stemLevels(song, 0.9);
-  expect(plain['drums-bonus']).toBe(0);
-  expect(plain.halo).toBe(0);
-  const bonus = stemLevels(song, 0.9, { bonus: true });
-  expect(bonus.drums).toBe(0);
-  expect(bonus['drums-bonus']).toBe(plain.drums!);
-  const immortal = stemLevels(song, 0.9, { immortal: true });
-  expect(immortal.halo).toBeGreaterThan(0);
-  expect(immortal.synths).toBe(plain.synths!);
-});
-
 test('immortal mutes the drums and guitars, and bonus plays the full mix faster', async () => {
   const song = await load('neon-chainsaw.js');
+  const plain = stemLevels(song, 0.9);
+  expect([plain['drums-bonus'], plain.halo]).toEqual([0, 0]);
   const immortal = stemLevels(song, 0.9, { immortal: true });
   expect([immortal.drums, immortal.guitars]).toEqual([0, 0]);
-  expect(immortal.lead).toBeGreaterThan(0);
+  expect(immortal.halo).toBeGreaterThan(0);
+  expect(immortal.lead).toBe(plain.lead!);
   // at a low intensity the bonus still brings every stem in
   const full = stemLevels(song, 1);
   const bonus = stemLevels(song, 0.3, { bonus: true });
@@ -60,6 +50,9 @@ test('the song clock keeps the position through a change of rate', () => {
   expect(clock.position(9)).toBeLessThan(0);
   expect(clock.position(14)).toBe(4);
   clock.setRate(2, 14);
+  // inside the glide the position is where the audio is, not where the glide will end
+  expect(clock.position(14)).toBe(4);
+  expect(clock.position(14 + RATE_GLIDE / 2)).toBeCloseTo(4 + (RATE_GLIDE / 2) * 1.25);
   const afterGlide = 4 + RATE_GLIDE * 1.5;
   expect(clock.position(14 + RATE_GLIDE)).toBeCloseTo(afterGlide);
   expect(clock.position(14 + RATE_GLIDE + 1)).toBeCloseTo(afterGlide + 2);
