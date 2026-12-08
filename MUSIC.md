@@ -163,14 +163,15 @@ the `Game` state: the engine is not changed for music.
 
 | Moment | Intensity |
 | --- | --- |
-| Menu, the movement tutorial, and a run until the first kill | 0 |
-| The player kills the first Bean with a punch or a kick | 0.30 |
+| Menu, the movement tutorial, and a run until the first step | 0 |
+| The player kills the third Bean with a punch or a kick, or makes the first combo kill (a punch or kick kill at x2 or more), whichever comes first | 0.30 |
 | … the first sheep | 0.45 |
 | … the first octopus | 0.62 |
 | … the first Skeleton | 0.80 |
 | 150 kills | 0.92 |
 
-A milestone counts only the player's own punch or kick. A kill by a sheepball, a crate or the saw
+The number of Beans is `BEAN_KILLS`. A
+milestone counts only the player's own punch or kick. A kill by a sheepball, a crate or the saw
 wheel is no milestone (they still count towards the 150). The director sees the player's kills by
 wrapping `Game.hit`, the step where a punch or kick lands, the same way `latchBeanMeleeDeaths`
 does: it calls the engine's own `hit` and only looks at which enemies died in it. Projectiles kill
@@ -195,6 +196,6 @@ in the collision step, outside `hit`.
 - **Muffle**: a low-pass closes over the first 1.5 s of the death animation and stays closed until
   the high scores; a pause closes it partly.
 
-The numbers are constants at the top of the two files (`MILESTONES`, `HEAT_RANGE`, `MUSIC_LEVEL` and
+The numbers are constants at the top of the two files (`MILESTONES`, `BEAN_KILLS`, `HEAT_RANGE`, `MUSIC_LEVEL` and
 so on). The player's filters are playback effects on rendered stems; anything with notes in it is
 made in REAPER.

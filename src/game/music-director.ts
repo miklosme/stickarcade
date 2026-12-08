@@ -16,9 +16,12 @@ export interface MusicMix {
 
 /**
  * Intensity once the player has killed the first enemy of each kind with a punch or a kick. A kill
- * by a sheepball, a crate or the saw wheel doesn't count.
+ * by a sheepball, a crate or the saw wheel doesn't count. The Bean is the exception: its milestone
+ * waits for the BEAN_KILLS-th Bean, or for the first combo kill if that comes first.
  */
 export const MILESTONES: Record<EnemyKind, number> = { bean: 0.3, sheep: 0.45, oct: 0.62, warrior: 0.8 };
+/** Beans killed with a punch or a kick before the Bean milestone. */
+export const BEAN_KILLS = 3;
 /** The last milestone: this many kills in one run. */
 export const LATE_KILLS = 150;
 export const LATE_INTENSITY = 0.92;
@@ -44,6 +47,10 @@ export class MusicDirector {
   private lastBar = -1;
   /** The kinds of enemy the player has killed with a punch or a kick since the menu. */
   readonly meleeKills = new Set<EnemyKind>();
+  /** Beans the player has killed with a punch or a kick since the menu. */
+  beanKills = 0;
+  /** The player has made a combo kill (a punch or kick kill at combo x2 or more) since the menu. */
+  comboKill = false;
 
   /**
    * Listen for the player's punches and kicks. `Game.hit` is the player's attack: an enemy alive
@@ -51,12 +58,20 @@ export class MusicDirector {
    * kills in the collision step instead, so those kills are not seen here. The game's rules don't
    * change: the wrapper calls the original and only looks.
    */
-  constructor(game: Pick<Game, 'actors' | 'hit'>) {
+  constructor(game: Pick<Game, 'actors' | 'hit' | 'combo'>) {
     const hit = game.hit.bind(game);
     game.hit = (type, position) => {
       const alive = game.actors.filter((e) => e.alive && isEnemy(e));
       hit(type, position);
-      for (const e of alive) if (!e.alive) this.meleeKills.add(e.kind as EnemyKind);
+      let kills = 0;
+      for (const e of alive) {
+        if (e.alive) continue;
+        kills++;
+        this.meleeKills.add(e.kind as EnemyKind);
+        if (e.kind === 'bean') this.beanKills++;
+      }
+      // Each kill raises the combo by one (to 5 at most), so a kill at x2 or more leaves it at 3 or more.
+      if (kills > 0 && game.combo >= 3) this.comboKill = true;
     };
   }
 
@@ -72,6 +87,8 @@ export class MusicDirector {
     if (game.mode === 'menu') {
       this.base = this.heat = 0;
       this.meleeKills.clear();
+      this.beanKills = 0;
+      this.comboKill = false;
     } else if (running) this.base = Math.max(this.base, this.milestone(game));
 
     // A rise starts on a bar line, so a new stem enters in time. A fall starts right away.
@@ -99,7 +116,9 @@ export class MusicDirector {
 
   private milestone(game: Game): number {
     let intensity = 0;
-    for (const kind of this.meleeKills) intensity = Math.max(intensity, MILESTONES[kind]);
+    for (const kind of this.meleeKills)
+      if (kind !== 'bean') intensity = Math.max(intensity, MILESTONES[kind]);
+    if (this.beanKills >= BEAN_KILLS || this.comboKill) intensity = Math.max(intensity, MILESTONES.bean);
     return game.killed >= LATE_KILLS ? LATE_INTENSITY : intensity;
   }
 }
