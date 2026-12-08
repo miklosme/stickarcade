@@ -56,8 +56,11 @@ const LAYOUT = {
     bottom: 376,
   },
   trees: { width: 1440, rate: 0.5, bottom: 384 },
-  // the ground is in world coordinates: the frame shows world x 574..1427
-  ground: { width: 2000, x0: FRAME_VIEW_X, left: ['ground-left'], right: ['ground-right'] },
+  // the ground is in world coordinates: the frame shows world x 574..1427.
+  // pad: extend past both world edges (0 and 2000) so camera shake (up to ±8 px) never exposes
+  // the ground's edge; the existing ground-left / ground-right panorama reaches -23..2024 (4094 px
+  // at 2×, within WebGL's 4096 texture limit).
+  ground: { width: 2000, pad: 24, x0: FRAME_VIEW_X, left: ['ground-left'], right: ['ground-right'] },
   // the windmill's origin on the frame: 480 + layer(0.8), on the ground line; the hub is 170 above
   // tower: the height of s_windmill, which the Concept frame keeps
   windmill: { x: 480 + ((FRAME_VIEW_X * 0.8 - 8) | 0) - FRAME_VIEW_X, hub: 170, tower: 246 },
@@ -133,6 +136,47 @@ function keyed(src: PNG, name: string): Img {
     } else {
       const m = b - Math.max(r, g) - 30;
       if (m > 0) rgb[i * 3 + 2] = b - m;
+    }
+  }
+  // Fine yellow-green grass blades along the top edge of `ground*` blend with the magenta backdrop
+  // into salmon-pink pixels where B < G, so `min(R, B) - G` misses them and leaves pink tips at
+  // full opacity. Re-unmix only the top blade fringe above the solid grass lip using yellow-grass
+  // blue excess (`p_b - 0.28 * p_g`).
+  if (job.key === 'magenta' && name.startsWith('ground')) {
+    let lipY = h;
+    for (let y = 0; y < h; y++) {
+      let solid = 0;
+      for (let x = 0; x < w; x += 4) if (a[y * w + x]! >= 0.99) solid++;
+      if (solid >= (w / 4) * 0.98) {
+        lipY = y;
+        break;
+      }
+    }
+    const denom = Math.max(1, bg[2]! - 0.28 * bg[1]!);
+    for (let y = 0; y < Math.min(h, lipY + 4); y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (a[i]! <= 0) continue;
+        const pr = data[i * 4]!,
+          pg = data[i * 4 + 1]!,
+          pb = data[i * 4 + 2]!;
+        const spill = Math.max(0, pb - 0.28 * pg);
+        const al = Math.min(a[i]!, Math.max(0, 1 - Math.min(1, spill / denom)));
+        if (al <= 0.02) {
+          a[i] = 0;
+          rgb[i * 3] = rgb[i * 3 + 1] = rgb[i * 3 + 2] = 0;
+          continue;
+        }
+        a[i] = al;
+        let r = Math.min(255, Math.max(0, (pr - (1 - al) * bg[0]!) / al));
+        const g = Math.min(255, Math.max(0, (pg - (1 - al) * bg[1]!) / al));
+        let b = Math.min(255, Math.max(0, (pb - (1 - al) * bg[2]!) / al));
+        if (r > g * 1.15) r = g * 1.15;
+        if (b > g * 0.45) b = g * 0.45;
+        rgb[i * 3] = r;
+        rgb[i * 3 + 1] = g;
+        rgb[i * 3 + 2] = b;
+      }
     }
   }
   return { w, h, rgb, a };
@@ -629,12 +673,12 @@ async function bushes() {
 }
 
 async function ground() {
-  const { width, x0, left, right } = LAYOUT.ground;
+  const { width, pad, x0, left, right } = LAYOUT.ground;
   const { img: src, x0: own, w } = await panorama('ground', left, right);
-  const dst = canvas(width * K, VIEW.h * K);
+  const dst = canvas((width + 2 * pad) * K, VIEW.h * K);
   const s = (VIEW.w * K) / w;
-  draw(dst, src, 0, 0, src.w, src.h, x0 * K - own * s, 0, src.w * s, VIEW.h * K);
-  await save('ground', dst);
+  draw(dst, src, 0, 0, src.w, src.h, (x0 + pad) * K - own * s, 0, src.w * s, VIEW.h * K);
+  await save('ground', dst, -pad);
 }
 
 /**

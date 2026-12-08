@@ -65,7 +65,7 @@ uniform vec4 uPos[${MAX_SHADOWS}]; // cx, cy, rx, ry
 uniform vec4 uOpt[${MAX_SHADOWS}]; // strength, flatSpan, 0, 0
 uniform vec3 uTint;
 uniform sampler2D uGround;
-uniform vec4 uGroundRect; // viewX, groundY, groundW, groundH
+uniform vec4 uGroundRect; // viewX - groundX, groundY, groundW, groundH
 uniform float uHasGround;
 varying vec2 vPos;
 
@@ -378,11 +378,12 @@ function collectBeanShadow(
   sin: number,
   alpha: number,
   out: ContactShadow[],
+  beanFlight?: number,
 ) {
   if (sprite === 's_bean_die') {
     // Emit soft contact shadows under the disintegrating ink blobs (clustered along X so
     // separated upper and lower ink masses each cast their own shadow without bridging empty grass).
-    const field = beanDeathField(frameIdx);
+    const field = beanDeathField(frameIdx, beanFlight);
     const spans: { minX: number; maxX: number; height: number; weight: number }[] = [];
     for (const b of field.blobs) {
       if (b.radius.x < 1.8 || b.radius.y < 0.8) continue;
@@ -473,10 +474,17 @@ function collectSheepShadow(
   makeShadow(minX - 2, maxX + 2, height, 0.22, alpha, 10, out);
 }
 
-function collectActorShadow(e: Actor, g: Game, library: CastLibrary, out: ContactShadow[]) {
+function collectActorShadow(
+  e: Actor,
+  g: Game,
+  library: CastLibrary,
+  out: ContactShadow[],
+  beanFlightOf?: (actor: Actor) => number | undefined,
+) {
   if (!e.visible || !e.alive || e.alpha <= 0 || e.sx === 0 || e.sy === 0 || !e.sprite) return;
   const drawX = (e.x | 0) - g.viewX;
-  if (drawX < -160 || drawX > g.width + 160) return;
+  const cull = e.sprite === 's_bean_die' ? 240 : 160;
+  if (drawX < -cull || drawX > g.width + cull) return;
 
   // Saw wheel: thin circular disc touching the ground at its bottom tangent chord (radius 45, engine.ts).
   if (e.kind === 'wheel' || e.sprite === 's_powerup_wheel') {
@@ -510,7 +518,20 @@ function collectActorShadow(e: Actor, g: Game, library: CastLibrary, out: Contac
       collectOctopusShadow(pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
       break;
     case 'models/bean':
-      collectBeanShadow(e.sprite, frameIdx, pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
+      collectBeanShadow(
+        e.sprite,
+        frameIdx,
+        pose,
+        drawX,
+        e.y,
+        e.sx,
+        e.sy,
+        cos,
+        sin,
+        e.alpha,
+        out,
+        e.sprite === 's_bean_die' ? beanFlightOf?.(e) : undefined,
+      );
       break;
     case 'models/sheep':
       collectSheepShadow(e.sprite, pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
@@ -519,11 +540,15 @@ function collectActorShadow(e: Actor, g: Game, library: CastLibrary, out: Contac
 }
 
 /** Collects all ground contact shadows for the current game frame. */
-export function collectShadows(g: Game, library: CastLibrary): ContactShadow[] {
+export function collectShadows(
+  g: Game,
+  library: CastLibrary,
+  beanFlightOf?: (actor: Actor) => number | undefined,
+): ContactShadow[] {
   const out: ContactShadow[] = [];
   for (const e of g.actors) {
     if (e.kind === 'skull' || e.kind === 'mud' || e.kind === 'float') continue;
-    collectActorShadow(e, g, library, out);
+    collectActorShadow(e, g, library, out, beanFlightOf);
     if (out.length >= MAX_SHADOWS) break;
   }
   return out;
@@ -576,8 +601,14 @@ export class ShadowRenderer {
     this.scene.add(this.mesh);
   }
 
-  render(gl: THREE.WebGLRenderer, g: Game, library: CastLibrary, camera: THREE.OrthographicCamera) {
-    const shadows = collectShadows(g, library);
+  render(
+    gl: THREE.WebGLRenderer,
+    g: Game,
+    library: CastLibrary,
+    camera: THREE.OrthographicCamera,
+    beanFlightOf?: (actor: Actor) => number | undefined,
+  ) {
+    const shadows = collectShadows(g, library, beanFlightOf);
     const count = Math.min(shadows.length, MAX_SHADOWS);
     if (count === 0) return;
 
@@ -586,7 +617,7 @@ export class ShadowRenderer {
       this.posUniforms[i]!.set(s.cx, s.cy, s.rx, s.ry);
       this.optUniforms[i]!.set(s.strength, s.flatSpan, 0, 0);
     }
-    this.groundRect.x = g.viewX;
+    this.groundRect.x = g.viewX - stage.layers.ground!.x;
     this.material.uniforms.uCount!.value = count;
     const bandHeight = BAND_BOTTOM - BAND_TOP;
     this.mesh.position.set(g.width * 0.5, BAND_TOP + bandHeight * 0.5, 0);

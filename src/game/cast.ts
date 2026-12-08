@@ -48,6 +48,8 @@ export interface CastDraw {
   ghost?: boolean;
   /** Game simulation tick count for deterministic render-only motion on rigid props. */
   tick?: number;
+  /** Captured upper-body flight distance (game px) for `s_bean_die`. */
+  beanFlight?: number;
 }
 
 interface RimUniforms {
@@ -1001,7 +1003,18 @@ export class CastRenderer {
     // smooth-union metaball shader so the spheres merge, neck and disintegrate in the bean's matte look.
     if (draw.sprite === 's_bean_die') {
       const steppedFrame = Math.floor(pos);
-      if (!this.beanInk.prepare(steppedFrame, draw.x, draw.y, draw.sx, draw.sy, draw.angle, draw.color))
+      if (
+        !this.beanInk.prepare(
+          steppedFrame,
+          draw.x,
+          draw.y,
+          draw.sx,
+          draw.sy,
+          draw.angle,
+          draw.color,
+          draw.beanFlight,
+        )
+      )
         return;
       this.camera.right = logicalWidth;
       this.camera.updateProjectionMatrix();

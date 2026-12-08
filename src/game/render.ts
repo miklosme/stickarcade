@@ -2,8 +2,11 @@ import * as THREE from 'three';
 import { assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
 import type { Region } from './types';
 import { Game, type Actor } from './engine';
+import type { TutorialVariant } from './input-device';
 import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } from './stage';
+import { beanDeathFlightOf } from '../anim/bean';
 import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
+import { PlankVariantTracker } from './cast-crate';
 import { ShadowRenderer } from './shadow';
 import { isSmokeSprite, SmokeRenderer } from './smoke';
 import { isMudSprite, MudSplashRenderer } from './mud';
@@ -32,10 +35,18 @@ export const art = artManifest as {
   pages: ArtPage[];
   sprites: Record<string, ArtFrame[]>;
 };
+interface UiGlyph extends ArtFrame {
+  shift: number;
+}
+interface UiFont {
+  height: number;
+  glyphs: Record<string, UiGlyph>;
+}
 export const ui = uiManifest as {
   scale: number;
   pages: ArtPage[];
   sprites: Record<string, ArtFrame[]>;
+  fonts?: Record<string, UiFont>;
 };
 /** CSS background slice metrics for drawing a packed remade UI sprite frame inside an HTML element. */
 export function uiSpriteStyle(sprite: string, frame: number, scale: number) {
@@ -438,13 +449,14 @@ export class Batch {
     maxWidth = Infinity,
   ) {
     let chars = [...String(value)];
+    const uiFont = !this.original && this.materials.length > 1 && font !== 'digits' ? ui.fonts?.[font] : undefined;
     const measure = (cs: string[]) =>
       cs.reduce(
         (w, c) =>
           w +
           (font === 'digits'
             ? (assets.digitMetrics[+c]?.width ?? 0) + 5
-            : (assets.fonts[font]!.glyphs[c]?.shift ?? 0)),
+            : (uiFont?.glyphs[c]?.shift ?? assets.fonts[font]!.glyphs[c]?.shift ?? 0)),
         0,
       );
     while (chars.length && measure(chars) > maxWidth) chars.pop();
@@ -467,6 +479,11 @@ export class Batch {
         const region = { ...f, x: f.x + metric.left, w: metric.width };
         this.quad(region, xx, y, region.w, region.h, 0, 0, 1, 1, 0, color, alpha);
         xx += metric.width + 5;
+      } else if (uiFont) {
+        const glyph = uiFont.glyphs[c] ?? uiFont.glyphs['?'];
+        if (!glyph) continue;
+        this.artQuad(glyph, UI_PAGE_OFFSET, xx, y, 1, 1, 0, color, alpha);
+        xx += glyph.shift;
       } else {
         const glyph = assets.fonts[font]!.glyphs[c] ?? assets.fonts[font]!.glyphs['?'];
         if (!glyph) continue;
@@ -520,15 +537,15 @@ export function buttons(g: Game): GameButton[] {
     b.push({ id: 'pause', label: 'Pause', sprite: 's_button_pause', x: 0, y: g.guiShift });
   return b;
 }
-function drawActor(b: Batch, e: Actor, g: Game) {
+function drawActor(b: Batch, e: Actor, g: Game, sprite = e.sprite) {
   if (!e.visible || !e.alive) return;
   if (e.kind === 'float') {
     b.text(e.value, (e.x | 0) - g.viewX, e.y - 25, 'digits', 'center', e.color, e.alpha);
     return;
   }
-  if (!e.sprite) return;
+  if (!sprite) return;
   if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y);
-  b.sprite(e.sprite, e.frame, (e.x | 0) - g.viewX, e.y, e.sx, e.sy, e.angle, e.color, e.alpha);
+  b.sprite(sprite, e.frame, (e.x | 0) - g.viewX, e.y, e.sx, e.sy, e.angle, e.color, e.alpha);
 }
 function drawStageBack(b: Batch, g: Game, painted = true) {
   const layer = (rate: number) => ((g.viewX * rate - 8) | 0) - g.viewX;
@@ -585,7 +602,7 @@ export function drawGround(b: Batch, g: Game, painted = true) {
 }
 // In-game HUD and prompts: score, lives, shield/bonus timers, the immortal
 // glow, flashes, the logo and the tutorial. Staged stills (`hideUI`) omit them.
-function drawHud(b: Batch, g: Game, half: number, promptOpen = false) {
+function drawHud(b: Batch, g: Game, half: number, tutorialVariant: TutorialVariant, promptOpen = false) {
   if (!g.shield) {
     b.sprite('s_hud_score', 0, 0, g.guiShift);
     b.sprite('s_hud_monsters', 0, g.width, g.guiShift);
@@ -616,75 +633,163 @@ function drawHud(b: Batch, g: Game, half: number, promptOpen = false) {
   const t = g.tutorial;
   if (t && t.alpha > 0 && g.player.alive) {
     b.sprite('s_tutorial_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, t.alpha);
+    const useKeyboard = tutorialVariant === 'keyboard' && !b.original;
+    const promptAlpha = Math.min(0.95, t.alpha);
     if (!t.type) {
-      b.sprite('s_text_swipe', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
-      b.sprite(
-        Math.sin((t.pulse * Math.PI) / 180) < 0 ? 's_hand_swipe_left' : 's_hand_swipe_right',
-        0,
-        150 - Math.cos((t.pulse * Math.PI) / 180) * 15,
-        305,
-        1,
-        1,
-        0,
-        0xffffff,
-        Math.min(0.9, t.alpha),
-      );
+      if (useKeyboard) {
+        b.sprite('s_text_move_keys', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
+        const phase = Math.sin((t.pulse * Math.PI) / 180);
+        const leftDown = phase < -0.25;
+        const rightDown = phase > 0.25;
+        b.sprite('s_key_left', leftDown ? 1 : 0, half - 49, 182 + (leftDown ? 5 : 0), 1, 1, 0, 0xffffff, promptAlpha);
+        b.sprite(
+          's_key_right',
+          rightDown ? 1 : 0,
+          half + 49,
+          182 + (rightDown ? 5 : 0),
+          1,
+          1,
+          0,
+          0xffffff,
+          promptAlpha,
+        );
+      } else {
+        b.sprite('s_text_swipe', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
+        b.sprite(
+          Math.sin((t.pulse * Math.PI) / 180) < 0 ? 's_hand_swipe_left' : 's_hand_swipe_right',
+          0,
+          150 - Math.cos((t.pulse * Math.PI) / 180) * 15,
+          305,
+          1,
+          1,
+          0,
+          0xffffff,
+          Math.min(0.9, t.alpha),
+        );
+      }
     } else if (t.type) {
       const kick = t.type === 'bean' || t.type === 'oct';
-      b.sprite(kick ? 's_text_kick' : 's_text_punch', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
-      b.sprite('s_tutorial_line', 0, half, 310, 1, 1, 0, 0xffffff, t.alpha);
-      b.sprite('s_hand_tap', 0, g.width - 200, kick ? 345 : 245, 1, 1, 0, 0xffffff, Math.min(0.9, t.alpha));
+      if (useKeyboard) {
+        b.sprite(kick ? 's_text_kick_key' : 's_text_punch_key', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
+        const pressed = Math.sin((t.pulse * Math.PI) / 180) >= 0;
+        b.sprite(
+          kick ? 's_key_d' : 's_key_s',
+          pressed ? 1 : 0,
+          half,
+          182 + (pressed ? 5 : 0),
+          1,
+          1,
+          0,
+          0xffffff,
+          promptAlpha,
+        );
+      } else {
+        b.sprite(kick ? 's_text_kick' : 's_text_punch', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
+        b.sprite('s_tutorial_line', 0, half, 310, 1, 1, 0, 0xffffff, t.alpha);
+        b.sprite('s_hand_tap', 0, g.width - 200, kick ? 345 : 245, 1, 1, 0, 0xffffff, Math.min(0.9, t.alpha));
+      }
     }
   }
 }
 /** hideUI: leave out the in-game HUD and pause button (used by `bun run game:shot` for staged stills). */
-export function drawUI(b: Batch, g: Game, hideUI = false, skipMud = false, promptOpen = false) {
+export function drawUI(
+  b: Batch,
+  g: Game,
+  hideUI = false,
+  skipMud = false,
+  tutorialVariant: TutorialVariant = 'touch',
+  promptOpen = false,
+) {
   b.begin();
   const half = Math.floor(g.width / 2);
   if (!skipMud) for (const e of g.actors) if (e.kind === 'mud') drawActor(b, e, g);
-  if (!hideUI) drawHud(b, g, half, promptOpen);
+  if (!hideUI) drawHud(b, g, half, tutorialVariant, promptOpen);
   if (g.paused) {
     b.sprite('s_pause_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, g.pauseOpaque);
     if (!promptOpen) b.sprite('s_text_paused', 0, half, 110);
   }
   if (g.mode === 'scores') {
-    b.rect(16, 32, half - 24, GROUND - 64, 0, 0.9);
-    b.rect(half + 8, 32, half - 24, GROUND - 64, 0, 0.9);
-    let highlighted = false;
-    g.board.entries.forEach((entry, i) => {
-      const right = i >= 5,
-        x = right ? half + 16 : 24,
-        y = 56 + (i % 5) * 60;
-      const highlight = !highlighted && entry.score === g.score && g.score > 0 && entry.name === g.scoreName;
-      if (highlight) highlighted = true;
-      const color = highlight ? 0xffd200 : 0xffffff;
-      // Clip long names within their original column, leaving scores readable.
-      const scoreWidth = b.text(
-        entry.score,
-        right ? g.width - 32 : half - 24,
-        y,
-        'font_highscore',
-        'right',
-        color,
-      );
-      b.text(
-        `${i < 9 ? ' ' : ''}${i + 1}. ${entry.name}`,
-        x,
-        y,
-        'font_highscore',
-        'left',
-        color,
-        1,
-        half - 64 - scoreWidth - 16,
-      );
-    });
     const value = g.score || g.board.entries[0]!.score;
-    const width = String(value)
-      .split('')
-      .reduce((n, c) => n + (assets.fonts.font_bigscore!.glyphs[c]?.shift || 0), 0);
-    b.roundRect(half - width / 2 - 8, 390, width + 16, assets.fonts.font_bigscore!.height, 10, 0, 0.4);
-    b.text(value, half, 390, 'font_bigscore', 'center', 0xffd200);
-    b.sprite('s_text_sharescore', 0, half, 450);
+    if (b.original || !ui.sprites.s_scoreboard_panel) {
+      b.rect(16, 32, half - 24, GROUND - 64, 0, 0.9);
+      b.rect(half + 8, 32, half - 24, GROUND - 64, 0, 0.9);
+      let highlighted = false;
+      g.board.entries.forEach((entry, i) => {
+        const right = i >= 5,
+          x = right ? half + 16 : 24,
+          y = 56 + (i % 5) * 60;
+        const highlight = !highlighted && entry.score === g.score && g.score > 0 && entry.name === g.scoreName;
+        if (highlight) highlighted = true;
+        const color = highlight ? 0xffd200 : 0xffffff;
+        // Clip long names within their original column, leaving scores readable.
+        const scoreWidth = b.text(
+          entry.score,
+          right ? g.width - 32 : half - 24,
+          y,
+          'font_highscore',
+          'right',
+          color,
+        );
+        b.text(
+          `${i < 9 ? ' ' : ''}${i + 1}. ${entry.name}`,
+          x,
+          y,
+          'font_highscore',
+          'left',
+          color,
+          1,
+          half - 64 - scoreWidth - 16,
+        );
+      });
+      const width = String(value)
+        .split('')
+        .reduce((n, c) => n + (assets.fonts.font_bigscore!.glyphs[c]?.shift || 0), 0);
+      b.roundRect(half - width / 2 - 8, 390, width + 16, assets.fonts.font_bigscore!.height, 10, 0, 0.4);
+      b.text(value, half, 390, 'font_bigscore', 'center', 0xffd200);
+      b.sprite('s_text_sharescore', 0, half, 450);
+    } else {
+      // Native painted-wood arcade scoreboard: chestnut frame with crimson "SCOREBOARD" crest
+      // and two 5-slat charcoal-wood panels, plus a matching wooden plaque for the big score.
+      const panelCy = 192;
+      const panelTop = panelCy - 118.8;
+      const rowH = 271.1 / 5;
+      b.sprite('s_scoreboard_panel', 0, half, panelCy);
+
+      let highlighted = false;
+      g.board.entries.forEach((entry, i) => {
+        const right = i >= 5;
+        const row = i % 5;
+        const colLeft = right ? half + 14 : half - 380;
+        const colRight = right ? half + 385 : half - 13;
+        const colW = colRight - colLeft;
+        const rowTop = panelTop + row * rowH;
+        const textY = Math.round(rowTop + rowH / 2 - 15.5);
+        const highlight = !highlighted && entry.score === g.score && g.score > 0 && entry.name === g.scoreName;
+        if (highlight) highlighted = true;
+        if (highlight) {
+          b.roundRect(colLeft + 4, rowTop + 5, colW - 8, rowH - 10, 8, 0xb82e1c, 0.48);
+          b.roundRect(colLeft + 7, rowTop + 9, 5, rowH - 18, 2.5, 0xffd200, 0.95);
+        }
+        const color = highlight ? 0xffd200 : 0xffffff;
+        const padX = 18;
+        const scoreWidth = b.text(entry.score, colRight - padX, textY, 'font_highscore', 'right', color);
+        b.text(
+          `${i < 9 ? ' ' : ''}${i + 1}. ${entry.name}`,
+          colLeft + padX,
+          textY,
+          'font_highscore',
+          'left',
+          color,
+          1,
+          colW - padX * 2 - scoreWidth - 16,
+        );
+      });
+
+      const badgeCy = 408;
+      b.sprite('s_scoreboard_badge', 0, half, badgeCy);
+      b.text(value, half, badgeCy - 20, 'font_bigscore', 'center', 0xffd200);
+      b.sprite('s_text_sharescore', 0, half, 456);
+    }
   }
   if (!promptOpen)
     for (const button of buttons(g))
@@ -729,6 +834,8 @@ export class GameRenderer {
    * the 2D picture of a frame, which the 3D picture's outline, size and place are checked against.
    */
   sprites = false;
+  /** Which tutorial prompt style to draw ('keyboard' on fine-pointer/keyboard devices, 'touch' on touch devices). */
+  tutorialVariant: TutorialVariant = 'touch';
   /** Resolves when everything the renderer draws with is loaded; a frame drawn before may lack models. */
   ready: Promise<void> = Promise.resolve();
   batchScene = new THREE.Scene();
@@ -743,6 +850,7 @@ export class GameRenderer {
   displayMaterial: THREE.ShaderMaterial;
   private cast: CastLibrary | null = null;
   private castRenderer = new CastRenderer();
+  private plankTracker = new PlankVariantTracker();
   private shadowRenderer: ShadowRenderer;
   private mudRenderer: MudSplashRenderer;
   private smokeRenderer = new SmokeRenderer();
@@ -851,6 +959,7 @@ export class GameRenderer {
               color: e.color,
               alpha: e.alpha,
               tick: g.tickCount,
+              beanFlight: e.sprite === 's_bean_die' ? beanDeathFlightOf(e, g.player) : undefined,
             },
           });
         }
@@ -859,7 +968,7 @@ export class GameRenderer {
         this.smokeRenderer.addActor(e, g.viewX);
       } else {
         flushSmoke();
-        drawActor(b, e, g);
+        drawActor(b, e, g, this.plankTracker.spriteFor(e));
       }
     }
     flush();
@@ -868,7 +977,12 @@ export class GameRenderer {
     this.smokeRenderer.end();
     return steps;
   }
+  /** Observe the current game state so plank debris matches its broken crate's wood variant. */
+  observe(g: Game) {
+    this.plankTracker.observe(g);
+  }
   render(gl: THREE.WebGLRenderer, g: Game) {
+    this.plankTracker.observe(g);
     this.camera.right = g.width;
     this.camera.updateProjectionMatrix();
     gl.getDrawingBufferSize(this.drawSize);
@@ -879,7 +993,7 @@ export class GameRenderer {
     this.worldBatch.original = this.sprites;
     this.uiBatch.original = this.sprites;
     drawGround(this.groundBatch, g);
-    drawUI(this.uiBatch, g, this.hideUI, use3D, this.promptOpen);
+    drawUI(this.uiBatch, g, this.hideUI, use3D, this.tutorialVariant, this.promptOpen);
     this.displayMaterial.uniforms.rate!.value = g.grayscale;
 
     const prevAutoClear = gl.autoClear;
@@ -917,7 +1031,7 @@ export class GameRenderer {
       // the ground goes over the Cast: its grass stands in front of their feet
       gl.setRenderTarget(this.worldTarget);
       gl.render(this.groundScene, this.camera);
-      this.shadowRenderer.render(gl, g, this.cast!, this.camera);
+      this.shadowRenderer.render(gl, g, this.cast!, this.camera, (e) => beanDeathFlightOf(e, g.player));
       this.mudRenderer.render(gl, g, this.camera, this.worldTarget);
     }
 

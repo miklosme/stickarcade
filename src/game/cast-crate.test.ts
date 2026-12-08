@@ -7,7 +7,11 @@ import {
   crateVariantForActor,
   crateVariantIndex,
   CrateWoodMaterial,
+  plankSpriteForVariant,
+  PlankVariantTracker,
 } from './cast-crate';
+import { Game } from './engine';
+import artManifest from './art.json';
 
 async function loadCrate() {
   const buffer = await Bun.file('blender/models/crate/crate-body.glb').arrayBuffer();
@@ -85,19 +89,94 @@ test('CrateWoodMaterial.setVariantForActor updates uniforms in-place without cha
   const mat = new CrateWoodMaterial();
   const baseKey = mat.customProgramCacheKey();
   const uniformRef = mat.woodUniforms.uWoodFrame;
-  const markRef = mat.woodUniforms.uWoodMarkParams;
+  const wearRef = mat.woodUniforms.uWoodWear;
 
   const seenFrames = new Set<number>();
   for (let id = 1; id <= CRATE_VARIANTS.length; id++) {
     const variant = mat.setVariantForActor(id);
     expect(mat.customProgramCacheKey()).toBe(baseKey);
     expect(mat.woodUniforms.uWoodFrame).toBe(uniformRef);
-    expect(mat.woodUniforms.uWoodMarkParams).toBe(markRef);
+    expect(mat.woodUniforms.uWoodWear).toBe(wearRef);
     expect(mat.variantId).toBe(variant.id);
     expect(mat.palette.frame).toBe(variant.palette.frame);
-    expect(mat.woodUniforms.uWoodMarkParams.value.x).toBe(variant.marking.style);
+    expect(mat.woodUniforms.uWoodWear.value.x).toBe(variant.wear.boardDrift);
     seenFrames.add(mat.woodUniforms.uWoodFrame.value.getHex());
   }
   expect(seenFrames.size).toBe(CRATE_VARIANTS.length);
   mat.dispose();
+});
+
+test('art.json provides 4 frames for every crate variant plank sprite', () => {
+  const sprites = (artManifest as { sprites: Record<string, unknown[]> }).sprites;
+  for (const variant of CRATE_VARIANTS) {
+    const name = plankSpriteForVariant(variant.id);
+    expect(sprites[name]).toBeDefined();
+    expect(sprites[name]!.length).toBe(4);
+  }
+});
+
+test('PlankVariantTracker matches broken crate variants for single and simultaneous breaks', () => {
+  const tracker = new PlankVariantTracker();
+  const g = new Game();
+  g.start();
+  g.tutorial = null;
+
+  // Find one actor id per variant.
+  const idForVariant = new Map<string, number>();
+  for (let id = 1; idForVariant.size < CRATE_VARIANTS.length; id++) {
+    const v = crateVariantForActor(id).variant.id;
+    if (!idForVariant.has(v)) idForVariant.set(v, id);
+  }
+
+  // Single break for each variant.
+  for (const variant of CRATE_VARIANTS) {
+    g.reset();
+    tracker.observe(g);
+    const box = g.create('box', 900, 380, 's_box1');
+    box.id = idForVariant.get(variant.id)!;
+    g.nextId = Math.max(g.nextId, box.id + 1);
+    tracker.observe(g);
+
+    g.breakBox(box);
+    g.actors = g.actors.filter((e) => e.alive);
+    tracker.observe(g);
+
+    const planks = g.actors.filter((e) => e.kind === 'plank');
+    expect(planks.length).toBe(13);
+    for (const p of planks) {
+      expect(tracker.variantFor(p.id)).toBe(variant.id);
+      expect(tracker.spriteFor(p)).toBe(plankSpriteForVariant(variant.id));
+    }
+  }
+
+  // Two different-variant crates breaking in the same tick at distinct x positions.
+  g.reset();
+  tracker.observe(g);
+  const cedarId = idForVariant.get('cedar')!;
+  const birchId = idForVariant.get('birch')!;
+  g.nextId = Math.max(cedarId, birchId) + 10;
+  const leftBox = g.create('box', 650, 380, 's_box1');
+  leftBox.id = cedarId;
+  const rightBox = g.create('box', 1250, 380, 's_box1');
+  rightBox.id = birchId;
+  tracker.observe(g);
+
+  g.breakBox(leftBox);
+  g.breakBox(rightBox);
+  g.actors = g.actors.filter((e) => e.alive);
+  tracker.observe(g);
+
+  const leftPlanks = g.actors.filter((e) => e.kind === 'plank' && e.x < 950);
+  const rightPlanks = g.actors.filter((e) => e.kind === 'plank' && e.x >= 950);
+  expect(leftPlanks.length).toBe(13);
+  expect(rightPlanks.length).toBe(13);
+  for (const p of leftPlanks) expect(tracker.spriteFor(p)).toBe('s_plank_cedar');
+  for (const p of rightPlanks) expect(tracker.spriteFor(p)).toBe('s_plank_birch');
+
+  // Untracked staged planks fall back to default s_plank.
+  g.reset();
+  const staged = g.create('plank', 1000, 300, 's_plank');
+  tracker.observe(g);
+  expect(tracker.variantFor(staged.id)).toBeUndefined();
+  expect(tracker.spriteFor(staged)).toBe('s_plank');
 });

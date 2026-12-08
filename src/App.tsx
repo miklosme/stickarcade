@@ -13,6 +13,7 @@ import {
   type MenuEvent,
   type MenuState,
 } from './game/menu';
+import { InputDeviceTracker, KEYBOARD_MEDIA_QUERY } from './game/input-device';
 import { Scoreboard } from './game/scores';
 import { GameAudio } from './game/audio';
 import { art, buttons, GameRenderer, ui, uiSpriteStyle, type GameButton } from './game/render';
@@ -28,24 +29,35 @@ function Scene({
   textures,
   cast,
   audio,
+  inputDevice,
   update,
   menuStateRef,
   syncMenu,
   shot,
+  observe,
 }: {
   game: Game;
   textures: THREE.Texture[];
   cast: Promise<CastLibrary>;
   audio: GameAudio;
+  inputDevice: InputDeviceTracker;
   update: () => void;
   menuStateRef: { current: MenuState };
   syncMenu: () => void;
   /** While set, the game stands still in the state `bun run game:shot` gave it (dev). */
   shot?: { current: Shot | null };
+  /** Dev hook so `shot.live`/`shot.stage` can feed ticks into the renderer's plank tracker. */
+  observe?: { current: (() => void) | null };
 }) {
   const renderer = useMemo(() => new GameRenderer(textures, cast), [textures, cast]);
   const fingerprint = useRef('');
-  useEffect(() => () => renderer.dispose(), [renderer]);
+  useEffect(() => {
+    if (observe) observe.current = () => renderer.observe(game);
+    return () => {
+      if (observe) observe.current = null;
+      renderer.dispose();
+    };
+  }, [renderer, game, observe]);
   useFrame(({ gl }, delta) => {
     const still = shot?.current;
     if (!still && !document.hidden && shouldAdvanceSimulation(menuStateRef.current)) game.advance(delta);
@@ -53,6 +65,7 @@ function Scene({
     renderer.hideUI = still ? !still.hud : false;
     renderer.promptOpen = isPromptState(menuStateRef.current);
     renderer.sprites = still?.sprites ?? false;
+    renderer.tutorialVariant = still?.tutorialVariant ?? inputDevice.current;
     renderer.render(gl, game);
     if (still) {
       still.ready ??= renderer.ready;
@@ -90,6 +103,14 @@ export default function App() {
     return new Game(size.logicalWidth, board);
   }, []);
   const audio = useMemo(() => new GameAudio(), []);
+  const inputDevice = useMemo(
+    () =>
+      new InputDeviceTracker({
+        matchMedia: window.matchMedia.bind(window),
+        maxTouchPoints: navigator.maxTouchPoints,
+      }),
+    [],
+  );
   const [textures, setTextures] = useState<THREE.Texture[] | null>(null);
   const castRef = useRef<Promise<CastLibrary> | null>(null);
   const [, refresh] = useState(0);
@@ -114,10 +135,11 @@ export default function App() {
   const stage = useRef<HTMLDivElement>(null);
   // Dev builds can hold the game still in a given state for `bun run game:shot` (src/shot.ts).
   const shot = useRef<Shot | null>(null);
+  const observe = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (import.meta.env.DEV) {
       const host = window as unknown as { stickarcadeShot?: unknown };
-      void import('./shot').then(({ createShot }) => (host.stickarcadeShot = createShot(game, shot)));
+      void import('./shot').then(({ createShot }) => (host.stickarcadeShot = createShot(game, shot, observe)));
       return () => {
         delete host.stickarcadeShot;
       };
@@ -215,22 +237,28 @@ export default function App() {
   }, [audio]);
   useEffect(() => {
     const media = window.matchMedia('(pointer: coarse)');
+    const fineMedia = window.matchMedia(KEYBOARD_MEDIA_QUERY);
     const resize = () => {
       const next = layout(window.innerWidth, window.innerHeight);
       game.resize(next.logicalWidth);
       game.mobile = media.matches || navigator.maxTouchPoints > 0;
+      inputDevice.refresh();
       setSize(next);
       update();
     };
     resize();
     window.addEventListener('resize', resize);
     media.addEventListener('change', resize);
+    fineMedia.addEventListener('change', resize);
     const handled = (key: string) =>
       ['ArrowLeft', 'ArrowRight', 's', 'S', 'd', 'D', 'Escape', 'Backspace', 'Enter'].includes(key);
     const down = (event: KeyboardEvent) => {
       if (isPromptState(menuStateRef.current)) return;
+      if (event.target instanceof Element && event.target.closest('dialog, input, textarea, [contenteditable]'))
+        return;
       if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) return;
       if (!handled(event.key)) return;
+      inputDevice.onKeyDown();
       event.preventDefault();
       audio.unlock();
       if (event.key === 'Escape' || event.key === 'Backspace') {
@@ -268,12 +296,13 @@ export default function App() {
     return () => {
       window.removeEventListener('resize', resize);
       media.removeEventListener('change', resize);
+      fineMedia.removeEventListener('change', resize);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', blur);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [game, audio, dispatch, update]);
+  }, [game, audio, inputDevice, dispatch, update]);
   const action = (id: string) => {
     audio.unlock();
     if (id === 'sound') {
@@ -310,6 +339,7 @@ export default function App() {
     audio.unlock();
     if (event.pointerType === 'touch') {
       game.mobile = true;
+      inputDevice.onTouch();
       update();
     }
     const p = point(event);
@@ -343,6 +373,9 @@ export default function App() {
         role="application"
         aria-label="StickArcade. Left and right arrows to move, S to punch, D to kick. On touch screens, swipe the left side to move; tap the right side above the ground line to punch or below it to kick."
         style={{ width: size.width, height: size.height }}
+        onPointerDownCapture={(event) => {
+          if (event.pointerType === 'touch') inputDevice.onTouch();
+        }}
         onPointerDown={startGesture}
         onPointerMove={moveGesture}
         onPointerUp={endGesture}
@@ -367,10 +400,12 @@ export default function App() {
               textures={textures}
               cast={castRef.current}
               audio={audio}
+              inputDevice={inputDevice}
               update={update}
               menuStateRef={menuStateRef}
               syncMenu={syncMenu}
               shot={shot}
+              observe={observe}
             />
           </Canvas>
         )}

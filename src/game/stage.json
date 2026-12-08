@@ -59,9 +59,9 @@
     },
     "ground": {
       "file": "assets/stage/ground.webp",
-      "x": 0,
+      "x": -23,
       "y": 361,
-      "w": 2000,
+      "w": 2047,
       "h": 119
     }
   }
