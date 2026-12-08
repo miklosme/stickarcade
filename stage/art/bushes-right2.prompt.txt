@@ -1,8 +1,10 @@
-This image shows the right end of a long row of bright yellow-green bushes with a dark olive outline, with a row of grass under it, on a flat magenta backdrop. It fills the left part of the image and stops at a straight vertical cut; right of the cut there is only the backdrop.
+Image 1 is a complete silhouette mask of a low row of separate bushes (green pixels with thin dark internal overlap lines) on pure magenta (#ff00ff). Image 2 shows the finished leafy painterly gouache bush style to match (style ONLY — do NOT copy image 2's silhouette).
 
-Continue it from the cut all the way to the right edge of the image, as one seamless piece: the same height, the same top and bottom levels, the same scale, the same colours, the same brushwork and the same drawn lines. Paint new shapes; do not repeat the existing ones. Do not change the existing part at all: it stays exactly where and as it is.
+STRICT MASK RULE: Paint ONLY inside the green bush silhouette of image 1! Every pixel that is pure magenta (#ff00ff) in image 1 MUST stay pure magenta (#ff00ff) — add ZERO bushes, ZERO leaves and ZERO shapes anywhere in the magenta area above or below image 1's silhouette!
 
-Above and below it the backdrop stays one flat, uniform pure magenta (#ff00ff): no gradient, no shadow, nothing else in the picture.
+Inside the green shapes of image 1, replace the flat placeholder fill completely with the EXACT rich leafy painterly gouache brushwork, clustered leaf shapes, bright sunlit upper-right yellow-green rims, rich yellow-green bodies, deep olive shaded cores, and strong organic dark-olive outlines (around the outer scalloped silhouette and along the dark internal overlap lines of image 1) seen in image 2.
 
-refs: extend:bushes-right:right
+Every magenta pixel of image 1 stays one flat, uniform pure magenta (#ff00ff): no gradient, no shadow, no grass tufts, nothing added outside image 1's exact silhouette.
+
+refs: card:bushes-extend:bushes-right:right, stage/art/bushes.webp
 model: google/gemini-nano-banana-2.1, 16:9, 2K

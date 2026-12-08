@@ -29,17 +29,17 @@ wheel's picture ("The Wheel shadow", below).
 Nine pictures, back to front. The game draws each at the place the Original draws the layer or
 sprite it replaces, so the parallax is the Original's.
 
-| Layer       | Replaces           | Parallax rate | Source art                                   |
-| ----------- | ------------------ | ------------- | -------------------------------------------- |
-| `sky`       | `bg_sky`, `s_sun`  | fixed         | drawn by the build: a gradient and the sun   |
-| `cypresses` | `bg_thujas`        | 0.9           | isolated from the Concept frame              |
-| `tower`     | `s_windmill`       | 0.8           | isolated from the Concept frame              |
-| `wheel`     | `s_windmill_wheel` | 0.8           | isolated from the Concept frame              |
-| `hedge`     | `bg_bigbushes`     | 0.7           | isolated from the Concept frame              |
-| `barn`      | `s_barn`           | 0.6           | painted from the sprite, in the frame's look |
-| `trees`     | `bg_trees`         | 0.5           | isolated from the Concept frame              |
-| `bushes`    | `bg_smallbushes`   | 0.3           | isolated from the Concept frame              |
-| `ground`    | `bg_ground`        | 0 (the world) | isolated from the Concept frame              |
+| Layer       | Replaces           | Parallax rate | Source art                                                        |
+| ----------- | ------------------ | ------------- | ----------------------------------------------------------------- |
+| `sky`       | `bg_sky`, `s_sun`  | fixed         | drawn by the build: a gradient and the sun                        |
+| `cypresses` | `bg_thujas`        | 0.9           | painted from a layout card of the frame's columns                 |
+| `tower`     | `s_windmill`       | 0.8           | isolated from the Concept frame                                   |
+| `wheel`     | `s_windmill_wheel` | 0.8           | isolated from the Concept frame                                   |
+| `hedge`     | `bg_bigbushes`     | 0.7           | isolated from the Concept frame                                   |
+| `barn`      | `s_barn`           | 0.6           | painted from the sprite, in the frame's look                      |
+| `trees`     | `bg_trees`         | 0.5           | painted from layout cards of `bg_trees` (`trees`, `trees-more`)   |
+| `bushes`    | `bg_smallbushes`   | 0.3           | painted inside silhouette-mask slices (`stage/masks/bushes.webp`) |
+| `ground`    | `bg_ground`        | 0 (the world) | isolated from the Concept frame                                   |
 
 - The wheel is its own picture and turns about its hub by `g.windmill`, as the sprite does.
 - The wheel casts the Wheel shadow on the tower. The renderer draws it; it is in no picture.
@@ -70,6 +70,24 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
   the barn, and the cypresses, whose first render on magenta came back with a pink gradient).
 - **The barn is not an isolation edit.** The frame cuts it at the right edge. It is painted from a
   card of the sprite on a blue backdrop, with the frame as the look.
+- **The foliage layers (`trees`, `trees-more`, `cypresses`, `bushes`) are painted from layout cards**
+  rather than isolated verbatim from the Concept frame, so the image model repaints them in a
+  richer hand-painted gouache illustration style (layered leaf clusters, broad brushwork, soft
+  upper-right light, shaded cores, thinner organic outlines that fade with distance) instead of
+  copying the flatter, more cartoony foliage of the Concept frame:
+  - `trees` uses `card:trees-frame` (`bg_trees` at the frame's camera, columns 295..1148) with the
+    Concept frame for sun direction and glowing golden-ochre palette. Paint `trees` first:
+    `trees-more` and `bushes` take `stage/art/trees.webp` as their brushwork style reference.
+  - `cypresses` uses `card:cypresses` (the eight soft round-tipped, gently wavy column silhouettes
+    at the frame's positions and heights, on pure blue) paired with the Concept frame so every
+    column keeps its soft rounded column species and pale sky-sage haze with no peg trunks.
+  - `bushes` (`bushes`, `bushes-left`, `bushes-right`) uses exact 1:1 silhouette-mask cards sliced
+    from the approved before bush footprint (`stage/masks/bushes.webp`, converted to a flat matte
+    olive template with dark internal overlap lines on pure magenta) paired with
+    `stage/art/trees.webp` as brushwork style reference. In the build, `bushes()` stitches the three
+    exact slices at 1:1 coordinates and softly trims any paint extending more than 3 game pixels
+    outside `stage/masks/bushes.webp`, preserving every separate bush mound, valley and barn-side
+    height while keeping the new leafy painterly brushwork and strong dark-olive outline.
 - **What the frame does not show is painted separately.** The frame shows 853 of a layer's 1000 to
   2000 game pixels.
   - `trees-more` holds the three trees that stand outside the frame. It is painted from a card of
@@ -90,8 +108,9 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
   - It moved and enlarged the tower, the hedge and the bushes. The build puts them back (below).
   - It changed colours: the bushes came back yellow, the hedge and cypresses greyer, the tower at
     full colour. The build matches them to the frame again.
-  - It painted a row of grass under the bushes and thin trunks under the cypresses. The build cuts
-    the grass row off; the hedge hides the trunks.
+  - An earlier isolation of the bushes painted a row of grass under them and thin trunks under the
+    cypresses; painting both from clean layout cards avoids both, and `bushes` tucks its straight
+    base behind the solid grass lip (`bottom: 376`).
   - An extension came back with a step in the outline at the cut, with another kind of leaf, or
     much taller than the strip. The build does not repair these: render it again.
 
@@ -189,6 +208,6 @@ default (`.cache/stage/stage.png`). Read it beside the Concept frame to judge a 
 - The barn's drawing is a little more detailed than the rest of the Stage.
 - The tower's foot is wider than the frame's.
 - The cypresses repeat as mirrored copies past the frame's view.
-- The bushes stand taller toward the right end of the world than in the frame, and hide the foot of
-  the barn there.
+- A couple of bush mounds toward the right end of the world stand a little taller than those in the
+  frame.
 - The hedge has a faint vertical join where its right extension begins.

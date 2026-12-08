@@ -1,8 +1,12 @@
-This image shows the left end of a long row of bright yellow-green bushes with a dark olive outline, with a row of grass under it, on a flat magenta backdrop. It fills the right part of the image and stops at a straight vertical cut; left of the cut there is only the backdrop.
+Image 1 is a complete silhouette mask of a low row of separate overlapping near bushes (flat green placeholder shapes with thin dark internal overlap lines) on pure magenta (#ff00ff). Image 2 shows two trees of the same game in its rich hand-painted gouache brushwork style, lit softly from the upper-right sun.
 
-Continue it from the cut all the way to the left edge of the image, as one seamless piece: the same height, the same top and bottom levels, the same scale, the same colours, the same brushwork and the same drawn lines. Paint new shapes; do not repeat the existing ones. Nothing shows where the cut was: no step in the outline, no gap, no line, no change of colour; the first new shape overlaps the last existing one. Do not change the existing part at all: it stays exactly where and as it is.
+STRICT MASK RULE (CRITICAL): Image 1 ALREADY shows 100% of the bushes! Paint ONLY inside the green silhouette of image 1. Every pixel that is pure magenta (#ff00ff) in image 1 MUST stay pure magenta (#ff00ff) — add ZERO extra bushes, ZERO taller shapes behind them, ZERO leaves and ZERO grass tufts anywhere in the magenta area above or below image 1's exact silhouette! Keep every open valley and dip between the separate bush tops completely empty pure magenta.
 
-Above and below it the backdrop stays one flat, uniform pure magenta (#ff00ff): no gradient, no shadow, nothing else in the picture.
+Inside the green shapes of image 1, completely replace the flat placeholder fill with rich leafy painterly gouache brushwork matching image 2's painting quality (do NOT copy image 2's golden-ochre colours or trunks): paint layered clustered leaf shapes and visible broad directional brushstrokes that read crisply at game size, with subtle organic leafy scallops right along image 1's silhouette edge. Light each separate bush mound softly from the upper-right sun in a bright warm yellow-green bush palette: bright sunlit yellow-green leaf clusters and a lit rim along each mound's upper-right crest (#b8be32, #b0b62c), rich midtone yellow-green leaf clusters across each mound's body (#949d19), and deeper olive-green shaded cores, shadow depth along the overlap lines and darker shaded base (#63741d, #4c5d16), with gentle internal colour variation from leaf cluster to leaf cluster.
 
-refs: extend:bushes:left
+Outlines: draw a clear, organic hand-painted dark-olive outline (#555c0e) right along the outer scalloped silhouette of each separate bush and along the thin dark overlap lines of image 1 — the strongest and clearest outline of the three foliage layers since these bushes sit closest to the camera, slightly heavier on undersides and overlap creases and lighter on sunlit rims, never pure black ink.
+
+Every magenta pixel of image 1 stays one flat, uniform pure magenta (#ff00ff): no gradient, no grass, no soil, no shadow, nothing added outside image 1's exact silhouette.
+
+refs: card:bushes-extend:bushes:left, stage/art/trees.webp
 model: google/gemini-nano-banana-2.1, 16:9, 2K

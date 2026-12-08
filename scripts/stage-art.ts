@@ -84,6 +84,148 @@ async function treesCard() {
   return path;
 }
 
+/**
+ * The layout card of the two trees inside the Concept frame: bg_trees at the frame's camera
+ * (columns 295..1148), on flat magenta, so the model repaints them from scratch at their exact
+ * positions and heights instead of copying flat pixels from the frame.
+ */
+async function treesFrameCard() {
+  const original = await Bun.file(`${root}/src/game/original.json`).json();
+  const r = original.backgrounds.bg_trees;
+  const page = PNG.sync.read(
+    Buffer.from(await Bun.file(`${root}/public/${original.pages[r.page]}`).arrayBuffer()),
+  );
+  const K = 2;
+  const x0 = 574 - ((574 * 0.5 - 8) | 0); // 295: frameX(0.5)
+  const card = new PNG({ width: 853 * K, height: 480 * K });
+  const [kr, kg, kb] = KEYS.magenta.rgb;
+  for (let i = 0; i < card.data.length; i += 4) card.data.set([kr, kg, kb, 255], i);
+  for (let y = 0; y < r.h * K; y++)
+    for (let x = 0; x < 853 * K; x++) {
+      const si = ((r.y + ((y / K) | 0)) * page.width + r.x + x0 + ((x / K) | 0)) * 4;
+      const a = page.data[si + 3]! / 255;
+      if (a <= 0) continue;
+      const di = (y * card.width + x) * 4;
+      for (let c = 0; c < 3; c++)
+        card.data[di + c] = Math.round(page.data[si + c]! * a + card.data[di + c]! * (1 - a));
+    }
+  const path = `${cache}/card-trees-frame.png`;
+  await Bun.write(path, PNG.sync.write(card));
+  return path;
+}
+
+/**
+ * Layout card for `bushes` and its left/right slices, built directly from the approved before
+ * silhouette (`stage/masks/bushes.webp`, 3400 x 138 at K=2, game y=303..372). Placing each 853-wide
+ * slice on a 1:1 1706 x 960 flat magenta card (extending the bottom row 4 game px to y=376 so it
+ * tucks behind the grass lip) preserves every separate mound's position, width, height and valleys.
+ */
+async function bushesSliceCard(xStartGame: number, fileName: string) {
+  const K = 2;
+  const W = 853 * K,
+    H = 480 * K;
+  const maskPng = `${cache}/mask-bushes.png`;
+  await Bun.$`magick ${root}/stage/masks/bushes.webp ${maskPng}`.quiet();
+  const mask = PNG.sync.read(Buffer.from(await Bun.file(maskPng).arrayBuffer()));
+  const card = new PNG({ width: W, height: H });
+  const [kr, kg, kb] = KEYS.magenta.rgb;
+  for (let i = 0; i < card.data.length; i += 4) card.data.set([kr, kg, kb, 255], i);
+  const yOff = 303 * K; // mask row 0 sits at game y = 303
+  const xOff = xStartGame * K;
+  // Mirror out-of-bounds columns cleanly so the left/right edges of left/right slices stay continuous
+  const sampleX = (gx: number) => {
+    let x = gx;
+    while (x < 0 || x >= mask.width) x = x < 0 ? -x - 1 : 2 * mask.width - x - 1;
+    return x;
+  };
+  for (let y = 0; y < mask.height + 4 * K; y++) {
+    const sy = Math.min(mask.height - 1, y);
+    const dy = yOff + y;
+    if (dy < 0 || dy >= H) continue;
+    for (let x = 0; x < W; x++) {
+      const sx = sampleX(xOff + x);
+      const si = (sy * mask.width + sx) * 4;
+      const a = mask.data[si + 3]! / 255;
+      if (a <= 0.5) continue;
+      // Convert the before bush pixels into a flat unfinished silhouette template (flat matte olive
+      // fill + thin dark guide where the before layer had outer or front/back overlap outlines) so
+      // the model repaints 100% of the interior instead of keeping finished cartoon bushes intact.
+      const g = y < mask.height ? mask.data[si + 1]! : 140;
+      const col: [number, number, number] = g < 118 ? [74, 82, 20] : [132, 144, 34];
+      const di = (dy * W + x) * 4;
+      card.data.set([col[0], col[1], col[2], 255], di);
+    }
+  }
+  const path = `${cache}/${fileName}.png`;
+  await Bun.write(path, PNG.sync.write(card));
+  return path;
+}
+
+const BUSH_X0 = 574 - ((574 * 0.3 - 8) | 0); // 410: frameX(0.3)
+const BUSH_STEP = Math.round(853 * (1 - OVERLAP)); // 597
+
+async function bushesCard() {
+  return bushesSliceCard(BUSH_X0, 'card-bushes');
+}
+
+async function bushesExtendCard(of: string, side: 'left' | 'right') {
+  const xStart = side === 'left' ? 0 : of === 'bushes-right' ? BUSH_X0 + 2 * BUSH_STEP : BUSH_X0 + BUSH_STEP;
+  return bushesSliceCard(xStart, `card-${of}-${side}`);
+}
+
+/**
+ * The eight far cypress columns of the Concept frame (centre x, max width and top y in 853 x 480
+ * game pixels; the first column is cut by the left edge), drawn as soft round-tipped columns with
+ * gently wavy sides on pure blue so the model keeps the exact column species, places and heights.
+ */
+export const CYPRESS_CARD = [
+  { cx: 0, w: 35, top: 159 },
+  { cx: 46, w: 43, top: 184 },
+  { cx: 80, w: 23, top: 257 },
+  { cx: 127, w: 57, top: 147 },
+  { cx: 184, w: 46, top: 186 },
+  { cx: 229, w: 29, top: 233 },
+  { cx: 633, w: 34, top: 225 },
+  { cx: 831, w: 45, top: 152 },
+];
+async function cypressesCard() {
+  const K = 2;
+  const W = 853 * K,
+    H = 480 * K;
+  const card = new PNG({ width: W, height: H });
+  const [kr, kg, kb] = KEYS.blue.rgb;
+  for (let i = 0; i < card.data.length; i += 4) card.data.set([kr, kg, kb, 255], i);
+  const bottom = 374;
+  for (const [idx, c] of CYPRESS_CARD.entries()) {
+    const h = bottom - c.top;
+    // Soft round dome tip: true elliptical cap with radius ~0.34*w, tapering gently down a soft wavy column
+    const capH = Math.min(h * 0.24, c.w * 0.52);
+    const capHalf = c.w * 0.31;
+    for (let y = Math.round(c.top * K); y <= Math.round(bottom * K); y++) {
+      const dy = y / K - c.top;
+      const t = dy / h;
+      let half: number;
+      if (dy < capH) {
+        const u = 1 - dy / capH;
+        half = capHalf * Math.sqrt(Math.max(0, 1 - u * u));
+      } else {
+        const s = (dy - capH) / (h - capH);
+        // Gentle soft column widening from capHalf to 0.5*w with subtle rounded wave lobes
+        const body = capHalf + (c.w * 0.5 - capHalf) * Math.pow(s, 0.72);
+        const wave = 1 + 0.065 * Math.sin(s * 15 + idx * 1.7) + 0.03 * Math.cos(s * 27 - idx);
+        const baseTaper = t > 0.88 ? 1 - 0.14 * Math.pow((t - 0.88) / 0.12, 2) : 1;
+        half = body * wave * baseTaper;
+      }
+      const x0 = Math.max(0, Math.round((c.cx - half) * K));
+      const x1 = Math.min(W - 1, Math.round((c.cx + half) * K));
+      for (let x = x0; x <= x1; x++) card.data.set([176, 200, 183, 255], (y * W + x) * 4);
+    }
+  }
+  const path = `${cache}/card-cypresses.png`;
+  await Bun.write(path, PNG.sync.write(card));
+  return path;
+}
+
 /** An extension card: the `side` end of a finished piece, moved to the other side of the picture. */
 async function extendCard(of: string, side: string) {
   const src = `${cache}/${of}.src.png`;
@@ -124,6 +266,13 @@ async function extendCard(of: string, side: string) {
 async function ref(rel: string) {
   if (rel === 'card:barn') return barnCard();
   if (rel === 'card:trees') return treesCard();
+  if (rel === 'card:trees-frame') return treesFrameCard();
+  if (rel === 'card:bushes') return bushesCard();
+  if (rel === 'card:cypresses') return cypressesCard();
+  if (rel.startsWith('card:bushes-extend:')) {
+    const [, , of, side] = rel.split(':');
+    return bushesExtendCard(of!, side as 'left' | 'right');
+  }
   if (rel.startsWith('extend:')) return extendCard(rel.split(':')[1]!, rel.split(':')[2]!);
   if (rel.endsWith('.webp')) return `${root}/${rel}`;
   const path = `${root}/${rel}`;
