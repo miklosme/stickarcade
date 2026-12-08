@@ -28,7 +28,9 @@ def image(path):
     full = path if path.startswith('/') else f'{REPO}/blender/textures/{path}'
     if not os.path.exists(full):
         raise FileNotFoundError(full)
-    return bpy.data.images.load(full, check_existing=True)
+    img = bpy.data.images.load(full, check_existing=True)
+    img.reload()
+    return img
 
 
 def material(name, color='#ffffff', rough=0.6, metal=0.0, vcol=False, coat=0.0, tex=None, alpha=None,

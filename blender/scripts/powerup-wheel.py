@@ -136,15 +136,15 @@ def add_wood_bar(bm, mat_idx):
 def build():
     reset()
     coll = collection('powerup-wheel')
-    # Shiny stylized brushed/hammered cool steel & warm painted wood
+    # Shiny stylized brushed cool steel & warm painted wood
     metal_tex = 'shared/stylized-metal.jpg'
     metal_norm = 'shared/stylized-metal-normal.jpg'
-    mat_steel = material('steel', color='#dce9f6', rough=0.19, metal=0.84,
-                         tex=metal_tex, normal_tex=metal_norm, normal_strength=0.30)
-    mat_panel = material('steelPanel', color='#9eb2c8', rough=0.25, metal=0.85,
-                         tex=metal_tex, normal_tex=metal_norm, normal_strength=0.40)
-    mat_dark = material('steelDark', color='#4e5d70', rough=0.28, metal=0.80,
-                        tex=metal_tex, normal_tex=metal_norm, normal_strength=0.30)
+    mat_steel = material('steel', color='#e2e6eb', rough=0.18, metal=0.84,
+                         tex=metal_tex, normal_tex=metal_norm, normal_strength=0.07)
+    mat_panel = material('steelPanel', color='#adb4bd', rough=0.22, metal=0.85,
+                         tex=metal_tex, normal_tex=metal_norm, normal_strength=0.09)
+    mat_dark = material('steelDark', color='#585f68', rough=0.26, metal=0.80,
+                        tex=metal_tex, normal_tex=metal_norm, normal_strength=0.07)
     mat_wood = material('powerupWood', color='#ffffff', rough=0.62, metal=0.0, vcol=True,
                         tex='shared/wood-grain.jpg')
 

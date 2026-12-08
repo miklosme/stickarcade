@@ -21,12 +21,12 @@ metal_tex = 'shared/stylized-metal.jpg'
 metal_norm = 'shared/stylized-metal-normal.jpg'
 
 # Update ONLY the three metal materials shared by sword & shield; leave `bone` and `grip` untouched.
-material('steel', color='#dce9f6', rough=0.19, metal=0.84, double_sided=True,
-         tex=metal_tex, normal_tex=metal_norm, normal_strength=0.30)
-material('steelPanel', color='#96abc2', rough=0.25, metal=0.85, double_sided=True,
-         tex=metal_tex, normal_tex=metal_norm, normal_strength=0.40)
-material('steelDark', color='#4e5d70', rough=0.28, metal=0.80, double_sided=True,
-         tex=metal_tex, normal_tex=metal_norm, normal_strength=0.30)
+material('steel', color='#e2e6eb', rough=0.18, metal=0.84, double_sided=True,
+         tex=metal_tex, normal_tex=metal_norm, normal_strength=0.07)
+material('steelPanel', color='#a8b0b9', rough=0.22, metal=0.85, double_sided=True,
+         tex=metal_tex, normal_tex=metal_norm, normal_strength=0.09)
+material('steelDark', color='#585f68', rough=0.26, metal=0.80, double_sided=True,
+         tex=metal_tex, normal_tex=metal_norm, normal_strength=0.07)
 
 
 def project_metal_uvs(obj, size, angle_deg):
