@@ -10,7 +10,17 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assets } from '../game/assets';
 import beanRig from '../rig/characters/bean';
-import model, { BEAN_DISSOLVED, beanDeathField, bodyOf } from './bean';
+import model, {
+  BEAN_DISSOLVED,
+  BEAN_KICK_FLIGHT_K,
+  BEAN_KICK_FLIGHT_MAX,
+  BEAN_KICK_FLIGHT_MIN,
+  beanDeathField,
+  beanKickFlightDistance,
+  bodyOf,
+  DEFAULT_BEAN_UPPER_FLIGHT,
+  resolveBeanDeathFlight,
+} from './bean';
 import { bakeAnimation, prepareModel } from './clip';
 
 const { character, spec } = model;
@@ -184,4 +194,68 @@ test('bean: idle, both feet are on the ground; running, each lands in front on i
     const j = run[frame]!.joints;
     expect(j[`${side}Foot`]!.x).toBeGreaterThan(j[`${side}Hip`]!.x + 2);
   }
+});
+
+test('bean: kick death flight distance is inverse to player distance, clamped, and defaults for non-kick causes', () => {
+  // Inverse formula: clamp(K - |dx|, MIN, MAX).
+  expect(beanKickFlightDistance(0)).toBe(BEAN_KICK_FLIGHT_MAX);
+  expect(beanKickFlightDistance(45)).toBe(BEAN_KICK_FLIGHT_K - 45);
+  expect(beanKickFlightDistance(-45)).toBe(BEAN_KICK_FLIGHT_K - 45);
+  expect(beanKickFlightDistance(20)).toBeGreaterThan(beanKickFlightDistance(80));
+  expect(beanKickFlightDistance(200)).toBe(BEAN_KICK_FLIGHT_MIN);
+
+  const kickingRight = {
+    alive: true,
+    visible: true,
+    x: 500,
+    sx: 1,
+    sprite: 's_stickman_kick',
+    action: 'kick',
+  };
+  const kickingLeft = { ...kickingRight, sx: -1 };
+
+  // Close kick flies further than far kick (both facings).
+  const closeRight = resolveBeanDeathFlight({ x: 520, sx: -1 }, kickingRight);
+  const farRight = resolveBeanDeathFlight({ x: 590, sx: -1 }, kickingRight);
+  expect(closeRight).toBe(beanKickFlightDistance(20));
+  expect(farRight).toBe(beanKickFlightDistance(90));
+  expect(closeRight).toBeGreaterThan(farRight);
+  expect(farRight).toBeGreaterThan(DEFAULT_BEAN_UPPER_FLIGHT);
+
+  const closeLeft = resolveBeanDeathFlight({ x: 480, sx: 1 }, kickingLeft);
+  const farLeft = resolveBeanDeathFlight({ x: 410, sx: 1 }, kickingLeft);
+  expect(closeLeft).toBe(closeRight);
+  expect(farLeft).toBe(farRight);
+
+  // Non-kick causes (standing/running/punching player, hidden player, or out-of-reach projectile kill)
+  // keep the default trajectory.
+  expect(resolveBeanDeathFlight({ x: 540, sx: -1 }, { ...kickingRight, visible: false })).toBe(
+    DEFAULT_BEAN_UPPER_FLIGHT,
+  );
+  expect(
+    resolveBeanDeathFlight({ x: 540, sx: -1 }, { ...kickingRight, action: 'run', sprite: 's_stickman_run' }),
+  ).toBe(DEFAULT_BEAN_UPPER_FLIGHT);
+  expect(resolveBeanDeathFlight({ x: 700, sx: -1 }, kickingRight)).toBe(DEFAULT_BEAN_UPPER_FLIGHT);
+  expect(resolveBeanDeathFlight({ x: 400, sx: -1 }, kickingRight)).toBe(DEFAULT_BEAN_UPPER_FLIGHT);
+
+  // Dynamic flight moves the upper sphere and its impact bounce drops further backward (-X in model space)
+  // while keeping frame 0, the lower sphere, and the dissolve frame unchanged.
+  const def0 = beanDeathField(0, DEFAULT_BEAN_UPPER_FLIGHT);
+  const kick0 = beanDeathField(0, closeRight);
+  expect(kick0.blobs[0]!.position.x).toBeCloseTo(def0.blobs[0]!.position.x, 6);
+  expect(kick0.blobs[0]!.position.y).toBeCloseTo(def0.blobs[0]!.position.y, 6);
+
+  const defLand = beanDeathField(6.8, DEFAULT_BEAN_UPPER_FLIGHT);
+  const kickLand = beanDeathField(6.8, closeRight);
+  expect(kickLand.blobs[0]!.position.x).toBeCloseTo(-closeRight, 1);
+  expect(kickLand.blobs[0]!.position.x).toBeLessThan(defLand.blobs[0]!.position.x - 80);
+  // Lower sphere stays at the bean's death spot.
+  expect(kickLand.blobs[1]!.position.x).toBeCloseTo(defLand.blobs[1]!.position.x, 6);
+  // Upper-impact bounce drops (25..27) follow the upper landing spot.
+  const defBounce = beanDeathField(8, DEFAULT_BEAN_UPPER_FLIGHT);
+  const kickBounce = beanDeathField(8, closeRight);
+  expect(kickBounce.blobs[26]!.position.x).toBeLessThan(defBounce.blobs[26]!.position.x - 80);
+  // Everything still dissolves cleanly by frame 15.
+  const gone = beanDeathField(BEAN_DISSOLVED, closeRight);
+  for (const b of gone.blobs) expect(b.radius.x).toBeLessThan(0.01);
 });
