@@ -1,10 +1,10 @@
 // Generate the new-style 2D particle sprites at 4x the Original's size, aligned to each Original
 // frame's shape and origin:
 //   art/s_plank/0..3.png            (280x280, origin 140,160)
-//   art/s_bean_mud/0..10.png        (600x600, origin 460,400)
 //   art/s_swing/0.png               (840x1040, origin 188,1040)
 //
 // Smoke (`s_smoke`, `s_smoke_bordered`) is drawn by the procedural particle system in `src/game/smoke.ts`.
+// Bean ground splash (`s_bean_mud`) is drawn by the grass-masked particle system in `src/game/mud.ts`.
 //
 // Usage: bun run art:particles
 import { mkdir } from 'node:fs/promises';
@@ -503,127 +503,7 @@ function fitPlankToOriginal(cutout: PNG, orig: PNG): PNG {
 }
 
 // ============================================================================
-// 2. MUD (s_bean_mud) — glossy black liquid drips matching 03-objects/mud.webp
-// ============================================================================
-function renderMudFrame(orig: PNG): PNG {
-  const W = orig.width * SCALE;
-  const H = orig.height * SCALE;
-
-  // Upscale Original alpha mask to 4x
-  const mask = new Uint8Array(W * H);
-  for (let y = 0; y < H; y++) {
-    const sy = Math.floor(y / SCALE);
-    for (let x = 0; x < W; x++) {
-      const sx = Math.floor(x / SCALE);
-      if (orig.data[(sy * orig.width + sx) * 4 + 3]! > 128) {
-        mask[y * W + x] = 1;
-      }
-    }
-  }
-
-  // Preserve the Original's exact footprint, narrow drips and diagonal spatter droplets
-  // without trimming thin features (mipmap spread is fixed in Batch's art shader).
-  const sdfRaw = signedDistance(mask, W, H);
-  const sdfBlurred = gaussianBlur(sdfRaw, W, H, 0.55);
-  const sdfSmooth = new Float32Array(W * H);
-  for (let i = 0; i < W * H; i++) {
-    const raw = sdfRaw[i]!;
-    const val = sdfBlurred[i]! + 0.1;
-    // Clamp outside so 1-game-px gaps between neighboring drips never bridge
-    sdfSmooth[i] = raw < -0.5 ? Math.min(val, raw) : val;
-  }
-
-  // Build 3D liquid dome height field from interior distance
-  const height = new Float32Array(W * H);
-  for (let i = 0; i < W * H; i++) {
-    const d = sdfSmooth[i]!;
-    if (d <= 0) continue;
-    // Crisp rounded liquid meniscus edge, glossy rounded crown
-    const t = clamp(d / 4.5, 0, 1);
-    height[i] = Math.sqrt(Math.max(0, 1 - (1 - t) * (1 - t)));
-  }
-  const hSmooth = gaussianBlur(height, W, H, 0.75);
-
-  // Sun up and to the right (DESIGN.md)
-  const lx = 0.52;
-  const ly = -0.68;
-  const lz = 0.52;
-  // View vector straight out of screen (0, 0, 1) -> halfway vector H = normalize(L + V)
-  const hx0 = lx;
-  const hy0 = ly;
-  const hz0 = lz + 1.0;
-  const hLen = Math.sqrt(hx0 * hx0 + hy0 * hy0 + hz0 * hz0);
-  const hx = hx0 / hLen;
-  const hy = hy0 / hLen;
-  const hz = hz0 / hLen;
-
-  // Palette sampled from 03-objects/mud.webp (deep glossy black body #1e1c0c L~26 with bright wet glints):
-  const colBase: [number, number, number] = [12, 11, 6];
-  const colBody: [number, number, number] = [28, 26, 14];
-  const colSheen: [number, number, number] = [44, 40, 24];
-  const colSpec: [number, number, number] = [192, 188, 174];
-
-  const out = new PNG({ width: W, height: H });
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const idx = y * W + x;
-      const d = sdfSmooth[idx]!;
-      // Center alpha = 0.5 at d = 0 so every frame's area and 1px droplets match Original
-      const alpha = smoothstep(-0.45, 0.45, d);
-      if (alpha <= 0.002) continue;
-
-      const xm = Math.max(0, x - 1);
-      const xp = Math.min(W - 1, x + 1);
-      const ym = Math.max(0, y - 1);
-      const yp = Math.min(H - 1, y + 1);
-      const gx = (hSmooth[y * W + xp]! - hSmooth[y * W + xm]!) * 4.2;
-      const gy = (hSmooth[yp * W + x]! - hSmooth[ym * W + x]!) * 4.2;
-      const invLen = 1 / Math.sqrt(gx * gx + gy * gy + 1);
-      const nx = -gx * invLen;
-      const ny = -gy * invLen;
-      const nz = invLen;
-
-      const ndotl = clamp(nx * lx + ny * ly + nz * lz, 0, 1);
-      const ndoth = clamp(nx * hx + ny * hy + nz * hz, 0, 1);
-
-      // Deep glossy black body with restrained diffuse lift
-      let r = lerp(colBase[0], colBody[0], smoothstep(0.08, 0.62, ndotl));
-      let g = lerp(colBase[1], colBody[1], smoothstep(0.08, 0.62, ndotl));
-      let b = lerp(colBase[2], colBody[2], smoothstep(0.08, 0.62, ndotl));
-
-      const sheen = smoothstep(0.65, 0.96, ndotl) * 0.32;
-      r = lerp(r, colSheen[0], sheen);
-      g = lerp(g, colSheen[1], sheen);
-      b = lerp(b, colSheen[2], sheen);
-
-      // Tight wet specular ridge highlight matching mud.webp (no broad grey bevel wash)
-      const specTight = Math.pow(ndoth, 40) * 0.8;
-      const specMicro = Math.pow(ndoth, 14) * 0.06;
-      const spec = clamp(specTight + specMicro, 0, 0.84);
-      r = lerp(r, colSpec[0], spec);
-      g = lerp(g, colSpec[1], spec);
-      b = lerp(b, colSpec[2], spec);
-
-      // Darken underside meniscus for thick liquid depth
-      const edgeRim = 1 - smoothstep(0.3, 2.2, d);
-      if (nx * lx + ny * ly < -0.1) {
-        r = lerp(r, colBase[0], edgeRim * 0.65);
-        g = lerp(g, colBase[1], edgeRim * 0.65);
-        b = lerp(b, colBase[2], edgeRim * 0.65);
-      }
-
-      const oi = idx * 4;
-      out.data[oi] = Math.round(clamp(r, 10, 196));
-      out.data[oi + 1] = Math.round(clamp(g, 9, 192));
-      out.data[oi + 2] = Math.round(clamp(b, 5, 180));
-      out.data[oi + 3] = Math.round(clamp(alpha * 255, 0, 255));
-    }
-  }
-  return out;
-}
-
-// ============================================================================
-// 3. SWING TRAIL (s_swing) — luminous blue-white ribbon from 03-objects/swing.webp
+// 2. SWING TRAIL (s_swing) — luminous blue-white ribbon from 03-objects/swing.webp
 // ============================================================================
 function renderSwing(orig: PNG, swingImg: PNG): PNG {
   const W = orig.width * SCALE;
@@ -750,21 +630,7 @@ async function main() {
     console.log(`s_plank: ${s.frames.length} frames (${s.width * SCALE}x${s.height * SCALE})`);
   }
 
-  // 2. s_bean_mud (11 frames)
-  {
-    const s = sprite('s_bean_mud');
-    const dir = `${ART_DIR}/s_bean_mud`;
-    await mkdir(dir, { recursive: true });
-    for (let i = 0; i < s.frames.length; i++) {
-      const orig = extractFrame(s.frames[i]!);
-      const img = renderMudFrame(orig);
-      await save(img, `${dir}/${i}.png`);
-      totalWritten++;
-    }
-    console.log(`s_bean_mud: ${s.frames.length} frames (${s.width * SCALE}x${s.height * SCALE})`);
-  }
-
-  // 3. s_swing (1 frame)
+  // 2. s_swing (1 frame)
   {
     const s = sprite('s_swing');
     const dir = `${ART_DIR}/s_swing`;

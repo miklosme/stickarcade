@@ -37,9 +37,11 @@ and ask the user.
   Blender and drawn by `CastRenderer` with deterministic render-only orientation (`src/game/cast-props.ts`).
 - **Procedural stylized particles:** smoke (`s_smoke`, `s_smoke_bordered` — crate breaks and the
   rolling saw wheel's trail), drawn as deterministic cartoon puff clusters by `SmokeRenderer`
-  (`src/game/smoke.ts`, `RENDERING.md`).
+  (`src/game/smoke.ts`, `RENDERING.md`), and the Bean's ground splash (`s_bean_mud`), drawn as a
+  deterministic grass-masked liquid ink splash by `MudSplashRenderer` (`src/game/mud.ts`,
+  `RENDERING.md`).
 - **2D for now, as new-style sprites:** the pick-up glow (`s_powerup_glow`) and the remaining 2D
-  effects (planks, mud, swing trail), drawn at 4× in the Cast's look (`ART.md`). The first plan had
+  effects (planks and swing trail), drawn at 4× in the Cast's look (`ART.md`). The first plan had
   the planks as 3D objects without rigs; they are not modelled.
 - **2D, repainted:** the stage (sky, sun, cypresses, windmill, hedge, barn, trees, bushes, ground),
   as painted parallax layers taken from the concept art. Also the logo of the title screen: one
@@ -138,11 +140,11 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   packers (`bun run art:build`, `bun run ui:build`) and how `Batch` draws the packed pages.
 - `RENDERING.md`: read it before touching `src/game/render.ts`, `src/game/cast.ts`,
   `src/game/cast-load.ts`, `src/game/cast-crate.ts`, `src/game/cast-props.ts`,
-  `src/game/cast-bean-ink.ts`, `src/game/shadow.ts`, `src/game/smoke.ts`, `src/shot.ts` or
-  `scripts/game-shot.ts`. It holds the 3D Cast layer (interleaving, lights, stage environment,
-  per-material rim, shield and bonus-ghost states), the rigid props, the crate's wood shader and
-  its variants, the bean's ink death, contact shadows, the smoke particle system, and
-  `bun run game:shot`.
+  `src/game/cast-bean-ink.ts`, `src/game/shadow.ts`, `src/game/mud.ts`, `src/game/smoke.ts`,
+  `src/shot.ts` or `scripts/game-shot.ts`. It holds the 3D Cast layer (interleaving, lights, stage
+  environment, per-material rim, shield and bonus-ghost states), the rigid props, the crate's wood
+  shader and its variants, the bean's ink death, contact shadows, the Bean's grass-masked ground
+  splash, the smoke particle system, and `bun run game:shot`.
 - `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,
   or showing a model to the user. It holds the build conventions, textures (`bun run texture`), the
   viewer (`bun run viewer`) and the widget that shows a model inline in a T3 Code thread.

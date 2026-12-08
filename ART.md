@@ -1,11 +1,13 @@
 # New-style 2D sprite art
 
 Some game objects have no Blender model (the pick-up glow behind floating pick-ups, and 2D particle
-effects such as planks, mud and the swing trail). They are drawn as new-style 2D sprites in the
+effects such as planks and the swing trail). They are drawn as new-style 2D sprites in the
 look of `DESIGN.md`'s Cast register, replacing the Original's 2009 pixel art frame for frame. The
 four pick-ups and the saw wheel (`s_powerup_{hp,shield,bonus,wheel}`) are 3D Blender models drawn
 by `CastRenderer` (`MODELS.md`, `RENDERING.md`). Smoke (`s_smoke`, `s_smoke_bordered`) is drawn by
-the procedural particle system in `src/game/smoke.ts` (`RENDERING.md`), not from this atlas.
+the procedural particle system in `src/game/smoke.ts`, and the Bean's ground splash (`s_bean_mud`)
+is drawn by the grass-masked particle system in `src/game/mud.ts` (`RENDERING.md`), not from this
+atlas.
 
 ## Source layout
 
@@ -101,6 +103,6 @@ packed into `public/assets/ui-*.webp` with manifest `src/game/ui.json`.
 
 ```sh
 bun scripts/art-pickups.ts   # s_powerup_glow (warm radial glow behind floating pick-ups)
-bun run art:particles        # s_plank (4), s_bean_mud (11), s_swing (1)
+bun run art:particles        # s_plank (4), s_swing (1)
 bun run art:build            # packs public/assets/art-*.webp and src/game/art.json
 ```
