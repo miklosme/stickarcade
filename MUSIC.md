@@ -163,12 +163,18 @@ the `Game` state: the engine is not changed for music.
 
 | Moment | Intensity |
 | --- | --- |
-| Menu, and the movement tutorial (nothing spawns yet) | 0 |
-| Enemies spawn (`canSpawn`) | 0.30 |
-| The first sheep comes on | 0.45 |
-| The first octopus | 0.62 |
-| The first Skeleton | 0.80 |
+| Menu, the movement tutorial, and a run until the first kill | 0 |
+| The player kills the first Bean with a punch or a kick | 0.30 |
+| … the first sheep | 0.45 |
+| … the first octopus | 0.62 |
+| … the first Skeleton | 0.80 |
 | 150 kills | 0.92 |
+
+A milestone counts only the player's own punch or kick. A kill by a sheepball, a crate or the saw
+wheel is no milestone (they still count towards the 150). The director sees the player's kills by
+wrapping `Game.hit`, the step where a punch or kick lands, the same way `latchBeanMeleeDeaths`
+does: it calls the engine's own `hit` and only looks at which enemies died in it. Projectiles kill
+in the collision step, outside `hit`.
 
 - A milestone only rises during a run. A rise waits for the next bar line, so a stem enters in time.
 - **Heat** follows the combo multiplier: a full streak (combo 5) adds up to 0.15, rising in about a

@@ -264,7 +264,7 @@ One layer of a Song, such as drums or bass, faded in and out with Gameplay.
 The number from 0 to 1 that says how much of a Song plays: a **Milestone** plus **Heat**.
 
 **Milestone**:
-A step up in Intensity at a fixed moment of a run, such as the first Skeleton. It never falls during a run.
+A step up in Intensity when the player first kills an enemy of a kind with a punch or a kick, such as the first Skeleton. It never falls during a run.
 
 **Heat**:
 The part of Intensity that follows the combo streak up and cools down after it.

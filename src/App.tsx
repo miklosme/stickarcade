@@ -55,7 +55,7 @@ function Scene({
 }) {
   const renderer = useMemo(() => new GameRenderer(textures, cast), [textures, cast]);
   const fingerprint = useRef('');
-  const director = useMemo(() => new MusicDirector(), []);
+  const director = useMemo(() => new MusicDirector(game), [game]);
   useEffect(() => {
     if (observe) observe.current = () => renderer.observe(game);
     return () => {

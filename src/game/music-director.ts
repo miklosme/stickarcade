@@ -1,6 +1,6 @@
 // The music director: reads the `Game` state each frame, the way the renderer does, and says how
 // the background music should sound. It changes nothing in the game. MUSIC.md has the design.
-import type { Game } from './engine';
+import { isEnemy, type EnemyKind, type Game } from './engine';
 
 /** What the music player (src/game/music.ts) is told each frame. */
 export interface MusicMix {
@@ -14,8 +14,11 @@ export interface MusicMix {
   muffle: number;
 }
 
-/** Intensity once enemies spawn, and after the first enemy of each kind has come on. */
-export const MILESTONES = { spawning: 0.3, sheep: 0.45, oct: 0.62, warrior: 0.8 } as const;
+/**
+ * Intensity once the player has killed the first enemy of each kind with a punch or a kick. A kill
+ * by a sheepball, a crate or the saw wheel doesn't count.
+ */
+export const MILESTONES: Record<EnemyKind, number> = { bean: 0.3, sheep: 0.45, oct: 0.62, warrior: 0.8 };
 /** The last milestone: this many kills in one run. */
 export const LATE_KILLS = 150;
 export const LATE_INTENSITY = 0.92;
@@ -39,6 +42,23 @@ export class MusicDirector {
   intensity = 0;
   private applied = 0;
   private lastBar = -1;
+  /** The kinds of enemy the player has killed with a punch or a kick since the menu. */
+  readonly meleeKills = new Set<EnemyKind>();
+
+  /**
+   * Listen for the player's punches and kicks. `Game.hit` is the player's attack: an enemy alive
+   * before it and dead after it was killed by that punch or kick. A sheepball, crate or saw wheel
+   * kills in the collision step instead, so those kills are not seen here. The game's rules don't
+   * change: the wrapper calls the original and only looks.
+   */
+  constructor(game: Pick<Game, 'actors' | 'hit'>) {
+    const hit = game.hit.bind(game);
+    game.hit = (type, position) => {
+      const alive = game.actors.filter((e) => e.alive && isEnemy(e));
+      hit(type, position);
+      for (const e of alive) if (!e.alive) this.meleeKills.add(e.kind as EnemyKind);
+    };
+  }
 
   /**
    * @param seconds time since the last call
@@ -49,8 +69,10 @@ export class MusicDirector {
     const playing = game.mode === 'playing';
     // The run is on once enemies spawn: the movement tutorial before that stays at 0.
     const running = playing && game.canSpawn;
-    if (game.mode === 'menu') this.base = this.heat = 0;
-    else if (running) this.base = Math.max(this.base, milestone(game));
+    if (game.mode === 'menu') {
+      this.base = this.heat = 0;
+      this.meleeKills.clear();
+    } else if (running) this.base = Math.max(this.base, this.milestone(game));
 
     // A rise starts on a bar line, so a new stem enters in time. A fall starts right away.
     if (this.base < this.applied || bar < 0 || bar !== this.lastBar) this.applied = this.base;
@@ -74,12 +96,10 @@ export class MusicDirector {
         game.mode === 'dying' ? Math.min(1, game.deathTicks / DEATH_TICKS) : game.paused ? PAUSE_MUFFLE : 0,
     };
   }
-}
 
-function milestone(game: Game): number {
-  let intensity: number = MILESTONES.spawning;
-  for (const e of game.actors)
-    if (e.alive && (e.kind === 'sheep' || e.kind === 'oct' || e.kind === 'warrior'))
-      intensity = Math.max(intensity, MILESTONES[e.kind]);
-  return game.killed >= LATE_KILLS ? LATE_INTENSITY : intensity;
+  private milestone(game: Game): number {
+    let intensity = 0;
+    for (const kind of this.meleeKills) intensity = Math.max(intensity, MILESTONES[kind]);
+    return game.killed >= LATE_KILLS ? LATE_INTENSITY : intensity;
+  }
 }
