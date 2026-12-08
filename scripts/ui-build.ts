@@ -374,17 +374,31 @@ interface PackedItem {
   oy: number;
 }
 
-// Validate up front that every referenced sprite defines every expected Original frame exactly once.
+// Validate up front that every referenced sprite defines every expected frame exactly once
+// (matching Original frame counts for Original sprites, or contiguous 0..N-1 for custom UI sprites).
 const expectedFrames = new Map<string, Map<number, string>>();
+const customSizes = new Map<string, [number, number]>();
 for (const job of jobs) {
   for (const slot of job.slots) {
     const frameIdx = slot.frame ?? 0;
-    const spec = orig.sprites[slot.sprite];
-    if (!spec) throw new Error(`Unknown sprite in ${job.name}: ${slot.sprite}`);
-    if (!Number.isInteger(frameIdx) || frameIdx < 0 || frameIdx >= spec.frames.length) {
+    const origSpec = orig.sprites[slot.sprite];
+    if (!origSpec && !slot.customSize) {
+      throw new Error(`Unknown sprite in ${job.name}: ${slot.sprite} (set customSize for non-Original UI)`);
+    }
+    if (!Number.isInteger(frameIdx) || frameIdx < 0) {
+      throw new Error(`${slot.sprite}: invalid frame index ${frameIdx} in ${job.name}`);
+    }
+    if (origSpec && frameIdx >= origSpec.frames.length) {
       throw new Error(
-        `${slot.sprite}: frame index ${frameIdx} out of range (expected 0..${spec.frames.length - 1}) in ${job.name}`,
+        `${slot.sprite}: frame index ${frameIdx} out of range (expected 0..${origSpec.frames.length - 1}) in ${job.name}`,
       );
+    }
+    if (slot.customSize) {
+      const prevSize = customSizes.get(slot.sprite);
+      if (prevSize && (prevSize[0] !== slot.customSize[0] || prevSize[1] !== slot.customSize[1])) {
+        throw new Error(`${slot.sprite}: conflicting customSize in ${job.name}`);
+      }
+      customSizes.set(slot.sprite, slot.customSize);
     }
     let seen = expectedFrames.get(slot.sprite);
     if (!seen) {
@@ -400,8 +414,9 @@ for (const job of jobs) {
     seen.set(frameIdx, job.name);
   }
 }
+const expectedCount = new Map<string, number>();
 for (const [name, seen] of expectedFrames) {
-  const expected = orig.sprites[name]!.frames.length;
+  const expected = orig.sprites[name]?.frames.length ?? seen.size;
   const missing: number[] = [];
   for (let f = 0; f < expected; f++) {
     if (!seen.has(f)) missing.push(f);
@@ -411,6 +426,7 @@ for (const [name, seen] of expectedFrames) {
       `${name}: missing frame(s) ${missing.join(', ')} (defined ${seen.size} of ${expected} expected frames)`,
     );
   }
+  expectedCount.set(name, expected);
 }
 
 const items: PackedItem[] = [];
@@ -424,9 +440,22 @@ for (const job of jobs) {
   for (let sIdx = 0; sIdx < job.slots.length; sIdx++) {
     const slot: CardSlot = job.slots[sIdx]!;
     const frameIdx = slot.frame ?? 0;
-    const spec = orig.sprites[slot.sprite]!;
+    const origSpec = orig.sprites[slot.sprite];
+    const spec = origSpec
+      ? {
+          width: origSpec.width,
+          height: origSpec.height,
+          originX: origSpec.originX,
+          originY: origSpec.originY,
+        }
+      : {
+          width: slot.customSize![0],
+          height: slot.customSize![1],
+          originX: slot.customSize![0] / 2,
+          originY: slot.customSize![1] / 2,
+        };
     if (!spriteFrames[slot.sprite]) {
-      spriteFrames[slot.sprite] = new Array<UiFrame | undefined>(spec.frames.length);
+      spriteFrames[slot.sprite] = new Array<UiFrame | undefined>(expectedCount.get(slot.sprite)!);
     }
 
     const box = slotBoxes[sIdx];
@@ -440,7 +469,9 @@ for (const job of jobs) {
     // Tight painted bounds of the extracted slot.
     const gw = box[2] - box[0] + 1;
     const gh = box[3] - topY + 1;
-    const ob = origPaintedBounds(slot.sprite, frameIdx);
+    const ob = origSpec
+      ? origPaintedBounds(slot.sprite, frameIdx)
+      : { x0: 0, y0: 0, x1: spec.width - 1, y1: spec.height - 1, w: spec.width, h: spec.height };
 
     // Determine drawn size (in game px) and placement inside Original's (0..spec.width, 0..spec.height).
     let drawW: number;
@@ -664,7 +695,7 @@ for (let p = 0; p < pageBuilds.length; p++) {
 const sortedSprites: Record<string, UiFrame[]> = {};
 for (const key of Object.keys(spriteFrames).sort()) {
   const frames = spriteFrames[key]!;
-  const expected = orig.sprites[key]!.frames.length;
+  const expected = expectedCount.get(key)!;
   const completed: UiFrame[] = [];
   for (let f = 0; f < expected; f++) {
     const entry = frames[f];

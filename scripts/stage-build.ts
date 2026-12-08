@@ -49,16 +49,11 @@ const LAYOUT = {
     left: ['hedge-left'],
     right: ['hedge-right'],
   },
-  // the bushes came back taller too; 322 is the top of the frame's highest bush
-  // cut: the art has a row of grass under the bushes, from frame row 364 down; it is dropped
+  // exact 1:1 slices of stage/masks/bushes.webp (y=303..376) trimmed to the dilated mask
   bushes: {
     width: 1700,
     rate: 0.3,
-    bottom: 372,
-    top: 322,
-    cut: 364,
-    left: ['bushes-left'],
-    right: ['bushes-right', 'bushes-right2'],
+    bottom: 376,
   },
   trees: { width: 1440, rate: 0.5, bottom: 384 },
   // the ground is in world coordinates: the frame shows world x 574..1427
@@ -491,11 +486,10 @@ async function save(name: string, img: Img, originX = 0, originY = 0, opaque = f
  * A strip that is aligned with the frame. The cypresses continue to both ends of their layer as
  * mirrored copies; the hedge and the bushes have extensions, and are scaled to their rows.
  */
-async function strip(name: 'cypresses' | 'hedge' | 'bushes', part?: [number, number, number, number]) {
+async function strip(name: 'cypresses' | 'hedge', part?: [number, number, number, number]) {
   const { width, rate, bottom } = LAYOUT[name];
-  const { top, cut, keep, left, right } = LAYOUT[name] as {
+  const { top, keep, left, right } = LAYOUT[name] as {
     top?: number;
-    cut?: number;
     keep?: number;
     left?: string[];
     right?: string[];
@@ -510,14 +504,8 @@ async function strip(name: 'cypresses' | 'hedge' | 'bushes', part?: [number, num
       draw(dst, src, 0, 0, src.w, rows, (x0 + k * VIEW.w) * K, 0, VIEW.w * K, bottom * K, k % 2 !== 0);
   } else {
     const pano = await panorama(name, left ?? [], right ?? []);
-    const { img: src, x0: own, y0 } = pano;
-    let y1 = pano.y1;
+    const { img: src, x0: own, y0, y1 } = pano;
     await matchColours(src, name, part);
-    if (cut) {
-      const row = Math.round((cut / VIEW.h) * src.h);
-      src.a.fill(0, row * src.w);
-      y1 = Math.min(y1, row - 1);
-    }
     // the frame's own painted rows are scaled as a whole to stand between `top` and `bottom`; an
     // extension that is painted taller does not change the scale
     const rows = Math.round((y1 - y0 + 1) * (keep ?? 1));
@@ -557,6 +545,87 @@ async function trees() {
     draw(dst, more, b.x0, b.y0, bw, bh, (t.x + pad - w / 2) * K, (foot - t.height) * K, w * K, t.height * K);
   }
   await save('trees', dst, -pad);
+}
+
+async function bushes() {
+  const { width, rate, bottom } = LAYOUT.bushes;
+  const base = keyed(await source('bushes'), 'bushes');
+  const leftExt = keyed(await source('bushes-left'), 'bushes-left');
+  const rightExt = keyed(await source('bushes-right'), 'bushes-right');
+  matchTo(leftExt, base);
+  matchTo(rightExt, base);
+  const dst = canvas(width * K, bottom * K);
+  const x0 = frameX(rate); // 410
+  const step = Math.round(VIEW.w * (1 - OVERLAP)); // 597
+  const fade = 64 * K; // 64 game px smooth cross-fade in the overlap
+  const putSlice = (src: Img, atGameX: number, weight: (x: number) => number) => {
+    const tmp = canvas(width * K, bottom * K);
+    draw(tmp, src, 0, 0, src.w, src.h, atGameX * K, 0, VIEW.w * K, VIEW.h * K);
+    for (let x = 0; x < dst.w; x++) {
+      const w = weight(x);
+      if (w <= 0) continue;
+      for (let y = 0; y < dst.h; y++) {
+        const i = y * dst.w + x;
+        const sa = tmp.a[i]! * w,
+          da = dst.a[i]! * (1 - w),
+          oa = sa + da;
+        for (let c = 0; c < 3; c++)
+          dst.rgb[i * 3 + c] = oa > 0 ? (tmp.rgb[i * 3 + c]! * sa + dst.rgb[i * 3 + c]! * da) / oa : 0;
+        dst.a[i] = oa;
+      }
+    }
+  };
+  const ramp = (t: number) => Math.min(1, Math.max(0, t));
+  putSlice(base, x0, () => 1);
+  // bushes-left covers world layer x=0..853; cross-fade into base over x=410..474
+  putSlice(leftExt, 0, (x) => ramp((x0 * K + fade - x) / fade));
+  // bushes-right covers world layer x=1007..1860; cross-fade from base over x=1199..1263
+  putSlice(rightExt, x0 + step, (x) => ramp((x - ((x0 + VIEW.w) * K - fade)) / fade));
+  await matchColours(dst, 'bushes');
+  // Trim anything that grew more than 3 game pixels outside the approved before silhouette
+  // (`stage/masks/bushes.webp`, y=303..372 extended cleanly down to `bottom`), with a soft 2px feather.
+  const maskPng = `${cache}/mask-bushes-build.png`;
+  await Bun.$`magick ${root}/stage/masks/bushes.webp ${maskPng}`.quiet();
+  const mask = PNG.sync.read(Buffer.from(await Bun.file(maskPng).arrayBuffer()));
+  const yOff = 303 * K;
+  const W = dst.w,
+    H = dst.h;
+  const allowed = new Uint8Array(W * H);
+  for (let y = 0; y < mask.height + (bottom - 372) * K; y++) {
+    const syMask = Math.min(mask.height - 1, y);
+    const dy = yOff + y;
+    if (dy < 0 || dy >= H) continue;
+    for (let x = 0; x < Math.min(W, mask.width); x++)
+      if (mask.data[(syMask * mask.width + x) * 4 + 3]! > 128) allowed[dy * W + x] = 1;
+  }
+  // Compute Chebyshev/Euclidean distance to allowed silhouette up to R+F pixels
+  const R = 3 * K; // 3 game px allowance for natural leafy edge wiggle
+  const F = 2; // 2 canvas px soft feather
+  const dist = new Float32Array(W * H).fill(R + F + 1);
+  for (let i = 0; i < W * H; i++) if (allowed[i]) dist[i] = 0;
+  // Two-pass Chamfer distance transform (fast and accurate within <0.2px for small radii)
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      let d = dist[i]!;
+      if (x > 0) d = Math.min(d, dist[i - 1]! + 1);
+      if (y > 0) d = Math.min(d, dist[i - W]! + 1);
+      if (x > 0 && y > 0) d = Math.min(d, dist[i - W - 1]! + 1.414);
+      if (x < W - 1 && y > 0) d = Math.min(d, dist[i - W + 1]! + 1.414);
+      dist[i] = d;
+    }
+  for (let y = H - 1; y >= 0; y--)
+    for (let x = W - 1; x >= 0; x--) {
+      const i = y * W + x;
+      let d = dist[i]!;
+      if (x < W - 1) d = Math.min(d, dist[i + 1]! + 1);
+      if (y < H - 1) d = Math.min(d, dist[i + W]! + 1);
+      if (x < W - 1 && y < H - 1) d = Math.min(d, dist[i + W + 1]! + 1.414);
+      if (x > 0 && y < H - 1) d = Math.min(d, dist[i + W - 1]! + 1.414);
+      dist[i] = d;
+      if (d > R) dst.a[i] = dst.a[i]! * Math.max(0, 1 - (d - R) / F);
+    }
+  await save('bushes', dst);
 }
 
 async function ground() {
@@ -670,7 +739,7 @@ await strip('cypresses');
 // Measured on the cap, the frame's colour is the art's darkened to 0.72 under 0.24 of Haze.
 await piece('tower', LAYOUT.windmill.x, GROUND + 4, { height: LAYOUT.windmill.tower + 4 }, 0.24, 0.72);
 await piece('wheel', LAYOUT.windmill.x, GROUND - LAYOUT.windmill.hub);
-// the hedge and the bushes are measured on their upper part, which is what the frame shows of them
+// the hedge is measured on its upper part, which is what the frame shows of it
 await strip('hedge', [0, 0, 1, 0.45]);
 // the barn's anchor in the frame: 1000 + layer(0.6), on the ground line
 await piece('barn', 1000 + ((FRAME_VIEW_X * 0.6 - 8) | 0) - FRAME_VIEW_X, GROUND + LAYOUT.barn.foot, {
@@ -678,7 +747,7 @@ await piece('barn', 1000 + ((FRAME_VIEW_X * 0.6 - 8) | 0) - FRAME_VIEW_X, GROUND
   left: LAYOUT.barn.left,
 });
 await trees();
-await strip('bushes', [0, 0, 1, 0.55]);
+await bushes();
 await ground();
 
 // back to front, the order the game draws them in

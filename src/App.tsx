@@ -5,7 +5,7 @@ import { assets, assetUrl, HEIGHT, layout, TOUCH_THRESHOLD } from './game/assets
 import { Game } from './game/engine';
 import { Scoreboard } from './game/scores';
 import { GameAudio } from './game/audio';
-import { art, buttons, GameRenderer, ui, type GameButton } from './game/render';
+import { art, buttons, GameRenderer, ui, uiSpriteStyle, type GameButton } from './game/render';
 import type { CastLibrary } from './game/cast';
 import { loadCastLibrary } from './game/cast-load';
 import { stage as paintedStage, stageNames } from './game/stage';
@@ -267,8 +267,7 @@ export default function App() {
     if (id === 'menu') game.backFromScores();
     if (id === 'back') setDialog('leave');
     if (id === 'punch' || id === 'kick') game.attack(id);
-    if (id === 'facebook') window.open('https://stickarcade.miklos.dev', '_blank', 'noopener,noreferrer');
-    if (id === 'twitter')
+    if (id === 'x')
       window.open(
         `https://x.com/intent/tweet?text=${encodeURIComponent(`I just achieved ${game.score || game.board.entries[0]!.score} score in #StickArcade! https://stickarcade.miklos.dev`)}`,
         '_blank',
@@ -354,43 +353,46 @@ export default function App() {
           buttons(game).map((button) => (
             <OriginalButton key={button.id} button={button} scale={size.scale} action={action} />
           ))}
-        {textures && (game.mode === 'menu' || game.paused) && (
-          <button
-            type="button"
-            className="sound-button"
-            aria-label="Sound"
-            aria-pressed={audio.enabled}
-            title={audio.enabled ? 'Mute sound' : 'Enable sound'}
-            style={{
-              right: 16 * size.scale,
-              bottom: 16 * size.scale,
-              width: 48 * size.scale,
-              height: 48 * size.scale,
-              padding: 10 * size.scale,
-            }}
-            onPointerDown={(event) => event.stopPropagation()}
-            onPointerUp={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              action('sound');
-            }}
-          >
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-              <path
-                d="M9 18V5l12-2v13M9 9l12-2"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              <ellipse cx="6" cy="18" rx="3" ry="2.5" fill="currentColor" />
-              <ellipse cx="18" cy="16" rx="3" ry="2.5" fill="currentColor" />
-              {!audio.enabled && (
-                <path d="M3 3l18 18" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-              )}
-            </svg>
-          </button>
-        )}
+        {textures &&
+          (game.mode === 'menu' || game.paused) &&
+          (() => {
+            const soundSprite = uiSpriteStyle('s_button_sound', audio.enabled ? 0 : 1, size.scale);
+            return (
+              <button
+                type="button"
+                className="sound-button"
+                aria-label="Sound"
+                aria-pressed={audio.enabled}
+                title={audio.enabled ? 'Mute sound' : 'Enable sound'}
+                style={{
+                  right: 16 * size.scale,
+                  bottom: 16 * size.scale,
+                  width: 48 * size.scale,
+                  height: 48 * size.scale,
+                }}
+                onPointerDown={(event) => event.stopPropagation()}
+                onPointerUp={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  action('sound');
+                }}
+              >
+                {soundSprite && (
+                  <span
+                    className="sound-button-sprite"
+                    aria-hidden="true"
+                    style={{
+                      width: soundSprite.width,
+                      height: soundSprite.height,
+                      backgroundImage: `url(${assetUrl(soundSprite.file)})`,
+                      backgroundSize: soundSprite.backgroundSize,
+                      backgroundPosition: soundSprite.backgroundPosition,
+                    }}
+                  />
+                )}
+              </button>
+            );
+          })()}
       </div>
       {dialog && <OriginalDialog kind={dialog} name={game.board.name} close={closeDialog} />}
     </main>

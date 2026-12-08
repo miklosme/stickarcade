@@ -1,0 +1,6 @@
+model: google/gemini-nano-banana-2.1
+
+Seamless tileable texture of hand-painted stylized brushed and lightly hammered steel metal for a polished cartoon mobile game: broad soft painterly directional brushed strokes blended with subtle large shallow hammered dimple blotches a step lighter and darker than the body. Clean toy-like stylized game art, no fine noise, no tiny scratches, no rivets, no bolts, no rust, no panel seams, no cracks. Neutral light-grey to mid-grey cool silver values only (it will be tinted in the game), clean medium-low contrast that reads smoothly at small scale, flat even lighting, no shadows, no highlights, no perspective, fills the whole frame edge to edge.
+
+
+options: size 512, seamless xy

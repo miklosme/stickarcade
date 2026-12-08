@@ -12,6 +12,8 @@
 //   powerups         (group "scenes") the four 3D power-ups at four ticks of their rock and spin
 //   crates           (group "scenes") every procedural crate surface variant side by side at rest
 //                    (facing right and left), plus falling and rolling crates
+//   mud              (group "scenes") Bean ground splash progression (frames 0, 2, 5, 10 and mirrored)
+//                    and uniform alpha fade on the painted grass blades
 //   anim-<sprite>    (group "anim") one animation of a rigged sprite: up to eight of its frames
 //                    (every frame with --all-frames) in rows on the ground, left to right, then
 //                    one more frame facing left
@@ -274,6 +276,71 @@ const views: View[] = [
   { name: 'effects', group: 'scenes', states: [effects, death] },
   { name: 'powerups', group: 'scenes', states: powerupStates, band: [215, 415] },
   { name: 'crates', group: 'scenes', states: crateShowcase() },
+  {
+    name: 'mud',
+    group: 'scenes',
+    band: [305, 435],
+    states: [
+      {
+        // Bean death + grass splash progression across frames 0, 2, 5, 10 (sx = 1) and mirrored (sx = -1).
+        actors: [
+          { id: 101, kind: 'mud', depth: 0, sprite: 's_bean_mud', frame: 0, x: viewX + 145, sx: 1 },
+          { id: 102, kind: 'dead', depth: 0, sprite: 's_bean_die', frame: 0, x: viewX + 145, sx: 1 },
+          { id: 103, kind: 'mud', depth: 0, sprite: 's_bean_mud', frame: 2, x: viewX + 325, sx: 1 },
+          { id: 104, kind: 'dead', depth: 0, sprite: 's_bean_die', frame: 2, x: viewX + 325, sx: 1 },
+          { id: 105, kind: 'mud', depth: 0, sprite: 's_bean_mud', frame: 5, x: viewX + 510, sx: 1 },
+          { id: 106, kind: 'dead', depth: 0, sprite: 's_bean_die', frame: 5, x: viewX + 510, sx: 1 },
+          { id: 107, kind: 'mud', depth: 0, sprite: 's_bean_mud', frame: 10, x: viewX + 685, sx: 1 },
+          { id: 108, kind: 'mud', depth: 0, sprite: 's_bean_mud', frame: 8, x: viewX + 715, sx: -1 },
+        ],
+      },
+      {
+        // Settled grass stains fading uniformly with actor.alpha (1.0, 0.6, 0.3, 0.12).
+        actors: [
+          {
+            id: 201,
+            kind: 'mud',
+            depth: 0,
+            sprite: 's_bean_mud',
+            frame: 10,
+            x: viewX + 190,
+            sx: 1,
+            alpha: 1,
+          },
+          {
+            id: 202,
+            kind: 'mud',
+            depth: 0,
+            sprite: 's_bean_mud',
+            frame: 9,
+            x: viewX + 390,
+            sx: 1,
+            alpha: 0.6,
+          },
+          {
+            id: 203,
+            kind: 'mud',
+            depth: 0,
+            sprite: 's_bean_mud',
+            frame: 8,
+            x: viewX + 590,
+            sx: 1,
+            alpha: 0.3,
+          },
+          {
+            id: 204,
+            kind: 'mud',
+            depth: 0,
+            sprite: 's_bean_mud',
+            frame: 10,
+            x: viewX + 790,
+            sx: 1,
+            alpha: 0.12,
+          },
+        ],
+      },
+    ],
+  },
 ];
 for (const id of rigs) {
   const rig = (await Bun.file(`${root}/src/rig/data/${id}.json`).json()) as {

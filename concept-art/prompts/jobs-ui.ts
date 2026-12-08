@@ -1,4 +1,5 @@
-// Source-art jobs for the remade 2D UI sprites (25 sprites, 34 frames across 7 sheets).
+// Source-art jobs for the remade 2D UI sprites (25 sprites, 35 frames across 8 sheets: 24 remade
+// Original UI sprites plus the 2-frame sound-toggle button `s_button_sound`).
 // Run with `bun run ui:art [name ...] [--force]`, then pack with `bun run ui:build`.
 //
 // Each job passes the approved title logo (`concept-art/renders/07-logo/logo-graffiti-wood.webp`)
@@ -15,7 +16,7 @@ export const CARD_H = 768;
 export const KEY_RGB: [number, number, number] = [0, 255, 0];
 
 export interface CardSlot {
-  /** Exact sprite name in src/game/original.json. */
+  /** Exact sprite name in src/game/original.json (or a custom UI sprite name when `customSize` is set). */
   sprite: string;
   /** Frame index (default 0). */
   frame?: number;
@@ -23,6 +24,16 @@ export interface CardSlot {
   cell: [x: number, y: number, w: number, h: number];
   /** Scale of the Original sprite inside the cell on the layout card. */
   cardScale: number;
+  /**
+   * Logical size [width, height] in game pixels for UI sprites that do not exist in
+   * src/game/original.json (e.g. `s_button_sound`). Origin defaults to the center `[w / 2, h / 2]`.
+   */
+  customSize?: [w: number, h: number];
+  /**
+   * Optional procedural layout-card guide drawn by `scripts/ui-art.ts` instead of an Original sprite
+   * (for custom UI sprites or replaced icons like the X share tile).
+   */
+  cardGuide?: 'x-tile' | 'sound-on' | 'sound-off';
   /** Optional non-uniform Y scale multiplier on the card (used for thin strips like s_tutorial_line). */
   cardScaleY?: number;
   /**
@@ -93,8 +104,6 @@ ${KEY_RULE}`,
     name: 'ui-icons',
     extraRefs: ['concept-art/renders/03-objects/powerup-shield.webp'],
     slots: [
-      { sprite: 's_btn_facebook', cell: [20, 16, 320, 356], cardScale: 2.8, fit: 'painted' },
-      { sprite: 's_button_twitter', cell: [360, 16, 320, 356], cardScale: 2.8, fit: 'painted' },
       { sprite: 's_button_pause', cell: [700, 16, 310, 356], cardScale: 9.0, fit: 'height' },
       { sprite: 's_skull', cell: [1030, 16, 326, 356], cardScale: 4.5, fit: 'painted' },
       { sprite: 's_powerup_bonus_icon', cell: [20, 392, 340, 356], cardScale: 5.5, fit: 'painted' },
@@ -103,16 +112,58 @@ ${KEY_RULE}`,
     prompt: `${STYLE}
 
 Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference (including the exact matte ivory Skeleton skull on the i).
-Image 2 is a layout card showing six original 2009 UI icons on a flat green backdrop.
+Image 2 is a layout card showing four original 2009 UI icons on a flat green backdrop.
 Image 3 is the approved 3D render of the winged steel shield power-up, passed as reference for the bottom-middle shield icon.
 
-Remake all six items of Image 2 in their exact positions and proportions:
-1. Top-left (Facebook "f" button): a chunky rounded-square bevelled tile of painted wood in rich royal blue (#355999, faint broad wood grain, bright light-blue top-right bevel rim, deep navy bottom-left thickness) with a clean, raised cream-white lowercase "f" centred as in Image 2.
-2. Top-second (Twitter "t" button): a matching chunky rounded-square bevelled tile of painted wood in bright sky blue (#2ea0dc, faint wood grain, pale sky top-right bevel, deeper blue bottom-left thickness) with a clean, raised cream-white rounded lowercase "t" matching Image 2.
-3. Top-third (Pause "||" icon): two chunky vertical bevelled bars of warm cream-white painted wood side by side with a crisp dark charcoal-brown wooden back-rim around each bar (so they pop clearly against both bright sky and white glow). Keep the exact tall vertical proportions of the two pause bars in Image 2.
-4. Top-right (Lives skull): the exact matte ivory cartoon Skeleton skull from Image 1, seen straight on from the front — smooth round matte ivory bone, wider at the top, two big round dark eye sockets, a small triangular nose hole, four blunt rounded teeth at the bottom, no lower jaw, warm upper-right sunlight and soft warm underside shading.
-5. Bottom-left (Bonus "B" HUD icon): a single chunky hand-cut capital letter "B" sawn from painted red wood with a raised cream-white rim and a thin dark charcoal back-edge, matching the exact red-with-cream-rim lettering style of Image 1 so it stands out sharply over dark soil.
-6. Bottom-middle (Shield HUD icon): the winged steel shield of Image 3, seen straight on from the front — bevelled semi-gloss cool steel heater shield flanked by two symmetrical chunky sculpted matte-ivory feathered wings, matching Image 2's silhouette. IMPORTANT CHANGE FROM IMAGE 3: Image 3 shows only a long vertical bar with no dot — you MUST replace that bar with a clear raised bright metallic exclamation mark "!" (a shorter vertical bar on top WITH a distinct, prominent round dot cleanly separated underneath it, with a clear gap between the bar and the dot) on the right half of the shield face.
+Remake all four items of Image 2 in their exact positions and proportions:
+1. Top-third (Pause "||" icon): two chunky vertical bevelled bars of warm cream-white painted wood side by side with a crisp dark charcoal-brown wooden back-rim around each bar (so they pop clearly against both bright sky and white glow). Keep the exact tall vertical proportions of the two pause bars in Image 2.
+2. Top-right (Lives skull): the exact matte ivory cartoon Skeleton skull from Image 1, seen straight on from the front — smooth round matte ivory bone, wider at the top, two big round dark eye sockets, a small triangular nose hole, four blunt rounded teeth at the bottom, no lower jaw, warm upper-right sunlight and soft warm underside shading.
+3. Bottom-left (Bonus "B" HUD icon): a single chunky hand-cut capital letter "B" sawn from painted red wood with a raised cream-white rim and a thin dark charcoal back-edge, matching the exact red-with-cream-rim lettering style of Image 1 so it stands out sharply over dark soil.
+4. Bottom-middle (Shield HUD icon): the winged steel shield of Image 3, seen straight on from the front — bevelled semi-gloss cool steel heater shield flanked by two symmetrical chunky sculpted matte-ivory feathered wings, matching Image 2's silhouette. IMPORTANT CHANGE FROM IMAGE 3: Image 3 shows only a long vertical bar with no dot — you MUST replace that bar with a clear raised bright metallic exclamation mark "!" (a shorter vertical bar on top WITH a distinct, prominent round dot cleanly separated underneath it, with a clear gap between the bar and the dot) on the right half of the shield face.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-tiles',
+    extraRefs: ['concept-art/renders/08-ui/ui-buttons-main.webp'],
+    slots: [
+      {
+        sprite: 's_button_twitter',
+        cell: [48, 164, 400, 440],
+        cardScale: 4.0,
+        cardGuide: 'x-tile',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_button_sound',
+        frame: 0,
+        cell: [488, 164, 400, 440],
+        cardScale: 4.0,
+        customSize: [48, 48],
+        cardGuide: 'sound-on',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_button_sound',
+        frame: 1,
+        cell: [928, 164, 400, 440],
+        cardScale: 4.0,
+        customSize: [48, 48],
+        cardGuide: 'sound-off',
+        fit: 'painted',
+      },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing three square icon-button tiles side by side on a flat green backdrop: left is the X (x.com) share button, middle is the Music ON button (beamed eighth notes), right is the Music OFF / muted button (beamed eighth notes crossed out by a bold diagonal red slash).
+Image 3 shows the game's other remade painted-wood buttons ("PLAY", "SCOREBOARD", "BACK TO MAIN MENU") so all three tiles match the exact same satin charcoal-black painted-wood plaque material, bevel width, subtle broad wood grain, warm worn top-right bevel rim, and crimson-red painted-wood accent.
+
+Remake all three square icon tiles of Image 2 in their EXACT positions, EXACT identical square size, and EXACT soft rounded-square silhouette:
+- SHARED TILE BASE (identical across all three tiles): a chunky rounded-square bevelled tile sawn from thick wood and painted rich satin charcoal-black (matching "SCOREBOARD" and "BACK TO MAIN MENU" in Image 3: deep satin charcoal #282625 with faint horizontal broad wood grain, soft slightly hand-cut rounded corners, a warm worn tan-gold bevelled inner/outer edge highlight along the upper-right catching the warm sun, and deep charcoal-brown thickness along the bottom-left). Keep all three tiles the EXACT same square size and front-on alignment. No bolts, no nails, no extra borders, no glow and no drop shadows onto the green backdrop.
+1. Left (X share tile): centered on the charcoal painted-wood tile is the iconic bold X (x.com) logo mark, carved as raised chunky bevelled warm cream-white painted wood (matching the cream-white letters of Image 3): specifically the distinctive two-stroke X mark of Image 2 — a wider hollow diagonal band from top-left to bottom-right (two parallel cream-white diagonal bars joined by flat top and bottom caps with dark charcoal tile showing clearly inside the narrow diagonal opening) crossed by a crisp solid cream-white diagonal bar from bottom-left to top-right. Keep the X bold, clean, centered, and unmistakable at small game size.
+2. Middle (Music ON tile): centered on the identical charcoal painted-wood tile is a bold, chunky, raised warm cream-white painted-wood double eighth-note music icon (matching Image 2: two solid rounded note heads at the bottom connected by two thick vertical stems joined across the top by a chunky slanted beam, softly bevelled in warm cream-white wood with warm upper-right light). Clean, cheerful, and crisp at 48px game size.
+3. Right (Music OFF / muted tile): on the identical charcoal painted-wood tile, the exact same double eighth-note music icon in the exact same position, painted in a visibly muted, dimmer warm stone-grey/taupe wood (#8e8478, clearly lower contrast than the bright cream-white notes on the middle tile), crossed cleanly from upper-left to lower-right by ONE single bold, chunky, raised crimson-red painted-wood diagonal slash bar (matching Image 2: a single diagonal slash bar — NOT an X! — painted rich crimson red with a raised warm cream-white bevel rim matching "PLAY" and Image 1) so both the musical notes and the mute slash read clearly at a glance on a phone screen.
 
 ${KEY_RULE}`,
   },

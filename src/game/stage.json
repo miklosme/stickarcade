@@ -12,8 +12,8 @@
       "file": "assets/stage/cypresses.webp",
       "x": 0,
       "y": 146,
-      "w": 964,
-      "h": 227
+      "w": 968,
+      "h": 231
     },
     "tower": {
       "file": "assets/stage/tower.webp",
@@ -45,17 +45,17 @@
     },
     "trees": {
       "file": "assets/stage/trees.webp",
-      "x": 39,
-      "y": 11,
-      "w": 1421,
-      "h": 362
+      "x": 62,
+      "y": 25,
+      "w": 1389,
+      "h": 359
     },
     "bushes": {
       "file": "assets/stage/bushes.webp",
       "x": 0,
-      "y": 303,
+      "y": 304,
       "w": 1700,
-      "h": 69
+      "h": 72
     },
     "ground": {
       "file": "assets/stage/ground.webp",

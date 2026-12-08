@@ -6,6 +6,7 @@ import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } fro
 import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
 import { ShadowRenderer } from './shadow';
 import { isSmokeSprite, SmokeRenderer } from './smoke';
+import { isMudSprite, MudSplashRenderer } from './mud';
 import logo from './logo.json';
 import artManifest from './art.json';
 import uiManifest from './ui.json';
@@ -36,6 +37,24 @@ export const ui = uiManifest as {
   pages: ArtPage[];
   sprites: Record<string, ArtFrame[]>;
 };
+/** CSS background slice metrics for drawing a packed remade UI sprite frame inside an HTML element. */
+export function uiSpriteStyle(sprite: string, frame: number, scale: number) {
+  const f = ui.sprites[sprite]?.[frame];
+  if (!f) return null;
+  const page = ui.pages[f.page];
+  if (!page) return null;
+  const width = f.dw * scale;
+  const height = f.dh * scale;
+  const sx = width / f.w;
+  const sy = height / f.h;
+  return {
+    file: page.file,
+    width,
+    height,
+    backgroundSize: `${page.w * sx}px ${page.h * sy}px`,
+    backgroundPosition: `${-f.x * sx}px ${-f.y * sy}px`,
+  };
+}
 const extraPages: ArtPage[] = [...art.pages, ...ui.pages];
 const UI_PAGE_OFFSET = art.pages.length;
 
@@ -482,8 +501,7 @@ export function buttons(g: Game): GameButton[] {
   if (g.mode === 'scores')
     return [
       { id: 'menu', label: 'Menu', sprite: 's_button_menu', x: 110, y: 430 },
-      { id: 'facebook', label: 'Share on Facebook', sprite: 's_btn_facebook', x: g.width - 160, y: 430 },
-      { id: 'twitter', label: 'Share on Twitter', sprite: 's_button_twitter', x: g.width - 70, y: 430 },
+      { id: 'x', label: 'Share on X', sprite: 's_button_twitter', x: g.width - 110, y: 430 },
     ];
   if (!g.started)
     return [
@@ -618,10 +636,10 @@ function drawHud(b: Batch, g: Game, half: number) {
   }
 }
 /** hideUI: leave out the in-game HUD and pause button (used by `bun run game:shot` for staged stills). */
-export function drawUI(b: Batch, g: Game, hideUI = false) {
+export function drawUI(b: Batch, g: Game, hideUI = false, skipMud = false) {
   b.begin();
   const half = Math.floor(g.width / 2);
-  for (const e of g.actors) if (e.kind === 'mud') drawActor(b, e, g);
+  if (!skipMud) for (const e of g.actors) if (e.kind === 'mud') drawActor(b, e, g);
   if (!hideUI) drawHud(b, g, half);
   if (g.paused) {
     b.sprite('s_pause_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, g.pauseOpaque);
@@ -721,12 +739,15 @@ export class GameRenderer {
   private cast: CastLibrary | null = null;
   private castRenderer = new CastRenderer();
   private shadowRenderer: ShadowRenderer;
+  private mudRenderer: MudSplashRenderer;
   private smokeRenderer = new SmokeRenderer();
   private drawSize = new THREE.Vector2();
   private disposed = false;
   constructor(textures: THREE.Texture[], cast?: Promise<CastLibrary>) {
     this.camera.position.z = 10;
-    this.shadowRenderer = new ShadowRenderer(textures[assets.pages.length + stageNames.indexOf('ground')]);
+    const groundTexture = textures[assets.pages.length + stageNames.indexOf('ground')];
+    this.shadowRenderer = new ShadowRenderer(groundTexture);
+    this.mudRenderer = new MudSplashRenderer(groundTexture);
     this.worldBatch = new Batch(textures);
     this.groundBatch = new Batch(textures);
     this.uiBatch = new Batch(textures);
@@ -797,7 +818,13 @@ export class GameRenderer {
       }
     }
     for (const e of [...g.actors].sort((a, b) => b.depth - a.depth || a.id - b.id)) {
-      if (e.kind === 'skull' || e.kind === 'mud' || (this.hideUI && e.kind === 'float')) continue;
+      if (
+        e.kind === 'skull' ||
+        e.kind === 'mud' ||
+        isMudSprite(e.sprite) ||
+        (this.hideUI && e.kind === 'float')
+      )
+        continue;
       if (!e.visible || !e.alive) continue;
       if (e.kind !== 'float' && e.sprite && library.bySprite.has(e.sprite)) {
         flushSmoke();
@@ -843,17 +870,18 @@ export class GameRenderer {
     if (this.worldTarget.width !== this.drawSize.x || this.worldTarget.height !== this.drawSize.y) {
       this.worldTarget.setSize(this.drawSize.x, this.drawSize.y);
     }
+    const use3D = !this.sprites && !!this.cast;
     this.worldBatch.original = this.sprites;
     this.uiBatch.original = this.sprites;
     drawGround(this.groundBatch, g);
-    drawUI(this.uiBatch, g, this.hideUI);
+    drawUI(this.uiBatch, g, this.hideUI, use3D);
     this.displayMaterial.uniforms.rate!.value = g.grayscale;
 
     const prevAutoClear = gl.autoClear;
     const prevClipping = gl.localClippingEnabled;
     gl.autoClear = false;
 
-    if (this.sprites || !this.cast) {
+    if (!use3D) {
       drawWorld(this.worldBatch, g, this.hideUI);
       gl.setRenderTarget(this.worldTarget);
       gl.setClearColor(0x000000, 1);
@@ -863,7 +891,7 @@ export class GameRenderer {
       gl.render(this.groundScene, this.camera);
     } else {
       gl.localClippingEnabled = true;
-      const steps = this.planWorld(g, this.cast);
+      const steps = this.planWorld(g, this.cast!);
       gl.setRenderTarget(this.worldTarget);
       gl.setClearColor(0x000000, 1);
       gl.clear(true, true, false);
@@ -877,14 +905,15 @@ export class GameRenderer {
           gl.setRenderTarget(this.worldTarget);
           this.smokeRenderer.renderRange(gl, this.camera, step.start, step.count);
         } else {
-          this.castRenderer.renderActor(gl, this.cast, step.draw, g.width, this.worldTarget);
+          this.castRenderer.renderActor(gl, this.cast!, step.draw, g.width, this.worldTarget);
         }
       }
       this.castRenderer.endFrame();
       // the ground goes over the Cast: its grass stands in front of their feet
       gl.setRenderTarget(this.worldTarget);
       gl.render(this.groundScene, this.camera);
-      this.shadowRenderer.render(gl, g, this.cast, this.camera);
+      this.shadowRenderer.render(gl, g, this.cast!, this.camera);
+      this.mudRenderer.render(gl, g, this.camera, this.worldTarget);
     }
 
     gl.setRenderTarget(null);
@@ -899,6 +928,7 @@ export class GameRenderer {
     this.disposed = true;
     this.castRenderer.dispose();
     this.shadowRenderer.dispose();
+    this.mudRenderer.dispose();
     this.smokeRenderer.dispose();
     this.worldBatch.dispose();
     this.groundBatch.dispose();

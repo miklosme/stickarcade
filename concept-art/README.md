@@ -48,10 +48,11 @@ are the visual reference for the 3D models of the cast and the props. The stage 
   chose `logo-graffiti`, the original logo rebuilt in 3D (2026-12-07); the six `logo-graffiti-*`
   renders are variations of it. Of those the user chose `logo-graffiti-wood` (2026-12-07): the
   game's logo is cut out of it by `bun run logo:build`.
-- `renders/08-ui/`: seven 2K source-art sheets for the 25 remade 2D UI sprites (34 frames), rendered
-  on flat chroma-key green (`#00ff00`) from layout cards of the Original sprites with
-  `logo-graffiti-wood` as style reference (`prompts/jobs-ui.ts`, `bun run ui:art`), then keyed,
-  fitted to each Original sprite's exact size and origin, and packed by `bun run ui:build` (`ART.md`).
+- `renders/08-ui/`: eight 2K source-art sheets for the 25 remade 2D UI sprites (35 frames: 24 remade
+  Original UI sprites plus the 2-frame sound-toggle button), rendered on flat chroma-key green
+  (`#00ff00`) from layout cards with `logo-graffiti-wood` as style reference (`prompts/jobs-ui.ts`,
+  `bun run ui:art`), then keyed, fitted to each sprite's exact size and origin, and packed by
+  `bun run ui:build` (`ART.md`).
 - Each render has a `.prompt.txt` beside it with the exact prompt and reference images.
 - `prompts/`, `tools/`: the job files and scripts that made them.
 
