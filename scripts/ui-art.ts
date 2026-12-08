@@ -34,28 +34,69 @@ const atlasPages = await Promise.all(
   orig.pages.map(async (p) => PNG.sync.read(Buffer.from(await Bun.file(`${root}/public/${p}`).bytes()))),
 );
 
-/** Render a procedural layout-card guide (for custom or replaced icon tiles) as an RGBA PNG. */
-async function renderCardGuide(guide: NonNullable<CardSlot['cardGuide']>, size: number): Promise<PNG> {
-  const tile = `<rect x="8" y="8" width="240" height="240" rx="44" fill="#282625"/>`;
-  // Simple primitives (polygon/rect/circle) so ImageMagick's built-in SVG renders identically everywhere.
-  const notes = (fill: string) => `<g fill="${fill}">
-    <polygon points="100,72 198,52 198,82 100,102"/>
-    <rect x="100" y="72" width="18" height="104"/>
-    <rect x="180" y="54" width="18" height="104"/>
-    <circle cx="92" cy="178" r="24"/>
-    <circle cx="172" cy="162" r="24"/>
-  </g>`;
-  let inner = '';
-  if (guide === 'x-tile') {
-    inner = `<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" transform="translate(41.3 41.6) scale(7.2)" fill="#f3ebd8"/>`;
-  } else if (guide === 'sound-on') {
-    inner = notes('#f3ebd8');
+/** Render a procedural layout-card guide (for custom or replaced icon tiles, keycaps, or banners) as an RGBA PNG. */
+async function renderCardGuide(
+  guide: NonNullable<CardSlot['cardGuide']>,
+  width: number,
+  height: number,
+): Promise<PNG> {
+  let svg: string;
+  if (guide === 'text-move-keys' || guide === 'text-punch-key' || guide === 'text-kick-key') {
+    const lines: [string, string] =
+      guide === 'text-move-keys'
+        ? ['PRESS LEFT AND RIGHT', 'TO MOVE']
+        : guide === 'text-punch-key'
+          ? ['PRESS S', 'TO PUNCH ENEMIES']
+          : ['PRESS D', 'TO KICK ENEMIES'];
+    const vw = 1200;
+    const vh = 200;
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${vw} ${vh}">
+      <g font-family="DejaVu Sans" font-weight="bold" font-size="74" text-anchor="middle" letter-spacing="4" stroke="#28231e" stroke-width="14" paint-order="stroke" stroke-linejoin="round" fill="#f3ebd8">
+        <text x="${vw / 2}" y="82">${lines[0]}</text>
+        <text x="${vw / 2}" y="176">${lines[1]}</text>
+      </g>
+    </svg>`;
+  } else if (guide.startsWith('key-')) {
+    const parts = guide.split('-');
+    const symbol = parts[1]!;
+    const pressed = parts[2] === 'down';
+    const base = pressed
+      ? `<rect x="14" y="42" width="228" height="202" rx="40" fill="#5e110e"/>
+         <rect x="20" y="34" width="216" height="196" rx="34" fill="#c4221d" stroke="#f3ebd8" stroke-width="7"/>`
+      : `<rect x="14" y="24" width="228" height="220" rx="40" fill="#1b1918"/>
+         <rect x="20" y="14" width="216" height="202" rx="34" fill="#2d2b29" stroke="#b8986c" stroke-width="6"/>`;
+    const dy = pressed ? 18 : 0;
+    let inner = '';
+    if (symbol === 'left') {
+      inner = `<polygon points="62,${115 + dy} 128,${64 + dy} 128,${94 + dy} 190,${94 + dy} 190,${136 + dy} 128,${136 + dy} 128,${166 + dy}" fill="#f3ebd8"/>`;
+    } else if (symbol === 'right') {
+      inner = `<polygon points="194,${115 + dy} 128,${64 + dy} 128,${94 + dy} 66,${94 + dy} 66,${136 + dy} 128,${136 + dy} 128,${166 + dy}" fill="#f3ebd8"/>`;
+    } else {
+      inner = `<text x="128" y="${158 + dy}" text-anchor="middle" font-family="DejaVu Sans" font-weight="bold" font-size="126" fill="#f3ebd8">${symbol.toUpperCase()}</text>`;
+    }
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 256 256">${base}${inner}</svg>`;
   } else {
-    // Single bold diagonal slash polygon from upper-left to lower-right over dimmed notes.
-    inner = `${notes('#8e8478')}
-      <polygon points="50,66 66,50 206,190 190,206" fill="#c4221d"/>`;
+    const tile = `<rect x="8" y="8" width="240" height="240" rx="44" fill="#282625"/>`;
+    // Simple primitives (polygon/rect/circle) so ImageMagick's built-in SVG renders identically everywhere.
+    const notes = (fill: string) => `<g fill="${fill}">
+      <polygon points="100,72 198,52 198,82 100,102"/>
+      <rect x="100" y="72" width="18" height="104"/>
+      <rect x="180" y="54" width="18" height="104"/>
+      <circle cx="92" cy="178" r="24"/>
+      <circle cx="172" cy="162" r="24"/>
+    </g>`;
+    let inner = '';
+    if (guide === 'x-tile') {
+      inner = `<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" transform="translate(41.3 41.6) scale(7.2)" fill="#f3ebd8"/>`;
+    } else if (guide === 'sound-on') {
+      inner = notes('#f3ebd8');
+    } else {
+      // Single bold diagonal slash polygon from upper-left to lower-right over dimmed notes.
+      inner = `${notes('#8e8478')}
+        <polygon points="50,66 66,50 206,190 190,206" fill="#c4221d"/>`;
+    }
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 256 256">${tile}${inner}</svg>`;
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 256 256">${tile}${inner}</svg>`;
   const svgPath = `${cache}/guide-${guide}.svg`;
   const pngPath = `${cache}/guide-${guide}.png`;
   await Bun.write(svgPath, svg);
@@ -76,17 +117,23 @@ async function buildCard(job: UiJob): Promise<string> {
   for (const slot of job.slots) {
     if (slot.cardGuide) {
       const [cx, cy, cw, ch] = slot.cell;
-      const size = Math.min(cw - 40, ch - 40, Math.round(76 * slot.cardScale));
-      const guideImg = await renderCardGuide(slot.cardGuide, size);
-      const ox = cx + Math.round((cw - size) / 2);
-      const oy = cy + Math.round((ch - size) / 2);
-      for (let dy = 0; dy < size; dy++) {
+      const isTextBanner = slot.cardGuide.startsWith('text-');
+      const gw = isTextBanner
+        ? Math.min(cw - 40, Math.round((slot.customSize?.[0] ?? 400) * slot.cardScale))
+        : Math.min(cw - 40, ch - 40, Math.round(76 * slot.cardScale));
+      const gh = isTextBanner
+        ? Math.min(ch - 24, Math.round((slot.customSize?.[1] ?? 70) * slot.cardScale))
+        : gw;
+      const guideImg = await renderCardGuide(slot.cardGuide, gw, gh);
+      const ox = cx + Math.round((cw - gw) / 2);
+      const oy = cy + Math.round((ch - gh) / 2);
+      for (let dy = 0; dy < gh; dy++) {
         const ty = oy + dy;
         if (ty < 0 || ty >= CARD_H) continue;
-        for (let dx = 0; dx < size; dx++) {
+        for (let dx = 0; dx < gw; dx++) {
           const tx = ox + dx;
           if (tx < 0 || tx >= CARD_W) continue;
-          const si = (dy * size + dx) * 4;
+          const si = (dy * gw + dx) * 4;
           const a = guideImg.data[si + 3]! / 255;
           if (a <= 0) continue;
           const di = (ty * CARD_W + tx) * 4;

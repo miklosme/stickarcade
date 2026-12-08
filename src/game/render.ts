@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
 import type { Region } from './types';
 import { Game, type Actor } from './engine';
+import type { TutorialVariant } from './input-device';
 import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } from './stage';
 import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
 import { ShadowRenderer } from './shadow';
@@ -585,7 +586,7 @@ export function drawGround(b: Batch, g: Game, painted = true) {
 }
 // In-game HUD and prompts: score, lives, shield/bonus timers, the immortal
 // glow, flashes, the logo and the tutorial. Staged stills (`hideUI`) omit them.
-function drawHud(b: Batch, g: Game, half: number) {
+function drawHud(b: Batch, g: Game, half: number, tutorialVariant: TutorialVariant) {
   if (!g.shield) {
     b.sprite('s_hud_score', 0, 0, g.guiShift);
     b.sprite('s_hud_monsters', 0, g.width, g.guiShift);
@@ -614,33 +615,66 @@ function drawHud(b: Batch, g: Game, half: number) {
   const t = g.tutorial;
   if (t && t.alpha > 0 && g.player.alive) {
     b.sprite('s_tutorial_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, t.alpha);
+    const useKeyboard = tutorialVariant === 'keyboard' && !b.original;
+    const promptAlpha = Math.min(0.95, t.alpha);
     if (!t.type) {
-      b.sprite('s_text_swipe', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
-      b.sprite(
-        Math.sin((t.pulse * Math.PI) / 180) < 0 ? 's_hand_swipe_left' : 's_hand_swipe_right',
-        0,
-        150 - Math.cos((t.pulse * Math.PI) / 180) * 15,
-        305,
-        1,
-        1,
-        0,
-        0xffffff,
-        Math.min(0.9, t.alpha),
-      );
+      if (useKeyboard) {
+        b.sprite('s_text_move_keys', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
+        const phase = Math.sin((t.pulse * Math.PI) / 180);
+        const leftDown = phase < -0.25;
+        const rightDown = phase > 0.25;
+        b.sprite('s_key_left', leftDown ? 1 : 0, 128, 285 + (leftDown ? 5 : 0), 1, 1, 0, 0xffffff, promptAlpha);
+        b.sprite('s_key_right', rightDown ? 1 : 0, 226, 285 + (rightDown ? 5 : 0), 1, 1, 0, 0xffffff, promptAlpha);
+      } else {
+        b.sprite('s_text_swipe', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
+        b.sprite(
+          Math.sin((t.pulse * Math.PI) / 180) < 0 ? 's_hand_swipe_left' : 's_hand_swipe_right',
+          0,
+          150 - Math.cos((t.pulse * Math.PI) / 180) * 15,
+          305,
+          1,
+          1,
+          0,
+          0xffffff,
+          Math.min(0.9, t.alpha),
+        );
+      }
     } else if (t.type) {
       const kick = t.type === 'bean' || t.type === 'oct';
-      b.sprite(kick ? 's_text_kick' : 's_text_punch', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
-      b.sprite('s_tutorial_line', 0, half, 310, 1, 1, 0, 0xffffff, t.alpha);
-      b.sprite('s_hand_tap', 0, g.width - 200, kick ? 345 : 245, 1, 1, 0, 0xffffff, Math.min(0.9, t.alpha));
+      if (useKeyboard) {
+        b.sprite(kick ? 's_text_kick_key' : 's_text_punch_key', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
+        const pressed = Math.sin((t.pulse * Math.PI) / 180) >= 0;
+        b.sprite(
+          kick ? 's_key_d' : 's_key_s',
+          pressed ? 1 : 0,
+          g.width - 175,
+          250 + (pressed ? 5 : 0),
+          1,
+          1,
+          0,
+          0xffffff,
+          promptAlpha,
+        );
+      } else {
+        b.sprite(kick ? 's_text_kick' : 's_text_punch', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
+        b.sprite('s_tutorial_line', 0, half, 310, 1, 1, 0, 0xffffff, t.alpha);
+        b.sprite('s_hand_tap', 0, g.width - 200, kick ? 345 : 245, 1, 1, 0, 0xffffff, Math.min(0.9, t.alpha));
+      }
     }
   }
 }
 /** hideUI: leave out the in-game HUD and pause button (used by `bun run game:shot` for staged stills). */
-export function drawUI(b: Batch, g: Game, hideUI = false, skipMud = false) {
+export function drawUI(
+  b: Batch,
+  g: Game,
+  hideUI = false,
+  skipMud = false,
+  tutorialVariant: TutorialVariant = 'touch',
+) {
   b.begin();
   const half = Math.floor(g.width / 2);
   if (!skipMud) for (const e of g.actors) if (e.kind === 'mud') drawActor(b, e, g);
-  if (!hideUI) drawHud(b, g, half);
+  if (!hideUI) drawHud(b, g, half, tutorialVariant);
   if (g.paused) {
     b.sprite('s_pause_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, g.pauseOpaque);
     b.sprite('s_text_paused', 0, half, 110);
@@ -724,6 +758,8 @@ export class GameRenderer {
    * the 2D picture of a frame, which the 3D picture's outline, size and place are checked against.
    */
   sprites = false;
+  /** Which tutorial prompt style to draw ('keyboard' on fine-pointer/keyboard devices, 'touch' on touch devices). */
+  tutorialVariant: TutorialVariant = 'touch';
   /** Resolves when everything the renderer draws with is loaded; a frame drawn before may lack models. */
   ready: Promise<void> = Promise.resolve();
   batchScene = new THREE.Scene();
@@ -874,7 +910,7 @@ export class GameRenderer {
     this.worldBatch.original = this.sprites;
     this.uiBatch.original = this.sprites;
     drawGround(this.groundBatch, g);
-    drawUI(this.uiBatch, g, this.hideUI, use3D);
+    drawUI(this.uiBatch, g, this.hideUI, use3D, this.tutorialVariant);
     this.displayMaterial.uniforms.rate!.value = g.grayscale;
 
     const prevAutoClear = gl.autoClear;

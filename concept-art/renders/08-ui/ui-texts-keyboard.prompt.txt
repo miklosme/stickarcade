@@ -1,0 +1,17 @@
+STYLE: UI assets for a top-earning stylized action game on a phone, matching the exact look and material family of Image 1 (the game's title logo). Chunky, confident, slightly exaggerated shapes with soft round corners and wide bevels, like a well-made wooden toy and hand-crafted arcade sign. Surfaces are smooth hand-painted materials: warm painted crate wood with subtle broad wood grain, bold painted red wood with raised cream-white bevelled rims, satin charcoal-black sawn wood with lighter warm worn edges, matte ivory bone/gloved shapes. Clean, saturated, warm colour; shadows are darker, cooler shades of the same hue, never muddy grey or black. One warm sun from the upper right, a cool soft fill from the sky, and a bright warm rim of light along top-right bevels. No ink outlines, no photo textures, no scratches, no noise, no fine clutter: every piece must read crisply at a glance on a phone screen.
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing three two-line floating keyboard tutorial text banners stacked vertically on a flat green backdrop.
+Image 3 shows the game's existing remade touch tutorial text banners ("SWIPE LEFT AND RIGHT / TO MOVE", "TAP ABOVE THE LINE / TO PUNCH ENEMIES", "TAP BELOW THE LINE / TO KICK ENEMIES") — match Image 3's EXACT lettering style, exact warm cream-white painted-wood face, exact bevel thickness, exact warm upper-right sunlight, exact tight dark charcoal-brown back-rim, and exact letter proportions!
+
+Remake all three two-line text banners of Image 2 in their exact positions, line breaks, and EXACT wording (NO wooden plaque behind them — standalone bevelled lettering floating cleanly on the pure green backdrop):
+1. Top: Line 1: "PRESS LEFT AND RIGHT", Line 2: "TO MOVE".
+2. Middle: Line 1: "PRESS S", Line 2: "TO PUNCH ENEMIES".
+3. Bottom: Line 1: "PRESS D", Line 2: "TO KICK ENEMIES".
+
+TYPOGRAPHY: Double-check every single letter of all three banners so there are ZERO typos, ZERO missing letters, and ZERO extra words. Match Image 3's exact font family, stroke weight, open letter spacing, and compact dark charcoal-brown back-rim so keyboard and touch tutorials look made by the exact same hand.
+
+BACKDROP: Keep the exact grid layout, positions, and proportions of Image 2. Replace ONLY the elements of Image 2 with their remade versions in the exact same places. Every background pixel outside the UI elements MUST be one completely flat, uniform pure chroma-key green (#00ff00): no gradient, no drop shadows on the green, no ambient glow on the green, no outlines, no labels, no dividing lines, no grid boxes, nothing else in the picture. Leave generous flat pure green (#00ff00) empty space between every element so none touch.
+
+refs: concept-art/renders/07-logo/logo-graffiti-wood.webp, card:ui-texts-keyboard, concept-art/renders/08-ui/ui-texts.webp
+model: google/gemini-nano-banana-2.1, 16:9, 2K

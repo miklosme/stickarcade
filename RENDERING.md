@@ -246,7 +246,7 @@ against its reference. Needs `google-chrome` and ImageMagick (`magick`).
 bun run game:shot [--out DIR] [--all-frames] [view ...]
 ```
 
-Default output directory is `.cache/shot`. Omitting `view` runs all 47 views. A group name (`scenes`,
+Default output directory is `.cache/shot`. Omitting `view` runs all 49 views. A group name (`scenes`,
 `anim`, `live`, `ui`) expands to every view in that group. `--all-frames` makes an `anim-<sprite>` view
 show every frame of its animation, not eight of them.
 
@@ -259,7 +259,7 @@ show every frame of its animation, not eight of them.
 | `mud`                                                                                             | `scenes` | Bean ground splash progression (`frame` 0, 2, 5, 10 and mirrored `sx = -1`) and uniform alpha fade (`1.0, 0.6, 0.3, 0.12`)        | Each row of the game above the same row in 2D    |
 | `anim-<sprite>` (27 views)                                                                        | `anim`   | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left                      | Each row of the game above the same row in 2D    |
 | `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI)                            | `live`   | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD | Game above its 2D picture                        |
-| `ui-menu`, `ui-pause`, `ui-scores`, `ui-hud`, `ui-tutorial-swipe`, `ui-tutorial-attack` (6 views) | `ui`     | Fixed UI screens (title menu, pause screen, scoreboard, main HUD + power-up timers, swipe and attack tutorial prompts)            | Each screen of the game above its 2D picture     |
+| `ui-menu`, `ui-pause`, `ui-scores`, `ui-hud`, `ui-tutorial-swipe`, `ui-tutorial-attack`, `ui-tutorial-keys-move`, `ui-tutorial-keys-attack` (8 views) | `ui` | Fixed UI screens (title menu, pause screen, scoreboard, main HUD + power-up timers, touch and keyboard tutorial prompts) | Each screen of the game above its 2D picture |
 
 Each view writes three files: `<view>.3d.png` (current game), `<view>.2d.png` (Original 2D art via
 `GameRenderer.sprites = true`), and `<view>.png` (the stacked comparison).

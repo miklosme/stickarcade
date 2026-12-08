@@ -5,7 +5,7 @@ import original from './original.json';
 import uiManifest from './ui.json';
 import { assets } from './assets';
 import { Game } from './engine';
-import { art, Batch, buttons, uiSpriteStyle } from './render';
+import { art, Batch, buttons, drawUI, uiSpriteStyle } from './render';
 import { Scoreboard } from './scores';
 import { stageNames } from './stage';
 import type { Assets } from './types';
@@ -59,6 +59,13 @@ const EXPECTED_ORIGINAL_UI_SPRITES = [
 
 const EXPECTED_CUSTOM_UI_SPRITES: Record<string, { frames: number; width: number; height: number }> = {
   s_button_sound: { frames: 2, width: 48, height: 48 },
+  s_key_left: { frames: 2, width: 84, height: 84 },
+  s_key_right: { frames: 2, width: 84, height: 84 },
+  s_key_s: { frames: 2, width: 84, height: 84 },
+  s_key_d: { frames: 2, width: 84, height: 84 },
+  s_text_move_keys: { frames: 1, width: 427, height: 71 },
+  s_text_punch_key: { frames: 1, width: 357, height: 65 },
+  s_text_kick_key: { frames: 1, width: 365, height: 65 },
 };
 
 const EXPECTED_UI_SPRITES = [
@@ -67,7 +74,7 @@ const EXPECTED_UI_SPRITES = [
 ].sort();
 
 describe('remade 2D UI atlas (src/game/ui.json)', () => {
-  test('covers all 25 remade UI sprites (35 frames) without Facebook', () => {
+  test('covers all 32 remade UI sprites (46 frames) without Facebook', () => {
     expect(Object.keys(ui.sprites).sort()).toEqual(EXPECTED_UI_SPRITES);
     expect(ui.sprites['s_btn_facebook']).toBeUndefined();
     let totalFrames = 0;
@@ -84,7 +91,7 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
       expect(frames.length).toBe(custom.frames);
       totalFrames += frames.length;
     }
-    expect(totalFrames).toBe(35);
+    expect(totalFrames).toBe(46);
   });
 
   test('every packed frame fits within its atlas page and aligns inside sprite bounds', async () => {
@@ -180,6 +187,46 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
     batch.end();
     expect(batch.geometry.groups.length).toBe(1);
     expect(batch.geometry.groups[0]!.materialIndex).toBe(0);
+
+    batch.dispose();
+    textures.forEach((t) => t.dispose());
+  });
+
+  test('drawUI draws keyboard tutorial lessons without throwing and falls back cleanly in original 2D mode', () => {
+    const totalTextures = assets.pages.length + stageNames.length + 1 + art.pages.length + ui.pages.length;
+    const textures = Array.from({ length: totalTextures }, () => new THREE.Texture());
+    const batch = new Batch(textures);
+    batch.useUI = true;
+
+    const game = new Game(853, new Scoreboard());
+    game.start(true);
+    game.hudFlash = 0;
+
+    // Move lesson: keyboard vs touch vs original
+    game.tutorial!.alpha = 1;
+    game.tutorial!.pulse = 225;
+    game.tutorial!.type = null;
+    drawUI(batch, game, false, true, 'keyboard');
+    const kbMoveVerts = batch.count;
+    drawUI(batch, game, false, true, 'touch');
+    const touchMoveVerts = batch.count;
+    // Keyboard draws 2 arrow keycaps (1 more quad = 6 more vertices than the single swipe hand)
+    expect(kbMoveVerts - touchMoveVerts).toBe(6);
+
+    // Attack lessons (punch & kick): keyboard omits s_tutorial_line (1 fewer quad = 6 fewer vertices)
+    for (const enemyType of ['warrior', 'bean'] as const) {
+      game.tutorial!.type = enemyType;
+      drawUI(batch, game, false, true, 'keyboard');
+      const kbAttackVerts = batch.count;
+      drawUI(batch, game, false, true, 'touch');
+      const touchAttackVerts = batch.count;
+      expect(touchAttackVerts - kbAttackVerts).toBe(6);
+
+      // Original 2D reference mode falls back to Original sprites without throwing
+      batch.original = true;
+      expect(() => drawUI(batch, game, false, true, 'keyboard')).not.toThrow();
+      batch.original = false;
+    }
 
     batch.dispose();
     textures.forEach((t) => t.dispose());
