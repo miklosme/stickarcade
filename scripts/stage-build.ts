@@ -16,6 +16,7 @@ import { PNG } from 'pngjs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { FRAME, KEYS, OVERLAP, jobs } from '../stage/jobs';
+import { CYPRESS_CARD, TREES_MASK_ORIGIN } from './stage-art';
 
 const root = resolve(import.meta.dir, '..');
 const art = `${root}/stage/art`;
@@ -542,6 +543,47 @@ async function strip(name: 'cypresses' | 'hedge', part?: [number, number, number
   const x0 = frameX(rate);
   if (top === undefined) {
     const src = keyed(await source(name), name);
+    if (name === 'cypresses') {
+      // Trim anything outside the 8 CYPRESS_CARD column silhouettes (+3 game px allowance, 2px feather)
+      // so the image model can never add extra columns or widen a column past the original layout.
+      const sx = src.w / VIEW.w,
+        sy = src.h / VIEW.h;
+      const pad = 3; // game px allowance for soft undulating contour
+      const feather = 2; // game px soft feather
+      const bottomGame = 384;
+      for (let y = 0; y < src.h; y++) {
+        const gy = y / sy;
+        for (let x = 0; x < src.w; x++) {
+          const i = y * src.w + x;
+          if (src.a[i]! <= 0) continue;
+          const gx = x / sx;
+          let minOut = Infinity;
+          for (const [idx, c] of CYPRESS_CARD.entries()) {
+            const h = 374 - c.top;
+            const capH = Math.min(h * 0.24, c.w * 0.52);
+            const capHalf = c.w * 0.31;
+            const dy = gy - c.top;
+            if (dy < -pad - feather || gy > bottomGame) continue;
+            const clampedDy = Math.max(0, Math.min(h, dy));
+            let half: number;
+            if (clampedDy < capH) {
+              const u = 1 - clampedDy / capH;
+              half = capHalf * Math.sqrt(Math.max(0, 1 - u * u));
+            } else {
+              const s = (clampedDy - capH) / (h - capH);
+              const body = capHalf + (c.w * 0.5 - capHalf) * Math.pow(s, 0.72);
+              const wave = 1 + 0.065 * Math.sin(s * 15 + idx * 1.7) + 0.03 * Math.cos(s * 27 - idx);
+              half = body * wave;
+            }
+            const dxOut = Math.max(0, Math.abs(gx - c.cx) - half);
+            const dyOut = dy < 0 ? -dy : 0;
+            minOut = Math.min(minOut, Math.hypot(dxOut, dyOut));
+            if (minOut === 0) break;
+          }
+          if (minOut > pad) src.a[i] = src.a[i]! * Math.max(0, 1 - (minOut - pad) / feather);
+        }
+      }
+    }
     await matchColours(src, name, part);
     const rows = Math.round((bottom / VIEW.h) * src.h);
     for (let k = -2; k <= 2; k++)
@@ -562,32 +604,88 @@ async function strip(name: 'cypresses' | 'hedge', part?: [number, number, number
 }
 
 async function trees() {
-  const { width, rate, bottom } = LAYOUT.trees;
+  const { width, bottom } = LAYOUT.trees;
   const src = keyed(await source('trees'), 'trees');
   const found = blobs(src);
   if (found.length !== 2) throw new Error(`trees: ${found.length} trees in the art, expected 2`);
   keepOnly(src, found);
-  const sy = src.h / VIEW.h;
-  const pad = 200; // a tree may reach past the layer's ends
-  const dst = canvas((width + 2 * pad) * K, bottom * K);
-  const x0 = frameX(rate);
-  draw(dst, src, 0, 0, src.w, src.h, (x0 + pad) * K, 0, VIEW.w * K, VIEW.h * K);
-  // The other three trees have art of their own. Each is put where bg_trees has it, by its own
-  // box: that tall, its foot on the row of the frame's trees. Their colours follow the frame's trees.
   const more = keyed(await source('trees-more'), 'trees-more');
   const others = blobs(more);
   if (others.length !== LAYOUT.trees_more.length)
     throw new Error(`trees-more: ${others.length} trees in the art, expected ${LAYOUT.trees_more.length}`);
   keepOnly(more, others);
   matchTo(more, src);
-  const foot = (Math.max(...found.map((b) => b.y1)) + 1) / sy;
-  for (const [i, t] of LAYOUT.trees_more.entries()) {
-    const b = others[i]!;
-    const bw = b.x1 - b.x0 + 1,
-      bh = b.y1 - b.y0 + 1;
-    const w = (t.height * bw) / bh;
-    draw(dst, more, b.x0, b.y0, bw, bh, (t.x + pad - w / 2) * K, (foot - t.height) * K, w * K, t.height * K);
+
+  // Decode the approved pre-PR trees silhouette mask (`stage/masks/trees.webp`) and find its 5 tree
+  // boxes so every regenerated tree lands inside its exact pre-PR bounding box before mask trimming.
+  const maskPng = `${cache}/mask-trees-build.png`;
+  await Bun.$`magick ${root}/stage/masks/trees.webp ${maskPng}`.quiet();
+  const mask = PNG.sync.read(Buffer.from(await Bun.file(maskPng).arrayBuffer()));
+  const maskImg: Img = {
+    w: mask.width,
+    h: mask.height,
+    rgb: new Float32Array(mask.width * mask.height * 3),
+    a: Float32Array.from({ length: mask.width * mask.height }, (_, i) => mask.data[i * 4 + 3]! / 255),
+  };
+  const maskBoxes = blobs(maskImg, 1000);
+  if (maskBoxes.length !== 5) throw new Error(`trees mask: ${maskBoxes.length} trees, expected 5`);
+
+  const pad = 200; // a tree may reach past the layer's ends
+  const dst = canvas((width + 2 * pad) * K, bottom * K);
+  const placeTree = (from: Img, sb: Box, mb: Box) => {
+    const dx = (TREES_MASK_ORIGIN.x + pad) * K + mb.x0;
+    const dy = TREES_MASK_ORIGIN.y * K + mb.y0;
+    const dw = mb.x1 - mb.x0 + 1;
+    const dh = mb.y1 - mb.y0 + 1;
+    draw(dst, from, sb.x0, sb.y0, sb.x1 - sb.x0 + 1, sb.y1 - sb.y0 + 1, dx, dy, dw, dh);
+  };
+  // Frame's two trees are mask blobs 1 and 2; trees-more are mask blobs 0, 3, and 4.
+  placeTree(src, found[0]!, maskBoxes[1]!);
+  placeTree(src, found[1]!, maskBoxes[2]!);
+  placeTree(more, others[0]!, maskBoxes[0]!);
+  placeTree(more, others[1]!, maskBoxes[3]!);
+  placeTree(more, others[2]!, maskBoxes[4]!);
+
+  // Trim anything that grew more than 3 game pixels outside `stage/masks/trees.webp`, with a 2px feather.
+  const W = dst.w,
+    H = dst.h;
+  const allowed = new Uint8Array(W * H);
+  const xOff = (TREES_MASK_ORIGIN.x + pad) * K;
+  const yOff = TREES_MASK_ORIGIN.y * K;
+  for (let y = 0; y < mask.height; y++) {
+    const dy = yOff + y;
+    if (dy < 0 || dy >= H) continue;
+    for (let x = 0; x < mask.width; x++) {
+      const dx = xOff + x;
+      if (dx < 0 || dx >= W) continue;
+      if (mask.data[(y * mask.width + x) * 4 + 3]! > 128) allowed[dy * W + dx] = 1;
+    }
   }
+  const R = 3 * K; // 3 game px allowance for natural 3D scalloped leaf edge
+  const F = 2; // 2 canvas px soft feather
+  const dist = new Float32Array(W * H).fill(R + F + 1);
+  for (let i = 0; i < W * H; i++) if (allowed[i]) dist[i] = 0;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      let d = dist[i]!;
+      if (x > 0) d = Math.min(d, dist[i - 1]! + 1);
+      if (y > 0) d = Math.min(d, dist[i - W]! + 1);
+      if (x > 0 && y > 0) d = Math.min(d, dist[i - W - 1]! + 1.414);
+      if (x < W - 1 && y > 0) d = Math.min(d, dist[i - W + 1]! + 1.414);
+      dist[i] = d;
+    }
+  for (let y = H - 1; y >= 0; y--)
+    for (let x = W - 1; x >= 0; x--) {
+      const i = y * W + x;
+      let d = dist[i]!;
+      if (x < W - 1) d = Math.min(d, dist[i + 1]! + 1);
+      if (y < H - 1) d = Math.min(d, dist[i + W]! + 1);
+      if (x < W - 1 && y < H - 1) d = Math.min(d, dist[i + W + 1]! + 1.414);
+      if (x > 0 && y < H - 1) d = Math.min(d, dist[i + W - 1]! + 1.414);
+      dist[i] = d;
+      if (d > R) dst.a[i] = dst.a[i]! * Math.max(0, 1 - (d - R) / F);
+    }
   await save('trees', dst, -pad);
 }
 
