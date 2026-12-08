@@ -158,3 +158,20 @@ The simulation in `src/game/engine.ts` is separate from the renderer, which is w
 be replaced without touching gameplay. Vite dev
 builds expose a read-only `window.stickarcadeSnapshot()` for coordinate inspection;
 the production build omits it.
+
+## License
+
+© 2026 Miklos Megyes. StickArcade 3D (the code, the art, the 3D models, the music and the
+original game in `vendor/`) is licensed under
+[Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)](LICENSE).
+
+- **You may** copy, share, modify and build on it, for any non-commercial purpose.
+- **You may not** sell it, or use it or a modified version primarily for commercial advantage or
+  money.
+- **If you share it**, including a modified version, **you must** give credit: name StickArcade by
+  Miklos Megyes, link to the original at <https://miklosme.github.io/stickarcade/> (where
+  reasonably practicable), link to (or include) the license, and say if you changed it. Please put
+  this credit where people will see it, such as your README and your game's credits or title
+  screen.
+
+The npm packages the game depends on keep their own licenses.
