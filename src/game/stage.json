@@ -32,9 +32,9 @@
     "hedge": {
       "file": "assets/stage/hedge.webp",
       "x": 0,
-      "y": 298,
-      "w": 1134,
-      "h": 86
+      "y": 297,
+      "w": 1250,
+      "h": 87
     },
     "barn": {
       "file": "assets/stage/barn.webp",

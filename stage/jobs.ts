@@ -199,6 +199,7 @@ Every magenta pixel of image 1 stays one flat, uniform ${KEYS.magenta.name}: no 
   },
   extend('hedge', 'left', HEDGE),
   extend('hedge', 'right', HEDGE),
+  extend('hedge-right', 'right', HEDGE),
   extendBushes('bushes', 'left'),
   extendBushes('bushes', 'right'),
   extend(

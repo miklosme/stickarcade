@@ -48,7 +48,7 @@ const LAYOUT = {
     top: 304,
     keep: 0.65,
     left: ['hedge-left'],
-    right: ['hedge-right'],
+    right: ['hedge-right', 'hedge-right2'],
   },
   // exact 1:1 slices of stage/masks/bushes.webp (y=303..376) trimmed to the dilated mask
   bushes: {
