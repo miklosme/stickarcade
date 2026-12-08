@@ -135,6 +135,47 @@ function keyed(src: PNG, name: string): Img {
       if (m > 0) rgb[i * 3 + 2] = b - m;
     }
   }
+  // Fine yellow-green grass blades along the top edge of `ground*` blend with the magenta backdrop
+  // into salmon-pink pixels where B < G, so `min(R, B) - G` misses them and leaves pink tips at
+  // full opacity. Re-unmix only the top blade fringe above the solid grass lip using yellow-grass
+  // blue excess (`p_b - 0.28 * p_g`).
+  if (job.key === 'magenta' && name.startsWith('ground')) {
+    let lipY = h;
+    for (let y = 0; y < h; y++) {
+      let solid = 0;
+      for (let x = 0; x < w; x += 4) if (a[y * w + x]! >= 0.99) solid++;
+      if (solid >= (w / 4) * 0.98) {
+        lipY = y;
+        break;
+      }
+    }
+    const denom = Math.max(1, bg[2]! - 0.28 * bg[1]!);
+    for (let y = 0; y < Math.min(h, lipY + 4); y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (a[i]! <= 0) continue;
+        const pr = data[i * 4]!,
+          pg = data[i * 4 + 1]!,
+          pb = data[i * 4 + 2]!;
+        const spill = Math.max(0, pb - 0.28 * pg);
+        const al = Math.min(a[i]!, Math.max(0, 1 - Math.min(1, spill / denom)));
+        if (al <= 0.02) {
+          a[i] = 0;
+          rgb[i * 3] = rgb[i * 3 + 1] = rgb[i * 3 + 2] = 0;
+          continue;
+        }
+        a[i] = al;
+        let r = Math.min(255, Math.max(0, (pr - (1 - al) * bg[0]!) / al));
+        const g = Math.min(255, Math.max(0, (pg - (1 - al) * bg[1]!) / al));
+        let b = Math.min(255, Math.max(0, (pb - (1 - al) * bg[2]!) / al));
+        if (r > g * 1.15) r = g * 1.15;
+        if (b > g * 0.45) b = g * 0.45;
+        rgb[i * 3] = r;
+        rgb[i * 3 + 1] = g;
+        rgb[i * 3 + 2] = b;
+      }
+    }
+  }
   return { w, h, rgb, a };
 }
 
