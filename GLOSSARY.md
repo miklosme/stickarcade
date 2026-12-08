@@ -259,3 +259,21 @@ _Avoid_: track
 
 **Stem**:
 One layer of a Song, such as drums or bass, faded in and out with Gameplay.
+
+**Intensity**:
+The number from 0 to 1 that says how much of a Song plays: a **Milestone** plus **Heat**.
+
+**Milestone**:
+A step up in Intensity at a fixed moment of a run, such as the first Skeleton. It never falls during a run.
+
+**Heat**:
+The part of Intensity that follows the combo streak up and cools down after it.
+
+**State stem**:
+A Stem that is silent until the bonus power-up runs or the Stickman is immortal: a **Variant** plays in place of another Stem, an **Overlay** plays on top.
+
+**Immortal**:
+The Stickman while the shield power-up is active. The music drops to a breakdown (no drums, no guitars, no low end) and the Overlay plays; the look is the **Shield state**.
+
+**Music director**:
+The code that reads the game each frame and decides the Intensity and the states of the music (`MusicDirector`).

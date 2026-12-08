@@ -6,8 +6,9 @@
 -- already sounding at its start, and the rendered loop joins without a gap).
 --
 -- Writes 48 kHz 24-bit WAVs to .cache/music/<song>/: mix.wav and <stem>.wav, named after each
--- top-level track (a folder track renders with its children). Then `bun run music:stems <song>`
--- encodes them for the game.
+-- top-level track (a folder track renders with its children). A muted top-level track is a state
+-- stem (a variant or an overlay, MUSIC.md): it is left out of mix.wav and rendered as a stem like
+-- the others. Then `bun run music:stems <song>` encodes them for the game.
 
 local function result(msg) reaper.SetExtState("reaper_mcp_script_result", "last_result", msg, false) end
 
@@ -51,7 +52,7 @@ sets("RENDER_PATTERN", "mix")
 reaper.Main_OnCommand(42230, 0) -- render, using the most recent settings, auto-close the dialog
 
 -- the stems: every top-level track
-local stems = {}
+local stems, muted = {}, {}
 reaper.Main_OnCommand(40297, 0) -- unselect all tracks
 local depth = 0
 for i = 0, reaper.CountTracks(0) - 1 do
@@ -61,6 +62,11 @@ for i = 0, reaper.CountTracks(0) - 1 do
     reaper.SetTrackSelected(tr, true)
     local _, tname = reaper.GetTrackName(tr)
     stems[#stems + 1] = tname
+    -- a state stem is muted in the project: unmute it for its own render only
+    if reaper.GetMediaTrackInfo_Value(tr, "B_MUTE") == 1 then
+      muted[#muted + 1] = tr
+      reaper.SetMediaTrackInfo_Value(tr, "B_MUTE", 0)
+    end
   end
   depth = depth + reaper.GetMediaTrackInfo_Value(tr, "I_FOLDERDEPTH")
 end
@@ -68,5 +74,6 @@ set("RENDER_SETTINGS", 3) -- stems only, of the selected tracks
 sets("RENDER_PATTERN", "$track")
 reaper.Main_OnCommand(42230, 0)
 reaper.Main_OnCommand(40297, 0)
+for _, tr in ipairs(muted) do reaper.SetMediaTrackInfo_Value(tr, "B_MUTE", 1) end
 
 result(string.format("rendered %s: mix + %s (%.3f s) to %s", name, table.concat(stems, ", "), loopEnd - loopStart, outdir))

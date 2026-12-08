@@ -2,8 +2,8 @@
 
 The game's background music. Each song is a loop of **stems** (drums, bass, lead and so on) that
 share one clock, key and tempo, so the game can fade stems in and out with the action (vertical
-layering) and they always stay in time. Nothing here is wired into the game yet; songs are worked
-out with the user in the widget first.
+layering) and they always stay in time. The game plays `neon-chainsaw` (see In the game); a song is
+worked out with the user in the widget first.
 
 **Every song is made in REAPER, through the `reaper` MCP server**, and played from rendered stem
 files. There was an earlier route that synthesized songs live as Web Audio code; it was replaced on
@@ -59,7 +59,8 @@ enough. There is no audio device, so REAPER can't play, only render.
 2. Change it through the MCP tools. Save it back (`project_save`).
 3. Render it: `script_run("stickarcade/render-stems.lua")`. It renders the region named `loop` to
    `.cache/music/<song>/`: `mix.wav` and one WAV per top-level REAPER track (a folder track renders
-   with its children; a REAPER track that doesn't send to the master is a helper and is skipped).
+   with its children; a REAPER track that doesn't send to the master is a helper and is skipped). A
+   muted top-level REAPER track is a state stem: it is left out of `mix.wav` and rendered as a stem.
 4. Check the render (next section).
 5. Encode the stems for the game: `bun run music:stems <song>` (writes
    `public/music/<song>/<stem>.ogg` and checks each is exactly one loop long).
@@ -71,6 +72,11 @@ stem,
 named as the stem ids, and a `loop` region. Write the score for one loop more than the region: the
 region starts on the second pass, so delay and reverb tails from the loop's end already sound at
 its start and the rendered loop joins without a gap. Add `src/music/songs/<song>.js`.
+
+A state stem (a variant or an overlay, see Songs) is one more top-level REAPER track or folder, named
+as its stem id and **muted** in the saved project, so the project and `mix.wav` are the plain song.
+Start it as a duplicate of the stem it is closest to (the pump sends come along), then change the
+copy. `drums-bonus` and `halo` in `neon-chainsaw` were made this way.
 
 ## Checking a render
 
@@ -96,11 +102,13 @@ bun run music:widget <song>      # e.g. brazilian-phonk; writes .cache/music/<so
 
 Pass that file's path to T3's `html_preview`, then to `html_render` with the `contentHeight` the
 preview returned. The widget plays the stems in sync, looping, with a fader and a level meter per
-stem, a game intensity slider that sets the stem levels the way the game would, and volume.
-Clicking a stem's name solos it; clicking it again brings the others back.
+stem, a game intensity slider and a checkbox per power-up state (bonus, immortal) that set the stem
+levels the way the game would, and volume. Clicking a stem's name solos it; clicking it again
+brings the others back.
 
 - The page is `src/music/widget.html`; `scripts/music-widget.ts` puts the song's code (in place of
-  `__SONG__`) and its stems (base64 Ogg from `public/music/<song>/`) into it.
+  `__SONG__`), its stems (base64 Ogg from `public/music/<song>/`) and the game's mixing code
+  (`src/music/levels.ts`, in place of `__LEVELS__`) into it, so the widget mixes as the game does.
 - It is a snapshot: render, encode, build and show it again after the song changes.
 - Show this widget, not a page written from scratch.
 
@@ -114,10 +122,73 @@ the widget and the game. It runs in its own scope and ends by defining `const so
 | `title`, `subtitle` | Shown at the top of the widget. |
 | `stepsPerBar`, `bars`, `bpm` | The loop's grid and tempo; the loop is `bars * 4` beats long. |
 | `chords` | `chords[bar]`, shown next to the bar number. |
-| `stems` | `[{ id, label, hint }]`, in display order. `id` names the top-level REAPER track and the file `public/music/<song>/<id>.ogg`. |
-| `intensity` | `{ value, levels(i), label(i) }`: game intensity 0..1 to a level per stem id. |
+| `stems` | `[{ id, label, hint }]`, in display order. `id` names the top-level REAPER track and the file `public/music/<song>/<id>.ogg`. A state stem also has `state` (see below). |
+| `intensity` | `{ value, levels(i), label(i) }`: game intensity 0..1 to a level per stem id. It covers the stems without a `state`. |
+| `immortal` | `{ highpass, mute }`, optional: while the player is immortal, the `mute` stems fall silent and the other stems without a `state` lose everything below `highpass` (Hz). |
+| `bonus` | `{ intensity, rate }`, optional: while the bonus power-up runs, the song plays at `intensity` at least and `rate` times as fast, which also raises its pitch (`2 ** (1 / 12)` is a semitone). |
+
+A **state stem** is silent until the game is in its `state`, `'bonus'` or `'immortal'`:
+
+- A **variant** has `replaces: '<stem id>'`: while its state is on it plays in place of that stem,
+  at that stem's level (silent if that stem is muted). `drums-bonus` replaces `drums` while the
+  bonus power-up runs.
+- An **overlay** replaces nothing: it plays on top at `level` (default 1) and skips the immortal
+  high-pass. `halo` plays while the player is immortal.
+
+`stemLevels(song, intensity, states)` in `src/music/levels.ts` turns all of this into one level per
+stem, and `songRate(song, states)` gives the rate; the game and the widget both call them. A state
+has to be heard at once at any intensity: a variant that only plays a different pattern at the same
+level is not enough (the first `drums-bonus` alone "barely changed the music"). Mute whole stems,
+move the whole song, or add a stem in a register of its own.
 
 | Song | Status |
 | --- | --- |
 | `brazilian-phonk` | Rebuilt in REAPER from the first draft's score on 2026-12-03; under review with the user. |
-| `neon-chainsaw` | Hotline Miami × metal (E minor, 16 bars, 136 BPM); first render for review. |
+| `neon-chainsaw` | Hotline Miami × metal (E minor, 16 bars, 136 BPM). The game's song, with the state stems `drums-bonus` and `halo`. |
+
+## In the game
+
+The game plays one song, named in `src/game/music-song.ts`. Two pieces do it, and both only read
+the `Game` state: the engine is not changed for music.
+
+- **The player**, `GameMusic` (`src/game/music.ts`): every stem starts at the same instant and
+  loops for good. Nothing restarts between screens; a change is a gain or a filter moving on the
+  running loop. It shares the sound effects' audio context and output (`GameAudio`), so the sound
+  button mutes both, and a hidden tab is silent. The stems load in the background; the music fades
+  in when they are decoded. If one stem fails to load or decode, there is no music.
+- **The music director**, `MusicDirector` (`src/game/music-director.ts`): each frame it turns the
+  `Game` state into a `MusicMix`: an intensity, the two states and a muffle amount.
+
+**Intensity** is a milestone plus heat:
+
+| Moment | Intensity |
+| --- | --- |
+| Menu, and the movement tutorial (nothing spawns yet) | 0 |
+| Enemies spawn (`canSpawn`) | 0.30 |
+| The first sheep comes on | 0.45 |
+| The first octopus | 0.62 |
+| The first Skeleton | 0.80 |
+| 150 kills | 0.92 |
+
+- A milestone only rises during a run. A rise waits for the next bar line, so a stem enters in time.
+- **Heat** follows the combo multiplier: a full streak (combo 5) adds up to 0.15, rising in about a
+  second and cooling over several. It is there only while playing.
+- The high scores play the milestone the run reached, without the heat. Back at the menu the
+  intensity falls to 0 over about two bars. The high scores opened from the menu play at 0.
+
+**States:**
+
+- **Immortal** (`shield > 0`, "weightless"): a breakdown. The song's `immortal.mute` stems fall
+  silent (in `neon-chainsaw`, the drums and guitars), a high-pass sweeps the low end away from the
+  rest, and the overlay stems come in. When the shield ends the high-pass snaps open and the muted
+  stems are back at once: that drop is the cue that the player can be hurt again.
+- **Bonus** (`bonus > 0`, "overdrive"): the song plays at `bonus.intensity` at least (in
+  `neon-chainsaw` the full mix, whatever the milestone), the variant stems play in place of their
+  stems, and every stem glides to `bonus.rate` together (a semitone up and that much faster).
+  `SongClock` keeps the bar count right through the change of rate.
+- **Muffle**: a low-pass closes over the first 1.5 s of the death animation and stays closed until
+  the high scores; a pause closes it partly.
+
+The numbers are constants at the top of the two files (`MILESTONES`, `HEAT_RANGE`, `MUSIC_LEVEL` and
+so on). The player's filters are playback effects on rendered stems; anything with notes in it is
+made in REAPER.
