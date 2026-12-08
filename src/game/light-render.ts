@@ -6,8 +6,10 @@
 //      the lines that leave the sun. They are light in the air between the Stage and the camera,
 //      so they lie over the Stage and the Cast too, not only on the sky;
 //   3. the flare: the shafts, a bloom around the sun, a star and a row of lens ghosts, laid over
-//      the world. All of it grows and fades with how much of the sun's disc the mask leaves open,
-//      so it goes out behind a tree and comes back as the sun shows at the tree's edge;
+//      the world. The bloom, the star and the ghosts grow and fade with how much of the sun's disc
+//      the mask leaves open, so they go out behind a tree and come back as the sun shows at the
+//      tree's edge. The shafts follow the mask along each ray: behind a crown a soft glow is left
+//      around its edge;
 //   4. the glow pools: the light of the glowing things (light.ts, glowLights) on the grass.
 //
 // Everything is a function of the `Game` state: the camera, the wheel's angle and the glow lights.
