@@ -11,6 +11,8 @@ export interface StorageLike {
 export class Scoreboard {
   entries: Score[];
   name = '';
+  /** The entry the last `add` put on the board, so it can be renamed later whatever its score. */
+  latest: Score | null = null;
   constructor(private storage?: StorageLike) {
     let entries: Score[] = [];
     try {
@@ -32,9 +34,8 @@ export class Scoreboard {
   add(name: string, score: number) {
     this.name = name.trim() || 'Player';
     // Match the original insertion rule: a new tie precedes existing ties.
-    this.entries = [{ name: this.name, score }, ...this.entries]
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 10);
+    this.latest = { name: this.name, score };
+    this.entries = [this.latest, ...this.entries].sort((a, b) => b.score - a.score).slice(0, 10);
     this.persist();
   }
   persist() {

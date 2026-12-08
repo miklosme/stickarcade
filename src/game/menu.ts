@@ -186,10 +186,21 @@ export function applyMenuEffects(game: Game, effects: readonly MenuEffect[]): vo
       case 'reset':
         game.reset();
         break;
-      case 'saveName':
+      case 'saveName': {
+        // `Game.die` puts the score on the board at the moment of death, but a rolling saw wheel,
+        // sheepball or kicked crate can still kill during the death animation and raise
+        // `game.score`. `Game.saveName` looks the entry up by name and the current score, so it
+        // would miss the death entry, or rename an older entry of the same name that has the
+        // risen score. `engine.ts` is frozen, so the lookup is given the score saved at death
+        // (or none at all when that entry did not make the board).
+        const saved = game.board.latest;
+        const score = game.score;
+        game.score = saved && game.board.entries.includes(saved) ? saved.score : -1;
         game.saveName(effect.name);
+        game.score = score;
         game.accumulator = 0;
         break;
+      }
       case 'backFromScores':
         game.backFromScores();
         break;
