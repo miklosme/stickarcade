@@ -120,13 +120,21 @@ async function treesFrameCard() {
  * slice on a 1:1 1706 x 960 flat magenta card (extending the bottom row 4 game px to y=376 so it
  * tucks behind the grass lip) preserves every separate mound's position, width, height and valleys.
  */
+let bushesMaskDecoded: Promise<PNG> | undefined;
+/** The before silhouette, decoded once: the bush jobs run at the same time and would race on the file. */
+function bushesMask() {
+  return (bushesMaskDecoded ??= (async () => {
+    const maskPng = `${cache}/mask-bushes.png`;
+    await Bun.$`magick ${root}/stage/masks/bushes.webp ${maskPng}`.quiet();
+    return PNG.sync.read(Buffer.from(await Bun.file(maskPng).arrayBuffer()));
+  })());
+}
+
 async function bushesSliceCard(xStartGame: number, fileName: string) {
   const K = 2;
   const W = 853 * K,
     H = 480 * K;
-  const maskPng = `${cache}/mask-bushes.png`;
-  await Bun.$`magick ${root}/stage/masks/bushes.webp ${maskPng}`.quiet();
-  const mask = PNG.sync.read(Buffer.from(await Bun.file(maskPng).arrayBuffer()));
+  const mask = await bushesMask();
   const card = new PNG({ width: W, height: H });
   const [kr, kg, kb] = KEYS.magenta.rgb;
   for (let i = 0; i < card.data.length; i += 4) card.data.set([kr, kg, kb, 255], i);
@@ -169,7 +177,7 @@ async function bushesCard() {
 }
 
 async function bushesExtendCard(of: string, side: 'left' | 'right') {
-  const xStart = side === 'left' ? 0 : of === 'bushes-right' ? BUSH_X0 + 2 * BUSH_STEP : BUSH_X0 + BUSH_STEP;
+  const xStart = side === 'left' ? 0 : BUSH_X0 + BUSH_STEP;
   return bushesSliceCard(xStart, `card-${of}-${side}`);
 }
 
@@ -331,11 +339,39 @@ async function run(job: Job) {
   return `FAIL ${job.name}`;
 }
 
+/** The pieces a job paints from: its `stage/art/<piece>.webp` and `extend:<piece>:` refs. */
+function readsFrom(job: Job) {
+  return job.refs.flatMap((r) => {
+    const m = r.match(/^stage\/art\/([\w-]+)\.webp$/) ?? r.match(/^extend:([\w-]+):/);
+    return m ? [m[1]!] : [];
+  });
+}
+
 if (import.meta.main) {
-  const queue = jobs.filter((j) => !names.length || names.includes(j.name));
-  await Promise.all(
-    Array.from({ length: 4 }, async () => {
-      for (let j = queue.shift(); j; j = queue.shift()) console.log(await run(j));
-    }),
-  );
+  const selected = jobs.filter((j) => !names.length || names.includes(j.name));
+  // four image requests at a time; a job waits for the selected jobs whose output it reads
+  let free = 4;
+  const waiting: (() => void)[] = [];
+  const done = new Map<string, Promise<void>>();
+  const start = (job: Job): Promise<void> => {
+    let p = done.get(job.name);
+    if (!p) {
+      p = (async () => {
+        const deps = selected.filter((j) => readsFrom(job).includes(j.name));
+        await Promise.all(deps.map(start));
+        if (free > 0) free--;
+        else await new Promise<void>((r) => waiting.push(r));
+        try {
+          console.log(await run(job));
+        } finally {
+          const next = waiting.shift();
+          if (next) next();
+          else free++;
+        }
+      })();
+      done.set(job.name, p);
+    }
+    return p;
+  };
+  await Promise.all(selected.map(start));
 }

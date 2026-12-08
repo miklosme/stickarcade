@@ -73,7 +73,7 @@ Every magenta pixel of image 1 stays one flat, uniform ${KEYS.magenta.name}: no 
 
 function extendBushes(of: string, side: 'left' | 'right'): Job {
   return {
-    name: of.endsWith(`-${side}`) ? `${of}2` : `${of}-${side}`,
+    name: `${of}-${side}`,
     refs: [`card:bushes-extend:${of}:${side}`, 'stage/art/trees.webp'],
     key: 'magenta',
     prompt: BUSH_PROMPT,
@@ -176,7 +176,6 @@ The backdrop is one flat, uniform ${KEYS.magenta.name} everywhere around the tre
   extend('hedge', 'right', HEDGE),
   extendBushes('bushes', 'left'),
   extendBushes('bushes', 'right'),
-  extendBushes('bushes-right', 'right'),
   extend(
     'ground',
     'left',

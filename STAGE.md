@@ -92,10 +92,13 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
   2000 game pixels.
   - `trees-more` holds the three trees that stand outside the frame. It is painted from a card of
     those trees in `bg_trees`, with the finished `trees` piece as the look.
-  - An extension (`hedge-left`, `bushes-right`, `ground-left`, ...) continues a strip past one end.
-    Its card shows the last 30% of the finished strip (`OVERLAP`) at the near side of an empty
-    backdrop, and the image model paints on from the cut. `bushes-right2` extends `bushes-right`.
-    Paint a strip before its extensions, and an extension before the one that extends it.
+  - An extension (`hedge-left`, `ground-left`, ...) continues a strip past one end. Its card shows
+    the last 30% of the finished strip (`OVERLAP`) at the near side of an empty backdrop, and the
+    image model paints on from the cut. `bushes-left` and `bushes-right` are not extensions of this
+    kind: each is another 853-wide slice of the bush silhouette (above).
+  - `bun run stage:art` runs four image requests at a time, and a job waits for the selected jobs
+    whose output it paints from (`stage/art/<piece>.webp` and `extend:<piece>` refs), so
+    `bun run stage:art trees bushes --force` paints the trees first.
 - The model is the default Google image model at 16:9 and 2K (2752 × 1536, about 3.2 picture pixels
   to a game pixel). `AGENTS.md`, "Image models" applies. The run needs the `ai` CLI, the gateway
   key and ImageMagick, as in `concept-art/README.md`, "Regenerating".
@@ -126,14 +129,19 @@ numbers that place things are in `LAYOUT` at the top of the script.
 - **Frame to layer.** The Concept frame is the game's view at its starting camera (`viewX` 574).
   A kept pixel's column in its layer follows from that layer's parallax rate.
 - **Past the frame.**
-  - Hedge, bushes and ground: the extensions are stitched onto the frame's strip. Each one lies
-    over the strip's last 30% and takes over in a short cross-fade, after its colours are matched
-    to the strip's.
+  - Hedge and ground: the extensions are stitched onto the frame's strip. Each one lies over the
+    strip's last 30% and takes over in a short cross-fade, after its colours are matched to the
+    strip's.
+  - Bushes: the three slices are placed 1:1 at fixed layer columns (`bushes-left` at 0, `bushes`
+    at 410, `bushes-right` at 1007), each 853 game pixels wide, with 64-game-pixel cross-fades
+    where they overlap. Paint that reaches more than 3 game pixels outside `stage/masks/bushes.webp`
+    is trimmed, with a 2-pixel feather.
   - Trees are placed one by one: the frame's two trees stay, and the three of `trees-more` stand
     where `bg_trees` has its other three, at those trees' heights, in the colours of the frame's.
   - Cypresses continue to both sides as mirrored copies of the frame's row.
-- **Put back.** The hedge and the bushes are scaled as a whole so that the frame's part stands
-  between the rows the frame has it in; an extension that is painted taller stands taller. The tower is scaled to the height of `s_windmill` and centred on its origin. The barn
+- **Put back.** The hedge is scaled as a whole so that the frame's part stands between the rows
+  the frame has it in; an extension that is painted taller stands taller. The bushes are not
+  scaled: their slices are already at game size. The tower is scaled to the height of `s_windmill` and centred on its origin. The barn
   is scaled to the frame's barn and set where the frame has its left edge.
 - **Colours.** Cypresses, hedge and bushes are matched to the frame: the mean and spread of each
   colour channel are moved onto those of rectangles of the frame where that Layer shows unhidden

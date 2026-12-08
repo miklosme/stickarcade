@@ -54,8 +54,6 @@ const LAYOUT = {
     width: 1700,
     rate: 0.3,
     bottom: 376,
-    left: ['bushes-left'],
-    right: ['bushes-right'],
   },
   trees: { width: 1440, rate: 0.5, bottom: 384 },
   // the ground is in world coordinates: the frame shows world x 574..1427
@@ -490,9 +488,8 @@ async function save(name: string, img: Img, originX = 0, originY = 0, opaque = f
  */
 async function strip(name: 'cypresses' | 'hedge', part?: [number, number, number, number]) {
   const { width, rate, bottom } = LAYOUT[name];
-  const { top, cut, keep, left, right } = LAYOUT[name] as {
+  const { top, keep, left, right } = LAYOUT[name] as {
     top?: number;
-    cut?: number;
     keep?: number;
     left?: string[];
     right?: string[];
@@ -507,14 +504,8 @@ async function strip(name: 'cypresses' | 'hedge', part?: [number, number, number
       draw(dst, src, 0, 0, src.w, rows, (x0 + k * VIEW.w) * K, 0, VIEW.w * K, bottom * K, k % 2 !== 0);
   } else {
     const pano = await panorama(name, left ?? [], right ?? []);
-    const { img: src, x0: own, y0 } = pano;
-    let y1 = pano.y1;
+    const { img: src, x0: own, y0, y1 } = pano;
     await matchColours(src, name, part);
-    if (cut) {
-      const row = Math.round((cut / VIEW.h) * src.h);
-      src.a.fill(0, row * src.w);
-      y1 = Math.min(y1, row - 1);
-    }
     // the frame's own painted rows are scaled as a whole to stand between `top` and `bottom`; an
     // extension that is painted taller does not change the scale
     const rows = Math.round((y1 - y0 + 1) * (keep ?? 1));
