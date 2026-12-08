@@ -62,6 +62,10 @@ For the stage:
 1. **`04-scenes/scene-environment`, the concept frame,** for everything that is seen: shape, colour,
    line, texture, light, haze, and the size and place of each piece in the frame.
    `bun run stage:render` draws the stage at the same size, so the two compare pixel for pixel.
+   For the trees and the near bushes, **`04-scenes/scene-foliage`, the Foliage frame**, overrides it
+   (the user's choice, 2026-12-08): toon-shaded trees, the small one leaning, and the bushes as
+   separate mounds. For the hedge, **`04-scenes/scene-hills`, the Hills frame**, does (the same day):
+   rolling meadow hills with a hedgerow along the crest.
 2. **The game's own layer** for where a piece stands outside the frame, and for its parallax.
    Nothing in the stage touches gameplay, so a piece need not keep its sprite's outline.
 3. **This file** where the frame is silent.
@@ -136,7 +140,7 @@ come out like this in the stage render; the build matches the far layers to the 
 | Windmill tower | `#975558` cap                 | `#907474` body       | `#616067`               | Paler toward the foot: `#9c8684`. Window `#354d59`  |
 | Windmill spars | `#b58e8a` top edge            | `#71504e`            | `#4c3b3b`               |                                                     |
 | Windmill sails | `#e6b0a1`                     | `#ce9085`            | `#b4888d`               | Patches a step lighter or darker                    |
-| Hedge          | `#bfcfaf` rim                 | `#a1b36b`            | `#769377`               | Line `#54704b`                                      |
+| Hills (hedge)  | `#acc991` lit slope           | `#9db772`            | `#a4bb8f` hazed folds   | Hedgerow `#647c5b`, its lit tops `#6bb45c`          |
 | Barn walls     | `#9a4a34` long wall           | `#884a34`            | `#422c28` gable end     | Lines a darker maroon                               |
 | Barn trim      | `#e5d6bf`                     | `#cec7ba`            | `#8ea0ab`               |                                                     |
 | Barn roof      | `#d0adaa` lower edge          | `#c86566`            | `#4b181c` underside     |                                                     |
@@ -198,7 +202,7 @@ are flat pictures in the game too, and each scrolls a little slower than the one
 | Sky and sun          |                                | none             | a smooth gradient   |
 | Cypresses            | strongest: nearly sky-coloured | almost none      | faint               |
 | Windmill             | light: it keeps its colour     | soft             | visible plank lines |
-| Hedge                | strong, pale sage              | pale             | soft, two tones     |
+| Hills (hedge)        | strong, pale blue-green        | none             | smooth slopes       |
 | Barn                 | very light                     | clear            | clear               |
 | Trees                | none on the near ones          | clear            | clear               |
 | Near bushes          | none                           | strongest        | clear               |
@@ -226,31 +230,30 @@ What `scene-environment` shows. Sizes and places come from the game's layers.
   differently, with lighter and darker patches, stitches, and rope loops at the spar. The tears and
   the chipped ends are shape. The wheel casts a soft shadow on the tower, down and to the left of
   each spar and sail: the tower's own reds, darker and bluer (`#4c4551` on the cap), never black.
-- **Hedge.** A continuous middle-distance band of plump, smooth soft-shaded stylized 3D foliage
-  mounds (like the barn, tower, and ground's 3D render style, heavily hazed in pale sage): soft
-  rounded overlapping lobes with a sunlit pale-sage upper-right crest (`#bfcfaf`), a soft sage-green
-  body (`#a1b36b`), gentle cool blue-green ambient occlusion and shading in the lower half and
-  crevices (`#769377`), and clean soft edges — no flat 2D painting or visible brush strokes.
+- **Hills (the hedge layer).** As in the Hills frame: low rolling meadow hills in the middle
+  distance, overlapping one behind the other, with smooth softly shaded 3D grassy slopes (lit on the
+  upper right, shaded in the folds) and a thin dark-sage hedgerow of fine, even foliage along each
+  crest. Hazed pale blue-green, so it reads as far landscape. No round lumpy mounds: they would
+  read as hazier copies of the near bushes, which stand in front of it and show it through their
+  gaps.
 - **Barn.** Seen three-quarter: a dark gable end at the left, a lit long wall at the right, a coral
   roof with soft panel lines and a light lower edge. Upright planks of uneven width with dark
   maroon seams. Thick cream posts, beams and an X brace, slightly irregular. A black window in the
   gable with a bunch of hay hanging out, more hay at the foot, a small lean-to at the right edge.
   **The gable end is in shade and still clearly red-brown wood:** its planks read, and its trim
   turns blue-grey.
-- **Trees.** A smooth stylized 3D-rendered terracotta trunk with subtle vertical bark grooves that
-  flares at the foot and fans into smooth dark-brown branches tucked under the crown. The crown is
-  built from plump, sculpted, soft-shaded 3D foliage lobes (matching the polished stylized 3D look
-  of the barn, windmill tower, and ground — no visible brush strokes or gouache): glowing warm
-  golden-ochre sunlit upper-right lobes with a soft pale-gold rim, rich warm golden-ochre midtones
-  in the body, and clean warm golden-olive shaded lower-left volumes and soft ambient occlusion in
-  the lobe crevices, with crisp clean silhouette edges and no dark hand-drawn outline.
-- **Near bushes.** Overlapping low mounds of varied widths and heights (rising tallest toward the
-  barn) with a scalloped leafy silhouette, built from plump, smooth soft-shaded stylized 3D foliage
-  clusters matching the barn, tower, and the 3D-rendered hanging grass tufts on the ground directly
-  in front of them (no visible brush strokes or gouache): sunlit yellow-green upper-right lobes and
-  rims, rich midtone yellow-green bodies, deeper olive-green shaded undersides and soft ambient
-  occlusion in the crevices between mounds, and crisp clean edges with subtle dark-olive crevice
-  definition.
+- **Trees.** Toon-shaded 3D, as in the Foliage frame. A smooth terracotta trunk that flares at the
+  foot and fans into dark-brown branches under the crown. The crown is a few big rounded lumps of
+  soft leaf clumps, shaded in two or three clean tone bands with soft band edges: warm gold in the
+  sun with a bright pale-gold rim along the upper right, golden ochre in the body, clean olive-gold
+  in the shade and between lumps. No outline, no brush strokes. **Each tree has its own
+  character:** the small one in the frame leans, with a bent trunk, a side branch and a lopsided
+  crown; no tree is a scaled copy of another.
+- **Near bushes.** Separate mounds of different widths, standing apart with gaps where the hedge
+  shows through, now and then one leaning on the next. Each mound is two or three big rounded lumps
+  with smaller leaf clusters along its top, in the trees' toon shading: bright yellow-green in the
+  sun, rich yellow-green in the body, olive green in the shade and the creases, and a darker olive
+  foot on the ground. Never smooth balloons, never a continuous band.
 - **Grass.** On top, a thin fringe of fine, bright yellow blades of uneven height. Over the edge,
   two or three rows of chunky rounded tufts like hanging leaves, each with a lighter top and a
   darker lower edge, casting a dark ragged shadow on the soil.

@@ -16,7 +16,11 @@ are the visual reference for the 3D models of the cast and the props. The stage 
   approved `scene-environment` frame for the look (`prompts/jobs-greenery.ts`). They are shown at
   full colour, without the haze of the stage. They were made as references for 3D models of the
   greenery, which are gone; the game's greenery comes from the concept frame.
-- `renders/04-scenes/`: three gameplay frames re-rendered.
+- `renders/04-scenes/`: three gameplay frames re-rendered, and `scene-foliage`, the Foliage frame:
+  a Stage render with its trees and near bushes repainted by Nano Banana 3 in three edits (its
+  `.prompt.txt`), the user's choice of 2026-12-08 for those pieces (`STAGE.md`); and
+  `scene-hills`, the Hills frame, with the hedge repainted as rolling hills and a hedgerow, the
+  user's choice for the hedge on the same day.
 - `renders/05-sheets/`: turnarounds for the rig-driven characters and the crate, the ground
   cross-section, the material board.
 - `renders/06-charsheets/charsheet-warrior.webp`: the character sheet of the Skeleton Warrior. One

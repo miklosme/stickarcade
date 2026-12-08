@@ -8,9 +8,8 @@
 import { PNG } from 'pngjs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { jobs, KEYS, OVERLAP, readsFrom, type Job } from '../stage/jobs';
+import { jobs, KEYS, MODEL, OVERLAP, readsFrom, type Job } from '../stage/jobs';
 
-const MODEL = 'google/gemini-nano-banana-2.1';
 const root = resolve(import.meta.dir, '..');
 const art = `${root}/stage/art`;
 const cache = `${root}/.cache/stage`;
@@ -101,34 +100,6 @@ async function treesCard() {
       }
     }
   const path = `${cache}/card-trees.png`;
-  await Bun.write(path, PNG.sync.write(card));
-  return path;
-}
-
-/**
- * The layout card of the two trees inside the Concept frame: `stage/masks/trees.webp` at the
- * frame's camera (columns 295..1148), converted to flat matte silhouette templates on pure magenta.
- */
-async function treesFrameCard() {
-  const K = 2;
-  const mask = await treesMask();
-  const x0 = 574 - ((574 * 0.5 - 8) | 0); // 295: frameX(0.5)
-  const card = new PNG({ width: 853 * K, height: 480 * K });
-  const [kr, kg, kb] = KEYS.magenta.rgb;
-  for (let i = 0; i < card.data.length; i += 4) card.data.set([kr, kg, kb, 255], i);
-  for (let y = 0; y < mask.height; y++) {
-    const dy = TREES_MASK_ORIGIN.y * K + y;
-    if (dy < 0 || dy >= card.height) continue;
-    for (let x = 0; x < 853 * K; x++) {
-      const sx = (x0 - TREES_MASK_ORIGIN.x) * K + x;
-      if (sx < 0 || sx >= mask.width) continue;
-      const si = (y * mask.width + sx) * 4;
-      if (mask.data[si + 3]! <= 128) continue;
-      const col = treeTemplateColour(mask.data[si]!, mask.data[si + 1]!, mask.data[si + 2]!);
-      card.data.set([col[0], col[1], col[2], 255], (dy * card.width + x) * 4);
-    }
-  }
-  const path = `${cache}/card-trees-frame.png`;
   await Bun.write(path, PNG.sync.write(card));
   return path;
 }
@@ -293,7 +264,6 @@ async function extendCard(of: string, side: string) {
 async function ref(rel: string) {
   if (rel === 'card:barn') return barnCard();
   if (rel === 'card:trees') return treesCard();
-  if (rel === 'card:trees-frame') return treesFrameCard();
   if (rel === 'card:bushes') return bushesCard();
   if (rel === 'card:cypresses') return cypressesCard();
   if (rel.startsWith('card:bushes-extend:')) {
@@ -321,7 +291,7 @@ async function run(job: Job) {
         job.prompt,
         ...refs.flatMap((r) => ['-i', r]),
         '-m',
-        MODEL,
+        job.model ?? MODEL,
         '--aspect-ratio',
         '16:9',
         '--provider-options',
@@ -343,7 +313,7 @@ async function run(job: Job) {
       await Bun.$`magick ${png} -define webp:lossless=true ${target}`.quiet();
       await Bun.write(
         `${art}/${job.name}.prompt.txt`,
-        `${job.prompt}\n\nrefs: ${job.refs.join(', ')}\nmodel: ${MODEL}, 16:9, 2K\n`,
+        `${job.prompt}\n\nrefs: ${job.refs.join(', ')}\nmodel: ${job.model ?? MODEL}, 16:9, 2K\n`,
       );
       return `ok   ${job.name}`;
     }

@@ -1,0 +1,28 @@
+The foliage concept frame: the look of the Stage's trees and near bushes, chosen by the user on 2026-12-08 from a set of prototypes. Three edits with google/gemini-nano-banana-3, 16:9, 2K, each of the picture before it. Step 1 starts from a Stage render (bun run stage:render) of commit 93db853, with the Stage before that commit as image 2.
+
+## Step 1 (toon-shaded trees)
+
+Image 1 is a frame of a side-scrolling mobile game's background stage: sky and sun, far cypress columns, a pale far hedge band, a wooden windmill, two trees, a row of near bushes, a red barn, and a grass lip over red soil. Image 2 is an earlier version of the same frame, whose trees and bushes the art director liked for their soft, generous, readable masses.
+
+Edit image 1. Repaint ONLY the foliage: the two trees (crowns and trunks), the near bush row, the far hedge band and the far cypress columns. Keep everything else exactly as it is, pixel for pixel: the sky, the sun, the windmill and its sails, the barn, the grass lip, the soil and the rocks. Keep every piece of foliage at the same place and the same size, with the same outline as in image 1, and keep its colours (golden-ochre crowns, terracotta trunks, yellow-green bushes, pale hazy sage hedge and cypresses). Keep the sun up and to the right. The far hedge and cypresses stay soft, pale and hazed by distance; the near trees and bushes are crisp and saturated.
+
+The target is the polished look of a top-earning stylized 3D mobile game: the foliage must read as real 3D renders, like the windmill, the barn and the grass lip already do. No visible brush strokes, no gouache, no painterly texture, no dark outline, no photoreal noise, nothing smaller than a few pixels.
+
+Foliage style for this version:
+Stylized toon-shaded 3D foliage. Each crown is a few big rounded 3D lumps rendered with a crisp toon shader: two or three clean tone bands (sunlit gold, midtone ochre, olive-gold shadow) with soft band edges, a bright pale-gold rim light along the upper right, and a few stylized leaf-shaped highlight shapes on the sunlit side. Bushes the same in yellow-green. Bold, clean, graphic and readable, like a modern toon-rendered 3D mobile game.
+
+## Step 2 (the small tree: leaning)
+
+Image 1 is a frame of a side-scrolling mobile game's stage, in the polished look of a top-earning stylized 3D mobile game, with toon-shaded 3D trees (big rounded lumps, two or three clean tone bands, a bright pale-gold rim on the upper right). Sun up and to the right.
+
+Edit image 1. Change ONLY what is described below. Everything else stays exactly as it is, pixel for pixel, at the same framing and zoom: the sky, the sun, the far cypresses, the far hedge, the windmill, the barn, the grass lip, the soil and the rocks, the near bush row, and the BIG tree in the middle.
+
+Repaint only the SMALL tree on the left. [...] Make it different this way: an older, characterful tree. The trunk leans gently to the left with a visible bend and a stubby side branch, and the crown is lopsided: a wider lower mass and a smaller upper puff offset to the right, like a cloud. Same toon bands and rim.
+
+## Step 3 (the near bushes: mounds)
+
+Image 1 is a frame of a side-scrolling mobile game's stage, in the polished look of a top-earning stylized 3D mobile game, with toon-shaded 3D trees (big rounded lumps, two or three clean tone bands, a bright pale-gold rim on the upper right). Sun up and to the right.
+
+Edit image 1. Change ONLY what is described below. Everything else stays exactly as it is, pixel for pixel, at the same framing and zoom: the sky, the sun, the far cypresses, the far hedge, the windmill, the barn, the grass lip, the soil and the rocks, and both trees.
+
+Repaint only the near bush row [...] New design: a few big, simple, separate mounds instead of a busy band. Five or six large rounded shrubs of different widths, each made of only two or three big lumps, with clear gaps of sky between some of them, and a darker olive shadow tucked where each mound meets the grass. Calm and readable.
