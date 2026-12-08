@@ -115,166 +115,62 @@ async function treesFrameCard() {
 }
 
 /**
- * The layout card of the near bushes in the Concept frame: overlapping broad low mounds of varied
- * widths and heights matching the Concept frame's footprint (low broad mounds on the left ~y=342,
- * wider mounds in the middle ~y=320..330, and taller sweeping mounds rising to y=306 toward the
- * barn on the right), ending on a clean straight horizontal base line at y=376 on flat magenta.
+ * Layout card for `bushes` and its left/right slices, built directly from the approved before
+ * silhouette (`stage/masks/bushes.webp`, 3400 x 138 at K=2, game y=303..372). Placing each 853-wide
+ * slice on a 1:1 1706 x 960 flat magenta card (extending the bottom row 4 game px to y=376 so it
+ * tucks behind the grass lip) preserves every separate mound's position, width, height and valleys.
  */
-export const BUSH_MOUNDS_BACK = [
-  { cx: 30, rx: 95, top: 342 },
-  { cx: 185, rx: 105, top: 344 },
-  { cx: 375, rx: 115, top: 328 },
-  { cx: 510, rx: 105, top: 318 },
-  { cx: 685, rx: 120, top: 306 },
-  { cx: 815, rx: 105, top: 312 },
-];
-export const BUSH_MOUNDS_FRONT = [
-  { cx: 85, rx: 80, top: 350 },
-  { cx: 265, rx: 85, top: 352 },
-  { cx: 430, rx: 95, top: 344 },
-  { cx: 595, rx: 90, top: 346 },
-  { cx: 745, rx: 100, top: 334 },
-  { cx: 860, rx: 75, top: 336 },
-];
-/** Paint a layered scalloped bush silhouette card on flat magenta (shared by bushes and its extensions). */
-function drawBushMounds(
-  card: PNG,
-  back: { cx: number; rx: number; top: number }[],
-  front: { cx: number; rx: number; top: number }[],
-  bottom: number,
-  seedOffset = 0,
-  xMin = 0,
-  xMax = card.width - 1,
-) {
+async function bushesSliceCard(xStartGame: number, fileName: string) {
   const K = 2;
-  const W = card.width,
-    H = card.height;
-  const paintMounds = (
-    mounds: { cx: number; rx: number; top: number }[],
-    light: [number, number, number],
-    body: [number, number, number],
-    edge: [number, number, number],
-    seed: number,
-  ) => {
-    const mask = new Uint8Array(W * H);
-    for (let y = (bottom - 14) * K; y <= bottom * K; y++)
-      for (let x = xMin; x <= xMax; x++) mask[y * W + x] = 1;
-    for (const [idx, m] of mounds.entries()) {
-      const h = bottom - m.top;
-      for (
-        let x = Math.max(xMin, Math.floor((m.cx - m.rx) * K));
-        x <= Math.min(xMax, Math.ceil((m.cx + m.rx) * K));
-        x++
-      ) {
-        const dx = (x / K - m.cx) / m.rx;
-        if (Math.abs(dx) >= 1) continue;
-        const yTop = Math.round((bottom - h * 0.88 * Math.sqrt(1 - dx * dx)) * K);
-        for (let y = Math.max(0, yTop); y <= bottom * K; y++) mask[y * W + x] = 1;
-      }
-      const lobes = Math.max(7, Math.round(m.rx / 11));
-      for (let j = 0; j <= lobes; j++) {
-        const u = -0.92 + (1.84 * j) / lobes;
-        const lx = m.cx + u * m.rx;
-        const ly = bottom - h * 0.84 * Math.sqrt(Math.max(0, 1 - u * u));
-        const r = (9 + 5 * Math.abs(Math.sin(j * 2.3 + idx * 1.7 + seed))) * (0.75 + 0.35 * (1 - u * u));
-        const cx = lx * K,
-          cy = ly * K,
-          rk = r * K;
-        for (let y = Math.max(0, Math.floor(cy - rk)); y <= Math.min(bottom * K, Math.ceil(cy + rk)); y++)
-          for (let x = Math.max(xMin, Math.floor(cx - rk)); x <= Math.min(xMax, Math.ceil(cx + rk)); x++)
-            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= rk * rk) mask[y * W + x] = 1;
-      }
-    }
-    const topAt = new Int32Array(W).fill(H);
-    for (let x = xMin; x <= xMax; x++)
-      for (let y = 0; y <= bottom * K; y++)
-        if (mask[y * W + x]) {
-          topAt[x] = y;
-          break;
-        }
-    for (let y = 0; y <= bottom * K; y++)
-      for (let x = xMin; x <= xMax; x++) {
-        if (!mask[y * W + x]) continue;
-        let border = false;
-        for (let oy = -3; oy <= 3 && !border; oy++)
-          for (let ox = -3; ox <= 3 && !border; ox++) {
-            const xx = x + ox,
-              yy = y + oy;
-            if (yy < 0 || yy > bottom * K || (xx >= xMin && xx <= xMax && !mask[yy * W + xx])) border = true;
-          }
-        const col = border ? edge : y - topAt[x]! < 22 ? light : body;
-        card.data.set([...col, 255], (y * W + x) * 4);
-      }
+  const W = 853 * K,
+    H = 480 * K;
+  const maskPng = `${cache}/mask-bushes.png`;
+  await Bun.$`magick ${root}/stage/masks/bushes.webp ${maskPng}`.quiet();
+  const mask = PNG.sync.read(Buffer.from(await Bun.file(maskPng).arrayBuffer()));
+  const card = new PNG({ width: W, height: H });
+  const [kr, kg, kb] = KEYS.magenta.rgb;
+  for (let i = 0; i < card.data.length; i += 4) card.data.set([kr, kg, kb, 255], i);
+  const yOff = 303 * K; // mask row 0 sits at game y = 303
+  const xOff = xStartGame * K;
+  // Mirror out-of-bounds columns cleanly so the left/right edges of left/right slices stay continuous
+  const sampleX = (gx: number) => {
+    let x = gx;
+    while (x < 0 || x >= mask.width) x = x < 0 ? -x - 1 : 2 * mask.width - x - 1;
+    return x;
   };
-  paintMounds(back, [176, 182, 44], [148, 157, 25], [95, 101, 13], 0.4 + seedOffset);
-  paintMounds(front, [160, 170, 36], [116, 132, 26], [85, 92, 14], 2.2 + seedOffset);
+  for (let y = 0; y < mask.height + 4 * K; y++) {
+    const sy = Math.min(mask.height - 1, y);
+    const dy = yOff + y;
+    if (dy < 0 || dy >= H) continue;
+    for (let x = 0; x < W; x++) {
+      const sx = sampleX(xOff + x);
+      const si = (sy * mask.width + sx) * 4;
+      const a = mask.data[si + 3]! / 255;
+      if (a <= 0.5) continue;
+      // Convert the before bush pixels into a flat unfinished silhouette template (flat matte olive
+      // fill + thin dark guide where the before layer had outer or front/back overlap outlines) so
+      // the model repaints 100% of the interior instead of keeping finished cartoon bushes intact.
+      const g = y < mask.height ? mask.data[si + 1]! : 140;
+      const col: [number, number, number] = g < 118 ? [74, 82, 20] : [132, 144, 34];
+      const di = (dy * W + x) * 4;
+      card.data.set([col[0], col[1], col[2], 255], di);
+    }
+  }
+  const path = `${cache}/${fileName}.png`;
+  await Bun.write(path, PNG.sync.write(card));
+  return path;
 }
+
+const BUSH_X0 = 574 - ((574 * 0.3 - 8) | 0); // 410: frameX(0.3)
+const BUSH_STEP = Math.round(853 * (1 - OVERLAP)); // 597
 
 async function bushesCard() {
-  const K = 2;
-  const W = 853 * K,
-    H = 480 * K;
-  const card = new PNG({ width: W, height: H });
-  const [kr, kg, kb] = KEYS.magenta.rgb;
-  for (let i = 0; i < card.data.length; i += 4) card.data.set([kr, kg, kb, 255], i);
-  drawBushMounds(card, BUSH_MOUNDS_BACK, BUSH_MOUNDS_FRONT, 376, 0);
-  const path = `${cache}/card-bushes.png`;
-  await Bun.write(path, PNG.sync.write(card));
-  return path;
+  return bushesSliceCard(BUSH_X0, 'card-bushes');
 }
 
-/**
- * Pure scalloped layout card for `bushes-left`, `bushes-right` and `bushes-right2`: shifts the
- * adjacent mounds of `bushes` into the 30% overlap zone so the cross-fade silhouette stays
- * continuous, and places varied new broad overlapping mounds across the remaining 70%.
- */
-const BUSH_LEFT_BACK = [
-  { cx: 55, rx: 105, top: 334 },
-  { cx: 215, rx: 120, top: 316 },
-  { cx: 380, rx: 110, top: 336 },
-  { cx: 525, rx: 105, top: 326 },
-];
-const BUSH_LEFT_FRONT = [
-  { cx: 125, rx: 85, top: 348 },
-  { cx: 295, rx: 95, top: 340 },
-  { cx: 465, rx: 90, top: 346 },
-];
-const BUSH_RIGHT_BACK = [
-  { cx: 375, rx: 115, top: 320 },
-  { cx: 525, rx: 105, top: 334 },
-  { cx: 675, rx: 125, top: 308 },
-  { cx: 815, rx: 105, top: 322 },
-];
-const BUSH_RIGHT_FRONT = [
-  { cx: 315, rx: 85, top: 338 },
-  { cx: 455, rx: 95, top: 344 },
-  { cx: 605, rx: 95, top: 334 },
-  { cx: 760, rx: 95, top: 338 },
-];
 async function bushesExtendCard(of: string, side: 'left' | 'right') {
-  const K = 2;
-  const W = 853 * K,
-    H = 480 * K;
-  const step = Math.round(853 * (1 - OVERLAP)); // 597
-  const card = new PNG({ width: W, height: H });
-  const [kr, kg, kb] = KEYS.magenta.rgb;
-  for (let i = 0; i < card.data.length; i += 4) card.data.set([kr, kg, kb, 255], i);
-  const shift = (list: { cx: number; rx: number; top: number }[], dx: number) =>
-    list.map((m) => ({ ...m, cx: m.cx + dx })).filter((m) => m.cx + m.rx > -20 && m.cx - m.rx < 873);
-  if (side === 'left') {
-    const back = [...BUSH_LEFT_BACK, ...shift(BUSH_MOUNDS_BACK, step)];
-    const front = [...BUSH_LEFT_FRONT, ...shift(BUSH_MOUNDS_FRONT, step)];
-    drawBushMounds(card, back, front, 376, 3.1);
-  } else {
-    const prevBack = of === 'bushes-right' ? BUSH_RIGHT_BACK : BUSH_MOUNDS_BACK;
-    const prevFront = of === 'bushes-right' ? BUSH_RIGHT_FRONT : BUSH_MOUNDS_FRONT;
-    const back = [...shift(prevBack, -step), ...BUSH_RIGHT_BACK];
-    const front = [...shift(prevFront, -step), ...BUSH_RIGHT_FRONT];
-    drawBushMounds(card, back, front, 376, of === 'bushes-right' ? 7.3 : 5.7);
-  }
-  const path = `${cache}/card-${of}-${side}.png`;
-  await Bun.write(path, PNG.sync.write(card));
-  return path;
+  const xStart = side === 'left' ? 0 : of === 'bushes-right' ? BUSH_X0 + 2 * BUSH_STEP : BUSH_X0 + BUSH_STEP;
+  return bushesSliceCard(xStart, `card-${of}-${side}`);
 }
 
 /**

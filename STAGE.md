@@ -29,17 +29,17 @@ wheel's picture ("The Wheel shadow", below).
 Nine pictures, back to front. The game draws each at the place the Original draws the layer or
 sprite it replaces, so the parallax is the Original's.
 
-| Layer       | Replaces           | Parallax rate | Source art                                                      |
-| ----------- | ------------------ | ------------- | --------------------------------------------------------------- |
-| `sky`       | `bg_sky`, `s_sun`  | fixed         | drawn by the build: a gradient and the sun                      |
-| `cypresses` | `bg_thujas`        | 0.9           | painted from a layout card of the frame's columns               |
-| `tower`     | `s_windmill`       | 0.8           | isolated from the Concept frame                                 |
-| `wheel`     | `s_windmill_wheel` | 0.8           | isolated from the Concept frame                                 |
-| `hedge`     | `bg_bigbushes`     | 0.7           | isolated from the Concept frame                                 |
-| `barn`      | `s_barn`           | 0.6           | painted from the sprite, in the frame's look                    |
-| `trees`     | `bg_trees`         | 0.5           | painted from layout cards of `bg_trees` (`trees`, `trees-more`) |
-| `bushes`    | `bg_smallbushes`   | 0.3           | painted from scalloped layout cards of the frame's mounds       |
-| `ground`    | `bg_ground`        | 0 (the world) | isolated from the Concept frame                                 |
+| Layer       | Replaces           | Parallax rate | Source art                                                        |
+| ----------- | ------------------ | ------------- | ----------------------------------------------------------------- |
+| `sky`       | `bg_sky`, `s_sun`  | fixed         | drawn by the build: a gradient and the sun                        |
+| `cypresses` | `bg_thujas`        | 0.9           | painted from a layout card of the frame's columns                 |
+| `tower`     | `s_windmill`       | 0.8           | isolated from the Concept frame                                   |
+| `wheel`     | `s_windmill_wheel` | 0.8           | isolated from the Concept frame                                   |
+| `hedge`     | `bg_bigbushes`     | 0.7           | isolated from the Concept frame                                   |
+| `barn`      | `s_barn`           | 0.6           | painted from the sprite, in the frame's look                      |
+| `trees`     | `bg_trees`         | 0.5           | painted from layout cards of `bg_trees` (`trees`, `trees-more`)   |
+| `bushes`    | `bg_smallbushes`   | 0.3           | painted inside silhouette-mask slices (`stage/masks/bushes.webp`) |
+| `ground`    | `bg_ground`        | 0 (the world) | isolated from the Concept frame                                   |
 
 - The wheel is its own picture and turns about its hub by `g.windmill`, as the sprite does.
 - The wheel casts the Wheel shadow on the tower. The renderer draws it; it is in no picture.
@@ -81,12 +81,13 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
   - `cypresses` uses `card:cypresses` (the eight soft round-tipped, gently wavy column silhouettes
     at the frame's positions and heights, on pure blue) paired with the Concept frame so every
     column keeps its soft rounded column species and pale sky-sage haze with no peg trunks.
-  - `bushes` uses `card:bushes` (overlapping broad scalloped mounds matching the Concept frame's
-    varied widths and heights, rising to `y = 306` toward the barn, on pure magenta), ending on a
-    clean straight horizontal base line with no hanging grass row underneath. Its extensions
-    (`bushes-left`, `bushes-right`, `bushes-right2`) use matching pure scalloped layout cards
-    (`card:bushes-extend:<of>:<side>`) with `stage/art/bushes.webp` as style reference so the
-    cross-fade silhouettes line up cleanly without tiling or height steps.
+  - `bushes` (`bushes`, `bushes-left`, `bushes-right`) uses exact 1:1 silhouette-mask cards sliced
+    from the approved before bush footprint (`stage/masks/bushes.webp`, converted to a flat matte
+    olive template with dark internal overlap lines on pure magenta) paired with
+    `stage/art/trees.webp` as brushwork style reference. In the build, `bushes()` stitches the three
+    exact slices at 1:1 coordinates and softly trims any paint extending more than 3 game pixels
+    outside `stage/masks/bushes.webp`, preserving every separate bush mound, valley and barn-side
+    height while keeping the new leafy painterly brushwork and strong dark-olive outline.
 - **What the frame does not show is painted separately.** The frame shows 853 of a layer's 1000 to
   2000 game pixels.
   - `trees-more` holds the three trees that stand outside the frame. It is painted from a card of

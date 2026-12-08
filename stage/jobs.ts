@@ -61,17 +61,22 @@ Above and below it the backdrop stays one flat, uniform ${KEYS[key].name}: no gr
   };
 }
 
+const BUSH_PROMPT = `Image 1 is a complete silhouette mask of a low row of separate overlapping near bushes (flat green placeholder shapes with thin dark internal overlap lines) on pure magenta (#ff00ff). Image 2 shows two trees of the same game in its rich hand-painted gouache brushwork style, lit softly from the upper-right sun.
+
+STRICT MASK RULE (CRITICAL): Image 1 ALREADY shows 100% of the bushes! Paint ONLY inside the green silhouette of image 1. Every pixel that is pure magenta (#ff00ff) in image 1 MUST stay pure magenta (#ff00ff) — add ZERO extra bushes, ZERO taller shapes behind them, ZERO leaves and ZERO grass tufts anywhere in the magenta area above or below image 1's exact silhouette! Keep every open valley and dip between the separate bush tops completely empty pure magenta.
+
+Inside the green shapes of image 1, completely replace the flat placeholder fill with rich leafy painterly gouache brushwork matching image 2's painting quality (do NOT copy image 2's golden-ochre colours or trunks): paint layered clustered leaf shapes and visible broad directional brushstrokes that read crisply at game size, with subtle organic leafy scallops right along image 1's silhouette edge. Light each separate bush mound softly from the upper-right sun in a bright warm yellow-green bush palette: bright sunlit yellow-green leaf clusters and a lit rim along each mound's upper-right crest (#b8be32, #b0b62c), rich midtone yellow-green leaf clusters across each mound's body (#949d19), and deeper olive-green shaded cores, shadow depth along the overlap lines and darker shaded base (#63741d, #4c5d16), with gentle internal colour variation from leaf cluster to leaf cluster.
+
+Outlines: draw a clear, organic hand-painted dark-olive outline (#555c0e) right along the outer scalloped silhouette of each separate bush and along the thin dark overlap lines of image 1 — the strongest and clearest outline of the three foliage layers since these bushes sit closest to the camera, slightly heavier on undersides and overlap creases and lighter on sunlit rims, never pure black ink.
+
+Every magenta pixel of image 1 stays one flat, uniform ${KEYS.magenta.name}: no gradient, no grass, no soil, no shadow, nothing added outside image 1's exact silhouette.`;
+
 function extendBushes(of: string, side: 'left' | 'right'): Job {
-  const key: Key = 'magenta';
   return {
     name: of.endsWith(`-${side}`) ? `${of}2` : `${of}-${side}`,
-    refs: [`card:bushes-extend:${of}:${side}`, 'stage/art/bushes.webp'],
-    key,
-    prompt: `Image 1 is a layout card showing a VERY LOW, WIDE, SHALLOW continuous strip of near bushes occupying ONLY the narrow lower band (~14% of the total image height, between 64% and 78% down from the top) on a flat magenta backdrop, with the entire upper 64% and lower 22% completely empty pure magenta. Image 2 shows the finished hand-painted gouache near bushes of the same game, lit softly from the upper-right sun.
-
-Paint ONLY this single low, wide continuous strip of bushes from edge to edge of image 1 in the EXACT rich hand-painted gouache illustration style, colours, brushwork, leaf-cluster scale and organic dark-olive outlines of image 2. Image 2 is ONLY for paint style — do NOT copy image 2's mound silhouette! Instead, STRICTLY trace image 1's EXACT pixel height, vertical bounds (~14% of the image height), straight horizontal base line, and image 1's own varied broad overlapping mound silhouettes: leave the ENTIRE upper 64% and lower 22% completely empty flat magenta, NEVER inflate or stretch the bushes upward, and add NO hanging grass tufts, NO grass blades, NO soil and NO rocks below the straight horizontal base line.
-
-Above the low bush strip and below its straight horizontal base line, the backdrop is one flat, uniform ${KEYS[key].name}: no gradient, no shadow, nothing else in the picture.`,
+    refs: [`card:bushes-extend:${of}:${side}`, 'stage/art/trees.webp'],
+    key: 'magenta',
+    prompt: BUSH_PROMPT,
   };
 }
 
@@ -115,15 +120,21 @@ The backdrop is one flat, uniform ${KEYS.blue.name} everywhere around the 8 cypr
     name: 'trees',
     refs: ['card:trees-frame', FRAME],
     key: 'magenta',
-    prompt: `Image 1 is a layout card: two trees of a 2D side-scrolling game (a smaller tree on the left and a larger tree in the middle) on a flat magenta backdrop. Image 2 is the game's painted stage showing the sun direction (up and to the right), the bright luminous golden-ochre tree palette, and the hand-painted finish of the barn, windmill tower and ground.
+    prompt: `Image 1 is a layout card: two trees of a 2D side-scrolling game (a smaller tree on the left and a larger tree in the middle) on a flat magenta backdrop. Image 2 is the game's painted stage showing the sun direction (up and to the right), the warm golden-ochre tree colour, and the hand-painted finish of the barn, windmill tower and ground.
 
-Paint the two trees of image 1 from scratch in a rich, luminous hand-painted gouache illustration style consistent with the finished painted barn, windmill tower and ground of image 2 — with layered painterly leaf clusters rather than smooth clay blobs, no flat cel-shading, and no photorealistic micro-noise. STRICTLY keep the exact 16:9 full-frame framing, scale, positions, heights and empty magenta margins of image 1 — do NOT zoom in, enlarge, crop or shift the two trees (the small tree stays at the left, the medium tree stays in the center, and the top quarter, bottom fifth and right third of the image remain completely empty flat magenta; omit the dark knot hole on the middle tree).
+Paint the two trees of image 1 from scratch in a rich hand-painted gouache illustration style consistent with the finished painted barn, windmill tower and ground of image 2 — with layered painterly leaf clusters rather than smooth clay blobs, no flat cel-shading, and no photorealistic micro-noise. STRICTLY keep the exact 16:9 full-frame framing, scale, positions, heights and empty magenta margins of image 1 — do NOT zoom in, enlarge, crop or shift the two trees (the small tree stays at the left, the medium tree stays in the center, and the top quarter, bottom fifth and right third of the image remain completely empty flat magenta; omit the dark knot hole on the middle tree).
 
-Crowns & glowing colour (CRITICAL): build both crowns from layered, painterly clustered leaf masses with visible medium-sized leaf shapes and broad directional gouache brushwork that reads crisply at game size, with organic scalloped leaf-cluster silhouettes around the edges. Match the BRIGHT, WARM, GLOWING golden-ochre brightness and saturation of the trees in image 2 so they glow warmly against the pale blue sky — NEVER muddy, NEVER dark, NEVER desaturated grey-brown or dark olive-brown! Cover the upper-right and top half of each crown with bright sunlit warm golden-yellow leaf clusters (#e2c050, #d4ad3e, #cda33e) and a luminous pale-gold sunlit rim (#ebd175) along the sunny crest; paint the body in rich warm golden-ochre (#c49934, #b68a30); and keep the shaded lower-left core and underside a warm, clean golden-olive (#866d24, #6b571c — gentle 2.5:1 to 3:1 light-to-shadow ratio, never murky or dark). Keep the smaller left tree slightly softer and paler like image 2.
+Crowns & EXACT MATCHING GOLDEN-OCHRE COLOUR (CRITICAL):
+- BOTH the smaller left tree AND the larger middle tree stand at the EXACT SAME foreground depth with ZERO atmospheric haze — paint BOTH trees with the EXACT SAME warm golden-ochre hue, saturation and brightness! Do NOT make the left tree pale, washed-out, foggy or peach-beige!
+- Keep the colour strictly TRUE WARM GOLDEN OCHRE (with an earthy olive-gold undertone, matching the middle tree in image 2 — NEVER orange, NEVER tangerine, NEVER red-gold, NEVER washed-out beige!):
+  * Bright sunlit upper-right leaf clusters: warm yellow-gold ochre (#d4b244, #cda33e) with a soft pale-gold rim (#e0c664) along the sunny upper-right crest.
+  * Body midtone leaf clusters: warm golden-ochre (#b68a30, #9e7b28).
+  * Shaded lower-left core and underside: clean warm olive-gold (#75601f, #5c4b16 — gentle 2.5:1 to 3:1 light-to-shadow ratio, never murky grey-brown).
+- Build both crowns from layered, painterly clustered leaf masses with visible medium-sized leaf shapes and broad directional gouache brushwork that reads crisply at game size, with organic scalloped leaf-cluster silhouettes around the edges.
 
-Trunks and branches: paint warm terracotta-brown bark with visible vertical painterly brushwork (#b8734c lit on the right, #a66343 body, #8f5b49 shaded left), flaring naturally at the foot and fanning into warm dark-brown branches (#5a4236) tucking into the shaded underside of the crown.
+Trunks and branches: paint BOTH trunks identically in warm terracotta-brown bark with visible vertical painterly brushwork (#b5714b lit on the right, #a66343 body, #8f5b49 shaded left), flaring naturally at the foot and fanning into warm dark-brown branches (#5a4236) tucking into the shaded underside of the crown.
 
-Outlines (CRITICAL): keep outlines VERY SOFT and LIGHT — NO heavy dark outline around the crown! Along the sunlit upper and upper-right edge of the crown there is NO dark line (just the bright pale-gold sunlit rim meeting the magenta backdrop cleanly); use only a thin, soft warm olive-ochre edge (#6b571c) gently tucked along the shaded underside and thin soft brown edges on the trunk. Keep each tree as one single connected painted shape with no floating detached leaves.
+Outlines (CRITICAL): keep outlines VERY SOFT and LIGHT — NO heavy dark outline around the crown! Along the sunlit upper and upper-right edge of each crown there is NO dark line (just the bright pale-gold sunlit rim meeting the magenta backdrop cleanly); use only a thin, soft warm olive-ochre edge (#6b571c) gently tucked along the shaded underside and thin soft brown edges on the trunk. Keep each tree as one single connected painted shape with no floating detached leaves.
 
 The backdrop is one flat, uniform ${KEYS.magenta.name} everywhere around the two trees: no gradient, no ground, no grass, no shadow, nothing else in the picture.`,
   },
@@ -131,15 +142,7 @@ The backdrop is one flat, uniform ${KEYS.magenta.name} everywhere around the two
     name: 'bushes',
     refs: ['card:bushes', 'stage/art/trees.webp'],
     key: 'magenta',
-    prompt: `Image 1 is a layout card showing a VERY LOW, WIDE, SHALLOW continuous strip of near bushes occupying ONLY the narrow lower band (~14% of the total image height, between 64% and 78% down from the top) on a flat magenta backdrop, with the entire upper 64% and lower 22% completely empty pure magenta. Inside that narrow band, image 1 defines broad overlapping mounds of varied widths and heights: lower wide mounds on the left, broader medium mounds in the middle, and wider, slightly taller overlapping mounds on the right. Image 2 shows two trees of the same game in its rich hand-painted gouache illustration style, lit softly from the upper-right sun.
-
-Paint ONLY this single low, wide continuous strip of bushes from edge to edge of image 1 in the rich hand-painted gouache brushwork style of image 2 (do NOT copy image 2's golden-ochre colours or trunks). STRICTLY trace image 1's EXACT pixel height and vertical bounds (~14% of the image height): leave the ENTIRE upper 64% of the image completely empty flat magenta — NEVER inflate, stretch or raise the bushes upward into the middle of the canvas! At the same time, strictly keep image 1's EXACT broad overlapping mound rhythm (wide sweeping overlapping mounds of varied widths and heights, rising highest on the right third — NEVER breaking them into a repetitive row of tiny uniform round blobs). Keep the straight horizontal base line cleanly at image 1's base, and add NO hanging grass tufts, NO grass blades, NO soil and NO rocks below it.
-
-Foliage and light: build each broad overlapping mound from lush, layered painterly leaf masses with visible medium-sized clustered leaf shapes and broad directional gouache brushstrokes that read crisply at game size, with an organic scalloped leafy outer silhouette. Light them softly from the upper-right sun in a bright warm yellow-green bush palette: warm sunlit yellow-green leaf clusters along the upper-right crests and rims (#b8be32, #b0b62c), rich midtone yellow-green leaf clusters across the broad bodies (#949d19), and deeper olive-green shaded cores, crevices between overlapping mounds and darker shaded lower base (#63741d, #4c5d16), with gentle internal colour variation from leaf cluster to leaf cluster.
-
-Outlines: draw a clear, organic hand-painted dark-olive edge line (#555c0e) around the scalloped silhouettes and where front mounds overlap back mounds — the strongest and clearest outline of the three foliage layers since these bushes sit closest to the camera, slightly heavier on undersides and overlap creases and lighter on sunlit rims, never pure black ink.
-
-Above the low bush strip and below its straight horizontal base line, the backdrop is one flat, uniform ${KEYS.magenta.name}: no gradient, no grass, no soil, no shadow, nothing else in the picture.`,
+    prompt: BUSH_PROMPT,
   },
   isolate(
     'ground',
@@ -165,7 +168,7 @@ The backdrop is one flat, uniform ${KEYS.blue.name} everywhere around the barn: 
     key: 'magenta',
     prompt: `Image 1 is a layout card: three trees of a 2D side-scrolling game on a flat magenta backdrop, a tall one, a small one and a middle-sized one. Image 2 shows two other trees of the same game in its bright, glowing hand-painted gouache illustration style.
 
-Paint the three trees of image 1 in exactly the bright, warm, luminous hand-painted illustration style of the trees in image 2: the same glowing golden-ochre crowns built from layered painterly clustered leaf masses with visible medium-sized leaf shapes and broad directional brushwork (not smooth clay blobs and not muddy dark brown), lit brightly from the upper-right with glowing sunlit warm golden-yellow clusters and a pale-gold sunlit rim on the upper-right, rich warm golden-ochre midtones across the body, a warm clean golden-olive shaded underside (gentle 2.5:1 to 3:1 light-to-shadow ratio, never murky or grey-brown), and organic scalloped leaf-cluster edges; the same hand-painted terracotta trunks with vertical bark brushwork that flare at the foot and fan into warm dark-brown branches under the crown; and the same very soft, light outlines (no dark outline along the sunlit upper crest, only a thin soft warm olive-ochre edge underneath). Keep each tree's outline, size and position as in image 1, and give each its own natural crown shape: they are three different trees, not copies of the trees in image 2 and not copies of each other. Where image 1 draws a dark knot hole in a trunk, keep it. The tree at the right is cut off in image 1: paint it whole. Keep each tree as one single connected painted shape with no floating detached leaves.
+Paint the three trees of image 1 in exactly the same rich warm golden-ochre hand-painted gouache illustration style as BOTH trees in image 2: ALL THREE trees stand at the same foreground depth with ZERO haze (never pale washed-out beige and never saturated orange — true warm golden ochre with olive-gold undertones matching image 2!). Build each crown from layered painterly clustered leaf masses with visible medium-sized leaf shapes and broad directional brushwork, lit brightly from the upper-right with warm yellow-gold sunlit clusters and a pale-gold sunlit rim on the upper-right, rich golden-ochre midtones across the body, a warm clean olive-gold shaded underside (gentle 2.5:1 to 3:1 light-to-shadow ratio, never murky grey-brown), and organic scalloped leaf-cluster edges; paint all three trunks in the same hand-painted terracotta bark brushwork that flares at the foot and fans into warm dark-brown branches under the crown; and keep the same very soft, light outlines (no dark outline along the sunlit upper crest, only a thin soft warm olive-ochre edge underneath). Keep each tree's outline, size and position as in image 1, and give each its own natural crown shape: they are three different trees, not copies of the trees in image 2 and not copies of each other. Where image 1 draws a dark knot hole in a trunk, keep it. The tree at the right is cut off in image 1: paint it whole. Keep each tree as one single connected painted shape with no floating detached leaves.
 
 The backdrop is one flat, uniform ${KEYS.magenta.name} everywhere around the trees: no gradient, no ground, no grass, no shadow. Nothing else in the picture.`,
   },

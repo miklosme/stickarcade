@@ -1,8 +1,10 @@
-Image 1 is a layout card showing a VERY LOW, WIDE, SHALLOW continuous strip of near bushes occupying ONLY the narrow lower band (~14% of the total image height, between 64% and 78% down from the top) on a flat magenta backdrop, with the entire upper 64% and lower 22% completely empty pure magenta. Image 2 shows the finished hand-painted gouache near bushes of the same game, lit softly from the upper-right sun.
+Image 1 is a complete silhouette mask of a low row of separate bushes (green pixels with thin dark internal overlap lines) on pure magenta (#ff00ff). Image 2 shows the finished leafy painterly gouache bush style to match (style ONLY — do NOT copy image 2's silhouette).
 
-Paint ONLY this single low, wide continuous strip of bushes from edge to edge of image 1 in the EXACT rich hand-painted gouache illustration style, colours, brushwork, leaf-cluster scale and organic dark-olive outlines of image 2. Image 2 is ONLY for paint style — do NOT copy image 2's mound silhouette! Instead, STRICTLY trace image 1's EXACT pixel height, vertical bounds (~14% of the image height), straight horizontal base line, and image 1's own varied broad overlapping mound silhouettes: leave the ENTIRE upper 64% and lower 22% completely empty flat magenta, NEVER inflate or stretch the bushes upward, and add NO hanging grass tufts, NO grass blades, NO soil and NO rocks below the straight horizontal base line.
+STRICT MASK RULE: Paint ONLY inside the green bush silhouette of image 1! Every pixel that is pure magenta (#ff00ff) in image 1 MUST stay pure magenta (#ff00ff) — add ZERO bushes, ZERO leaves and ZERO shapes anywhere in the magenta area above or below image 1's silhouette!
 
-Above the low bush strip and below its straight horizontal base line, the backdrop is one flat, uniform pure magenta (#ff00ff): no gradient, no shadow, nothing else in the picture.
+Inside the green shapes of image 1, replace the flat placeholder fill completely with the EXACT rich leafy painterly gouache brushwork, clustered leaf shapes, bright sunlit upper-right yellow-green rims, rich yellow-green bodies, deep olive shaded cores, and strong organic dark-olive outlines (around the outer scalloped silhouette and along the dark internal overlap lines of image 1) seen in image 2.
+
+Every magenta pixel of image 1 stays one flat, uniform pure magenta (#ff00ff): no gradient, no shadow, no grass tufts, nothing added outside image 1's exact silhouette.
 
 refs: card:bushes-extend:bushes:right, stage/art/bushes.webp
 model: google/gemini-nano-banana-2.1, 16:9, 2K
