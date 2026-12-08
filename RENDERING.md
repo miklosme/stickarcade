@@ -92,7 +92,13 @@ in `src/game/cast-load.ts`:
   - `prepareCastMaterial()` tunes per-material properties (colour, roughness, metalness,
     `envMapIntensity`) by material name and model id, and attaches a world-oriented sun/sky Fresnel
     rim shader via `onBeforeCompile`. Because the rim uses world normals, the sun side stays up and
-    to the right for both facings. It chains after any existing `onBeforeCompile` /
+    to the right for both facings. For `steel`, `steelPanel`, and `steelDark` on `models/skeleton`
+    and `models/powerup-wheel`, it also attaches a stylized cartoon metal shader
+    (`|stylized-metal-v1`) combining a neutral cool-steel banded studio-reflection gradient (bright
+    sky dome, cool charcoal-steel horizon band, warm Stage ground bounce) on a smooth subtly brushed
+    base, crisp hard-edged world-aligned diagonal glint streaks plus a clean darker contrast band
+    across broad flat faces, and X-balanced bevel specular glints so mirrored (facing-left)
+    Skeletons read identically to facing-right without turning dark or blowing out. It chains after any existing `onBeforeCompile` /
     `customProgramCacheKey` (such as the crate's wood shader) so it never replaces a material's own
     shader.
 - **Bean death ink shader (`src/game/cast-bean-ink.ts`).** For `s_bean_die`, `CastRenderer` draws the

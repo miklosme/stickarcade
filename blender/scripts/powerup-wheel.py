@@ -136,10 +136,15 @@ def add_wood_bar(bm, mat_idx):
 def build():
     reset()
     coll = collection('powerup-wheel')
-    # Materials matching the Cast's cool steel & warm painted wood
-    mat_steel = material('steel', color='#b5bcc4', rough=0.32, metal=0.45)
-    mat_panel = material('steelPanel', color='#848c96', rough=0.44, metal=0.55)
-    mat_dark = material('steelDark', color='#343940', rough=0.42, metal=0.45)
+    # Shiny stylized brushed cool steel & warm painted wood
+    metal_tex = 'shared/stylized-metal.jpg'
+    metal_norm = 'shared/stylized-metal-normal.jpg'
+    mat_steel = material('steel', color='#e2e6eb', rough=0.18, metal=0.84,
+                         tex=metal_tex, normal_tex=metal_norm, normal_strength=0.07)
+    mat_panel = material('steelPanel', color='#adb4bd', rough=0.22, metal=0.85,
+                         tex=metal_tex, normal_tex=metal_norm, normal_strength=0.09)
+    mat_dark = material('steelDark', color='#585f68', rough=0.26, metal=0.80,
+                        tex=metal_tex, normal_tex=metal_norm, normal_strength=0.07)
     mat_wood = material('powerupWood', color='#ffffff', rough=0.62, metal=0.0, vcol=True,
                         tex='shared/wood-grain.jpg')
 
@@ -195,19 +200,42 @@ def build():
     o = obj_from_bm('powerup-wheel', bm, [mat_steel, mat_panel, mat_dark, mat_wood], coll)
     paint_verts(o, vcols)
 
-    # Project clean UVs along the 61-deg wooden bar so the grain runs neatly down its length!
+    # Project clean UVs:
+    #   - Wooden bar (mat_idx == 3): along the 61-deg bar so wood grain runs neatly down its length.
+    #   - Steel parts (mat_idx 0, 1, 2): box-projected brushed metal rotated 25 deg on the disc face
+    #     so broad brushed/hammered strokes sweep across the blade and wrap cleanly over teeth & rims.
     angle = math.radians(61.0)
     u_ax = Vector((-math.sin(angle), 0.0, math.cos(angle)))  # across bar width
     v_ax = Vector((math.cos(angle), 0.0, math.sin(angle)))   # along bar length (grain runs along V)
+    m_ang = math.radians(25.0)
+    mc, ms = math.cos(m_ang), math.sin(m_ang)
+    metal_size = 76.0
     me = o.data
     uv = _uv_layer(me).data
     for poly in me.polygons:
-        for li in poly.loop_indices:
-            co = me.vertices[me.loops[li].vertex_index].co
-            # Include Y in U so sides of the bar wrap cleanly without stretching
-            u = (co.dot(u_ax) + co.y * 0.7) / 48.0 + 0.5
-            v = co.dot(v_ax) / 72.0 + 0.5
-            uv[li].uv = (u, v)
+        if poly.material_index == 3:
+            for li in poly.loop_indices:
+                co = me.vertices[me.loops[li].vertex_index].co
+                # Include Y in U so sides of the bar wrap cleanly without stretching
+                u = (co.dot(u_ax) + co.y * 0.7) / 48.0 + 0.5
+                v = co.dot(v_ax) / 72.0 + 0.5
+                uv[li].uv = (u, v)
+        else:
+            n = poly.normal
+            k = max(range(3), key=lambda i: abs(n[i]))
+            for li in poly.loop_indices:
+                co = me.vertices[me.loops[li].vertex_index].co
+                if k == 1:
+                    # Front/back faces (normal along Y): rotated XZ projection
+                    u = (co.x * mc - co.z * ms) / metal_size + 0.5
+                    v = (co.x * ms + co.z * mc) / metal_size + 0.5
+                elif k == 0:
+                    u = co.y / metal_size + 0.5
+                    v = co.z / metal_size + 0.5
+                else:
+                    u = co.x / metal_size + 0.5
+                    v = co.y / metal_size + 0.5
+                uv[li].uv = (u, v)
 
     return o
 

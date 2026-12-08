@@ -190,6 +190,19 @@ uniform vec4 uLightScale;
 varying float vCastFlat;
 `;
 
+const CAST_METAL_VERTEX_DECL_GLSL = /* glsl */ `
+varying vec3 vCastObjOffset;
+`;
+
+const CAST_METAL_VERTEX_BODY_GLSL = /* glsl */ `
+#include <begin_vertex>
+{
+  vec3 castWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
+  vec3 castObjCenter = ( modelMatrix * vec4( 0.0, 0.0, 0.0, 1.0 ) ).xyz;
+  vCastObjOffset = castWorldPos - castObjCenter;
+}
+`;
+
 const CAST_RIM_VERTEX_BODY_GLSL = /* glsl */ `
 #include <begin_vertex>
 {
@@ -214,6 +227,12 @@ uniform vec4 uLightScale;
 varying float vCastFlat;
 `;
 
+const CAST_METAL_FRAG_DECL_GLSL = /* glsl */ `
+uniform vec4 uMetalParams;
+uniform vec3 uMetalTint;
+varying vec3 vCastObjOffset;
+`;
+
 const CAST_PHYSICAL_FLAT_GLSL = /* glsl */ `
 #include <lights_physical_fragment>
 if ( vCastFlat > 0.001 ) {
@@ -234,6 +253,83 @@ if ( vCastFlat > 0.001 ) {
   reflectedLight.indirectSpecular *= ( 1.0 - 0.98 * vCastFlat );
   reflectedLight.indirectDiffuse *= mix( 1.0, 0.52, vCastFlat );
   reflectedLight.directDiffuse *= mix( 1.0, 0.78, vCastFlat );
+}
+`;
+
+// Stylized cartoony brushed metal reflection for the Skeleton's sword & shield and the saw wheel
+// power-up: neutral cool-steel banded studio reflection on a smooth, subtly brushed base, paired
+// with crisp hard-edged world-aligned diagonal cartoon glint bands and a clean darker contrast
+// band across broad flat faces, plus X-balanced bevel specular glints so mirrored (facing-left)
+// gear reads identically to facing-right gear without turning dark or blowing out.
+const CAST_METAL_LIGHTS_END_GLSL = /* glsl */ `
+#include <lights_fragment_end>
+reflectedLight.directDiffuse *= uLightScale.x;
+reflectedLight.directSpecular *= uLightScale.y;
+reflectedLight.indirectDiffuse *= uLightScale.z;
+{
+  vec3 mN0 = normalize( geometryNormal );
+  vec3 mV = normalize( geometryViewDir );
+
+  // Subtle brushed texture modulation recovered from diffuseColor vs base diffuse (visible up
+  // close, never noisy or blotchy at game scale).
+  float mBaseLuma = max( dot( diffuse, vec3( 0.299, 0.587, 0.114 ) ), 1e-4 );
+  float mTexLuma = dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );
+  float mBrushRaw = clamp( mTexLuma / mBaseLuma, 0.55, 1.35 );
+  float mBrush = mix( 1.0, mBrushRaw / 0.72, 0.34 );
+
+  // Smooth virtual curvature across flat camera-facing plates (saw disc, shield face, sword flats).
+  vec2 mCurl = clamp( vCastObjOffset.xy / 64.0, -1.0, 1.0 ) * uMetalParams.w;
+  vec3 mN = normalize( vec3( mN0.x + mCurl.x, mN0.y + mCurl.y, max( mN0.z, 0.14 ) ) );
+
+  // Banded cartoon studio-reflection elevation: X-balanced with a tiny upper-right sun lean so
+  // mirrored facing-left shields and blades keep the same crisp steel read as facing-right.
+  float mElev = clamp( mN.y * 0.92 + mN.x * 0.05, -1.0, 1.0 );
+
+  // Neutral cool-steel studio reflection bands (slight cool cast, never saturated blue).
+  vec3 mHorizonDark = vec3( 0.27, 0.29, 0.33 );
+  vec3 mGroundBounce = vec3( 0.50, 0.49, 0.47 );
+  vec3 mSkyMid = vec3( 0.77, 0.80, 0.84 );
+  vec3 mSkyBright = vec3( 1.08, 1.10, 1.12 );
+
+  vec3 mLower = mix( mGroundBounce, mHorizonDark, smoothstep( -0.68, -0.06, mElev ) );
+  vec3 mUpper = mix( mSkyMid, mSkyBright, smoothstep( 0.30, 0.70, mElev ) );
+  vec3 mBandCol = mix( mLower, mUpper, smoothstep( -0.04, 0.14, mElev ) );
+
+  // Clean crisp secondary highlight band on curved upper bevels and teeth.
+  float mCrownBand = smoothstep( 0.26, 0.34, mElev ) * ( 1.0 - smoothstep( 0.44, 0.52, mElev ) );
+  mBandCol += vec3( 0.24, 0.25, 0.27 ) * mCrownBand;
+
+  // World/view-aligned diagonal cartoon glint bands + clean darker contrast band across broad flat
+  // faces: stays anchored to the Stage's upper-right sun while the saw wheel spins and lands
+  // identically on both Skeleton facings.
+  float mDiag = dot( vCastObjOffset.xy, normalize( vec2( 0.70, 0.71 ) ) );
+  float mPhase = mod( mDiag + 44.0, 88.0 ) - 44.0;
+  float mFrontMask = smoothstep( 0.20, 0.62, max( mN0.z, 0.0 ) );
+
+  // Clean darker steel reflection band on the lower-left side of the diagonal.
+  float mDarkBand = smoothstep( -27.5, -24.5, mPhase ) * ( 1.0 - smoothstep( -10.5, -7.5, mPhase ) );
+  // Bold primary diagonal cartoon highlight streak + crisp narrow parallel glint streak.
+  float mMainStreak = smoothstep( 2.6, 4.4, mPhase ) * ( 1.0 - smoothstep( 15.2, 17.0, mPhase ) );
+  float mThinStreak = smoothstep( 20.4, 21.8, mPhase ) * ( 1.0 - smoothstep( 25.0, 26.4, mPhase ) );
+  float mGlint = clamp( mMainStreak * 0.86 + mThinStreak * 1.0, 0.0, 1.0 ) * mFrontMask * uMetalParams.y;
+  float mDarkAmt = mDarkBand * mFrontMask * uMetalParams.y;
+
+  // Dual X-balanced crisp specular glints on bevels, blade ridge, shield rim and saw teeth.
+  vec3 mH1 = normalize( normalize( vec3( 0.34, 0.74, 0.58 ) ) + mV );
+  vec3 mH2 = normalize( normalize( vec3( -0.34, 0.74, 0.58 ) ) + mV );
+  float mSpec1 = pow( max( dot( mN0, mH1 ), 0.0 ), 36.0 ) * 0.90;
+  float mSpec2 = pow( max( dot( mN0, mH2 ), 0.0 ), 34.0 ) * 0.84;
+  float mSpec = ( mSpec1 + mSpec2 ) * uMetalParams.z;
+
+  // Assemble smooth cool-steel body, clean darker band, crisp cartoon glint bands, and bevel glints.
+  float mActive = clamp( uRimParams.w, 0.0, 1.0 );
+  vec3 mSteelBody = uMetalTint * mBrush;
+  vec3 mCartoonMetal = mBandCol * mSteelBody * uMetalParams.x;
+  mCartoonMetal *= mix( 1.0, 0.62, mDarkAmt );
+  mCartoonMetal += vec3( 0.86, 0.89, 0.93 ) * mGlint * mix( 0.88, 1.08, clamp( mBrushRaw / 0.72, 0.0, 1.0 ) );
+  mCartoonMetal += vec3( 1.02, 1.02, 1.00 ) * mSpec;
+
+  reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, mCartoonMetal, 0.90 * mActive );
 }
 `;
 
@@ -266,10 +362,61 @@ function prepareCastMaterial(
   let baseRimScale = 1.0;
   // (directDiffuse, directSpecular, indirectDiffuse, flatPuddleEnable)
   const lightScale = new THREE.Vector4(1.0, 1.0, 1.0, 0.0);
+  // Stylized cartoon metal parameters for Skeleton sword/shield and saw wheel:
+  // uMetalParams = (bandGain, sheenStrength, specBoost, virtualCurl); null for non-metal materials.
+  let metalParams: THREE.Vector4 | null = null;
+  let metalTint: THREE.Vector3 | null = null;
+  const isStylizedMetalTarget =
+    (modelId === 'models/skeleton' || modelId === 'models/powerup-wheel') &&
+    (mat.name === 'steel' || mat.name === 'steelPanel' || mat.name === 'steelDark');
 
   if (isStickmanEye || mat.name === 'pupil') {
     baseRimScale = 0.0;
     mat.envMapIntensity = 0.25;
+  } else if (isStylizedMetalTarget) {
+    if (mat.name === 'steel') {
+      // Bright neutral cool silver-steel: sword blade, shield bevelled rim, saw wheel teeth & rim rings.
+      mat.color.setRGB(0.84, 0.87, 0.91);
+      mat.metalness = 0.84;
+      mat.roughness = 0.18;
+      mat.envMapIntensity = 0.88;
+      sunColor.set(0.46, 0.48, 0.51);
+      skyColor.set(0.36, 0.39, 0.43);
+      fresnelPow = 2.5;
+      sunBias = 0.05;
+      skyBias = 0.07;
+      lightScale.set(0.16, 0.12, 0.7, 0.0);
+      metalParams = new THREE.Vector4(0.84, 0.24, 0.78, 0.12);
+      metalTint = new THREE.Vector3(0.7, 0.73, 0.77);
+    } else if (mat.name === 'steelPanel') {
+      // Smooth cool steel grey: shield recessed face and saw wheel disc / hub cap with bold glint bands.
+      mat.color.setRGB(0.58, 0.61, 0.65);
+      mat.metalness = 0.85;
+      mat.roughness = 0.22;
+      mat.envMapIntensity = 0.88;
+      sunColor.set(0.28, 0.3, 0.33);
+      skyColor.set(0.24, 0.26, 0.29);
+      fresnelPow = 2.7;
+      sunBias = 0.08;
+      skyBias = 0.1;
+      lightScale.set(0.12, 0.08, 0.7, 0.0);
+      metalParams = new THREE.Vector4(0.78, 0.48, 0.45, 0.14);
+      metalTint = new THREE.Vector3(0.48, 0.51, 0.55);
+    } else {
+      // steelDark: lustrous dark neutral gunmetal for sword crossguard/pommel, shield back & wheel hub collar.
+      mat.color.setRGB(0.28, 0.3, 0.33);
+      mat.metalness = 0.8;
+      mat.roughness = 0.26;
+      mat.envMapIntensity = 0.74;
+      sunColor.set(0.36, 0.38, 0.41);
+      skyColor.set(0.26, 0.28, 0.32);
+      fresnelPow = 2.5;
+      sunBias = 0.08;
+      skyBias = 0.1;
+      lightScale.set(0.2, 0.16, 0.68, 0.0);
+      metalParams = new THREE.Vector4(0.56, 0.16, 0.62, 0.1);
+      metalTint = new THREE.Vector3(0.26, 0.28, 0.31);
+    }
   } else if (modelId.startsWith('models/powerup-')) {
     if (mat.name === 'powerupRed') {
       mat.color.setRGB(0.76, 0.035, 0.032);
@@ -483,22 +630,45 @@ function prepareCastMaterial(
   // the rim is added after it, not in its place.
   const own = mat.onBeforeCompile;
   const ownKey = mat.customProgramCacheKey;
-  mat.customProgramCacheKey = () => `${ownKey.call(mat)}|cast-rim-v2`;
+  const metalUniforms =
+    metalParams && metalTint
+      ? { uMetalParams: { value: metalParams }, uMetalTint: { value: metalTint } }
+      : null;
+  mat.customProgramCacheKey = () =>
+    `${ownKey.call(mat)}|cast-rim-v2${metalUniforms ? '|stylized-metal-v1' : ''}`;
   mat.onBeforeCompile = (shader, renderer) => {
     own.call(mat, shader, renderer);
     shader.uniforms.uRimSunColor = rimUniforms.uRimSunColor;
     shader.uniforms.uRimSkyColor = rimUniforms.uRimSkyColor;
     shader.uniforms.uRimParams = rimUniforms.uRimParams;
     shader.uniforms.uLightScale = rimUniforms.uLightScale;
-    shader.vertexShader =
-      CAST_RIM_VERTEX_DECL_GLSL +
-      shader.vertexShader.replace('#include <begin_vertex>', CAST_RIM_VERTEX_BODY_GLSL);
-    shader.fragmentShader =
-      CAST_RIM_FRAG_DECL_GLSL +
-      shader.fragmentShader
-        .replace('#include <lights_physical_fragment>', CAST_PHYSICAL_FLAT_GLSL)
-        .replace('#include <lights_fragment_end>', CAST_LIGHTS_END_GLSL)
-        .replace('#include <opaque_fragment>', CAST_RIM_FRAGMENT_GLSL);
+    if (metalUniforms) {
+      shader.uniforms.uMetalParams = metalUniforms.uMetalParams;
+      shader.uniforms.uMetalTint = metalUniforms.uMetalTint;
+      shader.vertexShader =
+        CAST_RIM_VERTEX_DECL_GLSL +
+        CAST_METAL_VERTEX_DECL_GLSL +
+        shader.vertexShader
+          .replace('#include <begin_vertex>', CAST_METAL_VERTEX_BODY_GLSL)
+          .replace('#include <begin_vertex>', CAST_RIM_VERTEX_BODY_GLSL);
+      shader.fragmentShader =
+        CAST_RIM_FRAG_DECL_GLSL +
+        CAST_METAL_FRAG_DECL_GLSL +
+        shader.fragmentShader
+          .replace('#include <lights_physical_fragment>', CAST_PHYSICAL_FLAT_GLSL)
+          .replace('#include <lights_fragment_end>', CAST_METAL_LIGHTS_END_GLSL)
+          .replace('#include <opaque_fragment>', CAST_RIM_FRAGMENT_GLSL);
+    } else {
+      shader.vertexShader =
+        CAST_RIM_VERTEX_DECL_GLSL +
+        shader.vertexShader.replace('#include <begin_vertex>', CAST_RIM_VERTEX_BODY_GLSL);
+      shader.fragmentShader =
+        CAST_RIM_FRAG_DECL_GLSL +
+        shader.fragmentShader
+          .replace('#include <lights_physical_fragment>', CAST_PHYSICAL_FLAT_GLSL)
+          .replace('#include <lights_fragment_end>', CAST_LIGHTS_END_GLSL)
+          .replace('#include <opaque_fragment>', CAST_RIM_FRAGMENT_GLSL);
+    }
   };
   mat.needsUpdate = true;
   return { rimUniforms, baseRimScale };

@@ -28,25 +28,33 @@ def image(path):
     full = path if path.startswith('/') else f'{REPO}/blender/textures/{path}'
     if not os.path.exists(full):
         raise FileNotFoundError(full)
-    return bpy.data.images.load(full, check_existing=True)
+    img = bpy.data.images.load(full, check_existing=True)
+    img.reload()
+    return img
 
 
 def material(name, color='#ffffff', rough=0.6, metal=0.0, vcol=False, coat=0.0, tex=None, alpha=None,
-             double_sided=False):
+             double_sided=False, normal_tex=None, normal_strength=0.35):
     """Principled material. vcol=True takes the base colour from the 'Color' attribute.
     tex is a texture (see image()): the base colour is the texture, times the vertex colours when
-    vcol is set too, so a grey texture adds grain to the pieces' own shades. The mesh needs UVs
-    (uv_planar, uv_box, uv_boards, uv_fit). alpha='CLIP' cuts the mesh where the texture is
-    transparent (ragged cloth, leaves), 'BLEND' fades it; both need a .png with alpha.
-    The node layout is the one the glTF exporter understands; keep it when changing this."""
+    vcol is set too, or times `color` when `color != '#ffffff'` and `vcol` is False (so one grey
+    texture serves every tint, exported cleanly as baseColorTexture + baseColorFactor in glTF).
+    normal_tex is an optional tangent-space normal map (Non-Color) scaled by normal_strength.
+    The mesh needs UVs (uv_planar, uv_box, uv_boards, uv_fit). alpha='CLIP' cuts the mesh where
+    the texture is transparent (ragged cloth, leaves), 'BLEND' fades it; both need a .png with
+    alpha. The node layout is the one the glTF exporter understands; keep it when changing this."""
     m = bpy.data.materials.get(name) or bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
+    # Clear any old extra nodes so re-running on an existing .blend material stays clean and idempotent.
+    for n in list(nt.nodes):
+        if n.type not in ('BSDF_PRINCIPLED', 'OUTPUT_MATERIAL'):
+            nt.nodes.remove(n)
     p = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
     p.inputs['Base Color'].default_value = srgb(color)
     p.inputs['Roughness'].default_value = rough
     p.inputs['Metallic'].default_value = metal
-    if coat:
+    if 'Coat Weight' in p.inputs:
         p.inputs['Coat Weight'].default_value = coat
     a = None
     if vcol:
@@ -63,6 +71,14 @@ def material(name, color='#ffffff', rough=0.6, metal=0.0, vcol=False, coat=0.0, 
             nt.links.new(t.outputs['Color'], mix.inputs[6])
             nt.links.new(a.outputs['Color'], mix.inputs[7])
             nt.links.new(mix.outputs[2], p.inputs['Base Color'])
+        elif color.lower() != '#ffffff':
+            mix = nt.nodes.new('ShaderNodeMix')
+            mix.data_type = 'RGBA'
+            mix.blend_type = 'MULTIPLY'
+            mix.inputs[0].default_value = 1.0
+            mix.inputs[7].default_value = srgb(color)
+            nt.links.new(t.outputs['Color'], mix.inputs[6])
+            nt.links.new(mix.outputs[2], p.inputs['Base Color'])
         else:
             nt.links.new(t.outputs['Color'], p.inputs['Base Color'])
         if alpha:
@@ -78,6 +94,15 @@ def material(name, color='#ffffff', rough=0.6, metal=0.0, vcol=False, coat=0.0, 
                 pass
     elif a:
         nt.links.new(a.outputs['Color'], p.inputs['Base Color'])
+    if normal_tex:
+        ntex = nt.nodes.new('ShaderNodeTexImage')
+        nimg = image(normal_tex) if isinstance(normal_tex, str) else normal_tex
+        nimg.colorspace_settings.name = 'Non-Color'
+        ntex.image = nimg
+        nmap = nt.nodes.new('ShaderNodeNormalMap')
+        nmap.inputs['Strength'].default_value = normal_strength
+        nt.links.new(ntex.outputs['Color'], nmap.inputs['Color'])
+        nt.links.new(nmap.outputs['Normal'], p.inputs['Normal'])
     m.use_backface_culling = not double_sided
     return m
 

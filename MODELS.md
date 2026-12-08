@@ -169,7 +169,11 @@ exported from it. `preview.png` is an old render; show the widget instead.
   and the horns 37 up, as the rig's `farHand`, `shieldTip` and `shieldTop` have them.
 - **In the .blend** the gear objects are children of the sockets. The meshes are plain (no modifiers).
   The `bone` material multiplies in the `Color` vertex colours: they darken the skull's sockets and
-  nose and are white on the rest of the body.
+  nose and are white on the rest of the body. The sword and shield's metal materials (`steel` for the
+  blade and shield bevelled rim, `steelPanel` for the recessed shield face, `steelDark` for the
+  crossguard, pommel and shield back) use shiny, cartoony brushed/hammered cool steel textured with
+  `blender/textures/shared/stylized-metal.jpg` and `stylized-metal-normal.jpg` (reproducibly applied
+  and re-exported by `blender/scripts/skeleton-metal.py`), while `grip` stays dark matte rubber.
 - **Triangle budget.** The skull, chest, hands, pelvis and lower spine were reduced with a collapse
   decimate (symmetric on the parts that cross the centre line), with no visible change at close range:
   skull 14,000 to 4,200, chest 8,756 to 3,502, each hand 2,400 to 960, pelvis 2,198 to 878 and lower
@@ -401,13 +405,20 @@ has its own shade.
   bounded by a bevelled outer rim ring (`steel`), 24 chunky 3D faceted bevelled saw teeth (`steel`),
   a dark gunmetal hub collar (`steelDark`), a raised bevelled central hub cap (`steelPanel` +
   `steel`), and a chunky rounded wooden bar running through the hub at 61° (`powerupWood`, tinted
-  with vertex colours and `blender/textures/shared/wood-grain.jpg`). 7,328 triangles.
+  with vertex colours and `blender/textures/shared/wood-grain.jpg`). The three metal materials
+  (`steel`, `steelPanel`, `steelDark`) carry shiny, cartoony brushed/hammered cool steel textures
+  (`blender/textures/shared/stylized-metal.jpg` and `stylized-metal-normal.jpg`) with box-projected
+  UVs rotated across the disc while keeping the wooden bar's 61° grain UVs separate. 7,328 triangles.
 
 ### Textures
 
 A model can carry image textures. They are embedded in the GLB, and the viewer and the widgets draw
 them with no extra step. `blender/textures/shared/wood-grain.jpg` is a grey painted grain tinted
 with vertex colours, used on the saw wheel's wooden bar (`powerup-wheel`).
+`blender/textures/shared/stylized-metal.jpg` and its seamless derived normal map
+`stylized-metal-normal.jpg` provide a hand-painted brushed and lightly hammered cool steel surface
+tinted per material via `baseColorFactor`, used on the Skeleton's sword and shield and on the saw
+wheel (`powerup-wheel`).
 
 **Geometry or texture?** Decide it for each feature before building it:
 
