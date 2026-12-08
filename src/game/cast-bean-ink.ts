@@ -265,8 +265,9 @@ export class BeanInkRenderer {
     sy: number,
     angleDeg: number,
     colorHex: number,
+    flightDistance?: number,
   ): boolean {
-    const field = beanDeathField(frame);
+    const field = beanDeathField(frame, flightDistance);
     // The shader blends the first `uTierSplit` blobs as the body and the rest as drops, so pack
     // tier 0 first. The quad is fitted to what is packed.
     let idx = 0;

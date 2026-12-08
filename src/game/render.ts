@@ -4,6 +4,7 @@ import type { Region } from './types';
 import { Game, type Actor } from './engine';
 import type { TutorialVariant } from './input-device';
 import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } from './stage';
+import { beanDeathFlightOf } from '../anim/bean';
 import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
 import { PlankVariantTracker } from './cast-crate';
 import { ShadowRenderer } from './shadow';
@@ -894,6 +895,7 @@ export class GameRenderer {
               color: e.color,
               alpha: e.alpha,
               tick: g.tickCount,
+              beanFlight: e.sprite === 's_bean_die' ? beanDeathFlightOf(e, g.player) : undefined,
             },
           });
         }
@@ -965,7 +967,7 @@ export class GameRenderer {
       // the ground goes over the Cast: its grass stands in front of their feet
       gl.setRenderTarget(this.worldTarget);
       gl.render(this.groundScene, this.camera);
-      this.shadowRenderer.render(gl, g, this.cast!, this.camera);
+      this.shadowRenderer.render(gl, g, this.cast!, this.camera, (e) => beanDeathFlightOf(e, g.player));
       this.mudRenderer.render(gl, g, this.camera, this.worldTarget);
     }
 

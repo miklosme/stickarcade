@@ -1,6 +1,7 @@
 // Dev only: the game's side of `bun run game:shot` (scripts/game-shot.ts). It puts the game in a
 // fixed state and stops its clock, so a browser can photograph one frame of it. Vite leaves this
 // module out of production builds.
+import { observeBeanDeaths } from './anim/bean';
 import { GROUND, STEP } from './game/assets';
 import { isEnemy, type Actor, type Game, type Kind } from './game/engine';
 import type { TutorialVariant } from './game/input-device';
@@ -167,6 +168,7 @@ export function createShot(
         game.accumulator = 0;
         game.advance(STEP);
         observe?.current?.();
+        observeBeanDeaths(game);
       }
       game.sounds.length = 0;
       set(true);
