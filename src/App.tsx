@@ -20,7 +20,16 @@ import { GameAudio } from './game/audio';
 import { GameMusic } from './game/music';
 import { MusicDirector } from './game/music-director';
 import { song, songName } from './game/music-song';
-import { art, buttons, GameRenderer, normalPages, ui, uiSpriteStyle, type GameButton } from './game/render';
+import {
+  art,
+  buttons,
+  GameRenderer,
+  litColourPages,
+  normalPages,
+  ui,
+  uiSpriteStyle,
+  type GameButton,
+} from './game/render';
 import type { CastLibrary } from './game/cast';
 import { loadCastLibrary } from './game/cast-load';
 import { stage as paintedStage, stageNames } from './game/stage';
@@ -211,14 +220,15 @@ export default function App() {
       })
       .catch((error) => console.error('Unable to load the 3D cast models', error));
     // the Original's atlas pages, the painted Stage's layers, the logo, new-style 2D sprite art
-    // pages, remade 2D UI sprite pages, then the normal maps of the lit pictures, in the order the
-    // batch numbers them
+    // pages, remade 2D UI sprite pages, then the colour pictures and the normal maps of the lit
+    // material, in the order the batch numbers them
     const paths = [
       ...assets.pages,
       ...stageNames.map((name) => paintedStage.layers[name]!.file),
       logo.file,
       ...art.pages.map((p) => p.file),
       ...ui.pages.map((p) => p.file),
+      ...litColourPages,
       ...normalPages,
     ];
     const normalsAt = paths.length - normalPages.length;

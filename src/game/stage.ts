@@ -25,6 +25,11 @@ export const parallax = (viewX: number, rate: number) => ((viewX * rate - 8) | 0
  * drawn by the renderer from the sun's direction, not painted into it (RENDERING.md).
  */
 export const WHEEL_NORMAL = 'assets/stage/wheel.n.webp';
+/**
+ * The wheel's picture with the hub's painted highlight taken out (`bun run stage:normals`): the lit
+ * material draws this one and puts the highlight where the sun has it.
+ */
+export const WHEEL_FLAT = 'assets/stage/wheel.flat.webp';
 
 export interface StageDraw {
   name: string;

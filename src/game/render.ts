@@ -3,7 +3,16 @@ import { assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
 import type { Region } from './types';
 import { Game, type Actor } from './engine';
 import type { TutorialVariant } from './input-device';
-import { SHADOW, stage, stageBack, stageGround, stageNames, WHEEL_NORMAL, type StageDraw } from './stage';
+import {
+  SHADOW,
+  stage,
+  stageBack,
+  stageGround,
+  stageNames,
+  WHEEL_FLAT,
+  WHEEL_NORMAL,
+  type StageDraw,
+} from './stage';
 import { glowLights, sunAt, TREE_SHADE, treeShade } from './light';
 import { LightRenderer } from './light-render';
 import { beanDeathFlightOf } from '../anim/bean';
@@ -85,27 +94,36 @@ const TEXTURES = LOGO_PAGE + 1;
 const MAX_ART_TEXTURES = 16;
 
 /**
+ * The colour pictures only the lit material draws, loaded after the art and UI pages: the wheel
+ * with the hub's painted highlight taken out (stage.ts, WHEEL_FLAT).
+ */
+export const litColourPages = [WHEEL_FLAT];
+const LIT_COLOUR = TEXTURES + extraPages.length;
+/**
  * The pictures whose edges take the sun's light (RENDERING.md, "The light system"): each is a
  * colour texture and its normal map, drawn by the batch's lit material. The wheel turns and the
  * planks spin, so light painted into them would turn with them. `gain`: how strongly the edges
- * that face the sun are lit, and how strongly those that face away are shaded.
+ * that face the sun are lit, how strongly those that face away are shaded, and how bright the
+ * highlight is where the surface mirrors the sun.
  */
-const litPairs: { colour: number; normal: string; bias: number; gain: [number, number] }[] = [
-  {
-    colour: assets.pages.length + stageNames.indexOf('wheel'),
-    normal: WHEEL_NORMAL,
-    bias: 0,
-    gain: [0.85, 0.45],
-  },
+const litPairs: { colour: number; normal: string; bias: number; gain: [number, number, number] }[] = [
+  { colour: LIT_COLOUR, normal: WHEEL_NORMAL, bias: 0, gain: [0.85, 0.5, 0.9] },
   ...art.pages.flatMap((p, i) =>
     p.normal
-      ? [{ colour: TEXTURES + i, normal: p.normal, bias: -0.85, gain: [0.7, 0.78] as [number, number] }]
+      ? [
+          {
+            colour: TEXTURES + i,
+            normal: p.normal,
+            bias: -0.85,
+            gain: [0.7, 0.78, 0] as [number, number, number],
+          },
+        ]
       : [],
   ),
 ];
 const WHEEL_PAIR = 0;
 const artPair = (page: number) => litPairs.findIndex((p) => p.colour === TEXTURES + page);
-/** The normal maps the lit material needs, loaded after every other texture, in this order. */
+/** The normal maps the lit material needs, loaded after `litColourPages`, in this order. */
 export const normalPages = litPairs.map((p) => p.normal);
 
 const vertexShader = `
@@ -188,7 +206,7 @@ function litFragmentShader(pairs: typeof litPairs) {
   const pick = pairs
     .map(
       (p, i) =>
-        `${i ? 'else ' : ''}if(texpage<${i + 0.5}){ pixel=texture2D(colourMap[${i}],texcoord,${p.bias.toFixed(2)}); normal=texture2D(normalMap[${i}],texcoord).xyz; gain=vec2(${p.gain[0].toFixed(3)},${p.gain[1].toFixed(3)}); }`,
+        `${i ? 'else ' : ''}if(texpage<${i + 0.5}){ pixel=texture2D(colourMap[${i}],texcoord,${p.bias.toFixed(2)}); normal=texture2D(normalMap[${i}],texcoord).xyz; gain=vec3(${p.gain.map((g) => g.toFixed(3)).join(',')}); }`,
     )
     .join('\n  ');
   return `
@@ -202,7 +220,7 @@ varying float texpage;
 varying vec4 color;
 varying vec2 screen;
 void main(){
-  vec4 pixel=vec4(1.); vec3 normal=vec3(.5,.5,1.); vec2 gain=vec2(0.);
+  vec4 pixel=vec4(1.); vec3 normal=vec3(.5,.5,1.); vec3 gain=vec3(0.);
   ${pick}
   normal=normal*2.-1.;
   // the picture's right and down on screen (+Y up), from how its coordinates change over the screen
@@ -221,6 +239,10 @@ void main(){
   // lit in the surface's own colour (a screen would turn dark wood orange), with a little of the sun's
   pixel.rgb=mix(pixel.rgb,min(pixel.rgb*(1.+sunTint*1.5)+sunTint*.07,vec3(1.)),lit);
   pixel.rgb=mix(pixel.rgb,pixel.rgb*shadeTint,shade);
+  // the highlight, where the surface mirrors the sun to the camera: it stays on the sun's side of
+  // a round thing however the picture is turned
+  vec3 half3=normalize(vec3(light*.957,1.28));
+  pixel.rgb+=sunTint*pow(max(dot(normalize(vec3(lean,normal.z)),half3),0.),18.)*gain.z;
   gl_FragColor=pixel*color;
 }
 `;
@@ -296,7 +318,7 @@ export class Batch {
         }),
       );
     }
-    const normals = textures.slice(extraEnd);
+    const normals = textures.slice(extraEnd + litColourPages.length);
     if (normals.length === litPairs.length) {
       this.litMaterial = this.materials.length;
       this.materials.push(

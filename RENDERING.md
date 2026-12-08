@@ -306,10 +306,16 @@ the lit sprites' part in `render.ts`.
   3. _The flare._ One screen-blended quad over the world: the shafts, a bloom around the sun, a
      star of four long and four short rays, and a row of lens ghosts (`FLARE`). The vertex shader
      measures how much of the sun's disc the mask leaves open (`seen`, 13 taps). The shafts need
-     no more than a gap; the bloom comes with the first of the disc; the star is longest while
-     the sun is half hidden; the ghosts need most of the sun. Behind a crown the flare is gone,
-     and as the sun shows at the crown's edge the shafts and bloom come first. The lens middle
-     and the star's turn move a little with `g.viewX`, so the ghosts slide as the player runs.
+     no more than a gap; the bloom comes with the first of the disc; the ghosts need most of the
+     sun. Behind a crown the flare is gone, and as the sun shows at the crown's edge the shafts
+     and bloom come first. The lens middle and the star's turn move a little with `g.viewX`, so
+     the ghosts slide as the player runs.
+     - _The star's rays_ are wedges (`FLARE.rays`): each leaves the sun as wide as the disc and
+       narrows to its tip, so the rays come from the sun's circle. Rays that are thin where they
+       start look as if they came from a point, and that point shows as soon as the barn's roof
+       covers part of the disc. The rays are part of the sun, not of the lens: the mask hides
+       them where a layer stands in front, they shorten as the disc is covered, and they are
+       gone before the last of it is.
 - **The trees' shade (`TREE_SHADE`, `treeShade`, `treeShadeUv`).** The parallax gives each layer a
   depth: a layer that scrolls at rate `r` lies `1 / (1 - r)` times as far as the play plane. The
   sun is infinitely far and fixed on screen at `S`, so the light that reaches a point `P` of the
@@ -338,9 +344,17 @@ the lit sprites' part in `render.ts`.
   of an edge the pixel is; where it leans, against the light's direction there, says whether the
   edge is lit (brightened in its own colour) or shaded (`gain`). The base and art materials are at
   the 16-sampler limit, which is why this is a material of its own. `Batch.lit` turns it on; a
-  batch that was not given the normal maps (`normalPages`, loaded after every other texture) has
-  no lit material and draws as before.
-  - The wheel's normal map: `bun run stage:normals` (`STAGE.md`).
+  batch that was not given the normal maps (`litColourPages` and `normalPages`, loaded after
+  every other texture) has no lit material and draws as before.
+  - _The highlight._ Where the surface mirrors the sun to the camera, the shader adds a soft
+    highlight (the third number of `gain`; the wheel has one, the planks none). It is worked out
+    on screen, so it stays on the sun's side of a round thing however the picture is turned.
+  - _A lit picture must not have the same light painted in._ The painted wheel has a highlight on
+    its hub, and a painted highlight circles the pivot as the wheel turns. The lit material
+    draws `wheel.flat.webp`, the wheel with the hub's painted light taken out, and the highlight
+    above takes its place. The painted `wheel.webp` stays for everything that shows the Stage as
+    painted: the 2D reference, the Wheel shadow, the occluder mask, the stage preview.
+  - The wheel's normal map and flat picture: `bun run stage:normals` (`STAGE.md`).
   - The planks' normal maps: `<frame>.n.png` beside each frame (`ART.md`).
 - **Glow lights (`glowLights`, `glowLightsFor`).** The floating pick-ups (`hp`, `shield`, `bonus`)
   and the player while the shield lasts are lights: warm cream for a pick-up, cool white for the
@@ -364,7 +378,7 @@ against its reference. Needs `google-chrome` and ImageMagick (`magick`).
 bun run game:shot [--out DIR] [--all-frames] [view ...]
 ```
 
-Default output directory is `.cache/shot`. Omitting `view` runs all 54 views. A group name (`scenes`,
+Default output directory is `.cache/shot`. Omitting `view` runs all 55 views. A group name (`scenes`,
 `anim`, `light`, `live`, `ui`) expands to every view in that group. `--all-frames` makes an `anim-<sprite>` view
 show every frame of its animation, not eight of them.
 
@@ -377,7 +391,7 @@ show every frame of its animation, not eight of them.
 | `crates-break`                                                                                    | `scenes` | All five Crate variants breaking via `game.breakBox`, each beside an unbroken Crate of the same variant to compare plank colours  | Game above its 2D picture (`1376 × 768` each)    |
 | `mud`                                                                                             | `scenes` | Bean ground splash progression (`frame` 0, 2, 5, 10 and mirrored `sx = -1`) and uniform alpha fade (`1.0, 0.6, 0.3, 0.12`)        | Each row of the game above the same row in 2D    |
 | `anim-<sprite>` (27 views)                                                                        | `anim`   | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left                      | Each row of the game above the same row in 2D    |
-| `light-clear`, `light-peek`, `light-hidden`, `light-glow`, `light-wheel` (5 views)                 | `light`  | The light system: the sun clear of the trees, peeking past a crown and hidden behind it, with Skeletons across the screen and in the shade; the glow lights; the wheel at four angles | Game above its 2D picture, which has no light system |
+| `light-clear`, `light-peek`, `light-hidden`, `light-glow`, `light-barn`, `light-wheel` (6 views)   | `light`  | The light system: the sun clear of the trees, peeking past a crown and hidden behind it, with Skeletons across the screen and in the shade; the glow lights; the barn's roof crossing the sun at three camera positions; the wheel at four angles | Game above its 2D picture, which has no light system |
 | `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI)                            | `live`   | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD | Game above its 2D picture                        |
 | `ui-menu`, `ui-pause`, `ui-scores`, `ui-hud`, `ui-tutorial-swipe`, `ui-tutorial-attack`, `ui-tutorial-keys-move`, `ui-tutorial-keys-attack` (8 views) | `ui` | Fixed UI screens (title menu, pause screen, scoreboard, main HUD + power-up timers, touch and keyboard tutorial prompts) | Each screen of the game above its 2D picture |
 

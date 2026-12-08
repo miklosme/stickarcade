@@ -33,6 +33,9 @@ export const FLARE = {
   bloom: [0.24, 0.21, 0.14] as const,
   bloomRadius: 62,
   star: [0.5, 0.47, 0.36] as const,
+  /** The star's rays leave the sun's disc as wide as `width` (game pixels, the sigma across a ray)
+   *  and narrow to their tips, `long` and `short` pixels from the sun's middle. */
+  rays: { width: 9, long: 180, short: 100 },
   /** The ghosts lie on the line from the sun through the middle of the lens: where on it (0 at the
    *  sun, 1 at the middle), radius in game pixels, colour, and whether it is a ring. */
   ghosts: [
@@ -91,6 +94,7 @@ void main(){
 `;
 
 const flareFragment = `
+uniform sampler2D mask;
 uniform sampler2D shafts;
 uniform vec2 sun;
 uniform vec2 size;
@@ -105,11 +109,23 @@ void main(){
   vec3 c=vec3(${FLARE.shafts.join(',')})*texture2D(shafts,at).r;
   // the bloom lies over what covers the sun too, as long as some of the disc shows
   c+=vec3(${FLARE.bloom.join(',')})*exp(-pow(r/${FLARE.bloomRadius.toFixed(1)},1.3))*smoothstep(0.,.55,seen);
-  // a star of four long and four short rays; longest while the sun is half hidden
-  float a=atan(d.y,d.x)+turn;
-  float rays=pow(abs(cos(a*2.)),70.)+.45*pow(abs(cos(a*2.+.7854)),110.);
-  float peek=seen*(1.+1.3*(1.-seen));
-  c+=vec3(${FLARE.star.join(',')})*rays*exp(-r/mix(40.,120.,seen))*peek;
+  // A star of four long and four short rays. Each ray is a wedge that leaves the disc at the
+  // disc's own width and narrows to its tip, so the rays come from the sun's circle and not from
+  // a point. They are part of the sun: what stands in front of the sun stands in front of them,
+  // and they are gone before the last of the disc is.
+  float rays=0.;
+  for(int i=0;i<8;i++){
+    float a=turn+float(i)*.7854;
+    vec2 u=vec2(cos(a),sin(a));
+    float along=dot(d,u), across=d.x*u.y-d.y*u.x;
+    bool big=i==0||i==2||i==4||i==6;
+    float reach=(big?${FLARE.rays.long.toFixed(1)}:${FLARE.rays.short.toFixed(1)})*mix(.55,1.,seen);
+    float taper=clamp(1.-along/reach,0.,1.);
+    float wide=${FLARE.rays.width.toFixed(1)}*taper+.6;
+    rays+=step(0.,along)*exp(-across*across/(wide*wide))*taper*sqrt(taper)*(big?1.:.5);
+  }
+  float clear=textureLod(mask,at,1.).r;
+  c+=vec3(${FLARE.star.join(',')})*min(rays,1.4)*clear*smoothstep(.1,.8,seen);
   // the ghosts need most of the sun
   float ghost=smoothstep(.25,.95,seen);
   vec2 axis=middle-sun;

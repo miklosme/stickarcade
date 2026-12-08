@@ -184,14 +184,15 @@ numbers that place things are in `LAYOUT` at the top of the script.
   another one.
 - This is rendering only. Nothing in `engine.ts` changed (`AGENTS.md`, "Gameplay is frozen").
 
-### The wheel's normal map
+### The wheel's normal map and flat picture
 
-The wheel turns, so the light on its edges cannot be painted into it. The game lights them from
-where the sun stands, with a normal map (`RENDERING.md`, "The light system").
+The wheel turns, so light painted into it turns with it. The game lights its edges from where the
+sun stands, with a normal map, and draws it from a flat picture that has the hub's painted
+highlight taken out (`RENDERING.md`, "The light system").
 
 ```sh
 bun run stage:height [--force]   # the image model: stage/art/wheel-height.webp
-bun run stage:normals            # public/assets/stage/wheel.n.webp
+bun run stage:normals            # public/assets/stage/wheel.n.webp and wheel.flat.webp
 ```
 
 - `scripts/stage-height.ts` asks the image model for a height map of
@@ -203,6 +204,11 @@ bun run stage:normals            # public/assets/stage/wheel.n.webp
 - `scripts/stage-normals.ts` turns it into the normal map (red: lean to the picture's right,
   green: down the picture, blue: out of it), and adds a bevel along the silhouette, which the
   height map does not have. `RELIEF`, `BEVEL` and `SMOOTH` set how strong it is.
+- It also writes `wheel.flat.webp`: `wheel.webp` with the hub made the same all the way round.
+  The hub is a round cap in the middle of the turn, so its painted highlight circled the pivot
+  as the wheel turned. Each ring of the cap about the pivot gets the ring's mean colour (`HUB`),
+  and the game puts the highlight where the sun has it. The spars and the sails keep their paint.
+  `wheel.webp` itself is not changed: the 2D reference and the stage preview show it.
 - Run both again after the wheel's picture changes (`bun run stage:art wheel`, `stage:build`),
   the first with `--force`: the maps have to lie on the new picture, and without `--force`
   `stage:height` builds from the model's last answer in `.cache/stage/`.

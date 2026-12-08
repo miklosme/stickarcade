@@ -21,7 +21,8 @@
 //                    one more frame facing left
 //   light-<state>    (group "light") the light system (RENDERING.md): the sun clear of the trees,
 //                    peeking past a crown and hidden behind it, with Skeletons across the screen
-//                    and in the trees' shade; the glow lights; the wheel at four angles
+//                    and in the trees' shade; the glow lights; the barn's roof crossing the sun;
+//                    the wheel at four angles
 //   live-<tick>      (group "live") the scripted run of src/shot.ts at that tick, with the HUD
 //   ui-<screen>      (group "ui") fixed UI screens (menu, pause, scores, hud, tutorial-swipe,
 //                    tutorial-attack)
@@ -436,6 +437,13 @@ views.push(
         { color: 0xffffff },
       ),
     ],
+  },
+  {
+    // the barn's roof crosses the sun: its rays leave the part of the disc that shows
+    name: 'light-barn',
+    group: 'light',
+    band: [30, 330],
+    states: [780, 860, 940].map((viewX) => ({ game: { viewX }, actors: [] })),
   },
   {
     name: 'light-wheel',

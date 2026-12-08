@@ -14,7 +14,7 @@ import {
   treeShade,
   treeShadeUv,
 } from './light';
-import { art, Batch, normalPages, ui } from './render';
+import { art, Batch, litColourPages, normalPages, ui } from './render';
 import { Scoreboard } from './scores';
 import { stage, stageBack, stageNames } from './stage';
 
@@ -151,7 +151,10 @@ describe('the lit material of the sprite batch', () => {
   });
 
   test('draws the wheel and the planks only when the light is on', () => {
-    const textures = Array.from({ length: base + normalPages.length }, () => new THREE.Texture());
+    const textures = Array.from(
+      { length: base + litColourPages.length + normalPages.length },
+      () => new THREE.Texture(),
+    );
     const batch = new Batch(textures);
     // off (the 2D reference, the UI): the wheel in the base material, the plank in the art one
     expect(draw(batch)).toEqual([0, 1]);
