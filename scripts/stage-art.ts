@@ -8,7 +8,7 @@
 import { PNG } from 'pngjs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { jobs, KEYS, OVERLAP, type Job } from '../stage/jobs';
+import { jobs, KEYS, OVERLAP, readsFrom, type Job } from '../stage/jobs';
 
 const MODEL = 'google/gemini-nano-banana-2.1';
 const root = resolve(import.meta.dir, '..');
@@ -356,14 +356,6 @@ async function run(job: Job) {
     );
   }
   return `FAIL ${job.name}`;
-}
-
-/** The pieces a job paints from: its `stage/art/<piece>.webp` and `extend:<piece>:` refs. */
-function readsFrom(job: Job) {
-  return job.refs.flatMap((r) => {
-    const m = r.match(/^stage\/art\/([\w-]+)\.webp$/) ?? r.match(/^extend:([\w-]+):/);
-    return m ? [m[1]!] : [];
-  });
 }
 
 if (import.meta.main) {

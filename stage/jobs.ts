@@ -97,6 +97,14 @@ Every magenta pixel of image 1 stays one flat, uniform ${KEYS.magenta.name}: no 
 const HEDGE =
   'a long continuous middle-distance band of pale, hazy sage-green stylized 3D-rendered hedge: plump, smooth soft-shaded sculpted 3D foliage mounds made of rounded overlapping lobes with a scalloped top, a straight level bottom edge, soft upper-right sunlight, gentle cool blue-green ambient occlusion in the crevices, clean soft edges, and no visible brush strokes';
 
+/** The pieces a job paints from: its `stage/art/<piece>.webp` and `extend:<piece>:` refs. */
+export function readsFrom(job: Job) {
+  return job.refs.flatMap((r) => {
+    const m = r.match(/^stage\/art\/([\w-]+)\.webp$/) ?? r.match(/^extend:([\w-]+):/);
+    return m ? [m[1]!] : [];
+  });
+}
+
 export const jobs: Job[] = [
   {
     name: 'cypresses',
