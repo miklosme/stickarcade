@@ -229,10 +229,12 @@ main {
   color: #fff8e6;
 }
 .prompt-input:focus {
-  border-color: #ffd200;
+  border-color: #9e7548;
+  background: linear-gradient(180deg, #27180d 0%, #382315 100%);
   box-shadow:
-    inset 0 calc(4 * var(--s)) calc(10 * var(--s)) rgba(12, 6, 3, 0.82),
-    0 0 0 calc(3 * var(--s)) rgba(255, 210, 0, 0.34);
+    inset 0 calc(4 * var(--s)) calc(10 * var(--s)) rgba(12, 6, 3, 0.78),
+    inset 0 0 calc(14 * var(--s)) rgba(255, 206, 112, 0.24),
+    0 0 calc(14 * var(--s)) rgba(255, 204, 108, 0.36);
 }
 .prompt-actions {
   display: flex;

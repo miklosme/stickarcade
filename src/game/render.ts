@@ -585,7 +585,7 @@ export function drawGround(b: Batch, g: Game, painted = true) {
 }
 // In-game HUD and prompts: score, lives, shield/bonus timers, the immortal
 // glow, flashes, the logo and the tutorial. Staged stills (`hideUI`) omit them.
-function drawHud(b: Batch, g: Game, half: number) {
+function drawHud(b: Batch, g: Game, half: number, promptOpen = false) {
   if (!g.shield) {
     b.sprite('s_hud_score', 0, 0, g.guiShift);
     b.sprite('s_hud_monsters', 0, g.width, g.guiShift);
@@ -605,11 +605,13 @@ function drawHud(b: Batch, g: Game, half: number) {
       if (e.kind === 'skull' && e.sx > 0) b.sprite(e.sprite, 0, e.x, e.y, e.sx, e.sy, e.angle);
   if (g.bonusSign) b.sprite('s_bonus', 0, half, GROUND - 250, 1, 1, 0, 0xffffff, clamp(g.bonusSign, 0, 1));
   if (g.hudFlash) b.rect(0, 0, g.width, HEIGHT, 0xffffff, g.hudFlash);
-  if (g.logoX < 2000) b.logo(g.logoX - g.viewX, 220);
-  if (g.started && g.menuAlpha > 0) {
-    b.sprite('s_button_play', 0, 1000 - 155 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
-    b.sprite('s_button_highscore', 0, 1000 + 125 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
-    b.sprite('s_button_tutorial', 0, 1000 - g.viewX, 70, 1, 1, 0, 0xffffff, g.menuAlpha);
+  if (!promptOpen) {
+    if (g.logoX < 2000) b.logo(g.logoX - g.viewX, 220);
+    if (g.started && g.menuAlpha > 0) {
+      b.sprite('s_button_play', 0, 1000 - 155 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
+      b.sprite('s_button_highscore', 0, 1000 + 125 - g.viewX, GROUND, 1, 1, 0, 0xffffff, g.menuAlpha);
+      b.sprite('s_button_tutorial', 0, 1000 - g.viewX, 70, 1, 1, 0, 0xffffff, g.menuAlpha);
+    }
   }
   const t = g.tutorial;
   if (t && t.alpha > 0 && g.player.alive) {
@@ -636,14 +638,14 @@ function drawHud(b: Batch, g: Game, half: number) {
   }
 }
 /** hideUI: leave out the in-game HUD and pause button (used by `bun run game:shot` for staged stills). */
-export function drawUI(b: Batch, g: Game, hideUI = false, skipMud = false) {
+export function drawUI(b: Batch, g: Game, hideUI = false, skipMud = false, promptOpen = false) {
   b.begin();
   const half = Math.floor(g.width / 2);
   if (!skipMud) for (const e of g.actors) if (e.kind === 'mud') drawActor(b, e, g);
-  if (!hideUI) drawHud(b, g, half);
+  if (!hideUI) drawHud(b, g, half, promptOpen);
   if (g.paused) {
     b.sprite('s_pause_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, g.pauseOpaque);
-    b.sprite('s_text_paused', 0, half, 110);
+    if (!promptOpen) b.sprite('s_text_paused', 0, half, 110);
   }
   if (g.mode === 'scores') {
     b.rect(16, 32, half - 24, GROUND - 64, 0, 0.9);
@@ -684,19 +686,20 @@ export function drawUI(b: Batch, g: Game, hideUI = false, skipMud = false) {
     b.text(value, half, 390, 'font_bigscore', 'center', 0xffd200);
     b.sprite('s_text_sharescore', 0, half, 450);
   }
-  for (const button of buttons(g))
-    if (!hideUI || button.id !== 'pause')
-      b.sprite(
-        button.sprite,
-        button.frame || 0,
-        button.x,
-        button.y,
-        button.scale || 1,
-        button.scale || 1,
-        0,
-        0xffffff,
-        button.id === 'pause' ? g.pauseAlpha : button.id === 'continue' ? g.pauseOpaque + 0.3 : 1,
-      );
+  if (!promptOpen)
+    for (const button of buttons(g))
+      if (!hideUI || button.id !== 'pause')
+        b.sprite(
+          button.sprite,
+          button.frame || 0,
+          button.x,
+          button.y,
+          button.scale || 1,
+          button.scale || 1,
+          0,
+          0xffffff,
+          button.id === 'pause' ? g.pauseAlpha : button.id === 'continue' ? g.pauseOpaque + 0.3 : 1,
+        );
   b.end();
 }
 
@@ -719,6 +722,8 @@ type WorldStep =
 export class GameRenderer {
   /** Draw the game without its HUD (render-only; used by `bun run game:shot` for staged stills). */
   hideUI = false;
+  /** While an in-game prompt is open, omit pause/menu overlays underneath so they never collide. */
+  promptOpen = false;
   /**
    * Draw the Cast as the Original's sprites, not as 3D models. `bun run game:shot` sets it to make
    * the 2D picture of a frame, which the 3D picture's outline, size and place are checked against.
@@ -874,7 +879,7 @@ export class GameRenderer {
     this.worldBatch.original = this.sprites;
     this.uiBatch.original = this.sprites;
     drawGround(this.groundBatch, g);
-    drawUI(this.uiBatch, g, this.hideUI, use3D);
+    drawUI(this.uiBatch, g, this.hideUI, use3D, this.promptOpen);
     this.displayMaterial.uniforms.rate!.value = g.grayscale;
 
     const prevAutoClear = gl.autoClear;

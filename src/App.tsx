@@ -51,6 +51,7 @@ function Scene({
     if (!still && !document.hidden && shouldAdvanceSimulation(menuStateRef.current)) game.advance(delta);
     audio.play(game.sounds.splice(0));
     renderer.hideUI = still ? !still.hud : false;
+    renderer.promptOpen = isPromptState(menuStateRef.current);
     renderer.sprites = still?.sprites ?? false;
     renderer.render(gl, game);
     if (still) {
@@ -379,7 +380,7 @@ export default function App() {
             <OriginalButton key={button.id} button={button} scale={size.scale} action={action} />
           ))}
         {textures &&
-          (menuState === 'menu' || menuState === 'paused' || menuState === 'leave-confirm') &&
+          (menuState === 'menu' || menuState === 'paused') &&
           (() => {
             const soundSprite = uiSpriteStyle('s_button_sound', audio.enabled ? 0 : 1, size.scale);
             return (
@@ -388,8 +389,6 @@ export default function App() {
                 className="sound-button"
                 aria-label="Sound"
                 aria-pressed={audio.enabled}
-                aria-hidden={promptOpen || undefined}
-                tabIndex={promptOpen ? -1 : 0}
                 title={audio.enabled ? 'Mute sound' : 'Enable sound'}
                 style={{
                   right: 16 * size.scale,
