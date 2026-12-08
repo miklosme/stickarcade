@@ -195,6 +195,7 @@ export function createShot(
         ];
         game.score = 12400;
         game.scoreName = 'StickHero';
+        game.board.latest = game.board.entries[2]!;
         game.showScores();
         set(true, variant);
         return;

@@ -216,6 +216,8 @@ export class Game {
     this.scoreName = '';
     this.deathScore = 0;
     this.kickActive = false;
+    // the scoreboard highlights only an entry this run added
+    this.board.latest = null;
     this.clearInput();
     this.sounds = [];
     this.accumulator = 0;
