@@ -115,15 +115,15 @@ A tall soft column-shaped tree in the far Layers of the Stage.
 _Avoid_: poplar, thuja
 
 **Hedge**:
-The continuous band of soft mounds across the middle of the Stage.
+The Layer across the middle distance of the Stage (`hedge`, from `bg_bigbushes`). It is drawn as low rolling hills with a hedgerow along their crest.
 _Avoid_: bushes
 
 **Bush**:
-A low scalloped mound near the camera.
+A low mound of a few rounded foliage lumps near the camera. The bushes stand apart, as separate mounds.
 _Avoid_: hedge, shrub
 
 **Tree**:
-A near tree with a trunk and a round crown.
+A near tree with a trunk and a crown of a few big rounded lumps.
 
 **Barn**, **Windmill**, **Ground**:
 The named pieces of the Stage.
@@ -202,6 +202,13 @@ _Avoid_: character sheet
 
 **Concept frame**:
 The Concept art of the whole Stage at the game's framing.
+
+**Foliage frame**:
+The Concept frame repainted with the chosen trees and bushes (`concept-art/renders/04-scenes/scene-foliage`). For the trees and the bushes it overrides the Concept frame.
+_Avoid_: foliage prototype (the prototypes were the candidates it was chosen from)
+
+**Hills frame**:
+The Stage repainted with the Hedge as rolling hills and a hedgerow (`concept-art/renders/04-scenes/scene-hills`). The Hedge is cut out of it.
 
 **Character sheet**:
 One character in its Rest pose seen from several sides, with close-ups of its parts.

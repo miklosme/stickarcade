@@ -34,10 +34,10 @@ sprite it replaces, so the parallax is the Original's.
 | `cypresses` | `bg_thujas`        | 0.9           | painted from a layout card of the frame's columns                 |
 | `tower`     | `s_windmill`       | 0.8           | isolated from the Concept frame                                   |
 | `wheel`     | `s_windmill_wheel` | 0.8           | isolated from the Concept frame                                   |
-| `hedge`     | `bg_bigbushes`     | 0.7           | rendered in 3D style from the frame's band (`hedge`, `hedge-left`, `hedge-right`) |
+| `hedge`     | `bg_bigbushes`     | 0.7           | the hills, isolated from the Hills frame, with extensions (`hedge-left`, `hedge-right`, `hedge-right2`) |
 | `barn`      | `s_barn`           | 0.6           | painted from the sprite, in the frame's look                      |
-| `trees`     | `bg_trees`         | 0.5           | painted from layout cards of `bg_trees` (`trees`, `trees-more`)   |
-| `bushes`    | `bg_smallbushes`   | 0.3           | painted inside silhouette-mask slices (`stage/masks/bushes.webp`) |
+| `trees`     | `bg_trees`         | 0.5           | the frame's two cut out of the Foliage frame (`trees`); the other three painted from a card of `bg_trees` (`trees-more`) |
+| `bushes`    | `bg_smallbushes`   | 0.3           | painted inside slices of the mound mask (`stage/masks/bushes.webp`) |
 | `ground`    | `bg_ground`        | 0 (the world) | isolated from the Concept frame                                   |
 
 - The wheel is its own picture and turns about its hub by `g.windmill`, as the sprite does.
@@ -73,35 +73,40 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
   same polished stylized 3D-rendered look as the barn, windmill tower, and ground** (clean readable
   sculpted forms, smooth soft-shaded volumes, soft upper-right light, soft ambient occlusion in
   crevices, crisp edges, subtle stylized texture, no visible brush strokes or gouache):
-  - `trees` and `trees-more` use flat matte silhouette-mask cards built from the approved pre-PR
-    trees footprint (`stage/masks/trees.webp`) on pure magenta: `trees` (`card:trees-frame`, columns
-    295..1148) references `stage/art/barn.webp` and `stage/art/bushes.webp` so the canopies share
-    the bushes' varied sculpted leaf-cluster detail, and `trees-more` (`card:trees`) references
-    `stage/art/trees.webp` and `stage/art/barn.webp`. In the build, `trees()` places each of the
-    five trees into its exact pre-PR bounding box and softly trims any paint extending more than 3
-    game pixels outside `stage/masks/trees.webp`.
+  - **The trees and the near bushes follow the Foliage frame**
+    (`concept-art/renders/04-scenes/scene-foliage`, chosen by the user on 2026-12-08 from a set of
+    prototypes): toon-shaded 3D foliage, a crown of a few big rounded lumps with two or three clean
+    tone bands and a bright rim, the small tree leaning with a lopsided crown, and the bushes as
+    separate mounds with gaps between them. Its pieces are painted with Nano Banana 3
+    (`FOLIAGE_MODEL`), the model it was made with; the other pieces keep the default model.
+  - `trees` is an isolation edit of the Foliage frame: its two trees, completed down to the grass
+    lip. `trees-more` paints the other three trees from `card:trees` (their silhouettes in the
+    pre-PR trees footprint `stage/masks/trees.webp`) with the finished `trees` as the look, each
+    tree asked to differ from the others. In the build, `trees()` puts each `trees-more` tree into
+    its box of the mask and trims paint more than 3 game pixels outside the mask. The frame's two
+    trees keep their own outlines: they are scaled together (the big tree to its mask height) and
+    each stands with its trunk's foot where the mask's tree has its foot, after the trim.
   - `cypresses` uses `card:cypresses` (the eight soft round-tipped, gently wavy column silhouettes
     at the frame's positions and heights, on pure blue) paired with `stage/art/tower.webp` and
     `stage/art/barn.webp` so every column keeps its soft rounded column species and pale sky-sage
     haze with smooth 3D volumetric shading and no peg trunks; the build softly trims any paint more
     than 3 game pixels outside the eight `CYPRESS_CARD` silhouettes.
-  - `hedge` (`hedge`, `hedge-left`, `hedge-right`) re-renders the middle-distance sage-green hedge
-    band from the Concept frame's layout with `stage/art/bushes.webp` and `stage/art/barn.webp` as
-    3D-render style references, giving it soft rounded 3D foliage mounds heavily hazed in pale sage;
-    `hedge-left` and `hedge-right` extend it seamlessly.
-  - `bushes` (`bushes`, `bushes-left`, `bushes-right`) uses exact 1:1 silhouette-mask cards sliced
-    from the approved bush footprint (`stage/masks/bushes.webp`, converted to a flat matte olive
-    template with dark internal overlap lines on pure magenta); `bushes` references
-    `stage/art/trees.webp` and `stage/art/barn.webp`, and `bushes-left`/`bushes-right` reference
-    `stage/art/bushes.webp` to preserve 1:1 scale and lobe consistency. In the build, `bushes()`
-    stitches the three exact slices at 1:1 coordinates and softly trims any paint extending more
-    than 3 game pixels outside `stage/masks/bushes.webp`, preserving every separate bush mound,
-    valley and barn-side height while matching the 3D-rendered hanging grass tufts directly in front
-    of them.
+  - **The `hedge` layer is now hills:** low rolling meadow hills with a hedgerow along the crest,
+    an isolation edit of the Hills frame (`concept-art/renders/04-scenes/scene-hills`, chosen by the
+    user on 2026-12-08 after round mounds, a box hedge, a wood edge and a hedge with poplars). A
+    band of mounds read as a hazier copy of the near bushes. `hedge-left`, `hedge-right` and
+    `hedge-right2` extend it on `FOLIAGE_MODEL`. It shows through the gaps between the bush mounds.
+  - `bushes` (`bushes`, `bushes-left`, `bushes-right`) uses exact 1:1 cards sliced from the mound
+    mask `stage/masks/bushes.webp` (flat olive mounds with thin dark guides where lumps overlap, on
+    pure magenta). The mask is drawn by `bun scripts/stage-bush-mounds.ts`: separate mounds of
+    different widths across the whole 1700-wide layer, each two or three big lumps with smaller
+    clusters along the top, from a fixed seed. Change the mounds there and run it, then paint the
+    bushes again. `bushes` takes its look from the Foliage frame and `stage/art/trees.webp`;
+    `bushes-left` and `bushes-right` from `stage/art/bushes.webp`. In the build, `bushes()`
+    stitches the three slices at 1:1 and trims paint more than 3 game pixels outside the mask.
 - **What the frame does not show is painted separately.** The frame shows 853 of a layer's 1000 to
   2000 game pixels.
-  - `trees-more` holds the three trees that stand outside the frame. It is painted from a card of
-    those trees in `bg_trees`, with the finished `trees` piece as the look.
+  - `trees-more` holds the three trees that stand outside the frame (above).
   - An extension (`hedge-left`, `ground-left`, ...) continues a strip past one end. Its card shows
     the last 30% of the finished strip (`OVERLAP`) at the near side of an empty backdrop, and the
     image model paints on from the cut. `bushes-left` and `bushes-right` are not extensions of this
@@ -109,7 +114,8 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
   - `bun run stage:art` runs four image requests at a time, and a job waits for the selected jobs
     whose output it paints from (`stage/art/<piece>.webp` and `extend:<piece>` refs), so
     `bun run stage:art trees bushes --force` paints the trees first.
-- The model is the default Google image model at 16:9 and 2K (2752 × 1536, about 3.2 picture pixels
+- The model is the default Google image model (`MODEL` in `stage/jobs.ts`; a job's `model`
+  overrides it) at 16:9 and 2K (2752 × 1536, about 3.2 picture pixels
   to a game pixel). `AGENTS.md`, "Image models" applies. The run needs the `ai` CLI, the gateway
   key and ImageMagick, as in `concept-art/README.md`, "Regenerating".
 - **The tower's art has no shadow of the wheel in it.** Its prompt asks for the shadows that the
@@ -119,6 +125,8 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
   - It painted another tower: an orange body, a grey cap, a brown window and door. The prompt now
     names the tower's parts and their colours, and says not to redesign it.
   - It moved and enlarged the tower, the hedge and the bushes. The build puts them back (below).
+  - Asked for mounds inside plain ellipses, it painted smooth plastic balloons. The mound mask has
+    smaller clusters along each top, and the prompt asks for the crowns' leaf clumps.
   - It changed colours: the bushes came back yellow, the hedge and cypresses greyer, the tower at
     full colour. The build matches them to the frame again.
   - An earlier isolation of the bushes painted a row of grass under them and thin trunks under the
@@ -148,17 +156,20 @@ numbers that place things are in `LAYOUT` at the top of the script.
     at 410, `bushes-right` at 1007), each 853 game pixels wide, with 64-game-pixel cross-fades
     where they overlap. Paint that reaches more than 3 game pixels outside `stage/masks/bushes.webp`
     is trimmed, with a 2-pixel feather.
-  - Trees are placed one by one: the frame's two trees stay, and the three of `trees-more` stand
-    where `bg_trees` has its other three, at those trees' heights, in the colours of the frame's.
+  - Trees are placed one by one: the frame's two trees stand where the mask has them, and the three
+    of `trees-more` stand where `bg_trees` has its other three, at those trees' heights, in the
+    colours of the frame's two.
   - Cypresses continue to both sides as mirrored copies of the frame's row.
-- **Put back.** The hedge is scaled as a whole so that the frame's part stands between the rows
-  the frame has it in; an extension that is painted taller stands taller. The bushes are not
+- **Put back.** The hedge is scaled as a whole so that the highest crest of the frame's part stands
+  at `top` (304, where the Hills frame has it) and its straight bottom edge at `bottom`, behind the
+  ground; an extension that is painted taller stands taller. The bushes are not
   scaled: their slices are already at game size. The tower is scaled to the height of `s_windmill` and centred on its origin. The barn
   is scaled to the frame's barn and set where the frame has its left edge.
-- **Colours.** Cypresses, hedge and bushes are matched to the frame: the mean and spread of each
+- **Colours.** Cypresses and bushes are matched to the frame: the mean and spread of each
   colour channel are moved onto those of rectangles of the frame where that Layer shows unhidden
   (`REFERENCE`). The tower is darkened and gets a light Haze instead: the two amounts were fitted
-  to the frame's cap. Trees, wheel, barn and ground keep the colours they came with.
+  to the frame's cap. Trees, hedge, wheel, barn and ground keep the colours they came with (a layer
+  with no `REFERENCE` is not matched).
 
 ### 3. In the game (`src/game/`)
 
@@ -228,6 +239,4 @@ default (`.cache/stage/stage.png`). Read it beside the Concept frame to judge a 
 - The barn's drawing is a little more detailed than the rest of the Stage.
 - The tower's foot is wider than the frame's.
 - The cypresses repeat as mirrored copies past the frame's view.
-- A couple of bush mounds toward the right end of the world stand a little taller than those in the
-  frame.
 - The hedge has a faint vertical join where its right extension begins.

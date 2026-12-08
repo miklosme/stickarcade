@@ -8,9 +8,8 @@
 import { PNG } from 'pngjs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { jobs, KEYS, OVERLAP, readsFrom, type Job } from '../stage/jobs';
+import { jobs, KEYS, MODEL, OVERLAP, readsFrom, type Job } from '../stage/jobs';
 
-const MODEL = 'google/gemini-nano-banana-2.1';
 const root = resolve(import.meta.dir, '..');
 const art = `${root}/stage/art`;
 const cache = `${root}/.cache/stage`;
@@ -321,7 +320,7 @@ async function run(job: Job) {
         job.prompt,
         ...refs.flatMap((r) => ['-i', r]),
         '-m',
-        MODEL,
+        job.model ?? MODEL,
         '--aspect-ratio',
         '16:9',
         '--provider-options',
@@ -343,7 +342,7 @@ async function run(job: Job) {
       await Bun.$`magick ${png} -define webp:lossless=true ${target}`.quiet();
       await Bun.write(
         `${art}/${job.name}.prompt.txt`,
-        `${job.prompt}\n\nrefs: ${job.refs.join(', ')}\nmodel: ${MODEL}, 16:9, 2K\n`,
+        `${job.prompt}\n\nrefs: ${job.refs.join(', ')}\nmodel: ${job.model ?? MODEL}, 16:9, 2K\n`,
       );
       return `ok   ${job.name}`;
     }

@@ -37,16 +37,14 @@ const frameX = (rate: number) => FRAME_VIEW_X - ((FRAME_VIEW_X * rate - 8) | 0);
 const LAYOUT = {
   // strips: [layer width, parallax rate, lowest row kept]
   cypresses: { width: 1000, rate: 0.9, bottom: 384 },
-  // top: the image model painted the hedge taller and higher than the frame has it, so the strip is
-  // scaled down until it stands between the frame's rows (its highest mound reaches about 300).
-  // keep: only the upper part of the hedge's height is used; the rest would stand below the ground
-  // line, and with all of it the mounds come out too small.
+  // The hedge is the hills of the hills frame (stage/jobs.ts, HILLS). top: the strip is scaled as a
+  // whole so the highest crest of the frame's part stands where the hills frame has it (about 304);
+  // its straight bottom edge, at the grass lip in that frame, goes to `bottom`, behind the ground.
   hedge: {
     width: 1250,
     rate: 0.7,
     bottom: 384,
     top: 304,
-    keep: 0.65,
     left: ['hedge-left'],
     right: ['hedge-right', 'hedge-right2'],
   },
@@ -215,6 +213,20 @@ function blobs(img: Img, min = 2000): Box[] {
   return out.sort((p, q) => p.x0 - q.x0);
 }
 
+/** The middle of a tree's trunk where it ends: the mean column of the paint in the box's lowest rows. */
+function footX(img: Img, b: Box) {
+  const rows = Math.max(2, Math.round((b.y1 - b.y0) * 0.03));
+  let sum = 0,
+    n = 0;
+  for (let y = b.y1 - rows; y <= b.y1; y++)
+    for (let x = b.x0; x <= b.x1; x++) {
+      const a = img.a[y * img.w + x]!;
+      sum += x * a;
+      n += a;
+    }
+  return n ? sum / n : (b.x0 + b.x1) / 2;
+}
+
 /** Remove everything that is not in one of the boxes (specks the key left behind). */
 function keepOnly(img: Img, boxes: Box[]) {
   for (let y = 0; y < img.h; y++)
@@ -287,10 +299,6 @@ const REFERENCE: Record<string, [number, number, number, number][]> = {
     [268, 330, 325, 480],
     [50, 330, 100, 480],
   ],
-  hedge: [
-    [340, 525, 540, 545],
-    [780, 490, 990, 540],
-  ],
   bushes: [
     [40, 555, 140, 585],
     [560, 560, 690, 585],
@@ -323,6 +331,8 @@ function stats(get: (visit: (r: number, g: number, b: number) => void) => void) 
 }
 /** `part`: the part of the art's painted box to measure, as fractions (x0, y0, x1, y1). */
 async function matchColours(img: Img, name: string, part: [number, number, number, number] = [0, 0, 1, 1]) {
+  // a layer painted from another frame than the Concept frame keeps the colours it came with
+  if (!REFERENCE[name]) return;
   const f = await frame();
   const ref = stats((visit) => {
     for (const [x0, y0, x1, y1] of REFERENCE[name]!)
@@ -616,8 +626,10 @@ async function trees() {
   keepOnly(more, others);
   matchTo(more, src);
 
-  // Decode the approved pre-PR trees silhouette mask (`stage/masks/trees.webp`) and find its 5 tree
-  // boxes so every regenerated tree lands inside its exact pre-PR bounding box before mask trimming.
+  // Decode the trees silhouette mask (`stage/masks/trees.webp`) and find its 5 tree boxes. The three
+  // trees of trees-more are painted from its silhouettes, so each lands in its box and is trimmed to
+  // the mask. The frame's two trees are cut out of the foliage concept frame with their own outlines
+  // (the small one leans), so they only take their place and height from the mask.
   const maskPng = `${cache}/mask-trees-build.png`;
   await Bun.$`magick ${root}/stage/masks/trees.webp ${maskPng}`.quiet();
   const mask = PNG.sync.read(Buffer.from(await Bun.file(maskPng).arrayBuffer()));
@@ -639,9 +651,7 @@ async function trees() {
     const dh = mb.y1 - mb.y0 + 1;
     draw(dst, from, sb.x0, sb.y0, sb.x1 - sb.x0 + 1, sb.y1 - sb.y0 + 1, dx, dy, dw, dh);
   };
-  // Frame's two trees are mask blobs 1 and 2; trees-more are mask blobs 0, 3, and 4.
-  placeTree(src, found[0]!, maskBoxes[1]!);
-  placeTree(src, found[1]!, maskBoxes[2]!);
+  // trees-more are mask blobs 0, 3 and 4; the frame's two trees are blobs 1 and 2 (placed below).
   placeTree(more, others[0]!, maskBoxes[0]!);
   placeTree(more, others[1]!, maskBoxes[3]!);
   placeTree(more, others[2]!, maskBoxes[4]!);
@@ -686,6 +696,19 @@ async function trees() {
       dist[i] = d;
       if (d > R) dst.a[i] = dst.a[i]! * Math.max(0, 1 - (d - R) / F);
     }
+
+  // The frame's two trees, at one scale (the big tree's mask height), so they keep the sizes the
+  // concept frame gives them; each trunk's foot stands where the mask's tree has its foot.
+  const s = (maskBoxes[2]!.y1 - maskBoxes[2]!.y0 + 1) / (found[1]!.y1 - found[1]!.y0 + 1);
+  for (const [k, sb] of found.entries()) {
+    const mb = maskBoxes[k + 1]!;
+    const from = footX(src, sb) - sb.x0;
+    const dw = (sb.x1 - sb.x0 + 1) * s,
+      dh = (sb.y1 - sb.y0 + 1) * s;
+    const dx = xOff + footX(maskImg, mb) - from * s;
+    const dy = yOff + mb.y1 + 1 - dh;
+    draw(dst, src, sb.x0, sb.y0, sb.x1 - sb.x0 + 1, sb.y1 - sb.y0 + 1, dx, dy, dw, dh);
+  }
   await save('trees', dst, -pad);
 }
 
@@ -881,8 +904,8 @@ await strip('cypresses');
 // Measured on the cap, the frame's colour is the art's darkened to 0.72 under 0.24 of Haze.
 await piece('tower', LAYOUT.windmill.x, GROUND + 4, { height: LAYOUT.windmill.tower + 4 }, 0.24, 0.72);
 await piece('wheel', LAYOUT.windmill.x, GROUND - LAYOUT.windmill.hub);
-// the hedge is measured on its upper part, which is what the frame shows of it
-await strip('hedge', [0, 0, 1, 0.45]);
+// the hedge (the hills) keeps the colours of the hills frame
+await strip('hedge');
 // the barn's anchor in the frame: 1000 + layer(0.6), on the ground line
 await piece('barn', 1000 + ((FRAME_VIEW_X * 0.6 - 8) | 0) - FRAME_VIEW_X, GROUND + LAYOUT.barn.foot, {
   height: LAYOUT.barn.height,
