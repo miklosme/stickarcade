@@ -94,6 +94,7 @@ inline:
 
 ```sh
 bun run anim:widget <model>     # e.g. stickman; writes .cache/viewer/<model>-anim.html
+bun run anim:widget <model> --contour[=px]   # start with the silhouette contour on (default 0.7 px)
 ```
 
 Pass that file's path to T3's `html_preview`, then to `html_render` with the `contentHeight` the
@@ -101,7 +102,9 @@ preview returned. `<model>` is a folder under `blender/models/` that has a solve
 
 - The widget plays the baked clips at game speed. Its buttons pick the animation, play, pause and
   step frames, set the speed, the blending and the view, and choose what is shown: the 3D model, the
-  2D sprite in its place, or both side by side at the same scale and on the same frame.
+  2D sprite in its place, or both side by side at the same scale and on the same frame. The Contour
+  buttons draw the game's silhouette contour (`RENDERING.md`) on any model, at 0.4, 0.7 or 1.2 game px;
+  skinned meshes (the octopus's tentacle) get none.
 - The page is `src/viewer/anim-widget.html`, a plain three.js page in the look of the model widget
   (`MODELS.md`); `scripts/anim-widget.ts` fills in the model's GLBs (gear on its sockets, as in the viewer), the clips and the sprite frames.
 - It is a snapshot: build and render it again after the rig data, the solver or the GLB changes.

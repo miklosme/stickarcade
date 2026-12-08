@@ -1,7 +1,7 @@
 // Build the animation widget that an agent shows inline in a T3 Code thread: one self-contained
 // HTML file that plays a model's rig animations, with the original sprite to compare against.
 //
-//   bun scripts/anim-widget.ts <model> [out.html]
+//   bun scripts/anim-widget.ts <model> [out.html] [--contour[=px]]
 //
 // <model> is a folder under blender/models/ that has a pose solver (src/anim/index.ts), such as
 // `stickman`. Default output: .cache/viewer/<model>-anim.html.
@@ -19,8 +19,13 @@ import { bakeAnimation, prepareModel } from '../src/anim/clip';
 import { animated } from '../src/anim/index';
 import { besideShift, restFrames, stageBox } from '../src/anim/stage';
 import { assets } from '../src/game/assets';
+import { CONTOUR_MODELS } from '../src/game/cast-contour';
 
 const root = resolve(import.meta.dir, '..');
+// --contour[=px]: start with the silhouette contour on (default 0.7 game px). The page can toggle it.
+const contourArg = process.argv.find((a) => a.startsWith('--contour'));
+const contour = contourArg ? Number(contourArg.split('=')[1] ?? 0.7) : 0;
+process.argv = process.argv.filter((a) => a !== contourArg);
 const id = (process.argv[2] ?? '').replace(/^(blender\/)?(models\/)?/, '');
 const model = animated[`models/${id}`];
 if (!model) {
@@ -108,6 +113,9 @@ const data = {
   setup: spec.extra?.setup ?? {},
   sheet: { png: PNG.sync.write(sheet).toString('base64'), width: sheet.width, height: sheet.height },
   animations,
+  contour,
+  // The lightness of the game's contour line for this model (src/game/cast-contour.ts).
+  contourShade: CONTOUR_MODELS.get(`models/${id}`) ?? 0.4,
 };
 const title = id[0]!.toUpperCase() + id.slice(1);
 const html = (await Bun.file(`${root}/src/viewer/anim-widget.html`).text())

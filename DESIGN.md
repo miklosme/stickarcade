@@ -101,7 +101,10 @@ thick hand-drawn ink outlines.
   edge than a near one.
 - **A soft sunlit rim sits along the sunny upper-right side:** pale gold along the top of a tree
   crown, bright yellow-green on a bush crest, a warm lit edge on a roof panel, spar, or rock.
-- **The cast has no outline.** It is dark already and gets a bright rim of light.
+- **The cast has no outline, with two exceptions.** It is dark already and gets a bright rim of light.
+  The Skeleton and the Sheep carry a subtle contour, as on the Skeleton's character sheet: a thin
+  line (0.7 game px) around the outer silhouette only, in a darker, greyer shade of each part's own
+  colour, never black on a light part (`RENDERING.md`).
 
 ## Colour
 
