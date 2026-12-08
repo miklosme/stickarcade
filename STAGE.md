@@ -203,8 +203,9 @@ bun run stage:normals            # public/assets/stage/wheel.n.webp
 - `scripts/stage-normals.ts` turns it into the normal map (red: lean to the picture's right,
   green: down the picture, blue: out of it), and adds a bevel along the silhouette, which the
   height map does not have. `RELIEF`, `BEVEL` and `SMOOTH` set how strong it is.
-- Run both again after the wheel's picture changes (`bun run stage:art wheel`, `stage:build`):
-  the maps have to lie on the new picture.
+- Run both again after the wheel's picture changes (`bun run stage:art wheel`, `stage:build`),
+  the first with `--force`: the maps have to lie on the new picture, and without `--force`
+  `stage:height` builds from the model's last answer in `.cache/stage/`.
 
 ### The light on the Stage
 

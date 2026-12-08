@@ -300,7 +300,9 @@ the lit sprites' part in `render.ts`.
      in it: only the Stage hides the sun.
   2. _The shafts._ For each pixel, 32 steps along the line to the sun add up the sun's brightness
      (its disc and glow) wherever the mask is open. Light pours through the gaps of a crown and
-     past the wheel's sails, and moves as they move.
+     past the wheel's sails, and moves as they move. The shafts are light in the air in front of
+     the Stage, so they lie over the layers and the Cast as well as the sky; behind a crown only
+     the sun's wide glow is left of them, around the crown's edge.
   3. _The flare._ One screen-blended quad over the world: the shafts, a bloom around the sun, a
      star of four long and four short rays, and a row of lens ghosts (`FLARE`). The vertex shader
      measures how much of the sun's disc the mask leaves open (`seen`, 13 taps). The shafts need

@@ -37,9 +37,10 @@ describe('the sun', () => {
     expect(left[0]).toBeGreaterThan(right[0]);
   });
 
-  test('the glints of the metal slide as a thing moves, and stand still when it does', () => {
-    expect(glintSlide(300, GROUND, VIEW_WIDTH)).toBe(glintSlide(300, GROUND, VIEW_WIDTH));
-    expect(glintSlide(300, GROUND, VIEW_WIDTH)).not.toBe(glintSlide(340, GROUND, VIEW_WIDTH));
+  test('the glints of the metal slide one way left of the sun and the other way right of it', () => {
+    const s = sunAt(VIEW_WIDTH);
+    expect(glintSlide(s.x - 200, GROUND, VIEW_WIDTH)).toBeGreaterThan(0);
+    expect(glintSlide(s.x + 200, GROUND, VIEW_WIDTH)).toBeLessThan(0);
   });
 });
 

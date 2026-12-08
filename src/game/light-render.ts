@@ -3,7 +3,8 @@
 //   1. the occluder mask: the shapes of the Stage's layers that stand in front of the sky, drawn
 //      small, white where the sky shows;
 //   2. the light shafts: the sun's brightness, as far as the mask lets it through, smeared along
-//      the lines that leave the sun;
+//      the lines that leave the sun. They are light in the air between the Stage and the camera,
+//      so they lie over the Stage and the Cast too, not only on the sky;
 //   3. the flare: the shafts, a bloom around the sun, a star and a row of lens ghosts, laid over
 //      the world. All of it grows and fades with how much of the sun's disc the mask leaves open,
 //      so it goes out behind a tree and comes back as the sun shows at the tree's edge;
@@ -116,8 +117,8 @@ void main(){
     float gr=length(p-(sun+axis*${g.at.toFixed(2)}))/${g.radius.toFixed(1)};
     float shape=${
       g.ring
-        ? `smoothstep(.16,0.,abs(gr-.86))+.25*smoothstep(1.,.7,gr)`
-        : `smoothstep(1.,.72,gr)*(.45+.55*gr*gr)`
+        ? `(1.-smoothstep(0.,.16,abs(gr-.86)))+.25*(1.-smoothstep(.7,1.,gr))`
+        : `(1.-smoothstep(.72,1.,gr))*(.45+.55*gr*gr)`
     };
     c+=vec3(${g.colour.join(',')})*shape*ghost;
   }`,
