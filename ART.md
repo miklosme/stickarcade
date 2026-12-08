@@ -23,6 +23,11 @@ in `src/game/original.json` and `<frame>` is numbered from `0` (`0.png`, `1.png`
 - **Frame count:** must match `original.sprites[<sprite>].frames.length`.
 - **Look:** `DESIGN.md` Cast register — no black outline, no pure white, smooth 3D-like shading lit
   from upper right.
+- **Normal map (optional):** `art/<sprite>/<frame>.n.png`, the same size as the frame. A sprite
+  that turns in the game (the planks) has no edge light painted in; its normal map lets the game
+  light its edges from where the sun stands (`RENDERING.md`, "The light system"). Red is the lean
+  to the picture's right, green down the picture, blue out of it; a flat surface is
+  `(128, 128, 255)`.
 
 ## Building the atlas
 
@@ -36,6 +41,10 @@ into transparent pixels so mipmaps never pull dark fringes), packs the frames in
 WebP atlas pages at `public/assets/art-<n>.webp`, removes stale `art-*.webp` pages, and writes the
 manifest `src/game/art.json`. Needs ImageMagick (`magick`).
 
+A page with a frame that has a normal map gets a second, lossless page of the same layout,
+`public/assets/art-<n>.n.webp` (flat where a frame has none). The manifest names it in the page's
+`normal`, and marks the frames that have one with `lit`.
+
 Adding a sprite is adding `art/<sprite>/0.png` (and any further frames) and running
 `bun run art:build`.
 
@@ -48,6 +57,8 @@ Adding a sprite is adding `art/<sprite>/0.png` (and any further frames) and runn
   materials in exact draw order using `BufferGeometry` groups.
 - `Batch.sprite` uses `src/game/art.json` when a sprite has new art, honouring the same position,
   origin, scale, angle, tint and alpha as the Original.
+- A `lit` frame is drawn by the batch's lit material when the light is on (`Batch.lit`, 3D mode):
+  its normal map page is loaded after every other texture (`normalPages`), without mipmaps.
 - `Batch.original = true` forces the Original's art: `GameRenderer.render` sets it when
   `GameRenderer.sprites` is `true` (the 2D reference mode of `bun run game:shot`).
 
@@ -119,6 +130,6 @@ exact Original glyph `shift` / baseline metrics for bitmap fonts), and packed in
 
 ```sh
 bun scripts/art-pickups.ts   # s_powerup_glow (warm radial glow behind floating pick-ups)
-bun run art:particles        # s_plank (4, honey) + s_plank_{cedar,walnut,driftwood,birch} (4 each), s_swing (1)
+bun run art:particles        # s_plank (4, honey) + s_plank_{cedar,walnut,driftwood,birch} (4 each) with their normal maps, s_swing (1)
 bun run art:build            # packs public/assets/art-*.webp and src/game/art.json
 ```

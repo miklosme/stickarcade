@@ -20,7 +20,7 @@ import { GameAudio } from './game/audio';
 import { GameMusic } from './game/music';
 import { MusicDirector } from './game/music-director';
 import { song, songName } from './game/music-song';
-import { art, buttons, GameRenderer, ui, uiSpriteStyle, type GameButton } from './game/render';
+import { art, buttons, GameRenderer, normalPages, ui, uiSpriteStyle, type GameButton } from './game/render';
 import type { CastLibrary } from './game/cast';
 import { loadCastLibrary } from './game/cast-load';
 import { stage as paintedStage, stageNames } from './game/stage';
@@ -211,14 +211,17 @@ export default function App() {
       })
       .catch((error) => console.error('Unable to load the 3D cast models', error));
     // the Original's atlas pages, the painted Stage's layers, the logo, new-style 2D sprite art
-    // pages, then remade 2D UI sprite pages, in the order the batch numbers them
+    // pages, remade 2D UI sprite pages, then the normal maps of the lit pictures, in the order the
+    // batch numbers them
     const paths = [
       ...assets.pages,
       ...stageNames.map((name) => paintedStage.layers[name]!.file),
       logo.file,
       ...art.pages.map((p) => p.file),
       ...ui.pages.map((p) => p.file),
+      ...normalPages,
     ];
+    const normalsAt = paths.length - normalPages.length;
     Promise.all([Promise.all(paths.map((path) => loader.loadAsync(assetUrl(path)))), audio.preload()])
       .then(([maps]) => {
         loaded = maps;
@@ -231,6 +234,12 @@ export default function App() {
           texture.generateMipmaps = i >= assets.pages.length;
           if (texture.generateMipmaps) texture.minFilter = THREE.LinearMipmapLinearFilter;
           if (i >= assets.pages.length + stageNames.length + 1) texture.anisotropy = 4;
+          // a normal is a direction: it is read as it is stored, without mipmaps to average it away
+          if (i >= normalsAt) {
+            texture.generateMipmaps = false;
+            texture.minFilter = THREE.LinearFilter;
+            texture.anisotropy = 1;
+          }
         });
         if (cancelled) maps.forEach((t) => t.dispose());
         else setTextures(maps);

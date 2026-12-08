@@ -1,0 +1,27 @@
+Transform Image 1 (a painted windmill wheel on pure black) into a smooth grayscale 3D height map (orthographic Z-depth / displacement map) where brightness equals surface height toward the camera: pure white (#ffffff) = closest/highest, pure black (#000000) = background.
+
+KEEP THE EXACT SILHOUETTE AND LAYOUT of Image 1 (same position, scale, rotation, spar outlines, ragged sail notches, all four patches, stitches, and rope loops), while COMPLETELY REPLACING all interior colours and lighting with smooth, unlit, symmetrical height gradients.
+
+NO DIRECTIONAL LIGHTING:
+- Pure monochrome grayscale (R = G = B).
+- Completely remove the upper-right sunlight, highlights, shadows, and shading from Image 1. There is NO light source, NO lit side, NO shade side.
+- Every beam's two long edges MUST have identical brightness. The center hub MUST be radially symmetrical.
+
+VISUAL HEIGHT GRADIENTS FOR EACH PART:
+1. Central round wooden hub: HIGHEST part — a smooth radially symmetrical white dome, near pure white (#f5f5f5) at the exact center of the circle, smoothly curving darker in all directions to ~#999999 at the circular edge.
+2. Four wooden spars: HIGH rounded beams with a strong cylindrical / half-round cross-section! Visually, every wooden spar MUST have a bright light-grey spine (#cccccc to #d8d8d8) running straight down its middle centerline from hub to tip, smoothly curving darker symmetrically toward BOTH of its long edges (#6e6e6e to #808080 along both long edges). Do NOT draw flat planks; the middle centerline of every spar MUST be visibly much brighter than its two long edges. Keep wood grain grooves only as subtle slightly darker soft lines carved into this rounded ridge.
+3. Rope loops tying sails to spars: crisp small raised rounded ridges (#d8d8d8 to #e8e8e8 at each loop's crest) crossing cleanly from spar to sail.
+4. Four cloth sails: CLEARLY LOWER than the wooden spars (darker mid-grey, ~#555555 to #737373, about 35% to 45% grey). Each sail MUST billow gently like soft wind-filled fabric — NOT flat! Paint a broad, smooth, soft pillowy swell in each sail: brightest (~44% grey, #707070) across the gentle middle swell of the cloth, smoothly shading down to darker grey (~32% grey, #525252) toward the sail's edges and spar side.
+5. Sewn patches on ALL FOUR sails (upper-left, upper-right, lower-right, lower-left): each rectangular patch is raised cleanly a step above the billowing cloth beneath it (~#828282 to #928282, ~52% to 57% grey) with a clean crisp border edge. Every small stitch around each patch is a tiny raised ridge slightly brighter than the patch (~#a8a8a8).
+
+BACKGROUND & SMOOTHNESS:
+- Everything outside the wheel silhouette is completely flat pure black (#000000) with zero halo, zero glow, and zero shadow.
+- Silky-smooth 3D displacement gradients only: zero noise, zero film grain, zero stippling, no fine texture smaller than ~3 pixels.
+
+ref: public/assets/stage/wheel.webp
+model: google/gemini-nano-banana-2.1, 1:1, 2K
+
+card: 2048x2048 flat #000000 backdrop, wheel upscaled 3.5x (1785x1827) at +132+111
+raw output: 2048x2048, backdrop median lum=0.0, mask threshold=20.4
+registration: undo card framing, then coarse-to-fine IoU search -> scale=1.00050, dx=0.25 px, dy=0.25 px (nominal IoU=0.9889 -> pre-fill IoU=0.9870)
+post-process: 2x2 supersampled bilinear resample to 1020x1044, filled 87 opaque interior gap pixels + 20308 fringe gap pixels (<= 12 px), edge-preserving bilateral denoise (sigmaS=1.8, sigmaR=8), multiplied by 2x wheel alpha (Triangle filter), saved lossless grayscale WebP (final IoU=0.9902)

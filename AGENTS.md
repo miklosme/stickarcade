@@ -41,6 +41,11 @@ and ask the user.
   (`src/game/smoke.ts`, `RENDERING.md`), and the Bean's ground splash (`s_bean_mud`), drawn as a
   deterministic grass-masked liquid ink splash by `MudSplashRenderer` (`src/game/mud.ts`,
   `RENDERING.md`).
+- **The light system:** the sun's flare and light shafts, which the Stage's layers hide; the
+  trees' shade on the grass and on the Cast; the shine that moves over metal; the sun's light on
+  the edges of the windmill wheel and the planks, from normal maps; and the light of the pick-ups
+  and the shield on what is near them (`src/game/light.ts`, `src/game/light-render.ts`,
+  `RENDERING.md`). It is rendering only and reads the `Game` state.
 - **2D for now, as new-style sprites:** the pick-up glow (`s_powerup_glow`) and the remaining 2D
   effects (planks and swing trail), drawn at 4× in the Cast's look (`ART.md`). The first plan had
   the planks as 3D objects without rigs; they are not modelled.
@@ -148,12 +153,13 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   packers (`bun run art:build`, `bun run ui:build`) and how `Batch` draws the packed pages.
 - `RENDERING.md`: read it before touching `src/game/render.ts`, `src/game/cast.ts`,
   `src/game/cast-load.ts`, `src/game/cast-crate.ts`, `src/game/cast-props.ts`,
-  `src/game/cast-bean-ink.ts`, `src/game/cast-contour.ts`, `src/game/shadow.ts`, `src/game/mud.ts`,
+  `src/game/cast-bean-ink.ts`, `src/game/cast-contour.ts`, `src/game/light.ts`,
+  `src/game/light-render.ts`, `src/game/shadow.ts`, `src/game/mud.ts`,
   `src/game/smoke.ts`, `src/shot.ts` or `scripts/game-shot.ts`. It holds the 3D Cast layer
   (interleaving, lights, stage environment, per-material rim, the silhouette contour, shield and
   bonus-ghost states), the rigid props, the crate's wood
   shader and its variants, the bean's ink death, contact shadows, the Bean's grass-masked ground
-  splash, the smoke particle system, and `bun run game:shot`.
+  splash, the smoke particle system, the light system, and `bun run game:shot`.
 - `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,
   or showing a model to the user. It holds the build conventions, textures (`bun run texture`), the
   viewer (`bun run viewer`) and the widget that shows a model inline in a T3 Code thread.

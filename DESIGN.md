@@ -165,6 +165,15 @@ come out like this in the stage render; the build matches the far layers to the 
   under the grass lip, a darker foot on a bush.
 - **The stage's light is painted into its layers.** Every piece is lit from the same sun, up and
   to the right, as the concept frame has it. A piece lit from another side is wrong.
+- **A picture that turns carries no painted edge light.** The wheel and the planks turn, and a
+  painted light would turn with them. The renderer lights their edges from where the sun stands
+  (`RENDERING.md`, "The light system"): a matte light on the wood's edge in the wood's own
+  colour, never a white shine.
+- **The sun is alive, and quiet about it.** It flares when it is clear, sends shafts through the
+  gaps of a crown, and goes out behind a tree. The trees shade the grass and take the shine off
+  what stands under them; a pick-up and the shield light what is near them. All of it is light
+  laid over the picture: it never washes out the cast, never greys a colour, and nothing in it
+  flickers.
 - **A model of the cast carries no baked light.** The renderer lights it, from the stage's sun.
 - **The cast gets a clear light rim** on the sun side, so black limbs separate from what is behind
   them.

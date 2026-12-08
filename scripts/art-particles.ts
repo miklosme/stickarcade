@@ -2,6 +2,7 @@
 // frame's shape and origin:
 //   art/s_plank/0..3.png            (280x280, origin 140,160 — honey pine, default)
 //   art/s_plank_<variant>/0..3.png  (280x280, origin 140,160 — cedar, walnut, driftwood, birch)
+//   art/s_plank*/0..3.n.png         (the planks' normal maps: the sun lights their edges in the game)
 //   art/s_swing/0.png               (840x1040, origin 188,1040)
 //
 // Smoke (`s_smoke`, `s_smoke_bordered`) is drawn by the procedural particle system in `src/game/smoke.ts`.
@@ -383,7 +384,13 @@ function extractPlankCutouts(planksImg: PNG): PNG[] {
   });
 }
 
-function fitPlankToOriginal(cutout: PNG, orig: PNG): PNG {
+/**
+ * The plank's picture and its normal map. A plank spins as it flies, so the light on its edges is
+ * not painted in: the normal map says which way each edge pixel leans (red: to the right, green:
+ * down, blue: out of the picture; how far it leans is how much of an edge it is), and the batch's
+ * lit material lights the edges that face the sun and shades the others (RENDERING.md).
+ */
+function fitPlankToOriginal(cutout: PNG, orig: PNG): { img: PNG; normal: PNG } {
   const W = orig.width * SCALE;
   const H = orig.height * SCALE;
   const out = new PNG({ width: W, height: H });
@@ -435,23 +442,20 @@ function fitPlankToOriginal(cutout: PNG, orig: PNG): PNG {
     }
   }
 
-  // Sculpt sunlit top/upper-right bevel and shaded bottom/lower-left underside bevel
-  // directly at 4x scale (1.5-2.5 game px bevel per DESIGN.md), matching planks.webp's
-  // bevel orientation and scene-crate-burst.webp's high-contrast sunlit wood range
-  // (brightest 10% ~190, darkest 10% ~90).
+  // The bevel (1.5-2.5 game px per DESIGN.md) goes into the normal map: the outward edge normal,
+  // leaning most at the edge and not at all 12 px (at 4x) inside it.
   const mask = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) {
     if (out.data[i * 4 + 3]! > 96) mask[i] = 1;
   }
   const sdf = gaussianBlur(signedDistance(mask, W, H), W, H, 1.0);
-  // Sun direction up-right matching planks.webp bevel orientation
-  const slx = 0.45;
-  const sly = -0.89;
+  const normal = new PNG({ width: W, height: H });
 
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const idx = y * W + x;
       const oi = idx * 4;
+      normal.data.set([128, 128, 255, 255], oi);
       if (out.data[oi + 3]! <= 4) continue;
       const d = sdf[idx]!;
       const xm = Math.max(0, x - 1);
@@ -462,34 +466,20 @@ function fitPlankToOriginal(cutout: PNG, orig: PNG): PNG {
       const gx = -(sdf[y * W + xp]! - sdf[y * W + xm]!);
       const gy = -(sdf[yp * W + x]! - sdf[ym * W + x]!);
       const gLen = Math.hypot(gx, gy) || 1;
-      const enx = gx / gLen;
-      const eny = gy / gLen;
-      const sunFacing = enx * slx + eny * sly;
+      const lean = 0.95 * (1 - smoothstep(1.5, 12.0, d));
+      const nx = (gx / gLen) * lean;
+      const ny = (gy / gLen) * lean;
+      normal.data[oi] = Math.round(clamp(nx * 127.5 + 127.5, 0, 255));
+      normal.data[oi + 1] = Math.round(clamp(ny * 127.5 + 127.5, 0, 255));
+      normal.data[oi + 2] = Math.round(clamp(Math.sqrt(1 - lean * lean) * 127.5 + 127.5, 0, 255));
 
       let r = out.data[oi]!;
       let g = out.data[oi + 1]!;
       let b = out.data[oi + 2]!;
 
-      // Bright warm golden-tan sun-side bevel (~9px wide at 4x = ~2.2 game px)
-      const bevelSun = (1 - smoothstep(1.5, 12.0, d)) * smoothstep(0.1, 0.7, sunFacing);
-      if (bevelSun > 0) {
-        r = lerp(r, 248, bevelSun * 0.84);
-        g = lerp(g, 210, bevelSun * 0.82);
-        b = lerp(b, 138, bevelSun * 0.76);
-      }
-
-      // Deep warm walnut-chestnut underside bevel (~12px wide at 4x) matching scene-crate-burst.webp
-      // (10th-percentile luminance ~60, rich dark warm brown, never black)
-      const bevelShade = (1 - smoothstep(1.0, 12.5, d)) * smoothstep(-0.08, -0.66, sunFacing);
-      if (bevelShade > 0) {
-        r = lerp(r, 64, bevelShade * 0.78);
-        g = lerp(g, 31, bevelShade * 0.78);
-        b = lerp(b, 11, bevelShade * 0.78);
-      }
-
       // Deepen dark wood-grain crevices so shadows reach scene-crate-burst's contrast
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      if (lum < 120 && bevelSun < 0.15) {
+      if (lum < 120) {
         const darkT = smoothstep(120, 68, lum);
         r *= 1 - darkT * 0.24;
         g *= 1 - darkT * 0.28;
@@ -501,7 +491,7 @@ function fitPlankToOriginal(cutout: PNG, orig: PNG): PNG {
       out.data[oi + 2] = Math.round(clamp(b, 6, 185));
     }
   }
-  return out;
+  return { img: out, normal };
 }
 
 type Rgb = [number, number, number];
@@ -695,11 +685,14 @@ async function main() {
     await mkdir(dir, { recursive: true });
     const cutouts = extractPlankCutouts(planksWebp);
     const honeyFrames: PNG[] = [];
+    const normals: PNG[] = [];
     for (let i = 0; i < s.frames.length; i++) {
       const orig = extractFrame(s.frames[i]!);
-      const img = fitPlankToOriginal(cutouts[i]!, orig);
+      const { img, normal } = fitPlankToOriginal(cutouts[i]!, orig);
       honeyFrames.push(img);
+      normals.push(normal);
       await save(img, `${dir}/${i}.png`);
+      await save(normal, `${dir}/${i}.n.png`);
       totalWritten++;
     }
     console.log(`s_plank: ${s.frames.length} frames (${s.width * SCALE}x${s.height * SCALE})`);
@@ -712,6 +705,8 @@ async function main() {
       for (let i = 0; i < honeyFrames.length; i++) {
         const img = recolorPlankToPalette(honeyFrames[i]!, variant.palette);
         await save(img, `${vDir}/${i}.png`);
+        // the same shape, so the same normal map
+        await save(normals[i]!, `${vDir}/${i}.n.png`);
         totalWritten++;
       }
       console.log(`${vName}: ${honeyFrames.length} frames (${s.width * SCALE}x${s.height * SCALE})`);

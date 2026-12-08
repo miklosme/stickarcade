@@ -234,6 +234,40 @@ The thin line around a Model's outer silhouette only, in a darker shade of each 
 **Contact shadow**:
 The soft shadow drawn on the grass blades where a grounded character, Crate, sheepball or saw wheel meets the Ground (`ShadowRenderer`).
 
+**Light system**:
+Everything the renderer does with the Stage's sun and the things that glow, on top of the painted light: the Flare, the Light shafts, the Tree shade, the moving shine on metal, the Edge light and the Glow lights (`src/game/light.ts`). It is on only with the Cast layer.
+
+**Flare**:
+What the sun does to the camera's lens when it is in view: a bloom, a star and a row of Ghosts. It fades as the Stage hides the sun.
+_Avoid_: lens flare (when the Light shafts are meant too), glare
+
+**Ghost**:
+One of the faint discs and rings of the Flare, on the line from the sun through the middle of the picture.
+
+**Light shafts**:
+The sun's light where it comes through the gaps of a crown or past the Wheel's sails.
+_Avoid_: god rays, sunbeams
+
+**Tree shade**:
+The shade of the Trees on the grass and on the Cast. The grass is darker in it; a thing of the Cast keeps its colour and loses its shine.
+_Avoid_: tree shadow (a shadow has an outline one can name: the Wheel shadow, a Contact shadow)
+
+**Edge light**:
+The sun's light on the edges of a 2D picture that turns (the Wheel, the planks), drawn by the renderer from the picture's Normal map.
+_Avoid_: bump mapping (the technique; say Edge light for what is seen)
+
+**Normal map**:
+A picture that holds, for each pixel of another picture, which way its surface faces. `<frame>.n.png` for a sprite, `wheel.n.webp` for the Wheel.
+
+**Height map**:
+A grey picture of how far each pixel of a picture stands toward the camera, made by the image model. The Wheel's Normal map is built from one.
+
+**Glow light**:
+A thing that lights what is near it: a floating pick-up, or the Stickman while the shield lasts. It puts a Glow pool on the grass and a coloured rim on the Cast.
+
+**Glow pool**:
+The lighter patch of grass under a Glow light.
+
 ## Showing work
 
 **HTML preview**:
