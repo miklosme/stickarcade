@@ -53,21 +53,23 @@ Adding a sprite is adding `art/<sprite>/0.png` (and any further frames) and runn
 
 ## Remade 2D UI sprites (`src/game/ui.json`)
 
-The 34 drawn UI sprites (48 frames: 24 remade Original UI sprites across buttons, HUD panels, HUD
+The 41 drawn UI sprites (55 frames: 24 remade Original UI sprites across buttons, HUD panels, HUD
 icons, score digits `s_font_score`, text banners and tutorial gesture hands, plus the 2-frame
 sound-toggle button `s_button_sound`, 4 two-frame keyboard tutorial keycaps `s_key_{left,right,s,d}`,
-3 keyboard tutorial text banners `s_text_{move_keys,punch_key,kick_key}`, and the wooden scoreboard
-pieces `s_scoreboard_panel` and `s_scoreboard_badge`) and the two remade high-score bitmap fonts
-(`font_highscore`, `font_bigscore`) are remade in the same painted-wood look as the title logo
+3 keyboard tutorial text banners `s_text_{move_keys,punch_key,kick_key}`, the wooden scoreboard
+pieces `s_scoreboard_panel` and `s_scoreboard_badge`, and the 7 in-game prompt sprites
+`s_prompt_panel`, `s_button_{leave,ok,cancel}`, `s_text_{leave_title,leave_body,your_name}`) and
+the two remade high-score bitmap fonts (`font_highscore`, `font_bigscore`) are remade in the same
+painted-wood look as the title logo
 (`concept-art/renders/07-logo/logo-graffiti-wood.webp`, `DESIGN.md`), stored at **2×** game size on
 each Original sprite's exact size and origin (or explicit `customSize` for custom UI sprites, and
 exact Original glyph `shift` / baseline metrics for bitmap fonts), and packed into
 `public/assets/ui-*.webp` with manifest `src/game/ui.json`.
 
-- **Source sheets:** `concept-art/prompts/jobs-ui.ts` defines eleven 16:9 layout-card jobs
+- **Source sheets:** `concept-art/prompts/jobs-ui.ts` defines thirteen 16:9 layout-card jobs
   (`ui-buttons-main`, `ui-icons`, `ui-tiles`, `ui-hud-panels`, `ui-digits`, `ui-texts`,
-  `ui-banners`, `ui-hands`, `ui-keys`, `ui-texts-keyboard`, `ui-scoreboard`) on flat chroma-key
-  green (`#00ff00`). `bun run ui:art [name ...] [--force]`
+  `ui-banners`, `ui-hands`, `ui-keys`, `ui-texts-keyboard`, `ui-scoreboard`, `ui-prompts-board`,
+  `ui-prompts-texts`) on flat chroma-key green (`#00ff00`). `bun run ui:art [name ...] [--force]`
   (`scripts/ui-art.ts`) draws each layout card from `src/game/original.json` (or a procedural
   `cardGuide` for replaced/custom pieces: the X share tile, sound-toggle frames, keycaps, keyboard
   banners and the wooden scoreboard pieces), invokes the Google image model

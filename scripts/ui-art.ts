@@ -34,7 +34,7 @@ const atlasPages = await Promise.all(
   orig.pages.map(async (p) => PNG.sync.read(Buffer.from(await Bun.file(`${root}/public/${p}`).bytes()))),
 );
 
-/** Render a procedural layout-card guide (for custom or replaced UI pieces: icon tiles, keycaps, banners, scoreboard) as an RGBA PNG. */
+/** Render a procedural layout-card guide (for custom or replaced UI pieces: icon tiles, keycaps, banners, scoreboard, prompts) as an RGBA PNG. */
 async function renderCardGuide(
   guide: NonNullable<CardSlot['cardGuide']>,
   width: number,
@@ -55,6 +55,34 @@ async function renderCardGuide(
     svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 288 56">
       <rect x="3" y="3" width="282" height="50" rx="14" fill="#7d4a26" stroke="#452412" stroke-width="4"/>
       <rect x="13" y="10" width="262" height="36" rx="9" fill="#252322"/>
+    </svg>`;
+  } else if (guide === 'prompt-panel') {
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 540 290">
+      <rect x="6" y="6" width="528" height="278" rx="22" fill="#4b3424" stroke="#7d5c3e" stroke-width="10"/>
+      <line x1="20" y1="98" x2="520" y2="98" stroke="#362418" stroke-width="4"/>
+      <line x1="20" y1="192" x2="520" y2="192" stroke="#362418" stroke-width="4"/>
+    </svg>`;
+  } else if (guide === 'btn-leave' || guide === 'btn-ok' || guide === 'btn-cancel') {
+    const isRed = guide !== 'btn-cancel';
+    const label = guide === 'btn-leave' ? 'LEAVE' : guide === 'btn-ok' ? 'OK' : 'CANCEL';
+    const bg = isRed ? '#a8221e' : '#322d29';
+    const stroke = isRed ? '#f0e4cc' : '#6c5e4e';
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 194 84">
+      <rect x="4" y="4" width="186" height="76" rx="12" fill="${bg}" stroke="${stroke}" stroke-width="6"/>
+      <text x="97" y="55" text-anchor="middle" font-family="Ubuntu, sans-serif" font-weight="bold" font-size="38" fill="#f3ebd8">${label}</text>
+    </svg>`;
+  } else if (guide === 'text-leave-title') {
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 680 112">
+      <text x="340" y="84" text-anchor="middle" font-family="Ubuntu, sans-serif" font-weight="bold" font-size="84" letter-spacing="4" fill="#c4221d" stroke="#f3ebd8" stroke-width="6">LEAVE GAME?</text>
+    </svg>`;
+  } else if (guide === 'text-leave-body') {
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 880 148">
+      <text x="440" y="60" text-anchor="middle" font-family="Ubuntu, sans-serif" font-weight="bold" font-size="52" letter-spacing="3" fill="#f3ebd8" stroke="#282320" stroke-width="5">ARE YOU SURE?</text>
+      <text x="440" y="128" text-anchor="middle" font-family="Ubuntu, sans-serif" font-weight="bold" font-size="48" letter-spacing="2" fill="#f3ebd8" stroke="#282320" stroke-width="5">YOUR PROGRESS WILL BE LOST.</text>
+    </svg>`;
+  } else if (guide === 'text-your-name') {
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 680 112">
+      <text x="340" y="84" text-anchor="middle" font-family="Ubuntu, sans-serif" font-weight="bold" font-size="76" letter-spacing="4" fill="#f3ebd8" stroke="#282320" stroke-width="6">YOUR NAME IS:</text>
     </svg>`;
   } else if (guide === 'text-move-keys' || guide === 'text-punch-key' || guide === 'text-kick-key') {
     const lines: [string, string] =
@@ -133,20 +161,32 @@ async function buildCard(job: UiJob): Promise<string> {
     if (slot.cardGuide) {
       const [cx, cy, cw, ch] = slot.cell;
       const isScoreboard = slot.cardGuide.startsWith('scoreboard-');
-      const isTextBanner = slot.cardGuide.startsWith('text-');
-      const sbScale = isScoreboard && slot.customSize
-        ? Math.min((cw - 24) / slot.customSize[0], (ch - 24) / slot.customSize[1], slot.cardScale)
+      const isPromptRect =
+        slot.cardGuide === 'prompt-panel' ||
+        slot.cardGuide.startsWith('btn-') ||
+        slot.cardGuide === 'text-leave-title' ||
+        slot.cardGuide === 'text-leave-body' ||
+        slot.cardGuide === 'text-your-name';
+      const isTextBanner = slot.cardGuide.startsWith('text-') && !isPromptRect;
+      const rectScale = (isScoreboard || isPromptRect) && slot.customSize
+        ? Math.min(
+            (cw - (isScoreboard ? 24 : 40)) / slot.customSize[0],
+            (ch - (isScoreboard ? 24 : 32)) / slot.customSize[1],
+            slot.cardScale,
+          )
         : 0;
-      const gw = isScoreboard
-        ? Math.round(slot.customSize![0] * sbScale)
-        : isTextBanner
-        ? Math.min(cw - 40, Math.round((slot.customSize?.[0] ?? 400) * slot.cardScale))
-        : Math.min(cw - 40, ch - 40, Math.round(76 * slot.cardScale));
-      const gh = isScoreboard
-        ? Math.round(slot.customSize![1] * sbScale)
-        : isTextBanner
-        ? Math.min(ch - 24, Math.round((slot.customSize?.[1] ?? 70) * slot.cardScale))
-        : gw;
+      const gw =
+        isScoreboard || isPromptRect
+          ? Math.round(slot.customSize![0] * rectScale)
+          : isTextBanner
+            ? Math.min(cw - 40, Math.round((slot.customSize?.[0] ?? 400) * slot.cardScale))
+            : Math.min(cw - 40, ch - 40, Math.round(76 * slot.cardScale));
+      const gh =
+        isScoreboard || isPromptRect
+          ? Math.round(slot.customSize![1] * rectScale)
+          : isTextBanner
+            ? Math.min(ch - 24, Math.round((slot.customSize?.[1] ?? 70) * slot.cardScale))
+            : gw;
       const guideImg = await renderCardGuide(slot.cardGuide, gw, gh);
       const ox = cx + Math.round((cw - gw) / 2);
       const oy = cy + Math.round((ch - gh) / 2);

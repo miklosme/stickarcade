@@ -44,6 +44,7 @@ export type UiScreen =
   | 'menu'
   | 'pause'
   | 'scores'
+  | 'name-entry'
   | 'hud-main'
   | 'hud-powerups'
   | 'tutorial-swipe-left'
@@ -213,6 +214,13 @@ export function createShot(
         game.killed = 27;
         game.paused = true;
         game.pauseOpaque = 0.7;
+      } else if (screen === 'name-entry') {
+        game.score = game.guiScore = 12340;
+        game.killed = 27;
+        game.die();
+        game.deathTicks = 120;
+        game.grayscale = 1;
+        game.needsName = true;
       } else if (screen === 'hud-main') {
         // Shows score signboard, pause icon, monster counter splat, skull lives, BONUS popup,
         // all ten digits (0..9) across score/killed/floats, and bonus HUD icon.
