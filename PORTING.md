@@ -68,7 +68,7 @@ come from the original font sheets; score digits preserve proportional spacing.
   or resizing changes only presentation, never the camera or gameplay geometry.
 - The original INI scoreboard becomes `localStorage`. Saving immediately at
   death prevents losing the run if the page closes during the original delayed
-  name prompt. Empty names keep the generated player name. Names too long for
+  name prompt. As in the original, a run with no score is never saved. Empty names keep the generated player name. Names too long for
   their original scoreboard column are clipped to preserve the score column.
 - Original name and leave-game dialogs use modal HTML equivalents with the same
   prompts and OK/Cancel choices, including support for embedded browsers.
@@ -79,6 +79,23 @@ come from the original font sheets; score digits preserve proportional spacing.
   in one render callback. Foreground play still uses exact 1/30-second steps.
 - Keyboard-accessible transparent HTML hit targets overlay the original WebGL
   buttons; the visible controls are exclusively the game's own sprites.
+
+## Fixed port bugs
+
+These differed from the original and were fixed in the 3D version (the 2D port still has them):
+
+| Behaviour                   | Original                                                                       | Source inside GMZ                                      |
+| --------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| Zero-point death            | Not saved; the board shows on the death step (`saved = (score == 0)`)          | `objects/menu_highscore.object.gmx` Create             |
+| Name prompt                 | Decided by the score at death; opens 120 steps after the death step            | `objects/menu_highscore.object.gmx` Create, `alarm[0]` |
+| Spawning after death        | Continues (`started && !is_tutorial_on() && enemy_number < 5`)                 | `scripts/spawnsystem_step.gml`                         |
+| Enemies leaving after death | Deactivated in Outside Room when `x < -500 or x > 1500`, so they stop counting | `objects/__enemy.object.gmx` Outside Room              |
+| Sheep body launch           | Kicked whenever an `o_kick` exists that step, whatever killed the sheep        | `objects/o_sheepball.object.gmx` Create                |
+| Shield expiry vs. sheep hit | OP's End Step counts the shield down before `o_sheep`'s End Step hit           | `objects/OP.object.gmx`, `objects/o_sheep.object.gmx`  |
+
+The menu layer (`applyMenuEffects` in `src/game/menu.ts`) also renames the entry saved at death
+when a kill during the death animation has raised `Game.score`, which `Game.saveName`'s lookup
+would otherwise miss.
 
 ## Verification scope
 

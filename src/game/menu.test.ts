@@ -263,7 +263,7 @@ describe('menu state machine (src/game/menu.ts)', () => {
     dispatch({ type: 'SYNC', snapshot: snapshotEngine(game) });
     expect(state).toBe('dying');
 
-    for (let i = 0; i < 120; i++) game.tick();
+    for (let i = 0; i < 121; i++) game.tick();
     expect(game.needsName).toBe(true);
     dispatch({ type: 'SYNC', snapshot: snapshotEngine(game) });
     expect(state).toBe('name-entry');
@@ -279,5 +279,62 @@ describe('menu state machine (src/game/menu.ts)', () => {
     expect(state).toBe('menu');
     expect(game.mode).toBe('menu');
     expect(game.started).toBe(false);
+  });
+
+  test('the typed name replaces the placeholder even when a kill after death raised the score', () => {
+    const stored = new Map<string, string>();
+    const board = new Scoreboard({
+      getItem: (k) => stored.get(k) ?? null,
+      setItem: (k, v) => stored.set(k, v),
+    });
+    const game = new Game(853, board);
+    let state: MenuState = deriveMenuState(snapshotEngine(game));
+    const dispatch = (event: MenuEvent) => {
+      const res = transition(state, event);
+      state = res.state;
+      applyMenuEffects(game, res.effects);
+    };
+
+    dispatch({ type: 'PLAY' });
+    game.score = 1200;
+    game.die();
+    const placeholder = game.scoreName;
+    expect(placeholder).toMatch(/^Player\d{4}$/);
+    // a rolling saw wheel kills a monster during the death animation
+    game.score += 100;
+    for (let i = 0; i < 121; i++) game.tick();
+    dispatch({ type: 'SYNC', snapshot: snapshotEngine(game) });
+    expect(state).toBe('name-entry');
+
+    dispatch({ type: 'SUBMIT_NAME', name: 'Champ' });
+    expect(game.board.entries.some((e) => e.name === placeholder)).toBe(false);
+    expect(game.board.entries.some((e) => e.name === 'Champ' && e.score === 1200)).toBe(true);
+    expect(JSON.parse(stored.get('stickarcade.highscores.v1')!)[0]).toEqual({ name: 'Champ', score: 1200 });
+    expect(stored.get('stickarcade.player-name')).toBe('Champ');
+  });
+
+  test('a kill after death never renames an older entry that has the risen score', () => {
+    const board = new Scoreboard();
+    board.add('Bob', 1500);
+    const game = new Game(853, board);
+    let state: MenuState = deriveMenuState(snapshotEngine(game));
+    const dispatch = (event: MenuEvent) => {
+      const res = transition(state, event);
+      state = res.state;
+      applyMenuEffects(game, res.effects);
+    };
+
+    dispatch({ type: 'PLAY' });
+    game.score = 1400;
+    game.die();
+    game.score = 1500;
+    for (let i = 0; i < 121; i++) game.tick();
+    dispatch({ type: 'SYNC', snapshot: snapshotEngine(game) });
+    dispatch({ type: 'SUBMIT_NAME', name: 'Alice' });
+    expect(game.board.entries.slice(0, 2)).toEqual([
+      { name: 'Bob', score: 1500 },
+      { name: 'Alice', score: 1400 },
+    ]);
+    expect(game.score).toBe(1500);
   });
 });

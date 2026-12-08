@@ -726,7 +726,8 @@ export function drawUI(
         const right = i >= 5,
           x = right ? half + 16 : 24,
           y = 56 + (i % 5) * 60;
-        const highlight = !highlighted && entry.score === g.score && g.score > 0 && entry.name === g.scoreName;
+        // the entry this run put on the board (its score can be below g.score: kills after death)
+        const highlight = !highlighted && entry === g.board.latest && entry.score > 0;
         if (highlight) highlighted = true;
         const color = highlight ? 0xffd200 : 0xffffff;
         // Clip long names within their original column, leaving scores readable.
@@ -772,7 +773,8 @@ export function drawUI(
         const colW = colRight - colLeft;
         const rowTop = panelTop + row * rowH;
         const textY = Math.round(rowTop + rowH / 2 - 15.5);
-        const highlight = !highlighted && entry.score === g.score && g.score > 0 && entry.name === g.scoreName;
+        // the entry this run put on the board (its score can be below g.score: kills after death)
+        const highlight = !highlighted && entry === g.board.latest && entry.score > 0;
         if (highlight) highlighted = true;
         if (highlight) {
           b.roundRect(colLeft + 4, rowTop + 5, colW - 8, rowH - 10, 8, 0xb82e1c, 0.48);

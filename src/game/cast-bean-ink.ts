@@ -3,8 +3,12 @@
 // Reads the deterministic blob field from `beanDeathField(frame)` (src/anim/bean.ts) and
 // raymarches a C2-smooth polynomial union (`smin`) of the ellipsoids in model space, clipped
 // smoothly at the ground plane (y = 0). This gives liquid ink merging, concave necking between
-// the upper and lower spheres, and organic pinch-off into matte charcoal-black drops lit by the
-// Stage's upper-right sun — matching the living bean's matte rubber material in CastRenderer.
+// the upper and lower spheres, and organic pinch-off into charcoal-black drops.
+//
+// The raymarch only finds the surface: it runs inside a MeshStandardMaterial that CastRenderer
+// prepares exactly like the living bean's rubber (`prepareCastMaterial`), so the ink is lit by the
+// same sun, hemisphere fill, stage environment reflection and warm Fresnel rim as the bean it
+// comes from, and keeps the bean's shine.
 import * as THREE from 'three';
 import { beanDeathField, INK_BLOBS } from '../anim/bean';
 
@@ -19,28 +23,31 @@ const EDGE_MARGIN = 4;
 /** Largest pixel footprint, in model units, that the shader widens the edge for. */
 const MAX_PX_SIZE = 2.5;
 
-const inkVertexShader = /* glsl */ `
+/** Stretches the unit quad over this frame's ink, so no pixel outside it is shaded. */
+const INK_VERTEX_DECL = /* glsl */ `
 uniform vec4 uRect; // xy = lower left corner, zw = size, in model space
-varying vec2 vLocalPos;
-void main() {
-  // The quad is a unit square stretched over this frame's ink, so no pixel outside it is shaded.
-  vLocalPos = uRect.xy + (position.xy + 0.5) * uRect.zw;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(vLocalPos, 0.0, 1.0);
-}
+varying vec2 vInkLocal;
 `;
 
-const inkFragmentShader = /* glsl */ `
-precision highp float;
+const INK_VERTEX_BODY = /* glsl */ `
+#include <begin_vertex>
+transformed = vec3( uRect.xy + ( position.xy + 0.5 ) * uRect.zw, 0.0 );
+vInkLocal = transformed.xy;
+`;
 
+const INK_FRAGMENT_DECL = /* glsl */ `
 uniform int uCount;
 uniform int uTierSplit;
 uniform vec4 uBlobPos[${MAX_BLOBS}]; // xyz = center, w = cos(angle)
 uniform vec4 uBlobRad[${MAX_BLOBS}]; // xyz = semi-axes, w = sin(angle)
 uniform vec3 uBlend;                 // x = mainBlend, y = dropBlend, z = budBlend
 uniform mat3 uNormalMat;
-uniform vec3 uTint;
+varying vec2 vInkLocal;
 
-varying vec2 vLocalPos;
+// The Cast's flat-puddle treatment (prepareCastMaterial) reads a per-mesh varying; the ink decides
+// it per pixel, so a puddle lying low on the grass does not catch the grazing sky reflection and rim.
+float inkFlat = 0.0;
+#define vCastFlat inkFlat
 
 // Cubic polynomial smooth minimum (C2-continuous normals, exact outside blend zone).
 float smin(float a, float b, float k) {
@@ -87,7 +94,7 @@ float mapInk(vec3 p) {
   return smax(d, 5.8 - p.y, 0.85);
 }
 
-vec3 calcNormal(vec3 p) {
+vec3 calcInkNormal(vec3 p) {
   const vec2 e = vec2(0.08, -0.08);
   vec3 g =
     e.xyy * mapInk(p + e.xyy) +
@@ -98,27 +105,22 @@ vec3 calcNormal(vec3 p) {
   float len = length(g);
   return len > 1e-5 ? g / len : vec3(0.0, 0.0, 1.0);
 }
+`;
 
-float ggxD(float ndh, float a2) {
-  float d = ndh * ndh * (a2 - 1.0) + 1.0;
-  return a2 / max(3.14159265 * d * d, 1e-5);
-}
-
-float ggxG1(float ndx, float k) {
-  return ndx / max(ndx * (1.0 - k) + k, 1e-5);
-}
-
-void main() {
+/** Raymarches the ink at the start of the fragment: discards misses, sets alpha and the normal. */
+const INK_FRAGMENT_MARCH = /* glsl */ `
+vec3 inkNormal = vec3(0.0, 0.0, 1.0);
+{
   if (uCount <= 0) discard;
 
-  float pxSize = clamp(max(fwidth(vLocalPos.x), fwidth(vLocalPos.y)), 0.25, ${MAX_PX_SIZE.toFixed(1)});
+  float pxSize = clamp(max(fwidth(vInkLocal.x), fwidth(vInkLocal.y)), 0.25, ${MAX_PX_SIZE.toFixed(1)});
 
   // Fast 2D XY bounding reject so empty quad pixels exit immediately.
   float xyBound = 1e5;
   for (int i = 0; i < ${MAX_BLOBS}; i++) {
     if (i >= uCount) break;
     float maxR = max(uBlobRad[i].x, uBlobRad[i].y);
-    xyBound = min(xyBound, length(vLocalPos - uBlobPos[i].xy) - maxR);
+    xyBound = min(xyBound, length(vInkLocal - uBlobPos[i].xy) - maxR);
   }
   if (xyBound > max(uBlend.x, uBlend.z) * 0.55 + pxSize * 2.0) discard;
 
@@ -130,7 +132,7 @@ void main() {
   bool hit = false;
 
   for (int march = 0; march < 44; march++) {
-    vec3 p = vec3(vLocalPos, zStart - t);
+    vec3 p = vec3(vInkLocal, zStart - t);
     float d = mapInk(p);
     if (d < minD) {
       minD = d;
@@ -144,110 +146,85 @@ void main() {
     if (t > 56.0) break;
   }
 
-  float alpha = 1.0;
   float hitT = t;
   if (!hit) {
     float aaWidth = pxSize * 0.9;
     if (minD > aaWidth) discard;
-    alpha = 1.0 - smoothstep(0.0, aaWidth, minD);
+    diffuseColor.a *= 1.0 - smoothstep(0.0, aaWidth, minD);
     hitT = minT;
   }
 
-  vec3 hitPos = vec3(vLocalPos, zStart - hitT);
-  vec3 nLocal = calcNormal(hitPos);
-  vec3 N = normalize(uNormalMat * nLocal);
-  vec3 V = vec3(0.0, 0.0, 1.0);
-
-  // Match CastRenderer's lighting rig and models/bean matte rubber material (src/game/cast.ts):
-  // - Warm sun key up and to the right: DirectionalLight(0xffe9c2, 2.32) at (220, 380, 300)
-  // - Hemisphere fill: sky 0xd8e8f4, ground 0x7c7b72, intensity 0.50 (plus soft ambient floor)
-  // - Soft broad matte-rubber response (no clearcoat glint, no sharp environment reflection)
-  //   and the same warm sun Fresnel rim as models/bean.
-  vec3 L = normalize(vec3(220.0, 380.0, 300.0));
-  vec3 H = normalize(L + V);
-  float ndl = max(dot(N, L), 0.0);
-  float ndv = clamp(dot(N, V), 0.001, 1.0);
-  float ndh = max(dot(N, H), 0.0);
-  float vdh = clamp(dot(V, H), 0.0, 1.0);
-
-  // Charcoal-black matte core (matches models/bean rubber albedo).
-  vec3 albedo = vec3(0.011, 0.011, 0.010) * uTint;
-  // Linear RGB of 0xffe9c2 * 2.32
-  vec3 sunCol = vec3(1.0, 0.815, 0.541) * 2.32;
-  // Linear RGB of sky (0xd8e8f4) and ground (0x7c7b72)
-  vec3 skyCol = vec3(0.687, 0.807, 0.905);
-  vec3 gndCol = vec3(0.201, 0.198, 0.168);
-
-  vec3 diffuse = (albedo / 3.14159265) * sunCol * ndl;
-  diffuse += albedo * mix(gndCol, skyCol, N.y * 0.5 + 0.5) * 0.72;
-  // Subtle cool-neutral sky ambient floor matching models/bean's PMREM fill so shadows stay
-  // velvety dark charcoal like the living bean rather than crushing to jet black.
-  diffuse += mix(vec3(0.0025, 0.0026, 0.0024), vec3(0.0055, 0.0062, 0.0068), N.y * 0.5 + 0.5) * uTint;
-
-  // Soft matte-rubber specular matching models/bean (no clearcoat glint, no mirror sky reflection)
-  // so the transition from the living bean to death frame 0 and trailing drops stays uniformly matte.
-  const float rough = 0.48;
-  const float a = rough * rough;
-  const float a2 = a * a;
-  const float k = ((rough + 1.0) * (rough + 1.0)) * 0.125;
-  const float F0 = 0.04;
-  float F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
-  float spec = (ggxD(ndh, a2) * ggxG1(ndl, k) * ggxG1(ndv, k) * F) / max(4.0 * ndl * ndv, 1e-4);
-  vec3 specular = sunCol * spec * ndl * 0.28;
-
-  // Damp grazing rim and sheen on flattened puddles sitting low on the grass line
-  // (same flat-puddle treatment as jelly in cast.ts so flat ink stays rich charcoal, not grey).
-  float flatPuddle = (1.0 - smoothstep(7.2, 11.5, hitPos.y)) * smoothstep(0.62, 0.92, N.y);
-  float flatDamp = 1.0 - 0.72 * flatPuddle;
-
-  // World-oriented warm sun Fresnel rim (identical parameters to models/bean in cast.ts).
-  float rimFresnel = pow(1.0 - ndv, 2.9);
-  float sunMask = smoothstep(0.14, 0.80, dot(N, normalize(vec3(0.42, 0.86, 0.28))));
-  vec3 rim = vec3(0.85, 0.72, 0.46) * sunMask * rimFresnel * flatDamp;
-
-  vec3 color = diffuse + specular * mix(1.0, 0.65, flatPuddle) + rim;
-  gl_FragColor = vec4(color, alpha);
+  vec3 hitPos = vec3(vInkLocal, zStart - hitT);
+  vec3 nLocal = calcInkNormal(hitPos);
+  // The camera looks down -Z without rotating, so world space is view space.
+  inkNormal = normalize(uNormalMat * nLocal);
+  inkFlat = (1.0 - smoothstep(7.2, 11.5, hitPos.y)) * smoothstep(0.62, 0.92, inkNormal.y);
 }
+#include <clipping_planes_fragment>
 `;
+
+const INK_FRAGMENT_NORMAL = /* glsl */ `
+#include <normal_fragment_maps>
+normal = inkNormal;
+`;
+
+const TINT = new THREE.Color();
 
 export class BeanInkRenderer {
   readonly wrapper = new THREE.Group();
   private mesh: THREE.Mesh;
   private geometry: THREE.PlaneGeometry;
-  private material: THREE.ShaderMaterial;
+  private material: THREE.MeshStandardMaterial;
+  private baseColor: THREE.Color;
   private blobPos: THREE.Vector4[];
   private blobRad: THREE.Vector4[];
   private blendUniform = new THREE.Vector3();
   private normalMat = new THREE.Matrix3();
-  private tintColor = new THREE.Color(0xffffff);
   private rect = new THREE.Vector4();
+  private uniforms: Record<'uCount' | 'uTierSplit', { value: number }> & Record<string, THREE.IUniform>;
 
-  constructor() {
+  /**
+   * `prepareMaterial` is the Cast's own material setup (`prepareCastMaterial` for the bean's rubber),
+   * applied after the ink's raymarch hooks so it adds its rim and light scaling on top of them.
+   */
+  constructor(prepareMaterial: (material: THREE.MeshStandardMaterial) => void) {
     this.blobPos = Array.from({ length: MAX_BLOBS }, () => new THREE.Vector4());
     this.blobRad = Array.from({ length: MAX_BLOBS }, () => new THREE.Vector4());
     // A unit square: `uRect` stretches it over the ink of the frame being drawn.
     this.geometry = new THREE.PlaneGeometry(1, 1);
-    this.material = new THREE.ShaderMaterial({
-      vertexShader: inkVertexShader,
-      fragmentShader: inkFragmentShader,
-      uniforms: {
-        uCount: { value: 0 },
-        uTierSplit: { value: 0 },
-        uBlobPos: { value: this.blobPos },
-        uBlobRad: { value: this.blobRad },
-        uBlend: { value: this.blendUniform },
-        uNormalMat: { value: this.normalMat },
-        uTint: { value: this.tintColor },
-        uRect: { value: this.rect },
-      },
+    this.uniforms = {
+      uCount: { value: 0 },
+      uTierSplit: { value: 0 },
+      uBlobPos: { value: this.blobPos },
+      uBlobRad: { value: this.blobRad },
+      uBlend: { value: this.blendUniform },
+      uNormalMat: { value: this.normalMat },
+      uRect: { value: this.rect },
+    };
+    // The bean's rubber, as its GLB has it (src/game/cast.ts tunes it the same way for both).
+    this.material = new THREE.MeshStandardMaterial({
+      name: 'rubber',
+      color: new THREE.Color(0.019, 0.019, 0.024),
+      roughness: 0.42,
+      metalness: 0,
       transparent: true,
-      premultipliedAlpha: false,
-      blending: THREE.NormalBlending,
       depthTest: false,
       depthWrite: false,
       side: THREE.DoubleSide,
-      toneMapped: false,
     });
+    this.material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, this.uniforms);
+      shader.vertexShader =
+        INK_VERTEX_DECL + shader.vertexShader.replace('#include <begin_vertex>', INK_VERTEX_BODY);
+      shader.fragmentShader =
+        INK_FRAGMENT_DECL +
+        shader.fragmentShader
+          .replace('#include <clipping_planes_fragment>', INK_FRAGMENT_MARCH)
+          .replace('#include <normal_fragment_maps>', INK_FRAGMENT_NORMAL);
+    };
+    this.material.customProgramCacheKey = () => 'bean-ink-v2';
+    prepareMaterial(this.material);
+    this.baseColor = this.material.color.clone();
     this.mesh = new THREE.Mesh(this.geometry, this.material);
     this.mesh.frustumCulled = false;
     this.wrapper.add(this.mesh);
@@ -296,12 +273,13 @@ export class BeanInkRenderer {
     const margin = Math.max(field.mainBlend, field.budBlend) * 0.55 + EDGE_MARGIN;
     this.rect.set(minX - margin, minY - margin, maxX - minX + 2 * margin, maxY - minY + 2 * margin);
 
-    this.material.uniforms.uCount!.value = count;
-    this.material.uniforms.uTierSplit!.value = tier0;
+    this.uniforms.uCount.value = count;
+    this.uniforms.uTierSplit.value = tier0;
     this.blendUniform.set(field.mainBlend, field.dropBlend, field.budBlend);
 
-    if (colorHex === 0xffffff) this.tintColor.setRGB(1, 1, 1);
-    else this.tintColor.setHex(colorHex);
+    // Tinted like a living Cast material: its base colour times the actor's colour.
+    this.material.color.copy(this.baseColor);
+    if (colorHex !== 0xffffff) this.material.color.multiply(TINT.setHex(colorHex));
 
     const rad = (angleDeg * Math.PI) / 180;
     const zScale = (Math.abs(sx) + Math.abs(sy)) / 2;

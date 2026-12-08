@@ -418,13 +418,32 @@ describe('End-of-game local storage', () => {
     expect(s.entries[0]!.name).toBe('Tie');
     expect(s.entries.at(-1)!.score).toBe(600);
   });
-  test('zero-point games are persisted too', () => {
+  test('a zero-point game is not saved and shows the board on the death step (menu_highscore)', () => {
     const st = new MemoryStorage(),
       g = ready();
+    st.setItem(NAME_KEY, 'Kept');
     g.board = new Scoreboard(st);
     g.lives = 0;
     g.tick();
-    expect(st.getItem(SCORE_KEY)).not.toBeNull();
+    expect(st.getItem(SCORE_KEY)).toBeNull();
+    expect(g.board.entries.every((e) => e.name === '<nobody>')).toBe(true);
+    expect(g.board.name).toBe('Kept');
+    expect(g.mode).toBe('scores');
+    // a kill after death cannot bring the name prompt back: it is decided at death
+    g.score = 100;
+    ticks(g, 200);
+    expect(g.needsName).toBe(false);
+  });
+  test('the name prompt opens 120 steps after the death step (alarm[0] = 120)', () => {
+    const g = ready();
+    g.score = 1200;
+    g.lives = 0;
+    g.tick();
+    expect(g.mode).toBe('dying');
+    ticks(g, 119);
+    expect(g.needsName).toBe(false);
+    g.tick();
+    expect(g.needsName).toBe(true);
   });
   test('malformed or blocked storage cannot break gameplay', () => {
     const st = new MemoryStorage();
@@ -441,5 +460,58 @@ describe('End-of-game local storage', () => {
     const board = new Scoreboard(blocked);
     expect(() => board.add('Player', 100)).not.toThrow();
     expect(board.entries[0]!.score).toBe(100);
+  });
+});
+
+describe('After death and other step-order contracts', () => {
+  test('enemies keep spawning after death; ones that leave the room stop counting', () => {
+    const g = ready();
+    g.canSpawn = true;
+    g.lives = 0;
+    g.tick();
+    expect(g.player.alive).toBe(false);
+    const seen = new Set<number>();
+    for (let i = 0; i < 2400; i++) {
+      g.tick();
+      for (const e of g.actors) if (e.alive && isEnemy(e)) seen.add(e.id);
+      // fleeing enemies leave the room and are deactivated
+      for (const e of g.actors.filter((a) => a.alive && isEnemy(a))) {
+        const b = bounds(e);
+        expect(b.right >= 0 && b.left <= 2000).toBe(true);
+      }
+    }
+    expect(g.killed).toBe(0);
+    // more than the cap of five, so deactivation keeps the cap from stalling spawning
+    expect(seen.size).toBeGreaterThan(5);
+  });
+  test('a sheep that dies to a wheel in a step with a kick anywhere is kicked away (o_sheepball Create)', () => {
+    const g = ready();
+    g.player.x = 1000;
+    g.player.sx = 1;
+    g.attack('kick');
+    const sheep = g.spawnEnemy('sheep', 300);
+    let body: (typeof g.actors)[number] | undefined;
+    for (let i = 0; i < 20 && !body; i++) {
+      g.tick();
+      if (g.kickActive && sheep.alive) {
+        g.kill(sheep);
+        body = g.actors.find((e) => e.kind === 'sheepball');
+      }
+    }
+    expect(body).toBeDefined();
+    expect(body!.vx).toBe(30);
+  });
+  test("a sheep's hit lands on the step the shield runs out (OP End Step runs first)", () => {
+    const g = ready();
+    g.player.x = 1000;
+    g.shield = 1;
+    const lives = g.lives;
+    const sheep = g.spawnEnemy('sheep', 1020);
+    sheep.y = 380 - 80;
+    sheep.needHit = true;
+    sheep.sx = -1;
+    g.tick();
+    expect(g.shield).toBe(0);
+    expect(g.lives).toBe(lives - 1);
   });
 });

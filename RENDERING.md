@@ -119,11 +119,15 @@ in `src/game/cast-load.ts`:
   for a coloured actor. The animation widget previews it (`bun run anim:widget <model> --contour`).
 - **Bean death ink shader (`src/game/cast-bean-ink.ts`).** For `s_bean_die`, `CastRenderer` draws the
   deterministic blob field from `beanDeathField(frame, flightDistance)` (`src/anim/bean.ts`) through
-  `BeanInkRenderer`, a raymarched 3D smooth-union (`smin`) metaball shader lit by the Stage's
-  upper-right sun and composited through the same HDR tone-mapping pass. The upper and lower ink
-  spheres merge on impact, pull apart with a concave liquid neck, and disintegrate into round matte
-  charcoal-black drops shaded to match the living bean's matte rubber material (`models/bean`, soft
-  broad sheen and warm sun Fresnel rim, no clearcoat glint or mirror sky reflection).
+  `BeanInkRenderer`, a raymarched 3D smooth-union (`smin`) metaball field composited through the
+  same HDR tone-mapping pass. The upper and lower ink spheres merge on impact, pull apart with a
+  concave liquid neck, and disintegrate into round charcoal-black drops. The raymarch only finds the
+  surface (it discards misses, sets the edge alpha and the normal): it runs inside a
+  `MeshStandardMaterial` that `prepareCastMaterial(mat, 'models/bean')` prepares exactly like the
+  living bean's rubber, so the ink gets the same sun, hemisphere fill, stage environment reflection
+  and warm Fresnel rim, and the bean does not lose its shine when it bursts. The Cast's
+  flat-puddle treatment (`vCastFlat`) is decided per pixel for the ink, so puddles low on the grass
+  stay dark instead of catching the grazing sky reflection.
   When a Bean dies to the stickman's melee hit, the upper ink mass (and its trailing daughters,
   wake drops, impact bounce drops, and contact shadow) flies away from the stickman by
   `flightDistance = clamp(185 - |bean.x - player.x|, 75, 185)` game px — further the closer the

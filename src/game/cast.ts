@@ -851,7 +851,8 @@ export class CastRenderer {
   private compositeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private compositeGeometry = new THREE.PlaneGeometry(2, 2);
   private compositeMaterial: THREE.ShaderMaterial;
-  private beanInk = new BeanInkRenderer();
+  // The bean's death ink is lit as the living bean's rubber, so the bean keeps its shine as it bursts.
+  private beanInk = new BeanInkRenderer((mat) => prepareCastMaterial(mat, 'models/bean', false));
 
   private bound = new Map<Actor, ModelInstance>();
   private free = new Map<string, ModelInstance[]>();
@@ -1007,7 +1008,7 @@ export class CastRenderer {
     const target = this.castTarget!;
 
     // Bean death (`s_bean_die`): render the procedural two-sphere ink field through the 3D
-    // smooth-union metaball shader so the spheres merge, neck and disintegrate in the bean's matte look.
+    // smooth-union metaball shader so the spheres merge, neck and disintegrate in the bean's rubber.
     if (draw.sprite === 's_bean_die') {
       const steppedFrame = Math.floor(pos);
       if (

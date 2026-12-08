@@ -11,9 +11,10 @@ improvement, such as the graphics and the music.
 ## Gameplay is frozen
 
 The game is balanced around its original numbers, so its rules never change. `src/game/engine.ts`
-is identical to the 2D port's and stays that way: coordinates, collision masks, hitboxes, hit frames,
-timers, animation speeds and frame counts. `PORTING.md` lists each number and its source in the
-original.
+keeps them exactly: coordinates, collision masks, hitboxes, hit frames, timers, animation speeds and
+frame counts. `PORTING.md` lists each number and its source in the original. It started identical
+to the 2D port's; the only changes since are port bugs fixed, with the user's approval, to match the
+original more closely (`PORTING.md`, "Fixed port bugs").
 
 Graphics work is rendering only: it reads the `Game` state the engine produces and draws it. Actors
 whose sprite is covered by a pose solver registered in `src/anim/index.ts` (the five rigged
