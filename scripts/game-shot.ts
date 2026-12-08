@@ -7,7 +7,7 @@
 //   action, burst    (group "scenes") the two gameplay frames of the concept art
 //                    (concept-art/renders/04-scenes), staged as concept-art/tools/scene.ts stages them
 //   effects          (group "scenes") what those two leave out, with no concept frame: the swing
-//                    trail, the shielded player and the bonus ghost, a sheepball, a fading corpse;
+//                    trail, the player Immortal and in the bonus, a sheepball, a fading corpse;
 //                    below it, the player's death in the grey of the death fade
 //   powerups         (group "scenes") the four 3D power-ups at four ticks of their rock and spin
 //   crates           (group "scenes") every procedural crate surface variant side by side at rest
@@ -21,8 +21,8 @@
 //                    one more frame facing left
 //   light-<state>    (group "light") the light system (RENDERING.md): the sun clear of the trees,
 //                    peeking past a crown and hidden behind it, with Skeletons across the screen
-//                    and in the trees' shade; the glow lights; the barn's roof crossing the sun;
-//                    the wheel at four angles
+//                    and in the trees' shade; the glow lights; the Stickman's auras; the barn's
+//                    roof crossing the sun; the wheel at four angles
 //   live-<tick>      (group "live") the scripted run of src/shot.ts at that tick, with the HUD
 //   ui-<screen>      (group "ui") fixed UI screens (menu, pause, scores, hud, tutorial-swipe,
 //                    tutorial-attack)
@@ -444,6 +444,34 @@ views.push(
     group: 'light',
     band: [30, 330],
     states: [780, 860, 940].map((viewX) => ({ game: { viewX }, actors: [] })),
+  },
+  {
+    // the Stickman's auras (src/game/cast-aura.ts): Immortal, in the bonus, and both, at two ticks
+    // each, against the tower and against the sky
+    name: 'light-aura',
+    group: 'light',
+    band: [200, 440],
+    states: (
+      [
+        [{ shield: 200 }, 4, 's_stickman_stand', 700],
+        [{ shield: 200 }, 19, 's_stickman_run', 520],
+        [{ bonus: 200 }, 4, 's_stickman_stand', 700],
+        [{ bonus: 200 }, 11, 's_stickman_run', 520],
+        [{ shield: 200, bonus: 200 }, 4, 's_stickman_punch', 700],
+      ] as const
+    ).map(([game, tickCount, sprite, at]) =>
+      lightScene(
+        at,
+        [],
+        { ...game, tickCount },
+        {
+          sprite,
+          frame: sprite === 's_stickman_punch' ? 4 : 2,
+          // the engine turns the player white while the shield lasts
+          color: 'shield' in game ? 0xffffff : 0,
+        },
+      ),
+    ),
   },
   {
     name: 'light-wheel',

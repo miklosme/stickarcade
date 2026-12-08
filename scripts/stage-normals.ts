@@ -15,7 +15,17 @@
 //     above the cloth around them;
 //   - a bevel along the silhouette, so every outer edge leans outward whatever the height map
 //     says there.
-// Red: how far the surface leans to the picture's right; green: down the picture; blue: out of it.
+//   - the grain: the fine relief of the paint itself, so the spars' wood is not a smooth moulded
+//     cylinder. A height map from the image model is smooth by design (its prompt asks for it), and
+//     a smooth rounded beam under a highlight reads as plastic. The painted grain lines are darker
+//     than the wood beside them, so the paint's own fine light and dark (the picture less a blurred
+//     copy of it) is taken as a relief: a groove where the paint is darker, a ridge where it is
+//     lighter. The cloth takes a little of it, the wood all of it.
+// Red: how far the surface leans to the picture's right; green: down the picture. A normal is one
+// long, so the game rebuilds how far it points out of the picture from these two, and blue holds
+// the surface's gloss instead (SHEEN): how much of the sun's highlight it mirrors, and how strongly
+// its edges are lit. The wood is dull and its grooves duller, the cloth takes no highlight, the hub
+// is polished by the turning.
 //
 // The flat picture is the painted one with the hub's light taken out. The hub is a round cap in
 // the middle of the turn, so a highlight painted on it circles the pivot as the wheel turns, which
@@ -40,6 +50,19 @@ const RELIEF = 22;
 const BEVEL = { height: 3.2, width: 5 };
 /** The sigma of the blur over the height map, in layer pixels: no grain finer than an edge. */
 const SMOOTH = 1.1;
+/**
+ * The paint's grain as a relief: layer pixels of height per unit of the paint's fine light and dark
+ * (`wood` and `cloth`), the sigma of the blur that is taken from it, which sets how fine the
+ * grain is, and the sigma of the blur along the wood's grain.
+ */
+const GRAIN = { wood: 30, cloth: 8, sigma: 2.2, along: 4 };
+/** The cloth is thin: its torn edges are bevelled this much of `BEVEL.height`. */
+const CLOTH_BEVEL = 0.4;
+/**
+ * The gloss (blue): of the wood on its ridges and in its grooves, of the cloth and of the hub. The
+ * game's lit material (render.ts) scales the highlight by it and the lit edges by a part of it.
+ */
+const SHEEN = { ridge: 0.42, groove: 0.04, cloth: 0, hub: 0.85 };
 
 const layer = stage.layers.wheel!;
 const W = layer.w * stage.scale,
@@ -108,11 +131,87 @@ const smooth = (t: number) => {
   const c = Math.min(1, Math.max(0, t));
   return c * c * (3 - 2 * c);
 };
+// The paint: how light it is, and how much of a pixel is cloth. The sails are pink, their red,
+// green and blue close to a light pink; the spars, the ropes and the hub are brown, their blue
+// well under their green.
+const light = new Float32Array(W * H),
+  clothRaw = new Float32Array(W * H);
+for (let i = 0; i < W * H; i++) {
+  const r = colour.data[i * 4]! / 255,
+    g = colour.data[i * 4 + 1]! / 255,
+    b = colour.data[i * 4 + 2]! / 255;
+  light[i] = 0.3 * r + 0.59 * g + 0.11 * b;
+  clothRaw[i] = smooth((b / Math.max(g, 0.02) - 0.72) / 0.16) * smooth((r - 0.5) / 0.15);
+}
+const cloth = blur(clothRaw, 1.2);
+// The fine light and dark of the paint: the picture's lightness less a blurred copy, relative to
+// that copy so a dark spar's grain counts as much as a light one's. Outside the silhouette and
+// along its edge it is nothing: the bevel is the edge there.
+const wide = blur(light, GRAIN.sigma);
+const grain = new Float32Array(W * H);
+for (let i = 0; i < W * H; i++)
+  grain[i] =
+    alpha[i]! < 0.5 ? 0 : ((light[i]! - wide[i]!) / Math.max(wide[i]!, 0.08)) * smooth(inside[i]! / 3);
+const hubR = 25,
+  hubX = -layer.x * stage.scale,
+  hubY = -layer.y * stage.scale;
+// Wood's grain runs along the spar, and every spar runs out from the pivot: the grain is drawn out
+// along the line to the pivot (a blur along it, `GRAIN.along`), which keeps the painted lines and
+// drops the paint's speckle, which runs no way in particular.
+const sample = (src: Float32Array, x: number, y: number) => {
+  const x0 = Math.max(0, Math.min(W - 2, Math.floor(x))),
+    y0 = Math.max(0, Math.min(H - 2, Math.floor(y)));
+  const fx = Math.max(0, Math.min(1, x - x0)),
+    fy = Math.max(0, Math.min(1, y - y0));
+  const at = (xx: number, yy: number) => src[yy * W + xx]!;
+  return (
+    (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) +
+    (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy
+  );
+};
+const fibre = new Float32Array(W * H);
+{
+  const r = Math.ceil(GRAIN.along * 2.5);
+  for (let i = 0; i < W * H; i++) {
+    if (alpha[i]! < 0.5) continue;
+    const x = (i % W) + 0.5,
+      y = ((i / W) | 0) + 0.5;
+    const dx = x - hubX,
+      dy = y - hubY,
+      d = Math.max(Math.hypot(dx, dy), 1);
+    let v = 0,
+      sum = 0;
+    for (let t = -r; t <= r; t++) {
+      const k = Math.exp(-(t * t) / (2 * GRAIN.along * GRAIN.along));
+      v += sample(grain, x - 0.5 + (dx / d) * t, y - 0.5 + (dy / d) * t) * k;
+      sum += k;
+    }
+    // the hub is a turned cap: no grain on it
+    fibre[i] = (v / sum) * smooth((Math.hypot(dx, dy) - hubR) / 4);
+  }
+}
 const surface = new Float32Array(W * H);
 const relief = blur(height, SMOOTH);
-for (let i = 0; i < W * H; i++)
-  surface[i] = relief[i]! * RELIEF + smooth(inside[i]! / BEVEL.width) * BEVEL.height;
+for (let i = 0; i < W * H; i++) {
+  const c = cloth[i]!;
+  const bevel = BEVEL.height * (1 - c * (1 - CLOTH_BEVEL));
+  surface[i] =
+    relief[i]! * RELIEF +
+    smooth(inside[i]! / BEVEL.width) * bevel +
+    fibre[i]! * GRAIN.wood * (1 - c) +
+    grain[i]! * GRAIN.cloth * c;
+}
 const z = blur(surface, 0.7);
+// The gloss: the wood's ridges against its grooves, the cloth, and the hub about the pivot.
+const sheen = new Float32Array(W * H);
+for (let i = 0; i < W * H; i++) {
+  const x = i % W,
+    y = (i / W) | 0;
+  const wood = SHEEN.groove + (SHEEN.ridge - SHEEN.groove) * smooth(0.5 + fibre[i]! * 5);
+  const hub = smooth((hubR + 1 - Math.hypot(x + 0.5 - hubX, y + 0.5 - hubY)) / 3);
+  const c = cloth[i]!;
+  sheen[i] = (wood * (1 - c) + SHEEN.cloth * c) * (1 - hub) + SHEEN.hub * hub;
+}
 
 const out = new PNG({ width: W, height: H });
 for (let y = 0; y < H; y++)
@@ -127,11 +226,11 @@ for (let y = 0; y < H; y++)
     const flat = alpha[i]! < 0.02;
     out.data.set(
       flat
-        ? [128, 128, 255, 255]
+        ? [128, 128, 0, 255]
         : [
             Math.round((nx / len) * 127.5 + 127.5),
             Math.round((ny / len) * 127.5 + 127.5),
-            Math.round((1 / len) * 127.5 + 127.5),
+            Math.round(sheen[i]! * 255),
             255,
           ],
       i * 4,
@@ -147,7 +246,7 @@ console.log(`public/${WHEEL_NORMAL}`, `${W} x ${H}`);
 const flatPng = new PNG({ width: W, height: H });
 flatPng.data.set(colour.data);
 // The hub, about the pivot the wheel turns on.
-const HUB = { radius: 25, edge: 4 };
+const HUB = { radius: hubR, edge: 4 };
 const px = -layer.x * stage.scale,
   py = -layer.y * stage.scale;
 const rings = Array.from({ length: HUB.radius + 2 }, () => [0, 0, 0, 0]);

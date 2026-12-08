@@ -119,6 +119,19 @@ const SHIELD_GLOW: [number, number, number] = [0.78, 0.88, 1.0];
 const SHIELD_OUT = 30;
 export const MAX_GLOW_LIGHTS = 4;
 
+/**
+ * The Stickman's auras this frame (cast-aura.ts): how strong the Immortal glow and the bonus flames
+ * are, 0 to 1. Each goes out over the last `SHIELD_OUT` ticks of its timer, as the shield's light
+ * does, so neither stops at once.
+ */
+export function playerAura(g: Game) {
+  return {
+    immortal: g.shield > 0 ? Math.min(1, g.shield / SHIELD_OUT) : 0,
+    bonus: g.bonus > 0 ? Math.min(1, g.bonus / SHIELD_OUT) : 0,
+    tick: g.tickCount,
+  };
+}
+
 /** The glowing things on or near the screen, the strongest first. */
 export function glowLights(g: Game): GlowLight[] {
   const lights: GlowLight[] = [];
