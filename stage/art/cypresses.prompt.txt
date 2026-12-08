@@ -1,12 +1,12 @@
-Image 1 is a layout card showing 8 tall far-distance cypress tree silhouettes (6 grouped on the left third with the first cut by the left edge, a wide empty space in the middle, 1 solitary cypress on the right, and 1 near the far right edge) on a flat blue backdrop. Image 2 shows two trees of the same game in its rich hand-painted gouache illustration style, lit softly from the upper-right sun.
+Image 1 is a layout card showing 8 tall, soft far-distance cypress columns (6 grouped on the left third with the first cut by the left edge, a wide empty space in the middle, 1 solitary column on the right, and 1 near the far right edge) on a flat blue backdrop. Image 2 is the game's painted stage showing the pale hazy sky-sage palette and soft rounded cypress columns.
 
-Paint ONLY the 8 cypress trees of image 1 in the same rich hand-painted gouache illustration style and brushwork quality as image 2 (do NOT copy image 2's golden colours or round shapes). Keep all 8 cypresses in their exact positions, widths, heights and tapering silhouettes from image 1, and leave the wide empty middle completely empty pure blue — do NOT add any extra trees.
+Paint ONLY the 8 cypress columns of image 1 in a soft, refined hand-painted gouache illustration style — keeping EVERY column's exact position, width, height, gently wavy vertical sides and soft ROUND dome tip from image 1, and leaving the wide empty middle completely empty pure blue (do NOT add any extra trees).
 
-Foliage and light: paint graceful tapering Mediterranean cypress columns with gently pointed-rounded tops, built from soft layered upward-sweeping foliage tufts, visible broad gouache brushstrokes and delicate organically tufted outer edges. Keep them pale, low-contrast and heavily hazed for far atmospheric distance: a slightly warmer pale sunlit right side (#c6d5be), pale hazy sage-green body (#b0c8b7), and a cooler hazy sage-blue shaded left core (#94b1a6), with gentle internal brush texture.
+Silhouette (CRITICAL): every cypress MUST remain a tall, soft column with gently wavy sides and a soft ROUNDED dome tip — NEVER pointed, NEVER spiky, NEVER flame-shaped, NEVER pine/fir-shaped, and NEVER jagged feathered spikes! Keep the outer contour soft, round and undulating like image 1 and image 2.
 
-Outlines and base: use almost no outline — soft painterly edges fading gently into the atmospheric distance, never a dark outline or cartoon border. Keep full foliage smoothly all the way down to the bottom of each silhouette in image 1, with NO skinny stick trunks at the bottom.
+Texture, light and haze: inside the soft column silhouettes, paint subtle, delicate broad gouache brushwork and soft rounded foliage clumps so they feel hand-painted rather than smooth flat clay, while staying almost flat, heavily hazed and barely darker than the pale sky: pale warm sage-green on the gently sunlit upper-right side (#bbcbb1), pale hazy sage-green body (#b0c8b7), and a very softly shaded cool sage-blue left side (#a0bdb1). Use almost no outline — soft painterly edges fading gently into the atmospheric distance, never a dark or cartoon border. Continue full foliage cleanly down to the bottom of each silhouette in image 1, with NO skinny stick trunks.
 
 The backdrop is one flat, uniform pure blue (#0000ff) everywhere around the 8 cypresses: no gradient, no ground, no sky, no shadow, nothing else in the picture.
 
-refs: card:cypresses, stage/art/trees.webp
+refs: card:cypresses, concept-art/renders/04-scenes/scene-environment.png
 model: google/gemini-nano-banana-2.1, 16:9, 2K

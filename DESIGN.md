@@ -210,10 +210,10 @@ are flat pictures in the game too, and each scrolls a little slower than the one
 
 What `scene-environment` shows. Sizes and places come from the game's layers.
 
-- **Cypresses.** Tall, gracefully tapering Mediterranean columns with soft feathered upward-sweeping
-  foliage tufts and gently pointed-rounded tips, in loose groups of different heights. Pale,
-  heavily hazed and low-contrast: a slightly warmer sunlit right edge, a pale sage body and a
-  cooler sage-blue shaded left core, with broad gouache brushwork and almost no outline.
+- **Cypresses.** Tall soft columns with gently wavy sides and a round tip, in loose groups of
+  different heights. Pale, heavily hazed and low-contrast: almost flat and barely darker than the
+  sky, with soft broad gouache brushwork inside, a slightly warmer sunlit right edge, a pale sage
+  body, a softly shaded cool sage-blue left side, and almost no outline.
 - **Windmill.** A tapering tower of broad upright planks of uneven width, with a boxy plank cap in
   a brighter crimson above a dustier body, two ledges, an arched window and an arched door, both
   dark blue-grey. Plank lines are painted strokes with a few nicks and cracks. Four thick spars
@@ -231,14 +231,16 @@ What `scene-environment` shows. Sizes and places come from the game's layers.
   **The gable end is in shade and still clearly red-brown wood:** its planks read, and its trim
   turns blue-grey.
 - **Trees.** A warm terracotta trunk with vertical painterly bark brushwork that flares at the foot
-  and fans into dark warm-brown branches tucked under the crown. The crown is built from layered,
+  and fans into warm dark-brown branches tucked under the crown. The crown is built from layered,
   painterly clustered leaf masses with visible medium-sized leaf shapes and directional gouache
-  brushwork: warm golden-ochre sunlit clusters and a soft pale-gold rim on the upper-right, rich
-  ochre midtones in the body, and a deeper warm olive shaded core and underside, with gentle
-  dappled colour variation, organic leaf-cluster edges, and softer, thinner olive-brown outlines.
-- **Near bushes.** Low rolling mounds built from lush, layered painterly leaf clusters with broad
-  brushwork, sunlit yellow-green upper-right crests and rims, rich midtone yellow-green bodies,
-  deeper olive-green shaded cores and overlap crevices, and thinner organic dark-olive outlines
+  brushwork: glowing warm golden-ochre sunlit clusters and a luminous pale-gold rim on the
+  upper-right, rich warm ochre midtones in the body, and a warm clean golden-olive shaded core and
+  underside, with organic leaf-cluster edges and soft, light outlines (none on the sunlit crest, a
+  thin warm olive edge underneath).
+- **Near bushes.** Larger overlapping low mounds of varied widths and heights (rising tallest toward
+  the barn) with a scalloped leafy outline, built from lush layered painterly leaf clusters with
+  broad brushwork, sunlit yellow-green upper-right crests and rims, rich midtone yellow-green
+  bodies, deeper olive-green shaded cores and overlap crevices, and a clear organic dark-olive line
   (strongest of the three foliage layers since they sit closest to the camera).
 - **Grass.** On top, a thin fringe of fine, bright yellow blades of uneven height. Over the edge,
   two or three rows of chunky rounded tufts like hanging leaves, each with a lighter top and a

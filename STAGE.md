@@ -38,7 +38,7 @@ sprite it replaces, so the parallax is the Original's.
 | `hedge`     | `bg_bigbushes`     | 0.7           | isolated from the Concept frame                                 |
 | `barn`      | `s_barn`           | 0.6           | painted from the sprite, in the frame's look                    |
 | `trees`     | `bg_trees`         | 0.5           | painted from layout cards of `bg_trees` (`trees`, `trees-more`) |
-| `bushes`    | `bg_smallbushes`   | 0.3           | painted from a layout card of `bg_smallbushes` + extensions     |
+| `bushes`    | `bg_smallbushes`   | 0.3           | painted from scalloped layout cards of the frame's mounds       |
 | `ground`    | `bg_ground`        | 0 (the world) | isolated from the Concept frame                                 |
 
 - The wheel is its own picture and turns about its hub by `g.windmill`, as the sprite does.
@@ -76,15 +76,17 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
   upper-right light, shaded cores, thinner organic outlines that fade with distance) instead of
   copying the flatter, more cartoony foliage of the Concept frame:
   - `trees` uses `card:trees-frame` (`bg_trees` at the frame's camera, columns 295..1148) with the
-    Concept frame for sun direction and golden-ochre palette. Paint `trees` first: `trees-more`,
-    `cypresses` and `bushes` all take `stage/art/trees.webp` as their style reference so the whole
-    foliage set shares one painter's hand.
-  - `cypresses` uses `card:cypresses` (the eight column silhouettes at the frame's positions and
-    heights, on pure blue) so every column tapers cleanly with feathered foliage tufts and no peg
-    trunks.
-  - `bushes` uses `card:bushes` (`bg_smallbushes` at the frame's camera, columns 410..1263, with
-    its two narrow gaps bridged by a low base contour) on pure magenta, ending on a clean straight
-    horizontal base line with no hanging grass row underneath.
+    Concept frame for sun direction and glowing golden-ochre palette. Paint `trees` first:
+    `trees-more` and `bushes` take `stage/art/trees.webp` as their brushwork style reference.
+  - `cypresses` uses `card:cypresses` (the eight soft round-tipped, gently wavy column silhouettes
+    at the frame's positions and heights, on pure blue) paired with the Concept frame so every
+    column keeps its soft rounded column species and pale sky-sage haze with no peg trunks.
+  - `bushes` uses `card:bushes` (overlapping broad scalloped mounds matching the Concept frame's
+    varied widths and heights, rising to `y = 306` toward the barn, on pure magenta), ending on a
+    clean straight horizontal base line with no hanging grass row underneath. Its extensions
+    (`bushes-left`, `bushes-right`, `bushes-right2`) use matching pure scalloped layout cards
+    (`card:bushes-extend:<of>:<side>`) with `stage/art/bushes.webp` as style reference so the
+    cross-fade silhouettes line up cleanly without tiling or height steps.
 - **What the frame does not show is painted separately.** The frame shows 853 of a layer's 1000 to
   2000 game pixels.
   - `trees-more` holds the three trees that stand outside the frame. It is painted from a card of

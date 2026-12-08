@@ -49,12 +49,12 @@ const LAYOUT = {
     left: ['hedge-left'],
     right: ['hedge-right'],
   },
-  // 322 is the top of the frame's highest bush; 376 tucks the base cleanly behind the solid grass lip
+  // 306 is the top of the frame's tallest bush mound toward the barn; 376 tucks the base behind the grass lip
   bushes: {
     width: 1700,
     rate: 0.3,
     bottom: 376,
-    top: 322,
+    top: 306,
     left: ['bushes-left'],
     right: ['bushes-right', 'bushes-right2'],
   },
