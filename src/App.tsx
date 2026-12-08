@@ -1,14 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { latchBeanMeleeDeaths } from './anim/bean';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { assets, assetUrl, HEIGHT, layout, TOUCH_THRESHOLD } from './game/assets';
 import { Game } from './game/engine';
+import {
+  applyMenuEffects,
+  deriveMenuState,
+  isPromptState,
+  shouldAdvanceSimulation,
+  snapshotEngine,
+  transition,
+  type MenuEvent,
+  type MenuState,
+} from './game/menu';
+import { InputDeviceTracker, KEYBOARD_MEDIA_QUERY } from './game/input-device';
 import { Scoreboard } from './game/scores';
 import { GameAudio } from './game/audio';
 import { art, buttons, GameRenderer, ui, uiSpriteStyle, type GameButton } from './game/render';
 import type { CastLibrary } from './game/cast';
 import { loadCastLibrary } from './game/cast-load';
 import { stage as paintedStage, stageNames } from './game/stage';
+import { GamePrompt } from './ui/GamePrompt';
 import type { Shot } from './shot';
 import logo from './game/logo.json';
 
@@ -17,29 +30,43 @@ function Scene({
   textures,
   cast,
   audio,
+  inputDevice,
   update,
-  requestName,
+  menuStateRef,
+  syncMenu,
   shot,
+  observe,
 }: {
   game: Game;
   textures: THREE.Texture[];
   cast: Promise<CastLibrary>;
   audio: GameAudio;
+  inputDevice: InputDeviceTracker;
   update: () => void;
-  requestName: () => Promise<string | null>;
+  menuStateRef: { current: MenuState };
+  syncMenu: () => void;
   /** While set, the game stands still in the state `bun run game:shot` gave it (dev). */
   shot?: { current: Shot | null };
+  /** Dev hook so `shot.live`/`shot.stage` can feed ticks into the renderer's plank tracker. */
+  observe?: { current: (() => void) | null };
 }) {
   const renderer = useMemo(() => new GameRenderer(textures, cast), [textures, cast]);
   const fingerprint = useRef('');
-  const asking = useRef(false);
-  useEffect(() => () => renderer.dispose(), [renderer]);
+  useEffect(() => {
+    if (observe) observe.current = () => renderer.observe(game);
+    return () => {
+      if (observe) observe.current = null;
+      renderer.dispose();
+    };
+  }, [renderer, game, observe]);
   useFrame(({ gl }, delta) => {
     const still = shot?.current;
-    if (!still && !document.hidden && !asking.current) game.advance(delta);
+    if (!still && !document.hidden && shouldAdvanceSimulation(menuStateRef.current)) game.advance(delta);
     audio.play(game.sounds.splice(0));
     renderer.hideUI = still ? !still.hud : false;
+    renderer.promptOpen = isPromptState(menuStateRef.current);
     renderer.sprites = still?.sprites ?? false;
+    renderer.tutorialVariant = still?.tutorialVariant ?? inputDevice.current;
     renderer.render(gl, game);
     if (still) {
       still.ready ??= renderer.ready;
@@ -49,6 +76,7 @@ function Scene({
       game.mode,
       game.started,
       game.paused,
+      game.needsName,
       game.guiVisible,
       game.guiShift,
       game.player.visible,
@@ -58,17 +86,8 @@ function Scene({
     ].join(':');
     if (next !== fingerprint.current) {
       fingerprint.current = next;
+      syncMenu();
       update();
-    }
-    if (game.needsName && !asking.current && !still) {
-      asking.current = true;
-      // The original game also asks for a name after the death animation.
-      void requestName().then((name) => {
-        game.saveName(name);
-        game.accumulator = 0;
-        asking.current = false;
-        update();
-      });
     }
   }, 1);
   return null;
@@ -82,39 +101,54 @@ export default function App() {
     } catch {
       board = new Scoreboard();
     }
-    return new Game(size.logicalWidth, board);
+    const game = new Game(size.logicalWidth, board);
+    latchBeanMeleeDeaths(game);
+    return game;
   }, []);
   const audio = useMemo(() => new GameAudio(), []);
+  const inputDevice = useMemo(
+    () =>
+      new InputDeviceTracker({
+        matchMedia: window.matchMedia.bind(window),
+        maxTouchPoints: navigator.maxTouchPoints,
+      }),
+    [],
+  );
   const [textures, setTextures] = useState<THREE.Texture[] | null>(null);
   const castRef = useRef<Promise<CastLibrary> | null>(null);
   const [, refresh] = useState(0);
-  const update = () => refresh((n) => n + 1);
+  const update = useCallback(() => refresh((n) => n + 1), []);
+  const [menuState, setMenuState] = useState<MenuState>(() => deriveMenuState(snapshotEngine(game)));
+  const menuStateRef = useRef<MenuState>(menuState);
+  const dispatch = useCallback(
+    (event: MenuEvent) => {
+      const result = transition(menuStateRef.current, event);
+      const changed = result.state !== menuStateRef.current;
+      menuStateRef.current = result.state;
+      if (result.effects.length > 0) applyMenuEffects(game, result.effects);
+      if (changed) setMenuState(result.state);
+      if (changed || result.effects.length > 0) update();
+      return result;
+    },
+    [game, update],
+  );
+  const syncMenu = useCallback(() => {
+    dispatch({ type: 'SYNC', snapshot: snapshotEngine(game) });
+  }, [dispatch, game]);
   const stage = useRef<HTMLDivElement>(null);
   // Dev builds can hold the game still in a given state for `bun run game:shot` (src/shot.ts).
   const shot = useRef<Shot | null>(null);
+  const observe = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (import.meta.env.DEV) {
       const host = window as unknown as { stickarcadeShot?: unknown };
-      void import('./shot').then(({ createShot }) => (host.stickarcadeShot = createShot(game, shot)));
+      void import('./shot').then(({ createShot }) => (host.stickarcadeShot = createShot(game, shot, observe)));
       return () => {
         delete host.stickarcadeShot;
       };
     }
   }, [game]);
   const gestures = useRef(new Map<number, { anchor: number; movement: boolean }>());
-  const [dialog, setDialog] = useState<'name' | 'leave' | null>(null);
-  const answer = useRef<(value: string | null) => void>(() => {});
-  const requestName = () =>
-    new Promise<string | null>((resolve) => {
-      answer.current = resolve;
-      setDialog('name');
-    });
-  const closeDialog = (value: string | null) => {
-    if (dialog === 'name') answer.current(value);
-    if (dialog === 'leave' && value !== null) game.reset();
-    setDialog(null);
-    update();
-  };
   useEffect(() => {
     // Read-only diagnostics for checking this port against the GMX source.
     // Vite removes this branch from production builds.
@@ -122,6 +156,7 @@ export default function App() {
     const host = window as unknown as { stickarcadeSnapshot?: () => unknown };
     host.stickarcadeSnapshot = () => ({
       mode: game.mode,
+      menuState: menuStateRef.current,
       tick: game.tickCount,
       width: game.width,
       camera: game.camera,
@@ -205,29 +240,43 @@ export default function App() {
   }, [audio]);
   useEffect(() => {
     const media = window.matchMedia('(pointer: coarse)');
+    const fineMedia = window.matchMedia(KEYBOARD_MEDIA_QUERY);
     const resize = () => {
       const next = layout(window.innerWidth, window.innerHeight);
       game.resize(next.logicalWidth);
       game.mobile = media.matches || navigator.maxTouchPoints > 0;
+      inputDevice.refresh();
       setSize(next);
       update();
     };
     resize();
     window.addEventListener('resize', resize);
     media.addEventListener('change', resize);
+    fineMedia.addEventListener('change', resize);
     const handled = (key: string) =>
       ['ArrowLeft', 'ArrowRight', 's', 'S', 'd', 'D', 'Escape', 'Backspace', 'Enter'].includes(key);
     const down = (event: KeyboardEvent) => {
-      if (event.target instanceof Element && event.target.closest('dialog')) return;
+      if (isPromptState(menuStateRef.current)) return;
+      if (event.target instanceof Element && event.target.closest('dialog, input, textarea, [contenteditable]'))
+        return;
       if (event.key === 'Enter' && event.target instanceof HTMLButtonElement) return;
       if (!handled(event.key)) return;
+      inputDevice.onKeyDown();
       event.preventDefault();
       audio.unlock();
+      if (event.key === 'Escape' || event.key === 'Backspace') {
+        if (!event.repeat) dispatch({ type: 'ESCAPE', canPause: snapshotEngine(game).canPause });
+        return;
+      }
+      if (event.key === 'Enter') {
+        if (!event.repeat && menuStateRef.current === 'menu') dispatch({ type: 'PLAY', tutorial: false });
+        return;
+      }
       game.keyDown(event.key);
       update();
     };
     const up = (event: KeyboardEvent) => {
-      if (event.target instanceof Element && event.target.closest('dialog')) return;
+      if (isPromptState(menuStateRef.current)) return;
       if (!handled(event.key)) return;
       event.preventDefault();
       game.keyUp(event.key);
@@ -236,7 +285,7 @@ export default function App() {
       game.clearInput();
       game.move(0);
       gestures.current.clear();
-      game.pause();
+      dispatch({ type: 'BLUR', canPause: snapshotEngine(game).canPause });
       update();
     };
     const visibility = () => {
@@ -250,30 +299,36 @@ export default function App() {
     return () => {
       window.removeEventListener('resize', resize);
       media.removeEventListener('change', resize);
+      fineMedia.removeEventListener('change', resize);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       window.removeEventListener('blur', blur);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [game, audio]);
+  }, [game, audio, inputDevice, dispatch, update]);
   const action = (id: string) => {
     audio.unlock();
-    if (id === 'sound') audio.setEnabled(!audio.enabled);
-    if (id === 'play') game.start();
-    if (id === 'tutorial') game.start(true);
-    if (id === 'scores') game.showScores();
-    if (id === 'pause') game.pause();
-    if (id === 'continue') game.resume();
-    if (id === 'menu') game.backFromScores();
-    if (id === 'back') setDialog('leave');
-    if (id === 'punch' || id === 'kick') game.attack(id);
-    if (id === 'x')
+    if (id === 'sound') {
+      audio.setEnabled(!audio.enabled);
+      update();
+      return;
+    }
+    if (id === 'play') dispatch({ type: 'PLAY', tutorial: false });
+    else if (id === 'tutorial') dispatch({ type: 'PLAY', tutorial: true });
+    else if (id === 'scores') dispatch({ type: 'OPEN_SCORES' });
+    else if (id === 'pause') dispatch({ type: 'PAUSE', canPause: snapshotEngine(game).canPause });
+    else if (id === 'continue') dispatch({ type: 'RESUME' });
+    else if (id === 'menu') dispatch({ type: 'BACK_TO_MENU' });
+    else if (id === 'back') dispatch({ type: 'REQUEST_LEAVE' });
+    else if (id === 'punch' || id === 'kick') {
+      game.attack(id);
+      update();
+    } else if (id === 'x')
       window.open(
         `https://x.com/intent/tweet?text=${encodeURIComponent(`I just achieved ${game.score || game.board.entries[0]!.score} score in #StickArcade! https://stickarcade.miklos.dev`)}`,
         '_blank',
         'noopener,noreferrer',
       );
-    update();
   };
   const point = (event: React.PointerEvent) => {
     const rect = stage.current!.getBoundingClientRect();
@@ -283,10 +338,11 @@ export default function App() {
     };
   };
   const startGesture = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || game.paused || game.mode !== 'playing') return;
+    if (event.button !== 0 || menuStateRef.current !== 'playing') return;
     audio.unlock();
     if (event.pointerType === 'touch') {
       game.mobile = true;
+      inputDevice.onTouch();
       update();
     }
     const p = point(event);
@@ -311,6 +367,7 @@ export default function App() {
     gestures.current.delete(event.pointerId);
     if (wasMoving && !Array.from(gestures.current.values()).some((g) => g.movement)) game.touchMove(0);
   };
+  const promptOpen = isPromptState(menuState);
   return (
     <main>
       <div
@@ -319,6 +376,9 @@ export default function App() {
         role="application"
         aria-label="StickArcade. Left and right arrows to move, S to punch, D to kick. On touch screens, swipe the left side to move; tap the right side above the ground line to punch or below it to kick."
         style={{ width: size.width, height: size.height }}
+        onPointerDownCapture={(event) => {
+          if (event.pointerType === 'touch') inputDevice.onTouch();
+        }}
         onPointerDown={startGesture}
         onPointerMove={moveGesture}
         onPointerUp={endGesture}
@@ -343,18 +403,22 @@ export default function App() {
               textures={textures}
               cast={castRef.current}
               audio={audio}
+              inputDevice={inputDevice}
               update={update}
-              requestName={requestName}
+              menuStateRef={menuStateRef}
+              syncMenu={syncMenu}
               shot={shot}
+              observe={observe}
             />
           </Canvas>
         )}
         {textures &&
+          !promptOpen &&
           buttons(game).map((button) => (
             <OriginalButton key={button.id} button={button} scale={size.scale} action={action} />
           ))}
         {textures &&
-          (game.mode === 'menu' || game.paused) &&
+          (menuState === 'menu' || menuState === 'paused') &&
           (() => {
             const soundSprite = uiSpriteStyle('s_button_sound', audio.enabled ? 0 : 1, size.scale);
             return (
@@ -393,61 +457,25 @@ export default function App() {
               </button>
             );
           })()}
-      </div>
-      {dialog && <OriginalDialog kind={dialog} name={game.board.name} close={closeDialog} />}
-    </main>
-  );
-}
-function OriginalDialog({
-  kind,
-  name,
-  close,
-}: {
-  kind: 'name' | 'leave';
-  name: string;
-  close: (value: string | null) => void;
-}) {
-  const element = useRef<HTMLDialogElement>(null),
-    input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    element.current?.showModal();
-  }, []);
-  const label = kind === 'name' ? 'Your name is:' : 'Are you sure? Your progress will be lost.';
-  return (
-    <dialog
-      ref={element}
-      className="original-dialog"
-      aria-label={label}
-      onCancel={(event) => {
-        event.preventDefault();
-        close(null);
-      }}
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          close(kind === 'name' ? input.current?.value || '' : 'yes');
-        }}
-      >
-        <label htmlFor="player-name">{label}</label>
-        {kind === 'name' && (
-          <input
-            id="player-name"
-            ref={input}
-            defaultValue={name}
-            autoFocus
-            maxLength={80}
-            autoComplete="nickname"
+        {textures && (menuState === 'leave-confirm' || menuState === 'name-entry') && (
+          <GamePrompt
+            kind={menuState}
+            defaultName={game.board.name}
+            scale={size.scale}
+            onConfirm={(value) => {
+              audio.unlock();
+              if (menuState === 'name-entry') dispatch({ type: 'SUBMIT_NAME', name: value });
+              else dispatch({ type: 'CONFIRM_LEAVE' });
+            }}
+            onCancel={() => {
+              audio.unlock();
+              if (menuState === 'name-entry') dispatch({ type: 'CANCEL_NAME' });
+              else dispatch({ type: 'CANCEL_LEAVE' });
+            }}
           />
         )}
-        <div className="dialog-buttons">
-          <button type="submit">OK</button>
-          <button type="button" onClick={() => close(null)}>
-            Cancel
-          </button>
-        </div>
-      </form>
-    </dialog>
+      </div>
+    </main>
   );
 }
 const GROUND_LINE = 380 - 70;

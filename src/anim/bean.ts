@@ -17,6 +17,7 @@
 //     it with, so it is left out of the character below and has no clip.
 import * as THREE from 'three';
 import bean from '../rig/characters/bean';
+import type { Game } from '../game/engine';
 import type { Character } from '../rig/character';
 import type { Pose } from '../rig/rigs';
 import {
@@ -494,12 +495,68 @@ function ballisticDrop(
   };
 }
 
+/** Upper primary sphere trajectory constants (model px, +X facing, -X backward from the hit). */
+const UPPER_START_X = -4.2;
+const UPPER_DRAG = 0.945;
+const UPPER_LAND_T = 6.8;
+const UPPER_BASE_SPEED = 10.2;
+const UPPER_LAND_S = (1 - Math.pow(UPPER_DRAG, UPPER_LAND_T)) / (1 - UPPER_DRAG);
+
+/** Default horizontal landing distance of the upper ink mass from the bean's origin (game px). */
+export const DEFAULT_BEAN_UPPER_FLIGHT = -UPPER_START_X + UPPER_BASE_SPEED * UPPER_LAND_S;
+/** Kick/punch fling formula constants (game px): `flight = clamp(K - distance, MIN, MAX)`. */
+export const BEAN_KICK_FLIGHT_K = 185;
+export const BEAN_KICK_FLIGHT_MIN = 75;
+export const BEAN_KICK_FLIGHT_MAX = 185;
+
+/**
+ * Dynamic horizontal flight distance (game px) for a Bean's upper ink mass when killed by the
+ * stickman's melee attack: `clamp(185 - |dx|, 75, 185)`, so closer hits launch the upper mass further.
+ */
+export function beanKickFlightDistance(distancePx: number): number {
+  return THREE.MathUtils.clamp(
+    BEAN_KICK_FLIGHT_K - Math.abs(distancePx),
+    BEAN_KICK_FLIGHT_MIN,
+    BEAN_KICK_FLIGHT_MAX,
+  );
+}
+
+const beanDeathFlights = new WeakMap<object, number>();
+
+/**
+ * The upper-body flight distance (game px) latched for a dying Bean actor at its kill, or
+ * `DEFAULT_BEAN_UPPER_FLIGHT` for deaths that did not come from the stickman's melee hit (saw wheel,
+ * rolling crate, sheepball, staged stills).
+ */
+export function beanDeathFlightOf(actor: object): number {
+  return beanDeathFlights.get(actor) ?? DEFAULT_BEAN_UPPER_FLIGHT;
+}
+
+/**
+ * Render-only: wraps this `Game` instance's `hit` (the stickman's punch and kick; `engine.ts` is
+ * untouched) so each Bean it kills gets the dynamic flight `beanKickFlightDistance(bean.x - player.x)`,
+ * latched on the kill with the player's position at that moment. `hit` creates the `s_bean_die`
+ * actor through `kill` -> `create`, which appends it to `actors`, so the new dead Beans are the
+ * actors past the length before the call.
+ */
+export function latchBeanMeleeDeaths(game: Pick<Game, 'actors' | 'player' | 'hit'>): void {
+  const hit = game.hit.bind(game);
+  game.hit = (type, position) => {
+    const before = game.actors.length;
+    hit(type, position);
+    for (let i = before; i < game.actors.length; i++) {
+      const a = game.actors[i]!;
+      if (a.sprite === 's_bean_die') beanDeathFlights.set(a, beanKickFlightDistance(a.x - game.player.x));
+    }
+  };
+}
+
 /** Upper primary sphere trajectory (ballistic arc backward from the hit). */
-function upperCorePos(t: number): THREE.Vector3 {
-  const drag = 0.945;
-  const s = (1 - Math.pow(drag, t)) / (1 - drag);
-  const x = -4.2 - 10.2 * s;
-  const y = 34.0 + 1.8 * t - 0.82 * t * t;
+function upperCorePos(t: number, upperScale = 1): THREE.Vector3 {
+  const s = (1 - Math.pow(UPPER_DRAG, t)) / (1 - UPPER_DRAG);
+  const x = UPPER_START_X - UPPER_BASE_SPEED * upperScale * s;
+  const loft = Math.max(0, upperScale - 1) * 0.85 * t * (UPPER_LAND_T - t);
+  const y = 34.0 + 1.8 * t - 0.82 * t * t + loft;
   return new THREE.Vector3(x, y, 0);
 }
 
@@ -530,15 +587,17 @@ const fieldCache = new Map<number, BeanDeathField>();
  * dying bean (the ink shader and the contact shadows), so those are computed once and shared:
  * treat the result as read-only.
  */
-export function beanDeathField(frame: number): BeanDeathField {
-  if (!Number.isInteger(frame)) return computeBeanDeathField(frame);
+export function beanDeathField(frame: number, flightDistance = DEFAULT_BEAN_UPPER_FLIGHT): BeanDeathField {
+  const isDefault = Math.abs(flightDistance - DEFAULT_BEAN_UPPER_FLIGHT) < 1e-6;
+  if (!isDefault || !Number.isInteger(frame)) return computeBeanDeathField(frame, flightDistance);
   let field = fieldCache.get(frame);
-  if (!field) fieldCache.set(frame, (field = computeBeanDeathField(frame)));
+  if (!field) fieldCache.set(frame, (field = computeBeanDeathField(frame, DEFAULT_BEAN_UPPER_FLIGHT)));
   return field;
 }
 
-function computeBeanDeathField(frame: number): BeanDeathField {
+function computeBeanDeathField(frame: number, flightDistance: number): BeanDeathField {
   const blobs: InkBlob[] = [];
+  const upperScale = Math.max(0.25, (flightDistance + UPPER_START_X) / (UPPER_BASE_SPEED * UPPER_LAND_S));
   // Strong liquid merging on f0-2 for the bean body & hourglass neck; drops steadily as ink splits.
   const mainBlend = mix(7.8, 1.1, smooth(0.8, 5.4, frame));
   const budBlend = mix(2.6, 0.55, smooth(1.0, 5.5, frame));
@@ -552,8 +611,8 @@ function computeBeanDeathField(frame: number): BeanDeathField {
   // ---- 0: Upper primary sphere ----
   // Remains the clearly dominant arcing ink mass through f0..6 before hitting the grass around f6.8
   // and spreading/shrinking visibly on the grass line through f7..10.6.
-  const uPos = upperCorePos(frame);
-  const uLandT = 6.8;
+  const uPos = upperCorePos(frame, upperScale);
+  const uLandT = UPPER_LAND_T;
   if (frame < 10.8) {
     const baseR = mix(11.3, 5.4, smooth(1.2, 6.5, frame)) * fadeOut(frame, 7.6, 10.8);
     if (frame < uLandT) {
@@ -563,7 +622,7 @@ function computeBeanDeathField(frame: number): BeanDeathField {
       const rx = baseR * stretch;
       const ry = baseR / Math.sqrt(stretch);
       const rz = (baseR * 0.94) / Math.sqrt(stretch);
-      const vel = upperCorePos(frame + 0.1).sub(uPos);
+      const vel = upperCorePos(frame + 0.1, upperScale).sub(uPos);
       const angle = Math.atan2(vel.y, vel.x) * mix(0.22, 0.85, smooth(0.5, 4.5, frame));
       blobs.push({
         position: new THREE.Vector3(uPos.x, Math.max(GRASS_Y + ry * 0.55, uPos.y), 0),
@@ -574,12 +633,12 @@ function computeBeanDeathField(frame: number): BeanDeathField {
     } else {
       // Hits the grass and spreads into a visible dome right on the grass line.
       const after = frame - uLandT;
-      const landPos = upperCorePos(uLandT);
+      const landPos = upperCorePos(uLandT, upperScale);
       const spread = 1.48 + 0.35 * Math.min(1, after * 0.7);
       const rx = baseR * spread;
       const ry = Math.max(0.5, baseR * mix(0.62, 0.4, Math.min(1, after * 0.65)));
       blobs.push({
-        position: new THREE.Vector3(landPos.x - after * 1.5, GRASS_Y + ry * 0.55, 0),
+        position: new THREE.Vector3(landPos.x - after * 1.5 * upperScale, GRASS_Y + ry * 0.55, 0),
         radius: new THREE.Vector3(rx, ry, rx),
         angle: 0,
         tier: 0,
@@ -643,9 +702,9 @@ function computeBeanDeathField(frame: number): BeanDeathField {
         tier: 0,
       });
     } else {
-      const p0 = upperCorePos(d.peel).add(new THREE.Vector3(...d.off0));
-      const coreVel = upperCorePos(d.peel + 0.1)
-        .sub(upperCorePos(d.peel))
+      const p0 = upperCorePos(d.peel, upperScale).add(new THREE.Vector3(...d.off0));
+      const coreVel = upperCorePos(d.peel + 0.1, upperScale)
+        .sub(upperCorePos(d.peel, upperScale))
         .multiplyScalar(10);
       const v = coreVel.add(new THREE.Vector3(...d.vel));
       blobs.push(ballisticDrop(frame, d.peel, p0, v, d.rMax, 1.85, 0.95, d.fadeStart, d.goneAt, 0, 0.36));
@@ -692,7 +751,7 @@ function computeBeanDeathField(frame: number): BeanDeathField {
   const neckAt = (t: number, idx: number) => {
     const u = neckUs[idx]!;
     const a = lowerCorePos(t);
-    const b = upperCorePos(t);
+    const b = upperCorePos(t, upperScale);
     const sag = Math.sin(Math.PI * u) * mix(0, 2.0, smooth(0.6, NECK_SNAP, t));
     return a
       .clone()
@@ -704,7 +763,7 @@ function computeBeanDeathField(frame: number): BeanDeathField {
     if (frame <= NECK_SNAP) {
       const p = neckAt(frame, i);
       const a = lowerCorePos(frame);
-      const b = upperCorePos(frame);
+      const b = upperCorePos(frame, upperScale);
       const dir = b.clone().sub(a);
       const ang = Math.atan2(dir.y, dir.x);
       const thin = smooth(0.3, NECK_SNAP, frame);
@@ -746,11 +805,11 @@ function computeBeanDeathField(frame: number): BeanDeathField {
   // tails before turning into small trailing drops.
   for (let i = 0; i < 2; i++) {
     const born = 2.8 + i * 1.1;
-    const origin = upperCorePos(born).add(
+    const origin = upperCorePos(born, upperScale).add(
       new THREE.Vector3(i === 0 ? 4.8 : -3.8, i === 0 ? -0.6 : 1.8, i === 0 ? 1.0 : -1.0),
     );
-    const coreVel = upperCorePos(born + 0.1)
-      .sub(upperCorePos(born))
+    const coreVel = upperCorePos(born + 0.1, upperScale)
+      .sub(upperCorePos(born, upperScale))
       .multiplyScalar(10);
     const vel = coreVel.add(new THREE.Vector3(i === 0 ? 2.6 : -2.0, 2.0 + i * 0.8, 0));
     blobs.push(
@@ -843,9 +902,9 @@ function computeBeanDeathField(frame: number): BeanDeathField {
   for (let i = 0; i < 4; i++) {
     const r = random(229 + i * 23);
     const born = 2.8 + i * 0.65;
-    const base = upperCorePos(born);
+    const base = upperCorePos(born, upperScale);
     const origin = base.clone().add(new THREE.Vector3((r() - 0.3) * 6, 1.5 + 3.5 * r(), (r() - 0.5) * 6));
-    const coreVel = upperCorePos(born + 0.1)
+    const coreVel = upperCorePos(born + 0.1, upperScale)
       .sub(base)
       .multiplyScalar(10);
     const vel = coreVel.add(new THREE.Vector3((r() - 0.4) * 3.8, 1.8 + 2.4 * r(), (r() - 0.5) * 1.8));
@@ -867,11 +926,12 @@ function computeBeanDeathField(frame: number): BeanDeathField {
 
   // Group D (25..27): 3 upper-impact bounce drops popped up when the upper mass hits the grass
   // around f6.6, arcing visibly above the grass and vanishing through f11-14 (all gone by frame 15).
+  const upperImpactX = upperCorePos(uLandT, upperScale).x + (DEFAULT_BEAN_UPPER_FLIGHT - 62);
   for (let i = 0; i < 3; i++) {
     const r = random(419 + i * 31);
     const born = 6.5 + i * 0.35;
-    const origin = new THREE.Vector3(-62 + (i - 1) * 7.5, GRASS_Y + 2.0, (i - 1) * 2.2);
-    const vel = new THREE.Vector3(-2.2 + (i - 1) * 2.8, 4.8 + 1.8 * r(), (r() - 0.5) * 1.4);
+    const origin = new THREE.Vector3(upperImpactX + (i - 1) * 7.5, GRASS_Y + 2.0, (i - 1) * 2.2);
+    const vel = new THREE.Vector3(-2.2 * upperScale + (i - 1) * 2.8, 4.8 + 1.8 * r(), (r() - 0.5) * 1.4);
     const baseR = 1.55 + 0.55 * r();
     const goneAt = 13.0 + i * 0.9; // last droplet vanishes cleanly before frame 15
     blobs.push(ballisticDrop(frame, born, origin, vel, baseR, 1.7, 0.95, goneAt - 2.6, goneAt, 1, 0.28));

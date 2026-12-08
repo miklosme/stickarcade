@@ -12,11 +12,10 @@ were deleted. Don't bring them back.
 
 - **The game cannot show what 3D geometry gives.** Its camera is orthographic and only scrolls
   sideways, so each Layer slides as a flat card. There is one fixed sun and one viewing angle.
-- **The target is a painting.** The Concept frame shows a hand-painted cartoon Stage with drawn
-  lines. Models needed outline shells, painted textures and tuned lights to imitate it, and still
-  looked like clay.
-- **The Concept frame is already that painting.** Taking the Layers from it is the short way to
-  its look.
+- **The image model already produces the polished stylized 3D-rendered look.** Generating the 2D
+  Layers with the image model (matching `stage/art/barn.webp`, `stage/art/tower.webp`, and
+  `stage/art/ground.webp`) gives smooth soft-shaded 3D volumes, crisp edges, and consistent upper-right
+  lighting without needing Blender geometry or shaders for the backdrop.
 
 3D stays for what the player watches closely or what moves through the play plane: the Cast and
 the Props (`AGENTS.md`, "Scope").
@@ -35,7 +34,7 @@ sprite it replaces, so the parallax is the Original's.
 | `cypresses` | `bg_thujas`        | 0.9           | painted from a layout card of the frame's columns                 |
 | `tower`     | `s_windmill`       | 0.8           | isolated from the Concept frame                                   |
 | `wheel`     | `s_windmill_wheel` | 0.8           | isolated from the Concept frame                                   |
-| `hedge`     | `bg_bigbushes`     | 0.7           | isolated from the Concept frame                                   |
+| `hedge`     | `bg_bigbushes`     | 0.7           | rendered in 3D style from the frame's band (`hedge`, `hedge-left`, `hedge-right`) |
 | `barn`      | `s_barn`           | 0.6           | painted from the sprite, in the frame's look                      |
 | `trees`     | `bg_trees`         | 0.5           | painted from layout cards of `bg_trees` (`trees`, `trees-more`)   |
 | `bushes`    | `bg_smallbushes`   | 0.3           | painted inside silhouette-mask slices (`stage/masks/bushes.webp`) |
@@ -70,24 +69,35 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
   the barn, and the cypresses, whose first render on magenta came back with a pink gradient).
 - **The barn is not an isolation edit.** The frame cuts it at the right edge. It is painted from a
   card of the sprite on a blue backdrop, with the frame as the look.
-- **The foliage layers (`trees`, `trees-more`, `cypresses`, `bushes`) are painted from layout cards**
-  rather than isolated verbatim from the Concept frame, so the image model repaints them in a
-  richer hand-painted gouache illustration style (layered leaf clusters, broad brushwork, soft
-  upper-right light, shaded cores, thinner organic outlines that fade with distance) instead of
-  copying the flatter, more cartoony foliage of the Concept frame:
-  - `trees` uses `card:trees-frame` (`bg_trees` at the frame's camera, columns 295..1148) with the
-    Concept frame for sun direction and glowing golden-ochre palette. Paint `trees` first:
-    `trees-more` and `bushes` take `stage/art/trees.webp` as their brushwork style reference.
+- **The foliage layers (`trees`, `trees-more`, `cypresses`, `bushes`, `hedge`) are rendered in the
+  same polished stylized 3D-rendered look as the barn, windmill tower, and ground** (clean readable
+  sculpted forms, smooth soft-shaded volumes, soft upper-right light, soft ambient occlusion in
+  crevices, crisp edges, subtle stylized texture, no visible brush strokes or gouache):
+  - `trees` and `trees-more` use flat matte silhouette-mask cards built from the approved pre-PR
+    trees footprint (`stage/masks/trees.webp`) on pure magenta: `trees` (`card:trees-frame`, columns
+    295..1148) references `stage/art/barn.webp` and `stage/art/bushes.webp` so the canopies share
+    the bushes' varied sculpted leaf-cluster detail, and `trees-more` (`card:trees`) references
+    `stage/art/trees.webp` and `stage/art/barn.webp`. In the build, `trees()` places each of the
+    five trees into its exact pre-PR bounding box and softly trims any paint extending more than 3
+    game pixels outside `stage/masks/trees.webp`.
   - `cypresses` uses `card:cypresses` (the eight soft round-tipped, gently wavy column silhouettes
-    at the frame's positions and heights, on pure blue) paired with the Concept frame so every
-    column keeps its soft rounded column species and pale sky-sage haze with no peg trunks.
+    at the frame's positions and heights, on pure blue) paired with `stage/art/tower.webp` and
+    `stage/art/barn.webp` so every column keeps its soft rounded column species and pale sky-sage
+    haze with smooth 3D volumetric shading and no peg trunks; the build softly trims any paint more
+    than 3 game pixels outside the eight `CYPRESS_CARD` silhouettes.
+  - `hedge` (`hedge`, `hedge-left`, `hedge-right`) re-renders the middle-distance sage-green hedge
+    band from the Concept frame's layout with `stage/art/bushes.webp` and `stage/art/barn.webp` as
+    3D-render style references, giving it soft rounded 3D foliage mounds heavily hazed in pale sage;
+    `hedge-left` and `hedge-right` extend it seamlessly.
   - `bushes` (`bushes`, `bushes-left`, `bushes-right`) uses exact 1:1 silhouette-mask cards sliced
-    from the approved before bush footprint (`stage/masks/bushes.webp`, converted to a flat matte
-    olive template with dark internal overlap lines on pure magenta) paired with
-    `stage/art/trees.webp` as brushwork style reference. In the build, `bushes()` stitches the three
-    exact slices at 1:1 coordinates and softly trims any paint extending more than 3 game pixels
-    outside `stage/masks/bushes.webp`, preserving every separate bush mound, valley and barn-side
-    height while keeping the new leafy painterly brushwork and strong dark-olive outline.
+    from the approved bush footprint (`stage/masks/bushes.webp`, converted to a flat matte olive
+    template with dark internal overlap lines on pure magenta); `bushes` references
+    `stage/art/trees.webp` and `stage/art/barn.webp`, and `bushes-left`/`bushes-right` reference
+    `stage/art/bushes.webp` to preserve 1:1 scale and lobe consistency. In the build, `bushes()`
+    stitches the three exact slices at 1:1 coordinates and softly trims any paint extending more
+    than 3 game pixels outside `stage/masks/bushes.webp`, preserving every separate bush mound,
+    valley and barn-side height while matching the 3D-rendered hanging grass tufts directly in front
+    of them.
 - **What the frame does not show is painted separately.** The frame shows 853 of a layer's 1000 to
   2000 game pixels.
   - `trees-more` holds the three trees that stand outside the frame. It is painted from a card of
@@ -131,7 +141,9 @@ numbers that place things are in `LAYOUT` at the top of the script.
 - **Past the frame.**
   - Hedge and ground: the extensions are stitched onto the frame's strip. Each one lies over the
     strip's last 30% and takes over in a short cross-fade, after its colours are matched to the
-    strip's.
+    strip's. The ground keeps the painted overhang past both world edges (`x: -23`, `w: 2047`,
+    covering world x `-23..2024`, 4094 px at 2×) so camera shake (up to ±8 game pixels) never
+    exposes its edge.
   - Bushes: the three slices are placed 1:1 at fixed layer columns (`bushes-left` at 0, `bushes`
     at 410, `bushes-right` at 1007), each 853 game pixels wide, with 64-game-pixel cross-fades
     where they overlap. Paint that reaches more than 3 game pixels outside `stage/masks/bushes.webp`

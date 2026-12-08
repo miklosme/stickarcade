@@ -1,5 +1,6 @@
-// Source-art jobs for the remade 2D UI sprites (25 sprites, 35 frames across 8 sheets: 24 remade
-// Original UI sprites plus the 2-frame sound-toggle button `s_button_sound`).
+// Source-art jobs for the remade 2D UI sprites (32 sprites, 46 frames across 10 sheets: 24 remade
+// Original UI sprites plus the 2-frame sound-toggle button `s_button_sound`, 4 two-frame keyboard
+// tutorial keycaps `s_key_{left,right,s,d}`, and 3 keyboard tutorial text banners).
 // Run with `bun run ui:art [name ...] [--force]`, then pack with `bun run ui:build`.
 //
 // Each job passes the approved title logo (`concept-art/renders/07-logo/logo-graffiti-wood.webp`)
@@ -33,7 +34,30 @@ export interface CardSlot {
    * Optional procedural layout-card guide drawn by `scripts/ui-art.ts` instead of an Original sprite
    * (for custom UI sprites or replaced icons like the X share tile).
    */
-  cardGuide?: 'x-tile' | 'sound-on' | 'sound-off';
+  cardGuide?:
+    | 'x-tile'
+    | 'sound-on'
+    | 'sound-off'
+    | 'key-left-up'
+    | 'key-right-up'
+    | 'key-s-up'
+    | 'key-d-up'
+    | 'key-left-down'
+    | 'key-right-down'
+    | 'key-s-down'
+    | 'key-d-down'
+    | 'text-move-keys'
+    | 'text-punch-key'
+    | 'text-kick-key'
+    | 'scoreboard-panel'
+    | 'scoreboard-badge'
+    | 'prompt-panel'
+    | 'btn-leave'
+    | 'btn-ok'
+    | 'btn-cancel'
+    | 'text-leave-title'
+    | 'text-leave-body'
+    | 'text-your-name';
   /** Optional non-uniform Y scale multiplier on the card (used for thin strips like s_tutorial_line). */
   cardScaleY?: number;
   /**
@@ -324,6 +348,300 @@ Remake all three tutorial hand icons of Image 2 in their exact positions, orient
   1. Left: the curved swipe arrow behind the fingertip points LEFT, matching the exact curve and arrowhead position of Image 2.
   2. Middle: the curved swipe arrow behind the fingertip points RIGHT, matching the exact curve and arrowhead position of Image 2.
   3. Right: the circular tap target ring sits right around the pointing fingertip at the upper-left, matching the exact ring position and size of Image 2.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-keys',
+    extraRefs: [
+      'concept-art/renders/08-ui/ui-tiles.webp',
+      'concept-art/renders/08-ui/ui-buttons-main.webp',
+    ],
+    slots: [
+      {
+        sprite: 's_key_left',
+        frame: 0,
+        cell: [24, 24, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-left-up',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_right',
+        frame: 0,
+        cell: [362, 24, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-right-up',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_s',
+        frame: 0,
+        cell: [700, 24, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-s-up',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_d',
+        frame: 0,
+        cell: [1038, 24, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-d-up',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_left',
+        frame: 1,
+        cell: [24, 394, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-left-down',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_right',
+        frame: 1,
+        cell: [362, 394, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-right-down',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_s',
+        frame: 1,
+        cell: [700, 394, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-s-down',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_key_d',
+        frame: 1,
+        cell: [1038, 394, 314, 350],
+        cardScale: 3.4,
+        customSize: [84, 84],
+        cardGuide: 'key-d-down',
+        fit: 'painted',
+      },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing eight chunky square keyboard keycaps arranged in 2 rows of 4 on a flat green backdrop:
+- Top row (UNPRESSED / RAISED keys): Left Arrow (←), Right Arrow (→), letter "S", letter "D".
+- Bottom row (PRESSED / HELD DOWN keys): Left Arrow (←), Right Arrow (→), letter "S", letter "D".
+Image 3 shows the game's remade charcoal painted-wood square icon tiles; Image 4 shows the game's crimson-red and charcoal painted-wood buttons ("PLAY", "SCOREBOARD") so these keycaps match the exact same wood-graffiti material family.
+
+Remake all eight keyboard keycaps of Image 2 in their EXACT grid positions, EXACT identical square footprint width, and front-on slightly top-down arcade keycap view:
+- TOP ROW — UNPRESSED / RAISED KEYCAPS (all 4 share the exact same wooden keycap base): chunky 3D bevelled square keyboard keycaps carved from thick wood and painted rich satin charcoal-black (matching Image 3: deep satin charcoal #282625 with faint horizontal broad wood grain, soft slightly hand-cut rounded corners, warm worn tan-gold bevel highlight along the upper-right rim, and a visible thick dark charcoal-brown lower skirt/wall at the bottom showing the key is standing up unpressed). Centered cleanly on each key face is its bold, chunky, raised warm cream-white painted-wood symbol:
+  1. Top-left: bold chunky LEFT-pointing arrow (←).
+  2. Top-second: bold chunky RIGHT-pointing arrow (→) — exact mirror of the left arrow.
+  3. Top-third: bold chunky capital letter "S".
+  4. Top-right: bold chunky capital letter "D".
+- BOTTOM ROW — PRESSED / DOWN KEYCAPS (all 4 share the exact same pressed wooden keycap style): the exact same four keys pressed firmly down — painted rich glossy crimson-red wood (matching "PLAY" in Image 4 and Image 1: rich crimson red #c2201c with faint broad wood grain, raised warm cream-white bevelled inner border rim catching the upper-right sun, and a visibly SHORTER compressed deep dark-red bottom edge showing the keycap is pushed down). Centered cleanly on each red key face is the exact same bold, chunky, raised warm cream-white painted-wood symbol:
+  5. Bottom-left: bold chunky LEFT-pointing arrow (←).
+  6. Bottom-second: bold chunky RIGHT-pointing arrow (→).
+  7. Bottom-third: bold chunky capital letter "S".
+  8. Bottom-right: bold chunky capital letter "D".
+
+CONSISTENCY: Keep all eight keycaps crisp, chunky, and super legible at 84px game size. No extra icons, no bolts or nails, no glow, no drop shadows onto the green backdrop. Double-check that every arrow points the exact right direction and the letters are strictly "S" and "D" with ZERO typos.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-texts-keyboard',
+    extraRefs: ['concept-art/renders/08-ui/ui-texts.webp'],
+    slots: [
+      {
+        sprite: 's_text_move_keys',
+        cell: [20, 16, 1336, 232],
+        cardScale: 2.55,
+        customSize: [427, 71],
+        cardGuide: 'text-move-keys',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_text_punch_key',
+        cell: [20, 268, 1336, 232],
+        cardScale: 2.7,
+        customSize: [357, 65],
+        cardGuide: 'text-punch-key',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_text_kick_key',
+        cell: [20, 520, 1336, 232],
+        cardScale: 2.7,
+        customSize: [365, 65],
+        cardGuide: 'text-kick-key',
+        fit: 'painted',
+      },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing three two-line floating keyboard tutorial text banners stacked vertically on a flat green backdrop.
+Image 3 shows the game's existing remade touch tutorial text banners ("SWIPE LEFT AND RIGHT / TO MOVE", "TAP ABOVE THE LINE / TO PUNCH ENEMIES", "TAP BELOW THE LINE / TO KICK ENEMIES") — match Image 3's EXACT lettering style, exact warm cream-white painted-wood face, exact bevel thickness, exact warm upper-right sunlight, exact tight dark charcoal-brown back-rim, and exact letter proportions!
+
+Remake all three two-line text banners of Image 2 in their exact positions, line breaks, and EXACT wording (NO wooden plaque behind them — standalone bevelled lettering floating cleanly on the pure green backdrop):
+1. Top: Line 1: "PRESS LEFT AND RIGHT", Line 2: "TO MOVE".
+2. Middle: Line 1: "PRESS S", Line 2: "TO PUNCH ENEMIES".
+3. Bottom: Line 1: "PRESS D", Line 2: "TO KICK ENEMIES".
+
+TYPOGRAPHY: Double-check every single letter of all three banners so there are ZERO typos, ZERO missing letters, and ZERO extra words. Match Image 3's exact font family, stroke weight, tight uniform letter spacing, and compact dark charcoal-brown back-rim so keyboard and touch tutorials look made by the exact same hand. CRITICAL KERNING RULE: Keep the exact same compact letter spacing on the short top lines "PRESS S" and "PRESS D" as on "TO PUNCH ENEMIES", "TO KICK ENEMIES", and "TO MOVE" — do NOT stretch or spread out the letters of "PRESS S" or "PRESS D" with extra gaps between letters!
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-scoreboard',
+    extraRefs: [
+      'concept-art/renders/08-ui/ui-buttons-main.webp',
+      'concept-art/renders/08-ui/ui-hud-panels.webp',
+    ],
+    slots: [
+      {
+        sprite: 's_scoreboard_panel',
+        cell: [28, 16, 1320, 572],
+        cardScale: 1.55,
+        customSize: [816, 356],
+        cardGuide: 'scoreboard-panel',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_scoreboard_badge',
+        cell: [340, 608, 696, 144],
+        cardScale: 2.2,
+        customSize: [288, 56],
+        cardGuide: 'scoreboard-badge',
+        fit: 'painted',
+      },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing two custom scoreboard UI pieces on a flat green backdrop: top is a large wide wooden scoreboard frame with an integrated red "SCOREBOARD" header plaque and two side-by-side dark charcoal board panels; bottom is a sleek horizontal wooden score badge plaque.
+Image 3 shows the game's remade painted-wood buttons ("PLAY", "SCOREBOARD", "MENU") and Image 4 shows the game's hanging chestnut-wood score signboard so both pieces match the EXACT same painted-wood material family, chestnut wood grain, crimson-red wood with raised cream-white inner border, and satin charcoal-black wood.
+
+Remake both elements of Image 2 in their EXACT positions, EXACT outer proportions, and EXACT layout:
+1. Top (Large wooden scoreboard panel): a chunky, hand-crafted arcade signboard built from thick warm painted chestnut wood (matching the hanging score signboard of Image 4: rich chestnut-brown #7d4a26 with subtle broad wood grain, warm sunlit tan-gold top-right bevels #b87b44, deep umber underside #452412, soft slightly hand-cut rounded corners, gentle hand-made charm, NO nails, NO rivets, NO bolts).
+   - TOP CENTER HEADER: integrated cleanly into the top center of the wooden frame is a bold raised crimson-red painted-wood header plaque with a raised cream-white inner border rim (matching the exact red plaque style of "PLAY" and "MENU" in Image 3), bearing the raised warm cream-white wooden capitals: "SCOREBOARD" (spelled 100% accurately, centered, clean and super legible).
+   - TWO RECESSED BOARD PANELS: inside the chestnut wooden frame are two wide, equal, side-by-side recessed panels (left panel and right panel, separated by a chunky vertical chestnut-wood center beam), made of smooth dark satin charcoal-black painted wood (matching the charcoal wood of "SCOREBOARD" in Image 3: deep satin charcoal #252322 with very faint horizontal wood grain and four very subtle dark plank-seam lines dividing each panel softly into 5 even horizontal row bands). Keep the interior of both dark panels completely clean, dark, and free of any text, numbers, lines, or icons so score rows drawn on top read with maximum contrast!
+   - STRICT PROPORTIONS: keep the exact wide ~2.3:1 outer rectangle and exact inner panel openings of Image 2.
+2. Bottom (Horizontal big-score badge plaque): a sleek, chunky bevelled wooden nameplate plaque matching the exact wide ~5:1 horizontal rectangle of Image 2 — a warm chestnut-brown bevelled wooden outer frame (matching the scoreboard frame above, with sunlit warm tan-gold upper-right bevel rim) surrounding a clean, smooth recessed satin charcoal-black painted-wood center (#252322). Keep the center completely empty (NO text, NO numbers, NO icons) so a large golden score number drawn on top stands out crisply.
+
+No glow, no drop shadows onto the green backdrop, no extra ornaments, no nails or bolts.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-prompts-board',
+    extraRefs: [
+      'concept-art/renders/08-ui/ui-buttons-main.webp',
+      'concept-art/renders/08-ui/ui-hud-panels.webp',
+    ],
+    slots: [
+      {
+        sprite: 's_prompt_panel',
+        cell: [24, 16, 1328, 488],
+        cardScale: 1.55,
+        customSize: [540, 290],
+        cardGuide: 'prompt-panel',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_button_leave',
+        cell: [24, 528, 424, 220],
+        cardScale: 1.9,
+        customSize: [194, 84],
+        cardGuide: 'btn-leave',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_button_ok',
+        cell: [476, 528, 424, 220],
+        cardScale: 1.9,
+        customSize: [194, 84],
+        cardGuide: 'btn-ok',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_button_cancel',
+        cell: [928, 528, 424, 220],
+        cardScale: 1.9,
+        customSize: [194, 84],
+        cardGuide: 'btn-cancel',
+        fit: 'painted',
+      },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing four custom in-game prompt UI pieces on a flat green backdrop: top is a large wide wooden signboard panel; bottom row has three buttons left-to-right: "LEAVE" (red), "OK" (red), and "CANCEL" (charcoal).
+Image 3 shows the game's existing remade painted-wood buttons ("PLAY", "CONTINUE", "MENU", "SCOREBOARD", "BACK TO MAIN MENU").
+Image 4 shows the game's warm painted wooden HUD score signboard.
+
+Remake all four elements of Image 2 in their EXACT positions, proportions, and aspect ratios so they look made by the exact same hand as Images 3 and 4:
+1. Top (Prompt signboard panel): a chunky, hand-crafted wide rectangular wooden signboard matching the painted wood family of Images 3 and 4 — built from three or four broad horizontal bevelled planks of rich warm dark-umber / roasted-walnut painted wood (dark enough in the middle so bright cream-white lettering and red buttons pop sharply on top of it, never black, never muddy grey), framed by a chunky slightly worn warm-tan bevelled wooden rim with soft rounded hand-cut corners, subtle broad wood-grain brushwork, warm upper-right sunlight along the top-right bevel, and deep warm-umber thickness along the bottom-left edge. Keep the interior calm and uncluttered with NO text, NO inner box, NO nails, NO rivets, and NO hanging posts!
+2. Bottom-left ("LEAVE"): the EXACT same crimson-red painted-wood bevelled rectangular plaque style as "PLAY" and "MENU" in Image 3 (rich crimson red painted wood with faint broad grain, raised cream-white painted inner border rim, soft slightly hand-cut rounded corners, warm lighter red top-right bevel, deep dark-red bottom-left thickness), matching Image 2's exact 2.3:1 wide rectangle. Centered on it in large, bold, raised cream-white wooden capitals: "LEAVE".
+3. Bottom-middle ("OK"): the EXACT same crimson-red painted-wood bevelled plaque style as "PLAY" and "LEAVE", matching Image 2's exact 2.3:1 wide rectangle, with large, bold, raised cream-white wooden capitals: "OK".
+4. Bottom-right ("CANCEL"): the EXACT same satin charcoal-black painted-wood bevelled plaque style as "SCOREBOARD" and "BACK TO MAIN MENU" in Image 3 (satin charcoal-brown wood with warm worn bevelled edges and faint broad wood grain), matching Image 2's exact 2.3:1 wide rectangle, with bold, raised cream-white wooden capitals: "CANCEL".
+
+TYPOGRAPHY: Every word must be spelled 100% accurately ("LEAVE", "OK", "CANCEL"), cleanly centred inside its plaque, using the exact same bold hand-cut arcade capital font as Image 3. No extra icons, no bolts or nails, no glow and no drop shadows onto the green backdrop.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-prompts-texts',
+    extraRefs: [
+      'concept-art/renders/08-ui/ui-banners.webp',
+      'concept-art/renders/08-ui/ui-texts.webp',
+    ],
+    slots: [
+      {
+        sprite: 's_text_leave_title',
+        cell: [24, 24, 1328, 212],
+        cardScale: 2.2,
+        customSize: [340, 56],
+        cardGuide: 'text-leave-title',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_text_leave_body',
+        cell: [24, 268, 1328, 244],
+        cardScale: 2.2,
+        customSize: [440, 74],
+        cardGuide: 'text-leave-body',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_text_your_name',
+        cell: [24, 540, 1328, 204],
+        cardScale: 2.2,
+        customSize: [340, 56],
+        cardGuide: 'text-your-name',
+        fit: 'painted',
+      },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing three standalone prompt lettering banners stacked vertically on a flat green backdrop: top is "LEAVE GAME?", middle is two lines "ARE YOU SURE?" / "YOUR PROGRESS WILL BE LOST.", bottom is "YOUR NAME IS:".
+Image 3 shows the game's remade red-with-cream-rim "PAUSED" lettering.
+Image 4 shows the game's remade warm cream-white painted-wood tutorial text banners ("SWIPE LEFT AND RIGHT TO MOVE", etc.).
+
+Remake all three standalone text banners of Image 2 in their EXACT positions, line breaks, and EXACT wording (NO wooden plaque behind them — standalone bevelled painted-wood lettering floating cleanly on the pure green backdrop):
+1. Top ("LEAVE GAME?"): standalone bold hand-cut crimson-red painted-wood capitals "LEAVE GAME?" (including the question mark "?") in the EXACT style of "PAUSED" in Image 3 — rich crimson-red painted wood with faint grain, chunky raised warm cream-white bevelled rim, and a crisp compact dark charcoal-brown back-rim.
+2. Middle ("ARE YOU SURE?" / "YOUR PROGRESS WILL BE LOST."): standalone two-line bevelled painted-wood arcade capitals in the EXACT style of Image 4 — warm cream-white painted-wood capitals with soft bevel, warm upper-right highlight, and a crisp compact dark charcoal-brown back-rim around every letter. Line 1: "ARE YOU SURE?", Line 2: "YOUR PROGRESS WILL BE LOST." (including the question mark and period).
+3. Bottom ("YOUR NAME IS:"): standalone single-line bevelled painted-wood arcade capitals "YOUR NAME IS:" (including the colon ":" at the end) in the EXACT style of Image 4 — warm cream-white painted-wood capitals with soft bevel, warm upper-right highlight, and a crisp compact dark charcoal-brown back-rim around every letter.
+
+TYPOGRAPHY: Double-check every single letter and punctuation mark across all three items so there are ZERO typos, ZERO missing letters, and ZERO extra words. Keep generous pure green space between all three rows so none touch. No glow and no drop shadows onto the green backdrop.
 
 ${KEY_RULE}`,
   },

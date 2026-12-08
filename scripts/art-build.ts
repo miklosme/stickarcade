@@ -10,9 +10,11 @@ import { PNG } from 'pngjs';
 import { mkdir, readdir, unlink } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import original from '../src/game/original.json';
+import { CRATE_VARIANTS } from '../src/game/cast-crate';
 import type { Assets } from '../src/game/types';
 
 const SCALE = 4;
+const PLANK_VARIANT_NAMES = new Set(CRATE_VARIANTS.filter((v) => v.id !== 'honey').map((v) => `s_plank_${v.id}`));
 const MAX_PAGE = 2048;
 const MARGIN = 2; // transparent margin kept around trimmed paint (in 4x source px)
 const PAD = 4; // gutter between packed frames in an atlas page (px)
@@ -116,7 +118,7 @@ try {
 }
 
 for (const name of dirs) {
-  const spec = orig.sprites[name];
+  const spec = orig.sprites[name] ?? (PLANK_VARIANT_NAMES.has(name) ? orig.sprites.s_plank : undefined);
   if (!spec) throw new Error(`art/${name}: unknown sprite (not in src/game/original.json)`);
   const folder = `${artDir}/${name}`;
   const files = (await readdir(folder)).filter((f) => /^\d+\.png$/.test(f));

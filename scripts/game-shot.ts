@@ -12,6 +12,8 @@
 //   powerups         (group "scenes") the four 3D power-ups at four ticks of their rock and spin
 //   crates           (group "scenes") every procedural crate surface variant side by side at rest
 //                    (facing right and left), plus falling and rolling crates
+//   crates-break     (group "scenes") all five crate variants breaking via `game.breakBox`, each
+//                    paired beside an unbroken crate of the same variant to compare plank shades
 //   mud              (group "scenes") Bean ground splash progression (frames 0, 2, 5, 10 and mirrored)
 //                    and uniform alpha fade on the painted grass blades
 //   anim-<sprite>    (group "anim") one animation of a rigged sprite: up to eight of its frames
@@ -37,6 +39,7 @@ import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
 import { assets, GROUND, HEIGHT, VIEW_WIDTH, WORLD_WIDTH } from '../src/game/assets';
 import { CRATE_VARIANTS, crateVariantIndex } from '../src/game/cast-crate';
+import type { TutorialVariant } from '../src/game/input-device';
 import type { Place, StagedScene, UiScreen } from '../src/shot';
 import { action, burst, death, effects } from '../concept-art/tools/scenes';
 
@@ -56,7 +59,7 @@ interface View {
   name: string;
   group: 'scenes' | 'anim' | 'live' | 'ui';
   /** The states to photograph: one, or one for each row of an animation. */
-  states: (StagedScene | number | { ui: UiScreen })[];
+  states: (StagedScene | number | { ui: UiScreen; variant?: TutorialVariant })[];
   /** The concept frame this view is compared with. */
   target?: string;
   /** The rows of the frame to keep, in game pixels. */
@@ -268,6 +271,41 @@ function crateShowcase(): StagedScene[] {
 
   return [{ actors: [...restRight, ...fallingRight] }, { actors: [...leftGround, ...fallingLeft] }];
 }
+/** Stages all five Crate variants breaking via `game.breakBox`, beside an unbroken crate of each variant. */
+function crateBreakShowcase(): StagedScene[] {
+  const n = CRATE_VARIANTS.length;
+  const idsByVariant: number[][] = Array.from({ length: n }, () => []);
+  for (let id = 1; idsByVariant.some((list) => list.length < 2); id++) {
+    const v = crateVariantIndex(id);
+    if (idsByVariant[v]!.length < 2) idsByVariant[v]!.push(id);
+  }
+  const makeRow = (variantIndices: number[]): StagedScene => {
+    const count = variantIndices.length;
+    const actors: Place[] = [];
+    const breakBoxes: { id: number; x: number; y: number; ticks: number }[] = [];
+    variantIndices.forEach((v, i) => {
+      const centerX = Math.round(viewX + ((i + 0.5) * VIEW_WIDTH) / count);
+      actors.push({
+        id: idsByVariant[v]![0]!,
+        kind: 'box',
+        depth: 200,
+        sprite: 's_box1',
+        frame: 17,
+        x: centerX - 64,
+        y: GROUND,
+        sx: 1,
+      });
+      breakBoxes.push({
+        id: idsByVariant[v]![1]!,
+        x: centerX + 46,
+        y: GROUND,
+        ticks: 6,
+      });
+    });
+    return { actors, breakBoxes };
+  };
+  return [makeRow([0, 1, 2]), makeRow([3, 4])];
+}
 
 const rigs = ['stickman', 'skeleton', 'octopus', 'sheep', 'bean', 'crates'];
 const views: View[] = [
@@ -276,6 +314,7 @@ const views: View[] = [
   { name: 'effects', group: 'scenes', states: [effects, death] },
   { name: 'powerups', group: 'scenes', states: powerupStates, band: [215, 415] },
   { name: 'crates', group: 'scenes', states: crateShowcase() },
+  { name: 'crates-break', group: 'scenes', states: crateBreakShowcase() },
   {
     name: 'mud',
     group: 'scenes',
@@ -365,12 +404,34 @@ views.push(
   {
     name: 'ui-tutorial-swipe',
     group: 'ui',
-    states: [{ ui: 'tutorial-swipe-left' }, { ui: 'tutorial-swipe-right' }],
+    states: [
+      { ui: 'tutorial-swipe-left', variant: 'touch' },
+      { ui: 'tutorial-swipe-right', variant: 'touch' },
+    ],
   },
   {
     name: 'ui-tutorial-attack',
     group: 'ui',
-    states: [{ ui: 'tutorial-punch' }, { ui: 'tutorial-kick' }],
+    states: [
+      { ui: 'tutorial-punch', variant: 'touch' },
+      { ui: 'tutorial-kick', variant: 'touch' },
+    ],
+  },
+  {
+    name: 'ui-tutorial-keys-move',
+    group: 'ui',
+    states: [
+      { ui: 'tutorial-swipe-left', variant: 'keyboard' },
+      { ui: 'tutorial-swipe-right', variant: 'keyboard' },
+    ],
+  },
+  {
+    name: 'ui-tutorial-keys-attack',
+    group: 'ui',
+    states: [
+      { ui: 'tutorial-punch', variant: 'keyboard' },
+      { ui: 'tutorial-kick', variant: 'keyboard' },
+    ],
   },
 );
 
@@ -508,7 +569,7 @@ try {
         typeof state === 'number'
           ? `stickarcadeShot.live(${state})`
           : 'ui' in state
-            ? `stickarcadeShot.ui(${JSON.stringify(state.ui)})`
+            ? `stickarcadeShot.ui(${JSON.stringify(state.ui)}, ${JSON.stringify(state.variant)})`
             : `stickarcadeShot.stage(${JSON.stringify(state)})`,
       );
       const part = { model: `${scratch}/${v.name}.${i}.3d.png`, sprite: `${scratch}/${v.name}.${i}.2d.png` };

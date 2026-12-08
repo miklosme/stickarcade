@@ -12,7 +12,7 @@
       "file": "assets/stage/cypresses.webp",
       "x": 0,
       "y": 146,
-      "w": 968,
+      "w": 964,
       "h": 231
     },
     "tower": {
@@ -32,9 +32,9 @@
     "hedge": {
       "file": "assets/stage/hedge.webp",
       "x": 0,
-      "y": 301,
+      "y": 297,
       "w": 1250,
-      "h": 83
+      "h": 87
     },
     "barn": {
       "file": "assets/stage/barn.webp",
@@ -45,10 +45,10 @@
     },
     "trees": {
       "file": "assets/stage/trees.webp",
-      "x": 62,
-      "y": 25,
-      "w": 1389,
-      "h": 359
+      "x": 63,
+      "y": 26,
+      "w": 1388,
+      "h": 358
     },
     "bushes": {
       "file": "assets/stage/bushes.webp",
@@ -59,9 +59,9 @@
     },
     "ground": {
       "file": "assets/stage/ground.webp",
-      "x": 0,
+      "x": -23,
       "y": 361,
-      "w": 2000,
+      "w": 2047,
       "h": 119
     }
   }

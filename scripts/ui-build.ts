@@ -13,6 +13,7 @@ import { resolve } from 'node:path';
 import original from '../src/game/original.json';
 import type { Assets } from '../src/game/types';
 import { CARD_H, CARD_W, KEY_RGB, jobs, type CardSlot, type UiJob } from '../concept-art/prompts/jobs-ui';
+import { renderUiFonts } from './ui-fonts';
 
 const SCALE = 2; // picture pixels per game pixel, matching logo.webp and the painted Stage
 const MAX_PAGE = 2048;
@@ -42,10 +43,18 @@ interface UiFrame {
   ox: number;
   oy: number;
 }
+interface UiGlyph extends UiFrame {
+  shift: number;
+}
+interface UiFont {
+  height: number;
+  glyphs: Record<string, UiGlyph>;
+}
 interface UiManifest {
   scale: number;
   pages: UiPage[];
   sprites: Record<string, UiFrame[]>;
+  fonts: Record<string, UiFont>;
 }
 
 const root = resolve(import.meta.dir, '..');
@@ -364,15 +373,28 @@ function origPaintedBounds(sprite: string, frame: number) {
   return { x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
 
-interface PackedItem {
-  sprite: string;
-  frame: number;
-  img: PNG;
-  dw: number;
-  dh: number;
-  ox: number;
-  oy: number;
-}
+type PackedItem =
+  | {
+      kind: 'sprite';
+      sprite: string;
+      frame: number;
+      img: PNG;
+      dw: number;
+      dh: number;
+      ox: number;
+      oy: number;
+    }
+  | {
+      kind: 'glyph';
+      font: string;
+      char: string;
+      img: PNG;
+      dw: number;
+      dh: number;
+      ox: number;
+      oy: number;
+      shift: number;
+    };
 
 // Validate up front that every referenced sprite defines every expected frame exactly once
 // (matching Original frame counts for Original sprites, or contiguous 0..N-1 for custom UI sprites).
@@ -567,6 +589,7 @@ for (const job of jobs) {
     const oy = spec.originY - (placeY - MARGIN / scaleY);
 
     items.push({
+      kind: 'sprite',
       sprite: slot.sprite,
       frame: frameIdx,
       img: resized,
@@ -576,6 +599,21 @@ for (const job of jobs) {
       oy: Number(oy.toFixed(3)),
     });
   }
+}
+
+// Render smooth 2x bitmap fonts (`font_highscore`, `font_bigscore`) and pack their glyphs alongside UI sprites.
+const { items: fontGlyphItems, spaces: fontSpaces } = await renderUiFonts(orig, cacheDir, SCALE, MARGIN);
+for (const g of fontGlyphItems) {
+  items.push({ kind: 'glyph', ...g });
+}
+const uiFonts: Record<string, UiFont> = {};
+for (const [name, info] of Object.entries(fontSpaces)) {
+  uiFonts[name] = {
+    height: info.height,
+    glyphs: {
+      ' ': { page: 0, x: 0, y: 0, w: 0, h: 0, dw: 0, dh: 0, ox: 0, oy: 0, shift: info.spaceShift },
+    },
+  };
 }
 
 // Shelf-pack items tallest-first into 2048x2048 max pages.
@@ -628,7 +666,10 @@ for (const item of items) {
   if (!ok) {
     const p: PageBuild = { placed: [], shelves: [], usedW: PAD, usedH: PAD };
     pageBuilds.push(p);
-    if (!placeInPage(p, item)) throw new Error(`Failed to pack ${item.sprite}#${item.frame}`);
+    if (!placeInPage(p, item)) {
+      const label = item.kind === 'sprite' ? `${item.sprite}#${item.frame}` : `${item.font}:${item.char}`;
+      throw new Error(`Failed to pack ${label}`);
+    }
   }
 }
 
@@ -669,7 +710,7 @@ for (let p = 0; p < pageBuilds.length; p++) {
       copyRgb(x + w - 1, sy, x + w, y + iy);
     }
 
-    spriteFrames[item.sprite]![item.frame] = {
+    const packedFrame: UiFrame = {
       page: p,
       x,
       y,
@@ -680,6 +721,11 @@ for (let p = 0; p < pageBuilds.length; p++) {
       ox: item.ox,
       oy: item.oy,
     };
+    if (item.kind === 'sprite') {
+      spriteFrames[item.sprite]![item.frame] = packedFrame;
+    } else {
+      uiFonts[item.font]!.glyphs[item.char] = { ...packedFrame, shift: item.shift };
+    }
   }
 
   const tmpPng = `${cacheDir}/ui-${p}.png`;
@@ -705,8 +751,17 @@ for (const key of Object.keys(spriteFrames).sort()) {
   sortedSprites[key] = completed;
 }
 
-const manifest: UiManifest = { scale: SCALE, pages, sprites: sortedSprites };
+const sortedFonts: Record<string, UiFont> = {};
+for (const name of Object.keys(uiFonts).sort()) {
+  const f = uiFonts[name]!;
+  const sortedGlyphs: Record<string, UiGlyph> = {};
+  for (const ch of Object.keys(f.glyphs).sort()) sortedGlyphs[ch] = f.glyphs[ch]!;
+  sortedFonts[name] = { height: f.height, glyphs: sortedGlyphs };
+}
+
+const manifest: UiManifest = { scale: SCALE, pages, sprites: sortedSprites, fonts: sortedFonts };
 await Bun.write(`${root}/src/game/ui.json`, `${JSON.stringify(manifest, null, 2)}\n`);
+const glyphCount = Object.values(sortedFonts).reduce((n, f) => n + Object.keys(f.glyphs).length, 0);
 console.log(
-  `src/game/ui.json: ${Object.keys(sortedSprites).length} sprites, ${items.length} frames, ${pages.length} page(s)`,
+  `src/game/ui.json: ${Object.keys(sortedSprites).length} sprites, ${items.length - fontGlyphItems.length} frames, ${Object.keys(sortedFonts).length} fonts (${glyphCount} glyphs), ${pages.length} page(s)`,
 );

@@ -1,0 +1,26 @@
+STYLE: UI assets for a top-earning stylized action game on a phone, matching the exact look and material family of Image 1 (the game's title logo). Chunky, confident, slightly exaggerated shapes with soft round corners and wide bevels, like a well-made wooden toy and hand-crafted arcade sign. Surfaces are smooth hand-painted materials: warm painted crate wood with subtle broad wood grain, bold painted red wood with raised cream-white bevelled rims, satin charcoal-black sawn wood with lighter warm worn edges, matte ivory bone/gloved shapes. Clean, saturated, warm colour; shadows are darker, cooler shades of the same hue, never muddy grey or black. One warm sun from the upper right, a cool soft fill from the sky, and a bright warm rim of light along top-right bevels. No ink outlines, no photo textures, no scratches, no noise, no fine clutter: every piece must read crisply at a glance on a phone screen.
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing eight chunky square keyboard keycaps arranged in 2 rows of 4 on a flat green backdrop:
+- Top row (UNPRESSED / RAISED keys): Left Arrow (←), Right Arrow (→), letter "S", letter "D".
+- Bottom row (PRESSED / HELD DOWN keys): Left Arrow (←), Right Arrow (→), letter "S", letter "D".
+Image 3 shows the game's remade charcoal painted-wood square icon tiles; Image 4 shows the game's crimson-red and charcoal painted-wood buttons ("PLAY", "SCOREBOARD") so these keycaps match the exact same wood-graffiti material family.
+
+Remake all eight keyboard keycaps of Image 2 in their EXACT grid positions, EXACT identical square footprint width, and front-on slightly top-down arcade keycap view:
+- TOP ROW — UNPRESSED / RAISED KEYCAPS (all 4 share the exact same wooden keycap base): chunky 3D bevelled square keyboard keycaps carved from thick wood and painted rich satin charcoal-black (matching Image 3: deep satin charcoal #282625 with faint horizontal broad wood grain, soft slightly hand-cut rounded corners, warm worn tan-gold bevel highlight along the upper-right rim, and a visible thick dark charcoal-brown lower skirt/wall at the bottom showing the key is standing up unpressed). Centered cleanly on each key face is its bold, chunky, raised warm cream-white painted-wood symbol:
+  1. Top-left: bold chunky LEFT-pointing arrow (←).
+  2. Top-second: bold chunky RIGHT-pointing arrow (→) — exact mirror of the left arrow.
+  3. Top-third: bold chunky capital letter "S".
+  4. Top-right: bold chunky capital letter "D".
+- BOTTOM ROW — PRESSED / DOWN KEYCAPS (all 4 share the exact same pressed wooden keycap style): the exact same four keys pressed firmly down — painted rich glossy crimson-red wood (matching "PLAY" in Image 4 and Image 1: rich crimson red #c2201c with faint broad wood grain, raised warm cream-white bevelled inner border rim catching the upper-right sun, and a visibly SHORTER compressed deep dark-red bottom edge showing the keycap is pushed down). Centered cleanly on each red key face is the exact same bold, chunky, raised warm cream-white painted-wood symbol:
+  5. Bottom-left: bold chunky LEFT-pointing arrow (←).
+  6. Bottom-second: bold chunky RIGHT-pointing arrow (→).
+  7. Bottom-third: bold chunky capital letter "S".
+  8. Bottom-right: bold chunky capital letter "D".
+
+CONSISTENCY: Keep all eight keycaps crisp, chunky, and super legible at 84px game size. No extra icons, no bolts or nails, no glow, no drop shadows onto the green backdrop. Double-check that every arrow points the exact right direction and the letters are strictly "S" and "D" with ZERO typos.
+
+BACKDROP: Keep the exact grid layout, positions, and proportions of Image 2. Replace ONLY the elements of Image 2 with their remade versions in the exact same places. Every background pixel outside the UI elements MUST be one completely flat, uniform pure chroma-key green (#00ff00): no gradient, no drop shadows on the green, no ambient glow on the green, no outlines, no labels, no dividing lines, no grid boxes, nothing else in the picture. Leave generous flat pure green (#00ff00) empty space between every element so none touch.
+
+refs: concept-art/renders/07-logo/logo-graffiti-wood.webp, card:ui-keys, concept-art/renders/08-ui/ui-tiles.webp, concept-art/renders/08-ui/ui-buttons-main.webp
+model: google/gemini-nano-banana-2.1, 16:9, 2K
