@@ -4,10 +4,11 @@
 //
 // Score: 16 steps per bar, 16 bars, E minor at 136 BPM:
 //   A1: Em Em C B | A2: Em Em C D | B1: Em G C B | B2: Am C B B
-// Four-on-the-floor 80s gated-reverb drums fused with metal double-kick gallops & tom fills, a
-// rolling 16th-note darksynth bass with metallic upper grit, double-tracked hard-L/R rhythm guitars
-// through the custom high-gain 4x12 amp JSFX, shimmering neon 16th arps + pumping analog pad, and a
-// screaming synth-metal shred lead using E harmonic minor (D#) and Phrygian (F) accents.
+// Heavy industrial-stomp 80s gated-reverb drums fused with metal double-kick drive & dry floor-tom
+// stomps, a rolling 16th-note darksynth bass with metallic upper grit, double-tracked hard-L/R
+// rhythm guitars through the custom high-gain 4x12 amp JSFX, shimmering neon 16th arps + pumping
+// analog pad, and a screaming synth-metal shred lead using E harmonic minor (D#) and Phrygian (F)
+// accents.
 
 const smooth = (a, b, x) => { const v = Math.min(1, Math.max(0, (x - a) / (b - a))); return v * v * (3 - 2 * v); };
 
@@ -24,7 +25,7 @@ const song = {
     'Am', 'C',  'B', 'B',
   ],
   stems: [
-    { id: 'drums',   label: 'Drums',   hint: '80s gated-reverb snare & Linn kick fused with metal double-kick gallops, crash & tom fills' },
+    { id: 'drums',   label: 'Drums',   hint: 'Heavy industrial-stomp kick & tight gated-reverb snare, gritty 8th hats, sparse crash & dry floor-tom stomps' },
     { id: 'bass',    label: 'Bass',    hint: 'Rolling 16th-note Hotline Miami synthwave octave bass + distorted metal bass grit, pumping' },
     { id: 'guitars', label: 'Guitars', hint: 'Double-tracked hard-L/R metal rhythm chugs & power chords through 4×12 high-gain amp JSFX' },
     { id: 'synths',  label: 'Synths',  hint: 'Neon 16th-note VHS arpeggio with ping-pong delay + pumping dark Jupiter-8 pad' },

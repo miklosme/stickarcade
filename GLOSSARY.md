@@ -277,3 +277,11 @@ The Stickman while the shield power-up is active. The music drops to a breakdown
 
 **Music director**:
 The code that reads the game each frame and decides the Intensity and the states of the music (`MusicDirector`).
+
+**Flanger sweep**:
+The whooshing "jet" sound an effect called a flanger puts on a sound (originally heard on the hi-hats and crash in `neon-chainsaw` before switching to clean industrial-stomp drums).
+_Avoid_: sweep, swoosh
+
+**Tom fill**:
+A short run down the toms at the end of a phrase, into the next section. When the toms bend down in pitch and echo, it produces the 80s **Syndrum** or **Simmons tom** ("laser") sound.
+_Avoid_: laser sound

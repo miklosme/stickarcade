@@ -47,6 +47,14 @@
   .states label { display: flex; align-items: center; gap: 7px; font-weight: 500; cursor: pointer; }
   .states input { accent-color: var(--primary, #6d5cf5); margin: 0; }
   .states:empty { display: none; }
+  .pick { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .pick:empty { display: none; }
+  .pick strong { margin-right: 6px; }
+  .pick button {
+    font: inherit; font-size: 13px; color: inherit; background: none; cursor: pointer; padding: 5px 10px;
+    border: 1px solid var(--border, color-mix(in srgb, CanvasText 18%, transparent)); border-radius: calc(var(--radius, 8px) - 2px);
+  }
+  .pick button[aria-pressed=true] { background: var(--primary, #6d5cf5); color: var(--primary-foreground, #fff); border-color: transparent; }
   @media (max-width: 480px) {
     .row { grid-template-columns: 96px 1fr 36px; gap: 8px; }
     .stem .hint { padding-left: 0; }
@@ -75,6 +83,7 @@
       <span class="num" id="intensityNum"></span>
     </div>
     <div class="states" id="states"></div>
+    <div id="picks"></div>
     <div class="hint">These set the stem levels below, the way the game would. You can still move each stem by hand afterwards.</div>
   </div>
 
@@ -113,6 +122,9 @@ const STEM_IDS = song.stems.map((s) => s.id);
 const levels = {};                 // fader positions
 let solo = null;                   // id of the soloed stem, or null
 const states = { bonus: false, immortal: false };   // the power-up states, as the game would set them
+// Optional `song.alternatives`, { <stem id>: [<alternative stem ids>] }: candidate versions of a
+// stem to compare. The picked one plays in place of the stem. Prototyping only; the game ignores it.
+const picked = Object.fromEntries(Object.keys(song.alternatives ?? {}).map((id) => [id, id]));
 // An overlay stem (a state stem that replaces nothing) is what is left when the low end drops away.
 const overlay = (id) => { const s = song.stems.find((x) => x.id === id); return !!s.state && s.replaces === undefined; };
 let ready = false;                 // the audio graph is built: `ctx` exists from the start of loading
@@ -156,6 +168,11 @@ function applyMix() {
   $('intensityNum').textContent = Math.round(i * 100);
   $('ilabel').textContent = song.intensity.label(i);
   const target = stemLevels(song, i, states);
+  // A picked alternative plays in place of its stem, at that stem's level; the others are silent.
+  for (const [base, alts] of Object.entries(song.alternatives ?? {})) {
+    for (const alt of alts) target[alt] = 0;
+    if (picked[base] !== base) { target[picked[base]] = target[base]; target[base] = 0; }
+  }
   for (const id of STEM_IDS) setStem(id, Math.round(target[id] * 100) / 100);
   applyHighpass();
   applyRate();
@@ -285,6 +302,26 @@ for (const [state, label] of [['bonus', 'Bonus power-up'], ['immortal', 'Immorta
   el.innerHTML = `<input type="checkbox" id="st-${state}">${label}`;
   $('states').append(el);
   $('st-' + state).addEventListener('change', (e) => { states[state] = e.target.checked; applyMix(); });
+}
+
+// A row of buttons per stem with alternatives: the stem itself, then each alternative.
+for (const [base, alts] of Object.entries(song.alternatives ?? {})) {
+  const label = (id) => song.stems.find((s) => s.id === id).label;
+  const row = document.createElement('div');
+  row.className = 'pick';
+  row.innerHTML = `<strong>${label(base)}</strong>`;
+  for (const id of [base, ...alts]) {
+    const b = document.createElement('button');
+    b.textContent = id === base ? 'Current' : label(id);
+    b.setAttribute('aria-pressed', String(picked[base] === id));
+    b.addEventListener('click', () => {
+      picked[base] = id;
+      for (const x of row.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+      applyMix();
+    });
+    row.append(b);
+  }
+  $('picks').append(row);
 }
 
 $('intensity').value = song.intensity.value;
