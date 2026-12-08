@@ -16,6 +16,7 @@
 //   - s_bean_mud (the `splat` rig) is a stain on the ground. The model has nothing to draw
 //     it with, so it is left out of the character below and has no clip.
 import * as THREE from 'three';
+import { assets } from '../game/assets';
 import bean from '../rig/characters/bean';
 import type { Character } from '../rig/character';
 import type { Pose } from '../rig/rigs';
@@ -503,17 +504,41 @@ const UPPER_LAND_S = (1 - Math.pow(UPPER_DRAG, UPPER_LAND_T)) / (1 - UPPER_DRAG)
 
 /** Default horizontal landing distance of the upper ink mass from the bean's origin (game px). */
 export const DEFAULT_BEAN_UPPER_FLIGHT = -UPPER_START_X + UPPER_BASE_SPEED * UPPER_LAND_S;
-/** Kick fling formula constants (game px): `flight = clamp(K - distance, MIN, MAX)`. */
+/** Kick/punch fling formula constants (game px): `flight = clamp(K - distance, MIN, MAX)`. */
 export const BEAN_KICK_FLIGHT_K = 185;
 export const BEAN_KICK_FLIGHT_MIN = 75;
 export const BEAN_KICK_FLIGHT_MAX = 185;
+
+// Attack reach windows derived from engine.ts / PORTING.md and sprite masks in assets.sprites:
+//   - Kick hit center:  player.x + player.sx * 42  (engine.ts line 591, PORTING.md)
+//   - Punch hit center: player.x + player.sx * 60  (engine.ts line 591, PORTING.md)
+//   - Hit mask (`m_hit`): 72 × 32, origin (36, 16) -> half-width 36 px
+//   - Widest living bean mask (`s_bean_bite`): originX 50, bbox 20..94 -> max half-width 44 px
+//   - Player friction slide on the hit tick (after pendingHits captures hit.x): <= 5 px
+const KICK_HIT_OFFSET_X = 42;
+const PUNCH_HIT_OFFSET_X = 60;
+const HIT_MASK_HALF_X = Math.max(
+  assets.sprites.m_hit!.originX - assets.sprites.m_hit!.bbox.left,
+  assets.sprites.m_hit!.bbox.right - assets.sprites.m_hit!.originX + 1,
+); // 36
+const BEAN_MASK_HALF_X = Math.max(
+  ...(['s_bean_stand', 's_bean_run', 's_bean_bite'] as const).map((name) => {
+    const s = assets.sprites[name]!;
+    return Math.max(s.originX - s.bbox.left, s.bbox.right - s.originX);
+  }),
+); // 44
+const HIT_TICK_PLAYER_SLIDE = 5;
+
 /** Signed horizontal offset `(bean.x - player.x) * player.sx` within which a death matches a kick hit. */
-export const BEAN_KICK_REACH_MIN = -30;
-export const BEAN_KICK_REACH_MAX = 125;
+export const BEAN_KICK_REACH_MIN = KICK_HIT_OFFSET_X - HIT_MASK_HALF_X - BEAN_MASK_HALF_X - HIT_TICK_PLAYER_SLIDE; // -43
+export const BEAN_KICK_REACH_MAX = KICK_HIT_OFFSET_X + HIT_MASK_HALF_X + BEAN_MASK_HALF_X; // 122
+/** Signed horizontal offset `(bean.x - player.x) * player.sx` within which a death matches a punch hit. */
+export const BEAN_PUNCH_REACH_MIN = PUNCH_HIT_OFFSET_X - HIT_MASK_HALF_X - BEAN_MASK_HALF_X - HIT_TICK_PLAYER_SLIDE; // -25
+export const BEAN_PUNCH_REACH_MAX = PUNCH_HIT_OFFSET_X + HIT_MASK_HALF_X + BEAN_MASK_HALF_X; // 140
 
 /**
  * Dynamic horizontal flight distance (game px) for a Bean's upper ink mass when killed by the
- * stickman's kick: `clamp(185 - |dx|, 75, 185)`, so closer kicks launch the upper mass further.
+ * stickman's melee attack: `clamp(185 - |dx|, 75, 185)`, so closer hits launch the upper mass further.
  */
 export function beanKickFlightDistance(distancePx: number): number {
   return THREE.MathUtils.clamp(
@@ -523,20 +548,64 @@ export function beanKickFlightDistance(distancePx: number): number {
   );
 }
 
+type BeanDeathActor = { x: number; sx: number };
+type BeanDeathPlayer = {
+  alive: boolean;
+  visible: boolean;
+  x: number;
+  sx: number;
+  sprite: string;
+  action: string;
+};
+
 /**
  * Determines the upper-body flight distance (game px) for a dying Bean actor at the moment of death
- * from frozen `Game` state. Returns the dynamic inverse-distance kick flight when the stickman is
- * kicking within melee reach, and `DEFAULT_BEAN_UPPER_FLIGHT` for all other death causes.
+ * from frozen `Game` state. Returns the dynamic inverse-distance flight when the stickman is
+ * kicking or punching within that attack's derived hitbox reach, and `DEFAULT_BEAN_UPPER_FLIGHT`
+ * for all other death causes (saw wheel, rolling crate, sheepball, or staged stills without a
+ * melee-attacking player).
  */
-export function resolveBeanDeathFlight(
-  actor: { x: number; sx: number },
-  player: { alive: boolean; visible: boolean; x: number; sx: number; sprite: string; action: string },
-): number {
+export function resolveBeanDeathFlight(actor: BeanDeathActor, player: BeanDeathPlayer): number {
   if (!player.alive || !player.visible) return DEFAULT_BEAN_UPPER_FLIGHT;
-  if (player.action !== 'kick' && player.sprite !== 's_stickman_kick') return DEFAULT_BEAN_UPPER_FLIGHT;
+  const isKick = player.action === 'kick' || player.sprite === 's_stickman_kick';
+  const isPunch =
+    player.action === 'punch' ||
+    player.sprite === 's_stickman_punch' ||
+    player.sprite === 's_stickman_headup';
+  if (!isKick && !isPunch) return DEFAULT_BEAN_UPPER_FLIGHT;
   const ahead = (actor.x - player.x) * player.sx;
-  if (ahead < BEAN_KICK_REACH_MIN || ahead > BEAN_KICK_REACH_MAX) return DEFAULT_BEAN_UPPER_FLIGHT;
+  const minReach = isKick ? BEAN_KICK_REACH_MIN : BEAN_PUNCH_REACH_MIN;
+  const maxReach = isKick ? BEAN_KICK_REACH_MAX : BEAN_PUNCH_REACH_MAX;
+  if (ahead < minReach || ahead > maxReach) return DEFAULT_BEAN_UPPER_FLIGHT;
   return beanKickFlightDistance(Math.abs(actor.x - player.x));
+}
+
+const beanDeathFlights = new WeakMap<object, number>();
+
+/**
+ * Returns the captured upper-body flight distance for a dying Bean actor, resolving and latching it
+ * on the first tick/frame the actor is observed so it never shifts mid-flight as the player moves.
+ */
+export function beanDeathFlightOf(actor: BeanDeathActor, player: BeanDeathPlayer): number {
+  let dist = beanDeathFlights.get(actor);
+  if (dist === undefined) {
+    dist = resolveBeanDeathFlight(actor, player);
+    beanDeathFlights.set(actor, dist);
+  }
+  return dist;
+}
+
+/**
+ * Observes a simulation tick without drawing so fast-forwarded runs (`stickarcadeShot.live`) latch
+ * each dying Bean's flight distance on the exact tick it dies, matching live 60 fps gameplay.
+ */
+export function observeBeanDeaths(game: {
+  actors: { alive: boolean; sprite: string; x: number; sx: number }[];
+  player: BeanDeathPlayer;
+}): void {
+  for (const e of game.actors) {
+    if (e.alive && e.sprite === 's_bean_die') beanDeathFlightOf(e, game.player);
+  }
 }
 
 /** Upper primary sphere trajectory (ballistic arc backward from the hit). */

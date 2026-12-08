@@ -112,12 +112,17 @@ in `src/game/cast-load.ts`:
   spheres merge on impact, pull apart with a concave liquid neck, and disintegrate into round matte
   charcoal-black drops shaded to match the living bean's matte rubber material (`models/bean`, soft
   broad sheen and warm sun Fresnel rim, no clearcoat glint or mirror sky reflection).
-  When a Bean dies to the stickman's kick (`resolveBeanDeathFlight`, render-only, captured once per
-  dying actor in `GameRenderer` so it never shifts mid-flight), the upper ink mass (and its trailing
-  daughters, wake drops, impact bounce drops, and contact shadow) flies away from the stickman by
-  `flightDistance = clamp(185 - |bean.x - player.x|, 75, 185)` game px — flying further the closer
-  the stickman was — with a proportional upward arc loft; non-kick deaths (saw wheel, rolling crate,
-  sheepball, or staged stills without a kicking player) keep `DEFAULT_BEAN_UPPER_FLIGHT` (~63.4 px).
+  When a Bean dies to a stickman melee attack (`resolveBeanDeathFlight`, render-only, latched once
+  per dying actor via `beanDeathFlightOf` / `observeBeanDeaths` so it never shifts mid-flight even
+  after the attack ends, and observed per tick in `stickarcadeShot.live`), the upper ink mass (and
+  its trailing daughters, wake drops, impact bounce drops, and contact shadow) flies away from the
+  stickman by `flightDistance = clamp(185 - |bean.x - player.x|, 75, 185)` game px — flying further
+  the closer the stickman was — with a proportional upward arc loft. Attack reach windows are
+  derived from `engine.ts` / `PORTING.md` (`m_hit` half-width `36`, widest Bean mask `s_bean_bite`
+  half-width `44`, plus `5` px max hit-tick friction slide): signed offset
+  `(bean.x - player.x) * player.sx` in `[-43, 122]` for kick (`+42`) and `[-25, 140]` for punch
+  (`+60`). Non-stickman deaths (saw wheel, rolling crate, sheepball, or staged stills without an
+  attacking player) keep `DEFAULT_BEAN_UPPER_FLIGHT` (~63.4 px).
   The quad it shades is fitted to the frame's ink, and the default field of each whole frame is
   computed once. The ink spheres in the bean's GLB play the death in the viewer and the animation
   preview only: `loadCastLibrary()` hides them in the game's template.

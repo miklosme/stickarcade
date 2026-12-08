@@ -3,7 +3,7 @@ import { assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
 import type { Region } from './types';
 import { Game, type Actor } from './engine';
 import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } from './stage';
-import { resolveBeanDeathFlight } from '../anim/bean';
+import { beanDeathFlightOf } from '../anim/bean';
 import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
 import { ShadowRenderer } from './shadow';
 import { isSmokeSprite, SmokeRenderer } from './smoke';
@@ -742,7 +742,6 @@ export class GameRenderer {
   private shadowRenderer: ShadowRenderer;
   private mudRenderer: MudSplashRenderer;
   private smokeRenderer = new SmokeRenderer();
-  private beanFlight = new WeakMap<Actor, number>();
   private drawSize = new THREE.Vector2();
   private disposed = false;
   constructor(textures: THREE.Texture[], cast?: Promise<CastLibrary>) {
@@ -775,14 +774,6 @@ export class GameRenderer {
       // Without the models the game plays on with the sprites. `ready` still rejects for game:shot.
       this.ready.catch(() => {});
     }
-  }
-  private resolveBeanFlight(actor: Actor, g: Game): number {
-    let dist = this.beanFlight.get(actor);
-    if (dist === undefined) {
-      dist = resolveBeanDeathFlight(actor, g.player);
-      this.beanFlight.set(actor, dist);
-    }
-    return dist;
   }
   private planWorld(g: Game, library: CastLibrary): WorldStep[] {
     const b = this.worldBatch;
@@ -856,7 +847,7 @@ export class GameRenderer {
               color: e.color,
               alpha: e.alpha,
               tick: g.tickCount,
-              beanFlight: e.sprite === 's_bean_die' ? this.resolveBeanFlight(e, g) : undefined,
+              beanFlight: e.sprite === 's_bean_die' ? beanDeathFlightOf(e, g.player) : undefined,
             },
           });
         }
@@ -923,7 +914,7 @@ export class GameRenderer {
       // the ground goes over the Cast: its grass stands in front of their feet
       gl.setRenderTarget(this.worldTarget);
       gl.render(this.groundScene, this.camera);
-      this.shadowRenderer.render(gl, g, this.cast!, this.camera, (e) => this.resolveBeanFlight(e, g));
+      this.shadowRenderer.render(gl, g, this.cast!, this.camera, (e) => beanDeathFlightOf(e, g.player));
       this.mudRenderer.render(gl, g, this.camera, this.worldTarget);
     }
 

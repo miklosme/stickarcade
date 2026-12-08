@@ -15,10 +15,16 @@ import model, {
   BEAN_KICK_FLIGHT_K,
   BEAN_KICK_FLIGHT_MAX,
   BEAN_KICK_FLIGHT_MIN,
+  BEAN_KICK_REACH_MAX,
+  BEAN_KICK_REACH_MIN,
+  BEAN_PUNCH_REACH_MAX,
+  BEAN_PUNCH_REACH_MIN,
   beanDeathField,
+  beanDeathFlightOf,
   beanKickFlightDistance,
   bodyOf,
   DEFAULT_BEAN_UPPER_FLIGHT,
+  observeBeanDeaths,
   resolveBeanDeathFlight,
 } from './bean';
 import { bakeAnimation, prepareModel } from './clip';
@@ -227,7 +233,28 @@ test('bean: kick death flight distance is inverse to player distance, clamped, a
   expect(closeLeft).toBe(closeRight);
   expect(farLeft).toBe(farRight);
 
-  // Non-kick causes (standing/running/punching player, hidden player, or out-of-reach projectile kill)
+  // Punch kills use the derived punch reach window (60 ± 36 ± 44, -5 slide -> [-25, 140]).
+  expect(BEAN_KICK_REACH_MIN).toBe(-43);
+  expect(BEAN_KICK_REACH_MAX).toBe(122);
+  expect(BEAN_PUNCH_REACH_MIN).toBe(-25);
+  expect(BEAN_PUNCH_REACH_MAX).toBe(140);
+  const punchingRight = { ...kickingRight, action: 'punch', sprite: 's_stickman_punch' };
+  expect(resolveBeanDeathFlight({ x: 520, sx: -1 }, punchingRight)).toBe(beanKickFlightDistance(20));
+  expect(resolveBeanDeathFlight({ x: 635, sx: -1 }, punchingRight)).toBe(beanKickFlightDistance(135));
+  expect(resolveBeanDeathFlight({ x: 635, sx: -1 }, kickingRight)).toBe(DEFAULT_BEAN_UPPER_FLIGHT);
+  expect(resolveBeanDeathFlight({ x: 650, sx: -1 }, punchingRight)).toBe(DEFAULT_BEAN_UPPER_FLIGHT);
+  expect(
+    resolveBeanDeathFlight({ x: 540, sx: -1 }, { ...punchingRight, sprite: 's_stickman_headup' }),
+  ).toBe(beanKickFlightDistance(40));
+
+  // observeBeanDeaths latches the flight distance on the death tick so it never changes mid-flight
+  // after the stickman finishes attacking and moves away.
+  const dyingBean = { alive: true, sprite: 's_bean_die', x: 530, sx: -1 };
+  observeBeanDeaths({ actors: [dyingBean], player: kickingRight });
+  const movedPlayer = { ...kickingRight, x: 700, action: 'run', sprite: 's_stickman_run' };
+  expect(beanDeathFlightOf(dyingBean, movedPlayer)).toBe(beanKickFlightDistance(30));
+
+  // Non-melee causes (standing/running player, hidden player, or out-of-reach projectile kill)
   // keep the default trajectory.
   expect(resolveBeanDeathFlight({ x: 540, sx: -1 }, { ...kickingRight, visible: false })).toBe(
     DEFAULT_BEAN_UPPER_FLIGHT,
