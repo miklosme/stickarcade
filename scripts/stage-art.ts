@@ -358,20 +358,29 @@ if (import.meta.main) {
     if (!p) {
       p = (async () => {
         const deps = selected.filter((j) => readsFrom(job).includes(j.name));
-        await Promise.all(deps.map(start));
+        try {
+          await Promise.all(deps.map(start));
+        } catch (error) {
+          console.log(`skip ${job.name}: ${(error as Error).message}`);
+          throw error;
+        }
         if (free > 0) free--;
         else await new Promise<void>((r) => waiting.push(r));
+        let result: string;
         try {
-          console.log(await run(job));
+          result = await run(job);
         } finally {
           const next = waiting.shift();
           if (next) next();
           else free++;
         }
+        console.log(result);
+        if (result.startsWith('FAIL')) throw new Error(`${job.name} failed`);
       })();
       done.set(job.name, p);
     }
     return p;
   };
-  await Promise.all(selected.map(start));
+  const results = await Promise.allSettled(selected.map(start));
+  if (results.some((r) => r.status === 'rejected')) process.exit(1);
 }
