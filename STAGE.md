@@ -74,12 +74,14 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
   sculpted forms, smooth soft-shaded volumes, soft upper-right light, soft ambient occlusion in
   crevices, crisp edges, subtle stylized texture, no visible brush strokes or gouache):
   - `trees` uses `card:trees-frame` (`bg_trees` at the frame's camera, columns 295..1148) with
-    `stage/art/barn.webp` and `stage/art/ground.webp` as 3D-render style references. Render `trees`
-    first: `trees-more` and `bushes` also reference `stage/art/trees.webp` for foliage consistency.
+    `stage/art/barn.webp` and `stage/art/bushes.webp` as 3D-render style references so the canopies
+    share the bushes' varied sculpted leaf-cluster detail. `trees-more` references
+    `stage/art/trees.webp` and `stage/art/barn.webp`.
   - `cypresses` uses `card:cypresses` (the eight soft round-tipped, gently wavy column silhouettes
     at the frame's positions and heights, on pure blue) paired with `stage/art/tower.webp` and
     `stage/art/barn.webp` so every column keeps its soft rounded column species and pale sky-sage
-    haze with smooth 3D volumetric shading and no peg trunks.
+    haze with smooth 3D volumetric shading and no peg trunks; the build softly trims any paint more
+    than 3 game pixels outside the eight `CYPRESS_CARD` silhouettes.
   - `hedge` (`hedge`, `hedge-left`, `hedge-right`) re-renders the middle-distance sage-green hedge
     band from the Concept frame's layout with `stage/art/bushes.webp` and `stage/art/barn.webp` as
     3D-render style references, giving it soft rounded 3D foliage mounds heavily hazed in pale sage;

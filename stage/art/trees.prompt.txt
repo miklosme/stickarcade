@@ -1,24 +1,24 @@
-Image 1 is a 1:1 layout card: two trees of a 2D side-scrolling game (a smaller tree on the left and a medium tree near the center) on a flat magenta backdrop. Image 2 (barn) and Image 3 (ground) are finished stage assets of this top-earning stylized 3D mobile game, showing the target polished stylized 3D-rendered look (clean sculpted forms, smooth soft-shaded 3D volumes, warm upper-right sunlight, soft ambient occlusion in crevices, crisp clean edges, subtle stylized surface texture, NO visible brush strokes and NO gouache).
+Image 1 is a 1:1 layout card: two trees of a 2D side-scrolling game (a smaller tree on the left and a medium tree near the center) on a flat magenta backdrop. Image 2 (barn) and Image 3 (stylized 3D bushes) are finished stage assets of this top-earning stylized 3D mobile game, showing the target polished stylized 3D-rendered look (clean sculpted forms, smooth soft-shaded 3D volumes, warm upper-right sunlight, soft ambient occlusion in crevices, crisp clean edges, NO visible brush strokes and NO gouache).
 
-Render the two trees of image 1 from scratch in that exact polished stylized 3D-rendered mobile game style matching image 2 and image 3 — smooth soft-shaded sculpted 3D volumes with subtle stylized texture, NO visible gouache brushwork, NO hand-painted strokes, NO flat cel-shading, and NO photorealistic micro-noise.
+Render the two trees of image 1 from scratch in that exact polished stylized 3D-rendered mobile game style matching image 2 and image 3 — smooth soft-shaded sculpted 3D foliage with varied overlapping leaf-cluster detail just like image 3's bushes (do NOT copy image 3's green colour), NO visible gouache brushwork, NO hand-painted strokes, NO flat cel-shading, and NO photorealistic micro-noise.
 
 CRITICAL 1:1 SCALE & FRAMING RULE: Image 1 is a pixel-exact placement template! You MUST keep the EXACT 16:9 framing, small/medium scale, pixel positions, heights, and huge empty magenta margins of image 1 — do NOT zoom in, do NOT enlarge either tree, and do NOT shift them! Specifically:
 - Leave the top 28% of the frame, the bottom 20% of the frame (below the tree trunks' feet), and the right 38% of the frame completely empty flat magenta (#ff00ff)!
 - Keep the smaller left tree small (exact same compact silhouette box as image 1) and the middle tree medium-sized (exact same silhouette box as image 1; omit the dark knot hole on the middle tree).
 
-Crowns & EXACT MATCHING GOLDEN-OCHRE COLOUR (CRITICAL):
+Crowns & VARIED FOLIAGE CLUSTERING (CRITICAL):
 - BOTH the smaller left tree AND the larger middle tree stand at the EXACT SAME foreground depth with ZERO atmospheric haze — render BOTH trees with the EXACT SAME warm golden-ochre hue, saturation and brightness! Do NOT make the left tree pale, washed-out, foggy or peach-beige!
+- Avoid uniform giant dough-like or popcorn-like round balls! Instead, build each crown's primary masses out of varied, layered medium-and-small sculpted 3D leaf clusters and crisp overlapping scalloped foliage tufts (matching the varied leafy cluster sculpting of image 3's bushes), so it unmistakably reads as lush stylized 3D tree foliage rather than smooth dough.
 - Keep the colour strictly TRUE WARM GOLDEN OCHRE (with an earthy olive-gold undertone — NEVER orange, NEVER tangerine, NEVER red-gold, NEVER washed-out beige!):
-  * Bright sunlit upper-right 3D lobes: warm yellow-gold ochre (#d4b244, #cda33e) with a soft pale-gold rim (#e0c664) along the sunny upper-right crest.
-  * Body midtone 3D lobes: warm golden-ochre (#b68a30, #9e7b28).
-  * Shaded lower-left underside and soft ambient occlusion between overlapping lobes: clean warm olive-gold (#75601f, #5c4b16 — gentle 2.5:1 to 3:1 light-to-shadow ratio, never murky grey-brown or black).
-- Sculpt both crowns from plump, chunky, smooth soft-shaded 3D foliage lobes and rounded overlapping clusters that read cleanly at game size, with scalloped rounded lobe silhouettes around the edges.
+  * Bright sunlit upper-right 3D leaf clusters: warm yellow-gold ochre (#d4b244, #cda33e) with a soft pale-gold rim (#e0c664) along the sunny upper-right crest.
+  * Body midtone 3D leaf clusters: warm golden-ochre (#b68a30, #9e7b28).
+  * Shaded lower-left underside and soft ambient occlusion between overlapping leaf clusters: clean warm olive-gold (#75601f, #5c4b16 — gentle 2.5:1 to 3:1 light-to-shadow ratio, never murky grey-brown or black).
 
 Trunks and branches: render BOTH trunks identically as smooth stylized 3D terracotta-brown wood matching the stylized wood rendering of image 2 (#b5714b lit on the right, #a66343 body, #8f5b49 shaded left) with subtle sculpted vertical bark contours, flaring naturally at the foot and fanning into smooth dark-brown 3D branches (#5a4236) tucking cleanly into the shaded underside of the crown.
 
-Edges (CRITICAL): crisp, clean 3D-rendered silhouette edges defined by lighting and form — NO heavy dark outline and NO hand-drawn ink border around the crown or trunk! Along the sunlit upper and upper-right edge of each crown the bright pale-gold sunlit rim meets the magenta backdrop cleanly; use soft warm olive-ochre ambient occlusion tucked inside lobe crevices and undersides. Keep each tree as one single connected 3D-rendered shape with no floating detached leaves.
+Edges (CRITICAL): crisp, clean 3D-rendered silhouette edges defined by lighting and form — NO heavy dark outline and NO hand-drawn ink border around the crown or trunk! Along the sunlit upper and upper-right edge of each crown the bright pale-gold sunlit rim meets the magenta backdrop cleanly; use soft warm olive-ochre ambient occlusion tucked inside cluster crevices and undersides. Keep each tree as one single connected 3D-rendered shape with no floating detached leaves.
 
 The backdrop is one flat, uniform pure magenta (#ff00ff) everywhere around the two trees: no gradient, no ground, no grass, no shadow, nothing else in the picture.
 
-refs: card:trees-frame, stage/art/barn.webp, stage/art/ground.webp
+refs: card:trees-frame, stage/art/barn.webp, stage/art/bushes.webp
 model: google/gemini-nano-banana-2.1, 16:9, 2K

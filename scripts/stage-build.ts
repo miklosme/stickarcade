@@ -16,6 +16,7 @@ import { PNG } from 'pngjs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { FRAME, KEYS, OVERLAP, jobs } from '../stage/jobs';
+import { CYPRESS_CARD } from './stage-art';
 
 const root = resolve(import.meta.dir, '..');
 const art = `${root}/stage/art`;
@@ -498,6 +499,47 @@ async function strip(name: 'cypresses' | 'hedge', part?: [number, number, number
   const x0 = frameX(rate);
   if (top === undefined) {
     const src = keyed(await source(name), name);
+    if (name === 'cypresses') {
+      // Trim anything outside the 8 CYPRESS_CARD column silhouettes (+3 game px allowance, 2px feather)
+      // so the image model can never add extra columns or widen a column past the original layout.
+      const sx = src.w / VIEW.w,
+        sy = src.h / VIEW.h;
+      const pad = 3; // game px allowance for soft undulating contour
+      const feather = 2; // game px soft feather
+      const bottomGame = 384;
+      for (let y = 0; y < src.h; y++) {
+        const gy = y / sy;
+        for (let x = 0; x < src.w; x++) {
+          const i = y * src.w + x;
+          if (src.a[i]! <= 0) continue;
+          const gx = x / sx;
+          let minOut = Infinity;
+          for (const [idx, c] of CYPRESS_CARD.entries()) {
+            const h = 374 - c.top;
+            const capH = Math.min(h * 0.24, c.w * 0.52);
+            const capHalf = c.w * 0.31;
+            const dy = gy - c.top;
+            if (dy < -pad - feather || gy > bottomGame) continue;
+            const clampedDy = Math.max(0, Math.min(h, dy));
+            let half: number;
+            if (clampedDy < capH) {
+              const u = 1 - clampedDy / capH;
+              half = capHalf * Math.sqrt(Math.max(0, 1 - u * u));
+            } else {
+              const s = (clampedDy - capH) / (h - capH);
+              const body = capHalf + (c.w * 0.5 - capHalf) * Math.pow(s, 0.72);
+              const wave = 1 + 0.065 * Math.sin(s * 15 + idx * 1.7) + 0.03 * Math.cos(s * 27 - idx);
+              half = body * wave;
+            }
+            const dxOut = Math.max(0, Math.abs(gx - c.cx) - half);
+            const dyOut = dy < 0 ? -dy : 0;
+            minOut = Math.min(minOut, Math.hypot(dxOut, dyOut));
+            if (minOut === 0) break;
+          }
+          if (minOut > pad) src.a[i] = src.a[i]! * Math.max(0, 1 - (minOut - pad) / feather);
+        }
+      }
+    }
     await matchColours(src, name, part);
     const rows = Math.round((bottom / VIEW.h) * src.h);
     for (let k = -2; k <= 2; k++)
