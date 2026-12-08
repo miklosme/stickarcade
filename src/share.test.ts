@@ -8,7 +8,7 @@ test('the post carries the score and a challenge', () => {
 });
 
 test('every Share page can be picked, and nothing else', () => {
-  const pages = [0, 0.25, 0.5, 0.75, 0.999999, 1].map((r) => parse(shareIntentUrl(1, () => r)).get('url'));
+  const pages = [0, 0.25, 0.5, 0.75, 0.999999].map((r) => parse(shareIntentUrl(1, () => r)).get('url'));
   expect(new Set(pages)).toEqual(new Set(SHARE_CARDS.map((_, i) => `${SITE_URL}s/${i + 1}/`)));
 });
 

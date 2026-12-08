@@ -36,7 +36,7 @@ export const shareImageUrl = (card: number) => `${SITE_URL}share/${card}.jpg`;
 
 /** The address that opens X's composer with the score and a Share page picked at random. */
 export function shareIntentUrl(score: number, random: () => number = Math.random) {
-  const card = 1 + Math.min(SHARE_CARDS.length - 1, Math.floor(random() * SHARE_CARDS.length));
+  const card = 1 + Math.floor(random() * SHARE_CARDS.length);
   const text = `I scored ${score.toLocaleString('en-US')} in ${SITE_TITLE}. Beat me:`;
   return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(sharePageUrl(card))}`;
 }
