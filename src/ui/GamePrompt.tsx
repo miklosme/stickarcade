@@ -170,14 +170,18 @@ export function GamePrompt({ kind, defaultName, scale, onConfirm, onCancel }: Ga
             >
               <UiSprite name={isName ? 's_button_ok' : 's_button_leave'} scale={scale * 0.86} />
             </button>
-            <button
-              type="button"
-              className="prompt-sprite-btn"
-              aria-label="Cancel"
-              onClick={onCancel}
-            >
-              <UiSprite name="s_button_cancel" scale={scale * 0.86} />
-            </button>
+            {/* The name prompt has only OK: the original's Cancel (from the system text box) saved
+                the generated player name, the same as OK with an empty field. Escape still does. */}
+            {!isName && (
+              <button
+                type="button"
+                className="prompt-sprite-btn"
+                aria-label="Cancel"
+                onClick={onCancel}
+              >
+                <UiSprite name="s_button_cancel" scale={scale * 0.86} />
+              </button>
+            )}
           </div>
         </form>
       </div>

@@ -71,7 +71,10 @@ come from the original font sheets; score digits preserve proportional spacing.
   name prompt. As in the original, a run with no score is never saved. Empty names keep the generated player name. Names too long for
   their original scoreboard column are clipped to preserve the score column.
 - Original name and leave-game dialogs use modal HTML equivalents with the same
-  prompts and OK/Cancel choices, including support for embedded browsers.
+  prompts, including support for embedded browsers. The leave-game dialog keeps
+  its Leave and Cancel buttons. The name dialog shows only OK: the original's Cancel came
+  from the system text box (`get_string_async`) and saved the generated player
+  name, the same as OK with an empty field. Escape still does that.
   Original social buttons open the original sharing destinations, without
   sending anything automatically. Native ad/rating/analytics APIs are omitted.
 - Touch, tab hiding, and focus loss clear held inputs. Background tabs stop
