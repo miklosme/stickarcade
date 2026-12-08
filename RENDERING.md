@@ -2,7 +2,7 @@
 
 Read this before touching `src/game/render.ts`, `src/game/cast.ts`, `src/game/cast-load.ts`,
 `src/game/cast-crate.ts`, `src/game/cast-props.ts`, `src/game/cast-bean-ink.ts`,
-`src/game/shadow.ts`, `src/game/smoke.ts`, `src/shot.ts` or `scripts/game-shot.ts`.
+`src/game/shadow.ts`, `src/game/mud.ts`, `src/game/smoke.ts`, `src/shot.ts` or `scripts/game-shot.ts`.
 `DESIGN.md` defines the target look; this file describes how the game renders it and how
 `bun run game:shot` verifies it.
 
@@ -12,9 +12,10 @@ Read this before touching `src/game/render.ts`, `src/game/cast.ts`, `src/game/ca
 screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` on top.
 
 1. **`drawGround`** fills `groundBatch` with the painted `ground` layer (`STAGE.md`).
-2. **`drawUI`** fills `uiBatch`: `s_bean_mud` is drawn first (using new-style 2D art from
-   `src/game/art.json` when `GameRenderer.sprites` is `false`), then `drawHud`, menus, buttons,
-   prompts and score digits draw the remade 2D UI sprites from `src/game/ui.json`
+2. **`drawUI`** fills `uiBatch`: when `GameRenderer.sprites` is `true` (or before `cast` loads),
+   `s_bean_mud` is drawn first from the Original's atlas; in normal 3D mode (`skipMud = true`),
+   `MudSplashRenderer` draws it onto the grass inside `worldTarget` instead. Then `drawHud`, menus,
+   buttons, prompts and score digits draw the remade 2D UI sprites from `src/game/ui.json`
    (`uiBatch.useUI = true`, `ART.md`), leaving only the high-score bitmap fonts and single-colour fade/glow gradients
    on the Original's atlas. When `GameRenderer.sprites` is `true`, `uiBatch.original = true` draws
    the Original's UI sprites everywhere.
@@ -33,9 +34,12 @@ screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` 
    - `groundScene` draws the painted `ground` layer over the Cast so the grass blades stand in front
      of their feet.
    - `ShadowRenderer.render` draws soft contact shadows over the grass strip.
+   - `MudSplashRenderer.render` draws the Bean's grass-masked ink splash (`s_bean_mud`) over the
+     painted grass blades and hanging grass tufts (receiving the world death-fade grayscale shader
+     and staying behind all HUD elements).
    - When `GameRenderer.sprites` is `true` (or before `cast` finishes loading), `drawWorld` and
      `drawGround` draw everything through the 2D batch (`Batch.original = this.sprites`), skipping
-     `CastRenderer`, `SmokeRenderer` and `ShadowRenderer`.
+     `CastRenderer`, `SmokeRenderer`, `ShadowRenderer` and `MudSplashRenderer`.
 
 ## Loading models (`src/game/cast-load.ts`)
 
@@ -200,6 +204,31 @@ texture. Its painted wood surface is added by a shader at load time:
 - Skipped when `GameRenderer.sprites = true`, so 2D reference mode draws the Original's smoke
   sprites.
 
+## Bean ground splash (`src/game/mud.ts`)
+
+- `MudSplashRenderer` replaces the static 2D `s_bean_mud` sprite with a deterministic, grass-masked
+  liquid particle system drawn onto the painted `ground` layer inside `worldTarget` right after
+  `ShadowRenderer.render`.
+- **Pure and deterministic (`emitMudActor`).** Each `s_bean_mud` actor emits 52 ink particles across
+  four tiers (core impact pools, upright grass-blade spray bursts, slender gravity drips / diagonal
+  streaks along hanging grass tufts, and outer satellite droplets) purely from the frozen actor's
+  `id`, `sprite`, position, `sx`, `sy`, `frame`, `alpha` and `color` (hashed via 32-bit integer
+  mixing, never wall-clock time or `Math.random()`). Particles launch from the bean's impact zone
+  and spread/drip across frames `0..10`, holding their settled stain once the engine stops `frame`
+  at `lastFrame` (`2..10`).
+- **Two-pass metaball liquid + grass-blade mask.**
+  - Pass 1 accumulates each actor's particles with additive blending into a compact grass-band
+    `WebGLRenderTarget` (`MUD_BAND_TOP = 360` to `MUD_BAND_BOTTOM = 408`) so overlapping pools,
+    streaks and drips fuse smoothly with concave liquid necks and zero internal overlap seams.
+  - Pass 2 computes scale-independent anti-aliased edges and 3D meniscus normals from the merged
+    field, shades the wet ink in the Bean's charcoal-black palette (`cast-bean-ink.ts`) with warm
+    upper-right sun glints and subtle painted-tuft crease modulation, masks strictly via
+    `grassBladeMask` (using `ground.webp`'s alpha on the standing top grass blades and yellow-green
+    grass chroma vs orange-red soil/shadow on the hanging tufts, so ink never floats in air or
+    spills over soil), and composites uniformly with `actor.alpha` (`alphaLoss = 0.005`).
+- Skipped when `GameRenderer.sprites = true`, so 2D reference mode draws the Original's `s_bean_mud`
+  sprite through `uiBatch`.
+
 ## Photographing the game: `bun run game:shot`
 
 `scripts/game-shot.ts` photographs the game's own renderer in fixed states and stacks each picture
@@ -209,7 +238,7 @@ against its reference. Needs `google-chrome` and ImageMagick (`magick`).
 bun run game:shot [--out DIR] [--all-frames] [view ...]
 ```
 
-Default output directory is `.cache/shot`. Omitting `view` runs all 46 views. A group name (`scenes`,
+Default output directory is `.cache/shot`. Omitting `view` runs all 47 views. A group name (`scenes`,
 `anim`, `live`, `ui`) expands to every view in that group. `--all-frames` makes an `anim-<sprite>` view
 show every frame of its animation, not eight of them.
 
@@ -219,6 +248,7 @@ show every frame of its animation, not eight of them.
 | `effects`                                                                                         | `scenes` | Swing trail, shielded player + bonus ghost, sheepball, fading corpse; below it, the player's death in the grey death fade         | Game above its 2D picture (`1376 × 768` each)    |
 | `powerups`                                                                                        | `scenes` | All four 3D power-ups (`hp`, `shield`, `bonus`, `wheel`) at four ticks/angles across their rock and spin cycle                    | Each row of the game above the same row in 2D    |
 | `crates`                                                                                          | `scenes` | All five Crate surface variants side by side at rest (facing right and left), plus falling and rolling Crates                     | Game above its 2D picture (`1376 × 768` each)    |
+| `mud`                                                                                             | `scenes` | Bean ground splash progression (`frame` 0, 2, 5, 10 and mirrored `sx = -1`) and uniform alpha fade (`1.0, 0.6, 0.3, 0.12`)        | Each row of the game above the same row in 2D    |
 | `anim-<sprite>` (27 views)                                                                        | `anim`   | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left                      | Each row of the game above the same row in 2D    |
 | `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI)                            | `live`   | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD | Game above its 2D picture                        |
 | `ui-menu`, `ui-pause`, `ui-scores`, `ui-hud`, `ui-tutorial-swipe`, `ui-tutorial-attack` (6 views) | `ui`     | Fixed UI screens (title menu, pause screen, scoreboard, main HUD + power-up timers, swipe and attack tutorial prompts)            | Each screen of the game above its 2D picture     |
