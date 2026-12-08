@@ -263,7 +263,7 @@ describe('menu state machine (src/game/menu.ts)', () => {
     dispatch({ type: 'SYNC', snapshot: snapshotEngine(game) });
     expect(state).toBe('dying');
 
-    for (let i = 0; i < 120; i++) game.tick();
+    for (let i = 0; i < 121; i++) game.tick();
     expect(game.needsName).toBe(true);
     dispatch({ type: 'SYNC', snapshot: snapshotEngine(game) });
     expect(state).toBe('name-entry');
@@ -302,7 +302,7 @@ describe('menu state machine (src/game/menu.ts)', () => {
     expect(placeholder).toMatch(/^Player\d{4}$/);
     // a rolling saw wheel kills a monster during the death animation
     game.score += 100;
-    for (let i = 0; i < 120; i++) game.tick();
+    for (let i = 0; i < 121; i++) game.tick();
     dispatch({ type: 'SYNC', snapshot: snapshotEngine(game) });
     expect(state).toBe('name-entry');
 
@@ -328,7 +328,7 @@ describe('menu state machine (src/game/menu.ts)', () => {
     game.score = 1400;
     game.die();
     game.score = 1500;
-    for (let i = 0; i < 120; i++) game.tick();
+    for (let i = 0; i < 121; i++) game.tick();
     dispatch({ type: 'SYNC', snapshot: snapshotEngine(game) });
     dispatch({ type: 'SUBMIT_NAME', name: 'Alice' });
     expect(game.board.entries.slice(0, 2)).toEqual([

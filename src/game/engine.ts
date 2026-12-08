@@ -1,5 +1,6 @@
 import {
   assets,
+  bounds,
   clamp,
   contains,
   facing,
@@ -152,6 +153,10 @@ export class Game {
   needsName = false;
   nameSaved = false;
   scoreName = '';
+  /** The score when the player died: the name prompt is decided by it, as the original does. */
+  deathScore = 0;
+  /** An `o_kick` exists from the player's Step that makes it until the next step begins. */
+  kickActive = false;
   accumulator = 0;
   pendingHits: { type: Attack; x: number; y: number }[] = [];
   constructor(
@@ -209,6 +214,8 @@ export class Game {
     this.tutorial = null;
     this.needsName = this.nameSaved = false;
     this.scoreName = '';
+    this.deathScore = 0;
+    this.kickActive = false;
     this.clearInput();
     this.sounds = [];
     this.accumulator = 0;
@@ -383,7 +390,7 @@ export class Game {
   }
   spawnStep() {
     const enemies = this.actors.filter((e) => e.alive && isEnemy(e));
-    if (!this.started || !this.player.alive || this.tutorial?.teaching?.alive || enemies.length >= 5) return;
+    if (!this.started || this.tutorial?.teaching?.alive || enemies.length >= 5) return;
     this.popTimer++;
     // string_char_at is one-based, including the original initial empty index 0.
     const symbol = this.popIndex > 0 ? assets.waves[this.popIndex - 1] : '';
@@ -454,9 +461,13 @@ export class Game {
     d.imageSpeed = 0.3;
     d.depth = -50;
     d.timer = 2;
-    // Save at death, even if the browser closes during the animation/name dialog.
-    this.scoreName = this.board.name || `Player${1000 + this.int(9000)}`;
-    this.board.add(this.scoreName, this.score);
+    // menu_highscore Create: a run with no score is never saved, and shows the board at once.
+    this.deathScore = this.score;
+    if (this.score > 0) {
+      // Save at death, even if the browser closes during the animation/name dialog.
+      this.scoreName = this.board.name || `Player${1000 + this.int(9000)}`;
+      this.board.add(this.scoreName, this.score);
+    } else this.mode = 'scores';
     this.nameSaved = true;
   }
   saveName(name: string | null) {
@@ -489,7 +500,8 @@ export class Game {
       ball.depth = 50;
       ball.imageSpeed = 0;
       ball.timer = 2;
-      if (byKick) {
+      // o_sheepball Create: `if (instance_exists(o_kick))`, whatever killed the sheep
+      if (byKick || this.kickActive) {
         ball.active = true;
         this.kickBall(ball);
       }
@@ -760,6 +772,7 @@ export class Game {
           x: e.x + e.sx * (type === 'kick' ? 42 : 60),
           y: e.y - (type === 'kick' ? 35 : 140),
         });
+        if (type === 'kick') this.kickActive = true;
         e.needHit = false;
         if (e.headBox?.alive) this.breakBox(e.headBox);
         e.headBox = null;
@@ -916,6 +929,7 @@ export class Game {
       return;
     }
     this.tickCount++;
+    this.kickActive = false;
     const previousX = this.player.x;
     if (this.comboTimer > 0 && --this.comboTimer === 0) this.combo = 1;
     for (const e of [...this.actors]) if (e.alive) this.timer(e);
@@ -931,6 +945,14 @@ export class Game {
         e.y += e.vy;
       }
     this.camera += cameraMove;
+    // __enemy Outside Room: once the player is dead, an enemy that leaves the room is deactivated,
+    // so it no longer counts against the five-enemy spawn cap.
+    if (!this.player.alive)
+      for (const e of this.actors) {
+        if (!e.alive || !isEnemy(e) || (e.x >= -500 && e.x <= 1500)) continue;
+        const b = bounds(e);
+        if (b.right < 0 || b.left > WORLD_WIDTH) e.alive = false;
+      }
     // GML creates hit instances during Step; collision events run after motion.
     for (const hit of this.pendingHits) this.hit(hit.type, hit);
     this.pendingHits = [];
@@ -957,13 +979,14 @@ export class Game {
       )
         this.sound('swing', 3);
     }
+    // OP's End Step, which counts the shield down, runs before o_sheep's End Step hit.
+    if (this.shield > 0 && --this.shield === 0) this.hudFlash = 1;
     for (const e of this.actors) if (e.alive && isEnemy(e)) this.enemyEnd(e);
     this.viewX = this.camera + (this.shake > 0 ? this.shakeDirection * this.shake : 0);
     this.shakeDirection *= -1;
     this.shake = Math.max(0, this.shake - 1);
     this.guiScore = Math.min(this.score, this.guiScore + 10);
     if (this.guiScore + 1000 < this.score) this.guiScore = this.score - 1000;
-    if (this.shield > 0 && --this.shield === 0) this.hudFlash = 1;
     if (this.bonus > 0) this.bonus--;
     this.hudBonusPush = clamp(this.hudBonusPush + (this.bonus > 0 ? 4 : -4), 0, 50);
     this.hudFlash = Math.max(0, this.hudFlash - 0.12);
@@ -978,10 +1001,9 @@ export class Game {
     this.updateTutorial(previousX);
     for (const e of [...this.actors]) this.animate(e);
     this.actors = this.actors.filter((e) => e.alive);
-    if (!p.alive && ++this.deathTicks === 120) {
-      this.needsName = this.score > 0;
-      if (!this.needsName) this.mode = 'scores';
-    }
+    // menu_highscore's alarm[0] = 120 is set on the death step and fires 120 steps later; the
+    // death step itself already counts 1 here.
+    if (!p.alive && ++this.deathTicks === 121 && this.deathScore > 0) this.needsName = true;
   }
   advance(seconds: number) {
     this.accumulator += Math.min(seconds, 0.25);
