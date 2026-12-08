@@ -3,6 +3,7 @@
 // module out of production builds.
 import { GROUND, STEP } from './game/assets';
 import { isEnemy, type Actor, type Game, type Kind } from './game/engine';
+import { staged as stagedFaces, type FacePose } from './game/face';
 import type { TutorialVariant } from './game/input-device';
 
 export type Place = Partial<Actor> & { kind: Kind; sprite: string; x: number };
@@ -20,6 +21,8 @@ export interface StagedScene {
   actors: Place[];
   /** Crates to break through the real `game.breakBox` + plank-tracker path. */
   breakBoxes?: BreakBox[];
+  /** The face of a stickman among `actors`, by the actor's `id`. Without one he wears what the game gives him. */
+  faces?: Record<number, FacePose>;
   /** The player's pose. Left out, the player is hidden. */
   player?: Partial<Actor>;
   /**
@@ -106,6 +109,10 @@ export function createShot(
   const frame = () => new Promise((done) => requestAnimationFrame(done));
   return {
     stage(scene) {
+      // the face director must not carry what it saw in the picture before this one
+      stagedFaces.epoch++;
+      stagedFaces.faces.clear();
+      for (const [id, face] of Object.entries(scene.faces ?? {})) stagedFaces.faces.set(Number(id), face);
       game.random = seeded(1);
       game.reset();
       observe?.current?.();
@@ -157,6 +164,8 @@ export function createShot(
       set(false);
     },
     live(to) {
+      stagedFaces.epoch++;
+      stagedFaces.faces.clear();
       // Always from the start, with new actors: the renderer keeps what it saw of an actor (which
       // loop of its animation it is on), so a picture must not depend on the pictures before it.
       game.random = seeded(1);
@@ -176,6 +185,8 @@ export function createShot(
       set(true);
     },
     ui(screen, variant) {
+      stagedFaces.epoch++;
+      stagedFaces.faces.clear();
       game.random = seeded(1);
       game.reset();
       game.hudFlash = 0;

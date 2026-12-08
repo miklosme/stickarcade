@@ -17,6 +17,7 @@ import { glowLights, playerAura, sunAt, TREE_SHADE, treeShade } from './light';
 import { LightRenderer } from './light-render';
 import { beanDeathFlightOf } from '../anim/bean';
 import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
+import { deathFace, FaceDirector, staged as stagedFaces, type FacePose } from './face';
 import { PlankVariantTracker } from './cast-crate';
 import { ShadowRenderer } from './shadow';
 import { isSmokeSprite, SmokeRenderer } from './smoke';
@@ -641,7 +642,8 @@ export class Batch {
     maxWidth = Infinity,
   ) {
     let chars = [...String(value)];
-    const uiFont = !this.original && this.materials.length > 1 && font !== 'digits' ? ui.fonts?.[font] : undefined;
+    const uiFont =
+      !this.original && this.materials.length > 1 && font !== 'digits' ? ui.fonts?.[font] : undefined;
     // one lookup for measuring and drawing, so an unsupported character takes the width of the `?`
     // that is drawn for it
     const uiGlyph = (c: string) => uiFont?.glyphs[c] ?? uiFont?.glyphs['?'];
@@ -853,7 +855,17 @@ function drawHud(b: Batch, g: Game, half: number, tutorialVariant: TutorialVaria
         const phase = Math.sin((t.pulse * Math.PI) / 180);
         const leftDown = phase < -0.25;
         const rightDown = phase > 0.25;
-        b.sprite('s_key_left', leftDown ? 1 : 0, half - 49, 182 + (leftDown ? 5 : 0), 1, 1, 0, 0xffffff, promptAlpha);
+        b.sprite(
+          's_key_left',
+          leftDown ? 1 : 0,
+          half - 49,
+          182 + (leftDown ? 5 : 0),
+          1,
+          1,
+          0,
+          0xffffff,
+          promptAlpha,
+        );
         b.sprite(
           's_key_right',
           rightDown ? 1 : 0,
@@ -1064,6 +1076,9 @@ export class GameRenderer {
   displayMaterial: THREE.ShaderMaterial;
   private cast: CastLibrary | null = null;
   private castRenderer = new CastRenderer();
+  private faceDirector = new FaceDirector();
+  /** The stickman's face this frame; every stickman drawn wears it. */
+  private face: FacePose | null = null;
   private plankTracker = new PlankVariantTracker();
   private shadowRenderer: ShadowRenderer;
   private mudRenderer: MudSplashRenderer;
@@ -1177,12 +1192,23 @@ export class GameRenderer {
     this.smokeRenderer.end();
     return steps;
   }
+  private faceFor(draw: CastDraw): FacePose | undefined {
+    // a draw with no actor of its own wears the face of the one it follows
+    const of = draw.actor ?? draw.loopSource;
+    const fixed = of && stagedFaces.faces.get(of.id);
+    if (fixed) return fixed;
+    if (draw.sprite === 's_stickman_die') return deathFace(draw.frame);
+    return this.face ?? undefined;
+  }
   /** Observe the current game state so plank debris matches its broken crate's wood variant. */
   observe(g: Game) {
     this.plankTracker.observe(g);
+    // the face has timed expressions too: a scripted run of `game:shot` is watched tick by tick
+    this.face = this.faceDirector.update(g);
   }
   render(gl: THREE.WebGLRenderer, g: Game) {
     this.plankTracker.observe(g);
+    this.face = this.faceDirector.update(g);
     this.camera.right = g.width;
     this.camera.updateProjectionMatrix();
     gl.getDrawingBufferSize(this.drawSize);
@@ -1229,6 +1255,7 @@ export class GameRenderer {
           gl.setRenderTarget(this.worldTarget);
           this.smokeRenderer.renderRange(gl, this.camera, step.start, step.count);
         } else {
+          if (step.draw.sprite.startsWith('s_stickman')) step.draw.face = this.faceFor(step.draw);
           this.castRenderer.renderActor(gl, this.cast!, step.draw, g.width, this.worldTarget);
         }
       }

@@ -10,6 +10,8 @@
 //                    trail, the player Immortal and in the bonus, a sheepball, a fading corpse;
 //                    below it, the player's death in the grey of the death fade
 //   powerups         (group "scenes") the four 3D power-ups at four ticks of their rock and spin
+//   faces            (group "scenes") the stickman's expressions, then his gaze (ahead, behind, up),
+//                    a glare, a blink and a glare facing left
 //   crates           (group "scenes") every procedural crate surface variant side by side at rest
 //                    (facing right and left), plus falling and rolling crates
 //   crates-break     (group "scenes") all five crate variants breaking via `game.breakBox`, each
@@ -43,6 +45,7 @@ import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
 import { assets, GROUND, HEIGHT, VIEW_WIDTH, WORLD_WIDTH } from '../src/game/assets';
 import { CRATE_VARIANTS, crateVariantIndex } from '../src/game/cast-crate';
+import { EXPRESSIONS, poseOf, type Expression, type FacePose } from '../src/game/face';
 import type { TutorialVariant } from '../src/game/input-device';
 import type { Place, StagedScene, UiScreen } from '../src/shot';
 import { action, burst, death, effects } from '../concept-art/tools/scenes';
@@ -311,6 +314,48 @@ function crateBreakShowcase(): StagedScene[] {
   return [makeRow([0, 1, 2]), makeRow([3, 4])];
 }
 
+// The stickman's expressions (RENDERING.md, "The stickman's face"): every expression at rest, then
+// the gaze and the blink, each on a standing stickman.
+function faceShowcase(): StagedScene[] {
+  const row = (cells: { face: FacePose; sx?: number }[], id: number): StagedScene => ({
+    actors: cells.map(({ sx = 1 }, i) => ({
+      id: id + i,
+      kind: 'intro' as const,
+      depth: -50,
+      sprite: 's_stickman_stand',
+      frame: 0,
+      color: 0,
+      sx,
+      x: viewX + ((i + 0.5) * VIEW_WIDTH) / cells.length,
+    })),
+    faces: Object.fromEntries(cells.map(({ face }, i) => [id + i, face])),
+  });
+  const all = Object.keys(EXPRESSIONS) as Expression[];
+  const blink = poseOf('deadpan');
+  blink.near.pupil = blink.far.pupil = 0;
+  return [
+    row(
+      all.slice(0, 5).map((e) => ({ face: poseOf(e) })),
+      700,
+    ),
+    row(
+      all.slice(5).map((e) => ({ face: poseOf(e) })),
+      720,
+    ),
+    row(
+      [
+        { face: poseOf('deadpan', 11) },
+        { face: poseOf('deadpan', -22) },
+        { face: poseOf('deadpan', 5, 14) },
+        { face: poseOf('angry', 11) },
+        { face: blink },
+        { face: poseOf('angry', 11), sx: -1 },
+      ],
+      740,
+    ),
+  ];
+}
+
 const rigs = ['stickman', 'skeleton', 'octopus', 'sheep', 'bean', 'crates'];
 const views: View[] = [
   { name: 'action', group: 'scenes', states: [action], target: '04-scenes/scene-action.webp' },
@@ -318,6 +363,7 @@ const views: View[] = [
   { name: 'effects', group: 'scenes', states: [effects, death] },
   { name: 'powerups', group: 'scenes', states: powerupStates, band: [215, 415] },
   { name: 'crates', group: 'scenes', states: crateShowcase() },
+  { name: 'faces', group: 'scenes', states: faceShowcase(), band: [190, 395] },
   { name: 'crates-break', group: 'scenes', states: crateBreakShowcase() },
   {
     name: 'mud',

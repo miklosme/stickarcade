@@ -36,6 +36,9 @@ and ask the user.
   rolling crates.
 - **3D, rigid props (no rigs):** the pick-ups (hp, shield, bonus) and the saw wheel, built in
   Blender and drawn by `CastRenderer` with deterministic render-only orientation (`src/game/cast-props.ts`).
+- **The stickman's face:** his expressions, his blink and his gaze at the enemies, picked from
+  the `Game` state and shown by moving the eye parts of his model (`src/game/face.ts`,
+  `src/game/cast-face.ts`, `RENDERING.md`). It is rendering only.
 - **Procedural stylized particles:** smoke (`s_smoke`, `s_smoke_bordered` — crate breaks and the
   rolling saw wheel's trail), drawn as deterministic cartoon puff clusters by `SmokeRenderer`
   (`src/game/smoke.ts`, `RENDERING.md`), and the Bean's ground splash (`s_bean_mud`), drawn as a
@@ -158,11 +161,12 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   packers (`bun run art:build`, `bun run ui:build`) and how `Batch` draws the packed pages.
 - `RENDERING.md`: read it before touching `src/game/render.ts`, `src/game/cast.ts`,
   `src/game/cast-load.ts`, `src/game/cast-crate.ts`, `src/game/cast-props.ts`,
-  `src/game/cast-bean-ink.ts`, `src/game/cast-contour.ts`, `src/game/cast-aura.ts`, `src/game/light.ts`,
+  `src/game/cast-bean-ink.ts`, `src/game/cast-contour.ts`, `src/game/cast-aura.ts`, `src/game/cast-face.ts`,
+  `src/game/face.ts`, `src/game/light.ts`,
   `src/game/light-render.ts`, `src/game/shadow.ts`, `src/game/mud.ts`,
   `src/game/smoke.ts`, `src/shot.ts` or `scripts/game-shot.ts`. It holds the 3D Cast layer
   (interleaving, lights, stage environment, per-material rim, the silhouette contour, the shield
-  state and the Stickman's auras), the rigid props, the crate's wood
+  state and the Stickman's auras), the stickman's face (expressions, gaze, blink), the rigid props, the crate's wood
   shader and its variants, the bean's ink death, contact shadows, the Bean's grass-masked ground
   splash, the smoke particle system, the light system, and `bun run game:shot`.
 - `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,

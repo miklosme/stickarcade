@@ -132,8 +132,10 @@ in `CastRenderer` (`RENDERING.md`).
 
 Known gaps on the stickman:
 
-- **The face does not change.** The sprite turns the face in the punch wind-up and draws crosses for
-  eyes in the death; neither is in the rig.
+- **The face is not in the rig.** The sprite turns the face in the punch wind-up and draws crosses
+  for eyes in the death. In the game the eyes are moved by the face system, not by the solver
+  (`RENDERING.md`, "The stickman's face"): the death has its crosses there. The viewer and the
+  animation preview show the rest face.
 - **The head stays level** on every frame, lying on the ground included.
 - **Arms and the spine share one joint** at the chest, so a lowered arm starts inside the spine.
 
