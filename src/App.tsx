@@ -5,7 +5,7 @@ import { assets, assetUrl, HEIGHT, layout, TOUCH_THRESHOLD } from './game/assets
 import { Game } from './game/engine';
 import { Scoreboard } from './game/scores';
 import { GameAudio } from './game/audio';
-import { art, buttons, GameRenderer, type GameButton } from './game/render';
+import { art, buttons, GameRenderer, ui, type GameButton } from './game/render';
 import type { CastLibrary } from './game/cast';
 import { loadCastLibrary } from './game/cast-load';
 import { stage as paintedStage, stageNames } from './game/stage';
@@ -19,8 +19,6 @@ function Scene({
   audio,
   update,
   requestName,
-  afterRender,
-  hideUI,
   shot,
 }: {
   game: Game;
@@ -29,10 +27,6 @@ function Scene({
   audio: GameAudio;
   update: () => void;
   requestName: () => Promise<string | null>;
-  /** Called right after each WebGL frame, with the state just drawn (dev rig overlay). */
-  afterRender?: (game: Game) => void;
-  /** Draw the game without its UI this frame (dev rig overlay). */
-  hideUI?: () => boolean;
   /** While set, the game stands still in the state `bun run game:shot` gave it (dev). */
   shot?: { current: Shot | null };
 }) {
@@ -44,13 +38,13 @@ function Scene({
     const still = shot?.current;
     if (!still && !document.hidden && !asking.current) game.advance(delta);
     audio.play(game.sounds.splice(0));
-    renderer.hideUI = still ? !still.hud : (hideUI?.() ?? false);
+    renderer.hideUI = still ? !still.hud : false;
     renderer.sprites = still?.sprites ?? false;
     renderer.render(gl, game);
     if (still) {
       still.ready ??= renderer.ready;
       still.drawn++;
-    } else afterRender?.(game);
+    }
     const next = [
       game.mode,
       game.started,
@@ -96,24 +90,6 @@ export default function App() {
   const [, refresh] = useState(0);
   const update = () => refresh((n) => n + 1);
   const stage = useRef<HTMLDivElement>(null);
-  // Dev builds draw every actor's rig over the game (toggle with R). Vite drops
-  // this branch, and the rig data with it, from production builds.
-  const rigOverlay = useRef<{ readonly clean: boolean; draw(game: Game): void; dispose(): void } | null>(
-    null,
-  );
-  useEffect(() => {
-    if (import.meta.env.DEV) {
-      let live = true;
-      void import('./rig/game-overlay').then(({ createRigOverlay }) => {
-        if (live && stage.current) rigOverlay.current = createRigOverlay(stage.current);
-      });
-      return () => {
-        live = false;
-        rigOverlay.current?.dispose();
-        rigOverlay.current = null;
-      };
-    }
-  }, []);
   // Dev builds can hold the game still in a given state for `bun run game:shot` (src/shot.ts).
   const shot = useRef<Shot | null>(null);
   useEffect(() => {
@@ -194,13 +170,14 @@ export default function App() {
         else loadedCast = library;
       })
       .catch((error) => console.error('Unable to load the 3D cast models', error));
-    // the Original's atlas pages, the painted Stage's layers, the logo, then new-style 2D sprite
-    // art pages, in the order the batch numbers them
+    // the Original's atlas pages, the painted Stage's layers, the logo, new-style 2D sprite art
+    // pages, then remade 2D UI sprite pages, in the order the batch numbers them
     const paths = [
       ...assets.pages,
       ...stageNames.map((name) => paintedStage.layers[name]!.file),
       logo.file,
       ...art.pages.map((p) => p.file),
+      ...ui.pages.map((p) => p.file),
     ];
     Promise.all([Promise.all(paths.map((path) => loader.loadAsync(assetUrl(path)))), audio.preload()])
       .then(([maps]) => {
@@ -369,8 +346,6 @@ export default function App() {
               audio={audio}
               update={update}
               requestName={requestName}
-              afterRender={(g) => rigOverlay.current?.draw(g)}
-              hideUI={() => rigOverlay.current?.clean ?? false}
               shot={shot}
             />
           </Canvas>

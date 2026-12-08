@@ -347,39 +347,44 @@ function solveBody(rest: Rest, joints: Joints, pose: Pose): SolvedPose {
   return { joints, root, rootQuaternion: lower, parts };
 }
 
-// ---- The death: an ink splash ----
+// ---- The death: two merged ink spheres disintegrating ----
 //
-// The bean is a drop of ink, and its death disperses it (the user's direction, 2026-12-03; the
-// stain left on the ground is the separate mud actor). Not taken from s_bean_die: only its length
-// is kept, 18 frames, after which the engine removes the dead actor. Everything is ballistic, in
-// model px and frames, flying back (-x) from the hit:
-//   - the upper half is blown off, turns over once and lands dome up, then splats flat;
-//   - the lower half drops where the legs were, slumps and spreads into a puddle;
-//   - INK drops (tiny copies of the bean's own shell, `setup.clone`) spray from the cut, land,
-//     flatten into dots;
-//   - everything thins out and is gone by frame 15.
-// The limbs burst with the body and are not shown; the red inside of the mouth is hidden, so the
-// halves are black ink through and through.
+// The bean is a living ink splash made of two merged spheres (upper and lower). When killed, it
+// loses its hold: the merged body jolts backward (-x), the upper and lower spheres pull apart with
+// a stretching concave liquid neck, the neck snaps into beads, and both masses break up into
+// progressively smaller round ink drops that arc, splash, settle and vanish by frame 15
+// (leaving only the separate mud stain actor, s_bean_mud).
+//
+// `beanDeathField(frame)` is a pure, deterministic function of the frame (0..17) with fixed
+// constants and a seeded hash. It drives both:
+//   1. the cloned smooth `inkSphere` meshes (`ink0..ink27`) in the baked AnimationClip (used by
+//      the viewer, animation widget and tests), and
+//   2. the 3D smooth-union metaball shader (`src/game/cast-bean-ink.ts`) in the game's CastLayer,
+//      which renders the same blobs with liquid merging, concave necking and matte rubber shading
+//      matching the living bean.
 
-/** Gravity, px per frame per frame. */
-const GRAVITY = 2.2;
-/** Frame by which every piece has dissolved. */
-const DISSOLVED = 15;
-const INK = 18;
-/** Frame 0 is already half a frame into the burst, so the first frame shows the bean breaking. */
-const BURST = 0.5;
+/** Frame by which every ink drop has vanished. */
+export const BEAN_DISSOLVED = 15;
+/** Number of procedural ink blobs in the death field (fixed for shader uniform packing). */
+export const INK_BLOBS = 28;
 const INK_NODE = (i: number) => `ink${i}`;
-/** The shell's height below and above the cut, and the upper half's centre above it. */
-const LOWER_DEPTH = 18.5;
-const UPPER_CENTRE = new THREE.Vector3(-0.78, 7.7, 0);
-/** The cut, at rest. */
-const CUT_Y = 25.5;
-const MOUTH = ['lowerBody_2', 'lowerBody_3', 'upperBody_2'];
 
-interface Piece {
+export interface InkBlob {
+  /** Center in model space (+X facing, +Y up, +Z toward camera), in game px. */
   position: THREE.Vector3;
-  quaternion: THREE.Quaternion;
-  scale: THREE.Vector3;
+  /** Ellipsoid semi-axes (rx, ry, rz) in game px; <= 1e-3 means hidden. */
+  radius: THREE.Vector3;
+  /** Rotation about Z in radians (tilts stretched blobs along their motion). */
+  angle: number;
+  /** 0 = primary/neck/sub-mass tier (merges strongly), 1 = spray & splash droplet tier. */
+  tier: 0 | 1;
+}
+
+export interface BeanDeathField {
+  mainBlend: number;
+  dropBlend: number;
+  budBlend: number;
+  blobs: InkBlob[];
 }
 
 const smooth = (a: number, b: number, t: number) => {
@@ -387,58 +392,11 @@ const smooth = (a: number, b: number, t: number) => {
   return u * u * (3 - 2 * u);
 };
 
-/** Fades a piece from `from` to nothing over the frames to DISSOLVED. */
-const dissolve = (frame: number, from: number) => 1 - smooth(from, DISSOLVED, frame);
+const mix = (a: number, b: number, t: number) => a + (b - a) * THREE.MathUtils.clamp(t, 0, 1);
 
-/** The upper half: its cut's centre, turn and scale. */
-function upperAt(frame: number): Piece {
-  const start = new THREE.Vector3(0, CUT_Y + 1.5, 0).add(UPPER_CENTRE);
-  const v = new THREE.Vector3(-8.5, 4, 0);
-  // It lands when its centre is back at UPPER_CENTRE.y above the ground, dome up.
-  const land = (v.y + Math.sqrt(v.y ** 2 + 2 * GRAVITY * (start.y - UPPER_CENTRE.y))) / GRAVITY - BURST;
-  const t = Math.min(frame, land) + BURST;
-  const centre = start.clone().addScaledVector(v, t);
-  centre.y -= (GRAVITY / 2) * t * t;
-  // One full backward turn in the air.
-  const quaternion = aboutZ((2 * Math.PI * t) / (land + BURST));
-  const after = Math.max(0, frame - land);
-  // Blown out of shape by the hit, then splatted flat on landing.
-  const squash = frame < land ? 1 + 0.15 * Math.max(0, 1 - t) : Math.max(0.2, 1 - 0.4 * after);
-  const fade = dissolve(frame, land + 4);
-  const scale = new THREE.Vector3(1 / Math.sqrt(squash), squash, 1 / Math.sqrt(squash));
-  if (frame >= land) scale.set(1 + 0.45 * Math.min(1, after / 2), squash, 1 + 0.45 * Math.min(1, after / 2));
-  scale.multiplyScalar(Math.max(fade, 1e-3));
-  const position = centre.sub(UPPER_CENTRE.clone().multiply(scale).applyQuaternion(quaternion));
-  // Landed dome up: its cut lies on the ground however flat it is squashed.
-  if (frame >= land) position.y = 0;
-  return { position, quaternion, scale };
-}
-
-/** The lower half, keyed: [x, height of its bottom, lean in degrees, width, height]. */
-const LOWER: [x: number, bottom: number, lean: number, sx: number, sy: number][] = [
-  [0, 7, 10, 1.05, 0.95],
-  [-2, 3, 16, 1.1, 0.9],
-  // Still leaning a little as it lands: lifted so its rim does not dip under the ground.
-  [-3, 1.8, 6, 1.3, 0.7],
-  [-3.5, 0, 0, 1.4, 0.4],
-  [-3.8, 0, 0, 1.55, 0.2],
-  [-4, 0, 0, 1.6, 0.1],
-];
-function lowerAt(frame: number): Piece {
-  const [x, bottom, lean, sx, sy] = LOWER[Math.min(frame, LOWER.length - 1)]!;
-  // Never quite zero: a zero scale leaves no matrix to blend from.
-  const fade = Math.max(dissolve(frame, LOWER.length), 1e-3);
-  const scale = new THREE.Vector3(sx, sy, sx).multiplyScalar(fade);
-  return {
-    position: new THREE.Vector3(x, bottom + LOWER_DEPTH * scale.y, 0),
-    quaternion: aboutZ(THREE.MathUtils.degToRad(lean)),
-    scale,
-  };
-}
-
-/** A steady random number per drop, so the splash is the same every time. */
+/** A steady deterministic hash stream per seed, so the disintegration is identical every time. */
 function random(seed: number) {
-  let a = seed * 0x9e3779b9;
+  let a = Math.imul(seed, 0x9e3779b9) | 0;
   return () => {
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
@@ -447,76 +405,531 @@ function random(seed: number) {
   };
 }
 
-/** One drop, sprayed from the cut: a tiny copy of the shell, round, then a dot on the ground. */
-function inkAt(i: number, frame: number) {
-  const r = random(i + 1);
-  const around = 2 * Math.PI * r();
-  const start = new THREE.Vector3(11 * Math.cos(around), CUT_Y + 6 * (r() - 0.5), 11 * Math.sin(around));
-  const v = new THREE.Vector3(
-    -1.5 - 10 * r() + 2.5 * Math.cos(around),
-    2 + 7 * r(),
-    4 * Math.sin(around) * r(),
-  );
-  const size = 0.05 + 0.1 * r();
-  const from = 3 + 6 * r();
-  // The copy is the whole shell, 39 px tall and 24 wide: squeezed in height it is a round drop.
-  const round = new THREE.Vector3(size, size * 0.62, size);
-  const sunk = LOWER_DEPTH * round.y;
-  const land = (v.y + Math.sqrt(v.y ** 2 + 2 * GRAVITY * (start.y - sunk))) / GRAVITY - BURST;
-  const t = Math.min(frame, land) + BURST;
-  const position = start.clone().addScaledVector(v, t);
-  position.y -= (GRAVITY / 2) * t * t;
-  const scale = round.clone();
-  if (frame >= land) {
-    // A dot on the ground: wide and flat.
-    scale.set(size * 1.8, size * 0.62 * 0.25, size * 1.8);
-    position.y = LOWER_DEPTH * scale.y;
+/** Smoothly scales a piece from 1 down to 0 between frames `start` and `end`. */
+const fadeOut = (frame: number, start: number, end: number) => 1 - smooth(start, end, frame);
+
+/** Smoothly grows a piece from 0 to 1 between frames `start` and `end`. */
+const fadeIn = (frame: number, start: number, end: number) => smooth(start, end, frame);
+
+/** Hidden blob placeholder. */
+const hiddenBlob = (tier: 0 | 1): InkBlob => ({
+  position: new THREE.Vector3(0, 0, 0),
+  radius: GONE.clone(),
+  angle: 0,
+  tier,
+});
+
+/**
+ * Visible grass surface height in model space: in the game, the opaque grass lip sits 6 px above
+ * GROUND (y = 0) and the grass blades reach ~10 px, where the living bean's lower body rests
+ * (y = 7). Resting ink puddles and landed drops sit here so they stay clearly visible on the grass.
+ */
+const GRASS_Y = 6.2;
+
+/**
+ * Ballistic motion of one ink drop starting at `origin` at frame `born` with velocity `vel` and
+ * gravity `g`, landing on `GRASS_Y` where it squashes into a low dome and shrinks out by `goneAt`.
+ */
+function ballisticDrop(
+  frame: number,
+  born: number,
+  origin: THREE.Vector3,
+  vel: THREE.Vector3,
+  baseR: number,
+  g: number,
+  drag: number,
+  fadeStart: number,
+  goneAt: number,
+  tier: 0 | 1,
+  stretchStrength = 0.28,
+): InkBlob {
+  if (frame < born || frame >= goneAt) return hiddenBlob(tier);
+  const dt = frame - born;
+  const fade = fadeOut(frame, fadeStart, goneAt);
+  const grow = born > 0 ? fadeIn(frame, born - 0.4, born + 0.7) : 1;
+  const r = baseR * fade * grow;
+  if (r < 0.35) return hiddenBlob(tier);
+
+  // Solve landing time on GRASS_Y + baseR * 0.45 so drops land right on the grass line.
+  const landY = GRASS_Y + Math.max(0.4, baseR * 0.45);
+  const disc = vel.y * vel.y + 2 * g * Math.max(0, origin.y - landY);
+  const landDt = (vel.y + Math.sqrt(disc)) / g;
+
+  const evalDrag = (u: number) => (drag < 0.999 ? (1 - Math.pow(drag, u)) / (1 - drag) : u);
+  if (dt < landDt) {
+    const s = evalDrag(dt);
+    const px = origin.x + vel.x * s;
+    const py = Math.max(GRASS_Y + r * 0.4, origin.y + vel.y * dt - 0.5 * g * dt * dt);
+    const pz = origin.z + vel.z * s;
+    const vx = vel.x * Math.pow(drag, dt);
+    const vy = vel.y - g * dt;
+    const spd = Math.hypot(vx, vy);
+    const stretch = 1 + Math.min(0.6, spd * 0.03 * stretchStrength * 4);
+    const squeeze = 1 / Math.sqrt(stretch);
+    return {
+      position: new THREE.Vector3(px, py, pz),
+      radius: new THREE.Vector3(r * stretch, r * squeeze, r * squeeze),
+      angle: Math.atan2(vy, vx),
+      tier,
+    };
   }
-  scale.multiplyScalar(Math.max(dissolve(frame, Math.max(from, land + 1)), 1e-3));
-  return { position, scale };
+
+  // Landed: spread gently into an oblate dome sitting on the grass line, then shrink away.
+  const after = dt - landDt;
+  const sLand = evalDrag(landDt);
+  const slide = 0.2 * (1 - Math.exp(-after * 0.75)) * vel.x * Math.pow(drag, landDt);
+  const spread = 1 + 0.42 * Math.min(1, after * 0.85);
+  const flat = mix(0.68, 0.46, Math.min(1, after * 0.7));
+  const rx = r * spread;
+  const ry = Math.max(0.4, r * flat);
+  return {
+    position: new THREE.Vector3(
+      origin.x + vel.x * sLand + slide,
+      GRASS_Y + ry * 0.52,
+      origin.z + vel.z * sLand,
+    ),
+    radius: new THREE.Vector3(rx, ry, rx),
+    angle: 0,
+    tier,
+  };
 }
 
-/** s_bean_die, procedural: see above. */
+/** Upper primary sphere trajectory (ballistic arc backward from the hit). */
+function upperCorePos(t: number): THREE.Vector3 {
+  const drag = 0.945;
+  const s = (1 - Math.pow(drag, t)) / (1 - drag);
+  const x = -4.2 - 10.2 * s;
+  const y = 34.0 + 1.8 * t - 0.82 * t * t;
+  return new THREE.Vector3(x, y, 0);
+}
+
+/** Lower primary sphere trajectory (recoils slightly and slumps visibly onto the grass line). */
+function lowerCorePos(t: number): THREE.Vector3 {
+  const x = -0.6 - 12.2 * (1 - Math.exp(-0.36 * t));
+  // Stays a plump, clearly visible sphere through f0-2, then slumps into a soft mound on f3-5.
+  const y = Math.max(GRASS_Y + 2.5, 17.8 - 2.0 * t - 0.14 * t * t);
+  return new THREE.Vector3(x, y, 0);
+}
+
+/**
+ * Pure deterministic procedural ink field for `s_bean_die` at `frame` (0..17).
+ * Produces INK_BLOBS (28) blobs with clear Big -> Medium -> Small liquid hierarchy:
+ *   0      : Upper primary sphere (starts merged with lower sphere as the living bean's top half)
+ *   1      : Lower primary sphere (starts merged with upper sphere as the living bean's bottom half)
+ *   2..3   : 2 Upper disintegration daughter teardrops (peel asymmetrically off the upper sphere)
+ *   4..5   : 2 Lower puddle lobes (spread along the grass as the lower mass collapses and splits)
+ *   6..9   : 4 Liquid necking bridge spheres (concave hourglass neck on f1-2, snaps into beads on f3)
+ *   10..11 : 2 Secondary neck/shedding beads bridging upper core to its peeling daughter drops
+ *   12..13 : 2 Limb-dissolve beads (subtle back-side shoulder/hip droplets melting off on f0-5)
+ *   14..27 : 14 Small spray & splash droplets (impact spray, upper trail, lower & landing splashes)
+ */
+const fieldCache = new Map<number, BeanDeathField>();
+
+/**
+ * The ink field of one death frame. The game only asks for whole frames, twice a frame for each
+ * dying bean (the ink shader and the contact shadows), so those are computed once and shared:
+ * treat the result as read-only.
+ */
+export function beanDeathField(frame: number): BeanDeathField {
+  if (!Number.isInteger(frame)) return computeBeanDeathField(frame);
+  let field = fieldCache.get(frame);
+  if (!field) fieldCache.set(frame, (field = computeBeanDeathField(frame)));
+  return field;
+}
+
+function computeBeanDeathField(frame: number): BeanDeathField {
+  const blobs: InkBlob[] = [];
+  // Strong liquid merging on f0-2 for the bean body & hourglass neck; drops steadily as ink splits.
+  const mainBlend = mix(7.8, 1.1, smooth(0.8, 5.4, frame));
+  const budBlend = mix(2.6, 0.55, smooth(1.0, 5.5, frame));
+  const dropBlend = mix(1.0, 0.45, smooth(2.0, 8.0, frame));
+
+  if (frame >= BEAN_DISSOLVED) {
+    for (let i = 0; i < INK_BLOBS; i++) blobs.push(hiddenBlob(i < 14 ? 0 : 1));
+    return { mainBlend, dropBlend, budBlend, blobs };
+  }
+
+  // ---- 0: Upper primary sphere ----
+  // Remains the clearly dominant arcing ink mass through f0..6 before hitting the grass around f6.8
+  // and spreading/shrinking visibly on the grass line through f7..10.6.
+  const uPos = upperCorePos(frame);
+  const uLandT = 6.8;
+  if (frame < 10.8) {
+    const baseR = mix(11.3, 5.4, smooth(1.2, 6.5, frame)) * fadeOut(frame, 7.6, 10.8);
+    if (frame < uLandT) {
+      const dive = smooth(1.5, 6.2, frame);
+      const wobble = 1 + 0.11 * Math.sin(frame * 1.45 + 0.3) * (1 - dive * 0.5);
+      const stretch = mix(1.06, 1.34, dive) * wobble;
+      const rx = baseR * stretch;
+      const ry = baseR / Math.sqrt(stretch);
+      const rz = (baseR * 0.94) / Math.sqrt(stretch);
+      const vel = upperCorePos(frame + 0.1).sub(uPos);
+      const angle = Math.atan2(vel.y, vel.x) * mix(0.22, 0.85, smooth(0.5, 4.5, frame));
+      blobs.push({
+        position: new THREE.Vector3(uPos.x, Math.max(GRASS_Y + ry * 0.55, uPos.y), 0),
+        radius: new THREE.Vector3(rx, ry, rz),
+        angle,
+        tier: 0,
+      });
+    } else {
+      // Hits the grass and spreads into a visible dome right on the grass line.
+      const after = frame - uLandT;
+      const landPos = upperCorePos(uLandT);
+      const spread = 1.48 + 0.35 * Math.min(1, after * 0.7);
+      const rx = baseR * spread;
+      const ry = Math.max(0.5, baseR * mix(0.62, 0.4, Math.min(1, after * 0.65)));
+      blobs.push({
+        position: new THREE.Vector3(landPos.x - after * 1.5, GRASS_Y + ry * 0.55, 0),
+        radius: new THREE.Vector3(rx, ry, rx),
+        angle: 0,
+        tier: 0,
+      });
+    }
+  } else {
+    blobs.push(hiddenBlob(0));
+  }
+
+  // ---- 1: Lower primary sphere ----
+  // Stays a plump, clearly visible lower ink sphere through f0-3, then slumps into a wide
+  // puddle on the grass line through f4-7 and dissolves cleanly by f9.5.
+  const lPos = lowerCorePos(frame);
+  if (frame < 9.5) {
+    const baseR = mix(11.5, 6.2, smooth(2.0, 6.5, frame)) * fadeOut(frame, 6.4, 9.5);
+    const slump = smooth(1.6, 5.2, frame);
+    const rx = baseR * mix(1.02, 1.68, slump);
+    const ry = Math.max(0.5, baseR * mix(0.98, 0.44, slump));
+    const rz = baseR * mix(1.02, 1.35, slump);
+    const y = Math.max(GRASS_Y + ry * 0.55, mix(lPos.y, GRASS_Y + ry * 0.55, smooth(2.4, 4.8, frame)));
+    blobs.push({
+      position: new THREE.Vector3(lPos.x, y, 0),
+      radius: new THREE.Vector3(rx, ry, rz),
+      angle: mix(0.1, 0, smooth(0, 2.5, frame)),
+      tier: 0,
+    });
+  } else {
+    blobs.push(hiddenBlob(0));
+  }
+
+  // ---- 2..3: 2 Upper disintegration daughter teardrops (asymmetric, directional tear) ----
+  // Daughter 0 trails behind/below the upper mass (pulled by inertia on the right/lower edge at f2.2);
+  // Daughter 1 spins off the leading upper-back crest slightly later (f3.5) for an organic asymmetric break.
+  const upperDaughters: {
+    off0: [number, number, number];
+    vel: [number, number, number];
+    rMax: number;
+    peel: number;
+    fadeStart: number;
+    goneAt: number;
+  }[] = [
+    { off0: [5.4, -1.8, 1.6], vel: [3.8, 1.4, 0.6], rMax: 4.5, peel: 2.2, fadeStart: 7.8, goneAt: 11.4 },
+    { off0: [-4.6, 2.6, -1.8], vel: [-2.8, 2.6, -0.7], rMax: 3.6, peel: 3.5, fadeStart: 8.8, goneAt: 12.4 },
+  ];
+  for (const d of upperDaughters) {
+    if (frame >= d.goneAt) {
+      blobs.push(hiddenBlob(0));
+      continue;
+    }
+    if (frame <= d.peel) {
+      const k = smooth(1.0, d.peel, frame);
+      const r = mix(2.2, d.rMax * 0.86, k);
+      blobs.push({
+        position: new THREE.Vector3(
+          uPos.x + d.off0[0] * (0.2 + 0.8 * k),
+          uPos.y + d.off0[1] * (0.2 + 0.8 * k),
+          d.off0[2] * k,
+        ),
+        radius: new THREE.Vector3(r, r, r),
+        angle: 0,
+        tier: 0,
+      });
+    } else {
+      const p0 = upperCorePos(d.peel).add(new THREE.Vector3(...d.off0));
+      const coreVel = upperCorePos(d.peel + 0.1)
+        .sub(upperCorePos(d.peel))
+        .multiplyScalar(10);
+      const v = coreVel.add(new THREE.Vector3(...d.vel));
+      blobs.push(ballisticDrop(frame, d.peel, p0, v, d.rMax, 1.85, 0.95, d.fadeStart, d.goneAt, 0, 0.36));
+    }
+  }
+
+  // ---- 4..5: 2 Lower puddle lobes ----
+  // Spread visibly out of the slumping lower mass right along the grass line on f2-6, then pinch
+  // off into flat shrinking puddles on f6-10.
+  const lowerLobes: { dx: number; dz: number; rMax: number; fadeStart: number; goneAt: number }[] = [
+    { dx: -14.0, dz: 1.8, rMax: 5.2, fadeStart: 6.2, goneAt: 10.2 },
+    { dx: 11.2, dz: -1.6, rMax: 4.5, fadeStart: 5.6, goneAt: 9.2 },
+  ];
+  for (const l of lowerLobes) {
+    if (frame >= l.goneAt) {
+      blobs.push(hiddenBlob(0));
+      continue;
+    }
+    const spread = smooth(1.4, 5.0, frame);
+    const fade = fadeOut(frame, l.fadeStart, l.goneAt);
+    const r = mix(3.4, l.rMax, smooth(0.8, 3.2, frame)) * fade;
+    if (r < 0.35) {
+      blobs.push(hiddenBlob(0));
+      continue;
+    }
+    const rx = r * mix(1.0, 1.55, spread);
+    const ry = Math.max(0.45, r * mix(0.88, 0.44, spread));
+    const y = Math.max(GRASS_Y + ry * 0.55, mix(lPos.y * 0.72, GRASS_Y + ry * 0.55, smooth(1.8, 4.0, frame)));
+    blobs.push({
+      position: new THREE.Vector3(lPos.x + l.dx * spread, y, l.dz * spread),
+      radius: new THREE.Vector3(rx, ry, rx * 0.9),
+      angle: 0,
+      tier: 0,
+    });
+  }
+
+  // ---- 6..9: 4 Liquid necking bridge spheres ----
+  // Form the concave hourglass neck between upper and lower spheres on f0..2.6, thinning in the
+  // middle, then snapping cleanly at t = 2.6 into a beaded strand of 4 falling drops.
+  const NECK_SNAP = 2.6;
+  const neckUs = [0.22, 0.42, 0.6, 0.78];
+  const neckBaseR = [6.5, 5.2, 5.0, 6.0];
+  const neckSnapR = [2.9, 2.1, 2.0, 2.6];
+  const neckAt = (t: number, idx: number) => {
+    const u = neckUs[idx]!;
+    const a = lowerCorePos(t);
+    const b = upperCorePos(t);
+    const sag = Math.sin(Math.PI * u) * mix(0, 2.0, smooth(0.6, NECK_SNAP, t));
+    return a
+      .clone()
+      .lerp(b, u)
+      .add(new THREE.Vector3(-sag * 0.35, -sag * 0.85, idx % 2 === 0 ? 0.6 : -0.6));
+  };
+  for (let i = 0; i < 4; i++) {
+    const goneAt = 7.8 + i * 0.65;
+    if (frame <= NECK_SNAP) {
+      const p = neckAt(frame, i);
+      const a = lowerCorePos(frame);
+      const b = upperCorePos(frame);
+      const dir = b.clone().sub(a);
+      const ang = Math.atan2(dir.y, dir.x);
+      const thin = smooth(0.3, NECK_SNAP, frame);
+      const r = mix(neckBaseR[i]!, neckSnapR[i]!, thin);
+      const stretch = mix(1.0, i === 1 || i === 2 ? 1.55 : 1.28, smooth(0.5, 2.2, frame));
+      const squeeze = 1 / Math.sqrt(stretch);
+      blobs.push({
+        position: p,
+        radius: new THREE.Vector3(r * stretch, r * squeeze, r * squeeze),
+        angle: ang,
+        tier: 0,
+      });
+    } else {
+      const snapPos = neckAt(NECK_SNAP, i);
+      const snapVel = neckAt(NECK_SNAP, i)
+        .sub(neckAt(NECK_SNAP - 0.1, i))
+        .multiplyScalar(5.8)
+        .add(new THREE.Vector3((i - 1.5) * -0.7, 1.0 + (i % 2) * 0.5, i % 2 === 0 ? 0.5 : -0.5));
+      blobs.push(
+        ballisticDrop(
+          frame,
+          NECK_SNAP,
+          snapPos,
+          snapVel,
+          neckSnapR[i]!,
+          1.95,
+          0.95,
+          goneAt - 2.2,
+          goneAt,
+          0,
+          0.34,
+        ),
+      );
+    }
+  }
+
+  // ---- 10..11: 2 Secondary shedding beads ----
+  // Pinch off between the upper core and its daughter drops on f2.8..4.5, creating short liquid
+  // tails before turning into small trailing drops.
+  for (let i = 0; i < 2; i++) {
+    const born = 2.8 + i * 1.1;
+    const origin = upperCorePos(born).add(
+      new THREE.Vector3(i === 0 ? 4.8 : -3.8, i === 0 ? -0.6 : 1.8, i === 0 ? 1.0 : -1.0),
+    );
+    const coreVel = upperCorePos(born + 0.1)
+      .sub(upperCorePos(born))
+      .multiplyScalar(10);
+    const vel = coreVel.add(new THREE.Vector3(i === 0 ? 2.6 : -2.0, 2.0 + i * 0.8, 0));
+    blobs.push(
+      ballisticDrop(
+        frame,
+        born,
+        origin,
+        vel,
+        2.0 - i * 0.25,
+        1.85,
+        0.95,
+        7.8 + i * 0.9,
+        10.6 + i * 1.1,
+        0,
+        0.36,
+      ),
+    );
+  }
+
+  // ---- 12..13: 2 Subtle limb-dissolve beads (kept on the back silhouette edges, never front belly) ----
+  const limbDrops: {
+    origin: [number, number, number];
+    vel: [number, number, number];
+    r: number;
+    fadeStart: number;
+    goneAt: number;
+  }[] = [
+    // Back arm stub dissolving backward-outward from the upper back edge
+    { origin: [-9.2, 29.0, 2.2], vel: [-7.2, 2.0, 0.9], r: 2.3, fadeStart: 4.5, goneAt: 7.4 },
+    // Lower back foot stub melting down on the back-bottom edge
+    { origin: [-6.5, 9.2, 1.8], vel: [-3.8, 2.8, 0.8], r: 2.2, fadeStart: 3.8, goneAt: 6.8 },
+  ];
+  for (const l of limbDrops) {
+    blobs.push(
+      ballisticDrop(
+        frame,
+        0.2,
+        new THREE.Vector3(...l.origin),
+        new THREE.Vector3(...l.vel),
+        l.r,
+        2.0,
+        0.94,
+        l.fadeStart,
+        l.goneAt,
+        0,
+        0.32,
+      ),
+    );
+  }
+
+  // ---- 14..27: 14 Small spray & splash droplets (Tier 1) ----
+  // Varied fan angles & speeds so spray arcs organically rather than lining up straight.
+
+  // Group A (14..17): 4 impact spray droplets fanning out backward on f0-1
+  const spraySpecs: [
+    born: number,
+    ox: number,
+    oy: number,
+    vx: number,
+    vy: number,
+    r: number,
+    gone: number,
+  ][] = [
+    [0.5, -10, 34, -13.4, 3.6, 1.75, 8.2],
+    [0.7, -11, 29, -11.2, 1.2, 1.95, 8.8],
+    [1.1, -9, 34, -9.2, 4.2, 1.45, 9.4],
+    [1.3, -12, 25, -14.2, -0.4, 1.6, 7.6],
+  ];
+  for (let i = 0; i < spraySpecs.length; i++) {
+    const [born, ox, oy, vx, vy, baseR, goneAt] = spraySpecs[i]!;
+    const z = (i % 2 === 0 ? 1 : -1) * (1.8 + i * 0.6);
+    blobs.push(
+      ballisticDrop(
+        frame,
+        born,
+        new THREE.Vector3(ox, oy, z),
+        new THREE.Vector3(vx, vy, z * 0.25),
+        baseR,
+        1.85,
+        0.94,
+        goneAt - 2.4,
+        goneAt,
+        1,
+        0.4,
+      ),
+    );
+  }
+
+  // Group B (18..21): 4 upper-arc wake droplets shed on f3-5 along the falling ink curve
+  for (let i = 0; i < 4; i++) {
+    const r = random(229 + i * 23);
+    const born = 2.8 + i * 0.65;
+    const base = upperCorePos(born);
+    const origin = base.clone().add(new THREE.Vector3((r() - 0.3) * 6, 1.5 + 3.5 * r(), (r() - 0.5) * 6));
+    const coreVel = upperCorePos(born + 0.1)
+      .sub(base)
+      .multiplyScalar(10);
+    const vel = coreVel.add(new THREE.Vector3((r() - 0.4) * 3.8, 1.8 + 2.4 * r(), (r() - 0.5) * 1.8));
+    const baseR = 1.25 + 0.75 * r();
+    const goneAt = 10.2 + 2.6 * r();
+    blobs.push(ballisticDrop(frame, born, origin, vel, baseR, 1.8, 0.95, goneAt - 2.6, goneAt, 1, 0.34));
+  }
+
+  // Group C (22..24): 3 lower-puddle splash drops popped up on f2.8-3.8 (visible above grass)
+  for (let i = 0; i < 3; i++) {
+    const r = random(311 + i * 29);
+    const born = 2.8 + i * 0.45;
+    const origin = new THREE.Vector3(-12 + (i - 1) * 7.5, GRASS_Y + 3.5 + r() * 2.0, (i - 1) * 2.5);
+    const vel = new THREE.Vector3(-2.0 + (i - 1) * 2.8, 5.4 + 2.0 * r(), (r() - 0.5) * 1.6);
+    const baseR = 1.5 + 0.65 * r();
+    const goneAt = 10.4 + 2.2 * r();
+    blobs.push(ballisticDrop(frame, born, origin, vel, baseR, 1.75, 0.96, goneAt - 2.4, goneAt, 1, 0.3));
+  }
+
+  // Group D (25..27): 3 upper-impact bounce drops popped up when the upper mass hits the grass
+  // around f6.6, arcing visibly above the grass and vanishing through f11-14 (all gone by frame 15).
+  for (let i = 0; i < 3; i++) {
+    const r = random(419 + i * 31);
+    const born = 6.5 + i * 0.35;
+    const origin = new THREE.Vector3(-62 + (i - 1) * 7.5, GRASS_Y + 2.0, (i - 1) * 2.2);
+    const vel = new THREE.Vector3(-2.2 + (i - 1) * 2.8, 4.8 + 1.8 * r(), (r() - 0.5) * 1.4);
+    const baseR = 1.55 + 0.55 * r();
+    const goneAt = 13.0 + i * 0.9; // last droplet vanishes cleanly before frame 15
+    blobs.push(ballisticDrop(frame, born, origin, vel, baseR, 1.7, 0.95, goneAt - 2.6, goneAt, 1, 0.28));
+  }
+
+  return { mainBlend, dropBlend, budBlend, blobs };
+}
+
+/** s_bean_die, procedural: hides the rigid body/limbs and drives the 28 ink blobs. */
 function solveBurst(rest: Rest, joints: Joints, frame: number): SolvedPose {
   const { parts, put, hide } = poser(rest);
-  const upper = upperAt(frame),
-    lower = lowerAt(frame);
-  put('lowerBody', lower.quaternion, lower.position);
-  put('upperBody', upper.quaternion, upper.position, { place: true });
-  for (const mesh of SHELLS.lower)
-    put(mesh, lower.quaternion, lower.position, { scale: MOUTH.includes(mesh) ? GONE : lower.scale });
-  for (const mesh of SHELLS.upper)
-    put(mesh, upper.quaternion, upper.position, { scale: MOUTH.includes(mesh) ? GONE : upper.scale });
-  const eyes = rest.position.eyes!.clone().multiply(upper.scale).applyQuaternion(upper.quaternion);
-  put('eyes', upper.quaternion, upper.position.clone().add(eyes), { place: true, scale: upper.scale });
+  const field = beanDeathField(frame);
+  const upper = field.blobs[0]!;
+  const lower = field.blobs[1]!;
+  const origin = new THREE.Vector3(0, 0, 0);
+  const idQ = new THREE.Quaternion();
+
+  // Hide both rigid halves, mouth hollow, eyes and limbs: the ink blobs replace the whole body.
+  put('lowerBody', idQ, origin);
+  put('upperBody', idQ, origin, { place: true });
+  for (const mesh of SHELLS.lower) put(mesh, idQ, origin, { scale: GONE });
+  for (const mesh of SHELLS.upper) put(mesh, idQ, origin, { scale: GONE });
+  put('eyes', idQ, origin, { place: true, scale: GONE });
   for (const side of SIDES) {
-    hide(ARM(side), upper.position);
-    hide(LEG(side), lower.position);
+    hide(ARM(side), origin);
+    hide(LEG(side), origin);
   }
-  // The rig's burst points are not the model's: the solved pose names the pieces instead, so the
-  // tools frame the whole splash.
+
+  // Expose blob centers as solved joints so the viewer/widget frames the splash and ShadowRenderer
+  // can cast contact shadows under the disintegrating ink masses.
   for (const id of Object.keys(joints)) delete joints[id];
-  joints.upperCut = upper.position;
-  joints.lowerCut = lower.position;
-  for (let i = 0; i < INK; i++) joints[INK_NODE(i)] = inkAt(i, frame).position;
-  return { joints, root: lower.position, rootQuaternion: lower.quaternion, parts };
+  if (upper.radius.x > 0.1) joints.upperMass = upper.position.clone();
+  if (lower.radius.x > 0.1) joints.lowerMass = lower.position.clone();
+  for (let i = 0; i < field.blobs.length; i++) {
+    const b = field.blobs[i]!;
+    if (b.radius.x > 0.1) joints[INK_NODE(i)] = b.position.clone();
+  }
+  return { joints, root: origin, rootQuaternion: idQ, parts };
 }
 
-/** The ink drops' tracks: sprayed in the death, hidden in every other animation. */
+/** The ink blobs' tracks: driven in s_bean_die, hidden (along with source `inkSphere`) elsewhere. */
 const ink: ExtraSpec = {
   setup: {
-    clone: Array.from({ length: INK }, (_, i): [string, string[]] => [
-      INK_NODE(i),
-      ['lowerBody_1', 'upperBody_1'],
-    ]),
+    clone: Array.from({ length: INK_BLOBS }, (_, i): [string, string[]] => [INK_NODE(i), ['inkSphere']]),
   },
   measure: () => (at) => {
-    const tracks: Record<string, number[]> = {};
-    for (let i = 0; i < INK; i++) {
-      const drop =
-        at.name === 's_bean_die' ? inkAt(i, at.frame) : { position: new THREE.Vector3(), scale: GONE };
-      tracks[`${INK_NODE(i)}.position`] = drop.position.toArray();
-      tracks[`${INK_NODE(i)}.scale`] = drop.scale.toArray();
+    const tracks: Record<string, number[]> = {
+      // Source mesh sits inside the closed belly at rest; keep hidden during all animations.
+      'inkSphere.scale': GONE.toArray(),
+    };
+    const field = at.name === 's_bean_die' ? beanDeathField(at.frame) : null;
+    const idQ = new THREE.Quaternion();
+    for (let i = 0; i < INK_BLOBS; i++) {
+      const blob = field ? field.blobs[i]! : null;
+      const shown = blob && blob.radius.x > 0.05;
+      tracks[`${INK_NODE(i)}.position`] = shown ? blob.position.toArray() : [0, 0, 0];
+      tracks[`${INK_NODE(i)}.quaternion`] = shown ? aboutZ(blob.angle).toArray() : idQ.toArray();
+      tracks[`${INK_NODE(i)}.scale`] = shown ? blob.radius.toArray() : GONE.toArray();
     }
     return tracks;
   },

@@ -1,7 +1,7 @@
 // Photograph the game in fixed states, with the game's own renderer in a headless Chrome, and put
 // each picture beside what it is compared with.
 //
-//   bun run game:shot [--out DIR] [view ...]
+//   bun run game:shot [--out DIR] [--all-frames] [view ...]
 //
 // Views (default: all of them; a group name stands for its views):
 //   action, burst    (group "scenes") the two gameplay frames of the concept art
@@ -9,9 +9,15 @@
 //   effects          (group "scenes") what those two leave out, with no concept frame: the swing
 //                    trail, the shielded player and the bonus ghost, a sheepball, a fading corpse;
 //                    below it, the player's death in the grey of the death fade
+//   powerups         (group "scenes") the four 3D power-ups at four ticks of their rock and spin
+//   crates           (group "scenes") every procedural crate surface variant side by side at rest
+//                    (facing right and left), plus falling and rolling crates
 //   anim-<sprite>    (group "anim") one animation of a rigged sprite: up to eight of its frames
-//                    in rows on the ground, left to right, then one more frame facing left
+//                    (every frame with --all-frames) in rows on the ground, left to right, then
+//                    one more frame facing left
 //   live-<tick>      (group "live") the scripted run of src/shot.ts at that tick, with the HUD
+//   ui-<screen>      (group "ui") fixed UI screens (menu, pause, scores, hud, tutorial-swipe,
+//                    tutorial-attack)
 //
 // Written to DIR (default .cache/shot), per view:
 //   <view>.3d.png    the game as it draws now
@@ -28,12 +34,14 @@ import { PNG } from 'pngjs';
 import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
 import { assets, GROUND, HEIGHT, VIEW_WIDTH, WORLD_WIDTH } from '../src/game/assets';
-import type { Place, StagedScene } from '../src/shot';
+import { CRATE_VARIANTS, crateVariantIndex } from '../src/game/cast-crate';
+import type { Place, StagedScene, UiScreen } from '../src/shot';
 import { action, burst, death, effects } from '../concept-art/tools/scenes';
 
 const root = resolve(import.meta.dir, '..');
 const args = process.argv.slice(2);
 const outAt = args.indexOf('--out');
+const allFrames = args.includes('--all-frames');
 const out = resolve(outAt < 0 ? `${root}/.cache/shot` : args[outAt + 1]!);
 const asked = args.filter((a, i) => !a.startsWith('--') && (outAt < 0 || i !== outAt + 1));
 
@@ -44,9 +52,9 @@ const viewX = WORLD_WIDTH / 2 - Math.floor(VIEW_WIDTH / 2);
 
 interface View {
   name: string;
-  group: 'scenes' | 'anim' | 'live';
+  group: 'scenes' | 'anim' | 'live' | 'ui';
   /** The states to photograph: one, or one for each row of an animation. */
-  states: (StagedScene | number)[];
+  states: (StagedScene | number | { ui: UiScreen })[];
   /** The concept frame this view is compared with. */
   target?: string;
   /** The rows of the frame to keep, in game pixels. */
@@ -94,11 +102,17 @@ function rows(name: string, count: number): View {
             : name.startsWith('s_bean')
               ? 'bean'
               : 'box';
-  const shown = Math.min(count, FRAMES);
+  const shown = allFrames ? count : Math.min(count, FRAMES);
   const frames = Array.from({ length: shown }, (_, i) =>
     shown === 1 ? 0 : Math.round((i * (count - 1)) / (shown - 1)),
   );
-  const cells = [...frames.map((frame) => ({ frame, sx: 1 })), { frame: frames[shown >> 1]!, sx: -1 }];
+  const cells = allFrames
+    ? [
+        ...frames.map((frame) => ({ frame, sx: 1 })),
+        // Also photograph key mirrored frames (facing left) when showing every frame.
+        ...[0, 2, 4, 6].filter((f) => f < count).map((frame) => ({ frame, sx: -1 })),
+      ]
+    : [...frames.map((frame) => ({ frame, sx: 1 })), { frame: frames[shown >> 1]!, sx: -1 }];
   const perRow = Math.max(2, Math.min(cells.length, Math.floor(VIEW_WIDTH / (box.right - box.left + 24))));
   const middle = (box.left + box.right) / 2 - s.originX;
   // A crate's origin is not on the ground, nor is the sheepball's: the engine rests them this high.
@@ -131,11 +145,135 @@ function rows(name: string, count: number): View {
   };
 }
 
+const powerupStates: StagedScene[] = [
+  { tickCount: 0, pulse: 0, wheelAngle: 0 },
+  { tickCount: 10, pulse: 40, wheelAngle: -45 },
+  { tickCount: 24, pulse: 96, wheelAngle: -100 },
+  { tickCount: 36, pulse: 144, wheelAngle: -155 },
+].map(({ tickCount, pulse, wheelAngle }) => {
+  const bob = Math.floor(-Math.sin((pulse * Math.PI) / 180) * 20);
+  return {
+    game: { tickCount },
+    actors: [
+      { kind: 'hp', depth: 150, sprite: 's_powerup_hp', x: viewX + 140, y: GROUND - 80 + bob, pulse },
+      { kind: 'shield', depth: 150, sprite: 's_powerup_shield', x: viewX + 340, y: GROUND - 80 + bob, pulse },
+      { kind: 'bonus', depth: 150, sprite: 's_powerup_bonus', x: viewX + 540, y: GROUND - 80 + bob, pulse },
+      {
+        kind: 'wheel',
+        depth: 150,
+        sprite: 's_powerup_wheel',
+        x: viewX + 720,
+        y: GROUND - 45,
+        angle: wheelAngle,
+      },
+    ],
+  };
+});
+/** Stages every Crate surface variant side by side (facing right & left), plus falling and rolling crates. */
+function crateShowcase(): StagedScene[] {
+  const n = CRATE_VARIANTS.length;
+  const idsByVariant: number[][] = Array.from({ length: n }, () => []);
+  for (let id = 1; idsByVariant.some((list) => list.length < 3); id++) {
+    const v = crateVariantIndex(id);
+    if (idsByVariant[v]!.length < 3) idsByVariant[v]!.push(id);
+  }
+  const slotX = (i: number) => Math.round(viewX + ((i + 0.5) * VIEW_WIDTH) / n);
+  const restRight: Place[] = CRATE_VARIANTS.map((_, i) => ({
+    id: idsByVariant[i]![0]!,
+    kind: 'box',
+    depth: 200,
+    sprite: 's_box1',
+    frame: 17,
+    x: slotX(i),
+    y: GROUND,
+    sx: 1,
+  }));
+  const fallingRight: Place[] = [1, 2, 4].map((v, i) => ({
+    id: idsByVariant[v]![1]!,
+    kind: 'box',
+    depth: 200,
+    sprite: 's_box2',
+    frame: 0,
+    x: Math.round(viewX + ((i + 0.5) * VIEW_WIDTH) / 3),
+    y: 135 + (i % 2) * 32,
+    vy: 14,
+    sx: 1,
+  }));
+
+  const leftGround: Place[] = [
+    {
+      id: idsByVariant[0]![1]!,
+      kind: 'box',
+      depth: 200,
+      sprite: 's_box1',
+      frame: 17,
+      x: slotX(0),
+      y: GROUND,
+      sx: -1,
+    },
+    {
+      id: idsByVariant[1]![2]!,
+      kind: 'box',
+      depth: 200,
+      sprite: 's_box1',
+      frame: 17,
+      x: slotX(1),
+      y: GROUND,
+      sx: -1,
+    },
+    {
+      id: idsByVariant[2]![2]!,
+      kind: 'box',
+      depth: 200,
+      sprite: 's_box_roll1',
+      frame: 2,
+      x: slotX(2) + 25,
+      y: GROUND,
+      sx: -1,
+    },
+    {
+      id: idsByVariant[3]![1]!,
+      kind: 'box',
+      depth: 200,
+      sprite: 's_box_roll2',
+      frame: 4,
+      x: slotX(3) + 45,
+      y: GROUND,
+      sx: -1,
+    },
+    {
+      id: idsByVariant[4]![2]!,
+      kind: 'box',
+      depth: 200,
+      sprite: 's_box_roll1',
+      frame: 6,
+      x: slotX(4) + 55,
+      y: GROUND,
+      sx: -1,
+    },
+  ];
+  const fallingLeft: Place[] = [0, 3].map((v, i) => ({
+    id: idsByVariant[v]![2]!,
+    kind: 'box',
+    depth: 200,
+    sprite: 's_box3',
+    frame: 0,
+    x: Math.round(viewX + ((i + 0.5) * VIEW_WIDTH) / 2),
+    y: 140 + i * 24,
+    vy: 16,
+    sx: -1,
+  }));
+
+  return [{ actors: [...restRight, ...fallingRight] }, { actors: [...leftGround, ...fallingLeft] }];
+}
+
 const rigs = ['stickman', 'skeleton', 'octopus', 'sheep', 'bean', 'crates'];
 const views: View[] = [
   { name: 'action', group: 'scenes', states: [action], target: '04-scenes/scene-action.webp' },
   { name: 'burst', group: 'scenes', states: [burst], target: '04-scenes/scene-crate-burst.webp' },
   { name: 'effects', group: 'scenes', states: [effects, death] },
+  { name: 'powerups', group: 'scenes', states: powerupStates, band: [215, 415] },
+  { name: 'crates', group: 'scenes', states: crateShowcase() },
 ];
 for (const id of rigs) {
   const rig = (await Bun.file(`${root}/src/rig/data/${id}.json`).json()) as {
@@ -146,6 +284,28 @@ for (const id of rigs) {
     if (name !== 's_bean_mud') views.push(rows(name, poses.length));
 }
 for (const tick of LIVE) views.push({ name: `live-${tick}`, group: 'live', states: [tick] });
+for (const a of asked) {
+  const m = /^live-(\d+)$/.exec(a);
+  if (m && !views.some((v) => v.name === a)) {
+    views.push({ name: a, group: 'live', states: [Number(m[1])] });
+  }
+}
+views.push(
+  { name: 'ui-menu', group: 'ui', states: [{ ui: 'menu' }] },
+  { name: 'ui-pause', group: 'ui', states: [{ ui: 'pause' }] },
+  { name: 'ui-scores', group: 'ui', states: [{ ui: 'scores' }] },
+  { name: 'ui-hud', group: 'ui', states: [{ ui: 'hud-main' }, { ui: 'hud-powerups' }] },
+  {
+    name: 'ui-tutorial-swipe',
+    group: 'ui',
+    states: [{ ui: 'tutorial-swipe-left' }, { ui: 'tutorial-swipe-right' }],
+  },
+  {
+    name: 'ui-tutorial-attack',
+    group: 'ui',
+    states: [{ ui: 'tutorial-punch' }, { ui: 'tutorial-kick' }],
+  },
+);
 
 const chosen = asked.length ? views.filter((v) => asked.includes(v.name) || asked.includes(v.group)) : views;
 const unknown = asked.filter((a) => !views.some((v) => v.name === a || v.group === a));
@@ -264,9 +424,6 @@ try {
     if (i > 300) throw new Error(`The game did not start: ${page.errors.join('\n')}`);
     await Bun.sleep(100);
   }
-  // the rig overlay of dev builds is not part of the game's picture
-  await page.run(`document.head.appendChild(Object.assign(document.createElement('style'),
-    { textContent: '.game canvas[aria-hidden] { display: none }' })); 0`);
   const shoot = async (file: string, sprites: boolean, v: View) => {
     await page.run(`stickarcadeShot.sprites(${sprites}); stickarcadeShot.settle()`);
     const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
@@ -283,7 +440,9 @@ try {
       await page.run(
         typeof state === 'number'
           ? `stickarcadeShot.live(${state})`
-          : `stickarcadeShot.stage(${JSON.stringify(state)})`,
+          : 'ui' in state
+            ? `stickarcadeShot.ui(${JSON.stringify(state.ui)})`
+            : `stickarcadeShot.stage(${JSON.stringify(state)})`,
       );
       const part = { model: `${scratch}/${v.name}.${i}.3d.png`, sprite: `${scratch}/${v.name}.${i}.2d.png` };
       await shoot(part.model, false, v);

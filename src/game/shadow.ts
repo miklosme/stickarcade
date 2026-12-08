@@ -11,6 +11,7 @@
 //   - the shadow keeps a cool-olive green hue on the yellow-green grass, never black or grey;
 //   - `GameRenderer.sprites = true` skips this pass completely, keeping 2D frames pixel-identical.
 import * as THREE from 'three';
+import { beanDeathField } from '../anim/bean';
 import type { SolvedPose } from '../anim/solve';
 import { clamp, GROUND } from './assets';
 import type { CastLibrary, PreparedModel } from './cast';
@@ -44,7 +45,7 @@ const SUN_LEAN_X = -2.0;
 /** Height above GROUND at which an airborne actor's shadow fades to zero (game px). */
 const MAX_HEIGHT = 160;
 /** Cool-olive multiplier on yellow-green grass (DESIGN.md: shadows keep their colour). */
-const SHADOW_TINT = new THREE.Vector3(0.50, 0.62, 0.36);
+const SHADOW_TINT = new THREE.Vector3(0.5, 0.62, 0.36);
 
 /** Minimum per-axis scale for a solved part to count as visible (catches GONE / GONE_BONE / HIDDEN). */
 const VISIBLE_SCALE = 0.05;
@@ -96,7 +97,7 @@ void main() {
   }
 
   // Smoothly fade the lower edge before the bright grass lip so wide shadows never end on a flat row.
-  float lipFade = smoothstep(373.4, 370.6, vPos.y);
+  float lipFade = 1.0 - smoothstep(370.6, 373.4, vPos.y);
   cover *= grassAlpha * lipFade;
   vec3 mul = mix(vec3(1.0), uTint, cover);
   gl_FragColor = vec4(mul, 1.0);
@@ -123,11 +124,7 @@ function toScreen(
 function isPartVisible(pose: SolvedPose, partName: string): boolean {
   const part = pose.parts[partName];
   if (!part) return false;
-  return (
-    part.scale.x > VISIBLE_SCALE &&
-    part.scale.y > VISIBLE_SCALE &&
-    part.scale.z > VISIBLE_SCALE
-  );
+  return part.scale.x > VISIBLE_SCALE && part.scale.y > VISIBLE_SCALE && part.scale.z > VISIBLE_SCALE;
 }
 
 /** Smooth height fade & shrink as an actor leaves the ground. */
@@ -202,9 +199,9 @@ function collectCrateShadow(
   const flatOnGround = lowWidth > 30;
   const minX = flatOnGround ? lowMinX - 1 : Math.min(lowMinX, center - 18);
   const maxX = flatOnGround ? lowMaxX + 1 : Math.max(lowMaxX, center + 18);
-  // A flat-walled vertical box has no undercut on its sunlit front face, so it casts only a faint
-  // seam shadow onto the blades in front of it; a tilted/rolling box overhangs slightly more.
-  const baseStrength = flatOnGround ? 0.28 : 0.34;
+  // A grounded 3D crate casts a soft contact shadow along its base in the grass blades;
+  // a tilted/rolling crate overhangs slightly on its raised side.
+  const baseStrength = flatOnGround ? 0.4 : 0.36;
   makeShadow(minX, maxX, height, baseStrength, alpha, 12, out);
 }
 
@@ -234,6 +231,7 @@ function collectBipedDeathShadow(
     return j ? toScreen(j.x, j.y, drawX, drawY, sx, sy, cos, sin) : null;
   };
 
+  if (!model.spec) return;
   // Visible bones (from -> to).
   for (const bone of model.spec.bones) {
     if (!isPartVisible(pose, bone.part)) continue;
@@ -365,11 +363,12 @@ function collectOctopusShadow(
   const baseScreen = toScreen(base.x, base.y, drawX, drawY, sx, sy, cos, sin);
   const height = Math.max(0, GROUND - baseScreen[1]);
   // Wide solid dome sitting directly in the grass creates strong ambient occlusion at its base.
-  makeShadow(minX - 1, maxX + 1, height, 0.60 * emergeFactor, alpha, 11, out);
+  makeShadow(minX - 1, maxX + 1, height, 0.6 * emergeFactor, alpha, 11, out);
 }
 
 function collectBeanShadow(
   sprite: string,
+  frameIdx: number,
   pose: SolvedPose,
   drawX: number,
   drawY: number,
@@ -381,28 +380,36 @@ function collectBeanShadow(
   out: ContactShadow[],
 ) {
   if (sprite === 's_bean_die') {
-    // Read both burst halves directly from the solver's output: the upper half flies back and
-    // lands dome-up, while the lower half slumps into a flat puddle. Both dissolve by frame 15.
-    const upperScale = pose.parts.upperBody_1?.scale;
-    const upperCut = pose.joints.upperCut;
-    if (upperScale && upperCut && upperScale.x > VISIBLE_SCALE) {
-      const thickness = clamp((upperScale.y - 0.16) / 0.55, 0, 1);
-      if (thickness > 0.02) {
-        const p = toScreen(upperCut.x, upperCut.y, drawX, drawY, sx, sy, cos, sin);
-        const height = Math.max(0, GROUND - p[1]);
-        const halfW = 12 * Math.abs(sx) * Math.min(1.4, upperScale.x);
-        makeShadow(p[0] - halfW, p[0] + halfW, height, 0.72 * thickness, alpha, 9, out);
+    // Emit soft contact shadows under the disintegrating ink blobs (clustered along X so
+    // separated upper and lower ink masses each cast their own shadow without bridging empty grass).
+    const field = beanDeathField(frameIdx);
+    const spans: { minX: number; maxX: number; height: number; weight: number }[] = [];
+    for (const b of field.blobs) {
+      if (b.radius.x < 1.8 || b.radius.y < 0.8) continue;
+      const p = toScreen(b.position.x, b.position.y, drawX, drawY, sx, sy, cos, sin);
+      const bottomY = p[1] + b.radius.y * Math.abs(sy);
+      const height = Math.max(0, GROUND - bottomY);
+      if (height > 65) continue;
+      const hw = b.radius.x * Math.abs(sx) * 0.92;
+      const weight = clamp((b.radius.y - 0.8) / 8.0, 0.15, 1.0);
+      spans.push({ minX: p[0] - hw, maxX: p[0] + hw, height, weight });
+    }
+    if (!spans.length) return;
+    spans.sort((a, b) => a.minX - b.minX);
+    const clusters = [{ ...spans[0]! }];
+    for (let i = 1; i < spans.length; i++) {
+      const cur = spans[i]!;
+      const prev = clusters.at(-1)!;
+      if (cur.minX <= prev.maxX + 10) {
+        prev.maxX = Math.max(prev.maxX, cur.maxX);
+        prev.height = Math.min(prev.height, cur.height);
+        prev.weight = Math.max(prev.weight, cur.weight);
+      } else {
+        clusters.push({ ...cur });
       }
     }
-    const lowerScale = pose.parts.lowerBody_1?.scale;
-    const lowerCut = pose.joints.lowerCut;
-    if (lowerScale && lowerCut && lowerScale.x > VISIBLE_SCALE) {
-      const thickness = clamp((lowerScale.y - 0.16) / 0.65, 0, 1);
-      if (thickness > 0.02) {
-        const p = toScreen(lowerCut.x, 0, drawX, drawY, sx, sy, cos, sin);
-        const halfW = 12 * Math.abs(sx) * Math.min(1.4, lowerScale.x);
-        makeShadow(p[0] - halfW, p[0] + halfW, 0, 0.68 * thickness, alpha, 9, out);
-      }
+    for (const c of clusters) {
+      makeShadow(c.minX, c.maxX, c.height, 0.6 * c.weight, alpha, 8, out);
     }
     return;
   }
@@ -466,12 +473,7 @@ function collectSheepShadow(
   makeShadow(minX - 2, maxX + 2, height, 0.22, alpha, 10, out);
 }
 
-function collectActorShadow(
-  e: Actor,
-  g: Game,
-  library: CastLibrary,
-  out: ContactShadow[],
-) {
+function collectActorShadow(e: Actor, g: Game, library: CastLibrary, out: ContactShadow[]) {
   if (!e.visible || !e.alive || e.alpha <= 0 || e.sx === 0 || e.sy === 0 || !e.sprite) return;
   const drawX = (e.x | 0) - g.viewX;
   if (drawX < -160 || drawX > g.width + 160) return;
@@ -481,12 +483,12 @@ function collectActorShadow(
     const radius = 45 * Math.abs(e.sy);
     const height = Math.max(0, GROUND - (e.y + radius));
     const halfW = 20 * Math.abs(e.sx);
-    makeShadow(drawX - halfW, drawX + halfW, height, 0.60, e.alpha, 13, out);
+    makeShadow(drawX - halfW, drawX + halfW, height, 0.6, e.alpha, 13, out);
     return;
   }
 
   const entry = library.bySprite.get(e.sprite);
-  if (!entry) return;
+  if (!entry || !entry.anim || !entry.model.spec) return;
 
   const { model, anim } = entry;
   // Exact stepped whole-frame pose matching `steppedClipTime` in `CastRenderer.renderActor`.
@@ -508,7 +510,7 @@ function collectActorShadow(
       collectOctopusShadow(pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
       break;
     case 'models/bean':
-      collectBeanShadow(e.sprite, pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
+      collectBeanShadow(e.sprite, frameIdx, pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
       break;
     case 'models/sheep':
       collectSheepShadow(e.sprite, pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
@@ -534,7 +536,12 @@ export class ShadowRenderer {
   private mesh: THREE.Mesh;
   private posUniforms: THREE.Vector4[];
   private optUniforms: THREE.Vector4[];
-  private groundRect = new THREE.Vector4(0, stage.layers.ground!.y, stage.layers.ground!.w, stage.layers.ground!.h);
+  private groundRect = new THREE.Vector4(
+    0,
+    stage.layers.ground!.y,
+    stage.layers.ground!.w,
+    stage.layers.ground!.h,
+  );
 
   constructor(groundTexture?: THREE.Texture) {
     this.posUniforms = Array.from({ length: MAX_SHADOWS }, () => new THREE.Vector4());
@@ -569,12 +576,7 @@ export class ShadowRenderer {
     this.scene.add(this.mesh);
   }
 
-  render(
-    gl: THREE.WebGLRenderer,
-    g: Game,
-    library: CastLibrary,
-    camera: THREE.OrthographicCamera,
-  ) {
+  render(gl: THREE.WebGLRenderer, g: Game, library: CastLibrary, camera: THREE.OrthographicCamera) {
     const shadows = collectShadows(g, library);
     const count = Math.min(shadows.length, MAX_SHADOWS);
     if (count === 0) return;

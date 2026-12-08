@@ -4,16 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { assets, assetUrl } from '../game/assets';
 import type { Sprite } from '../game/types';
-import {
-  drawBox,
-  drawGrid,
-  drawOrigin,
-  drawRig,
-  drawSprite,
-  toSprite,
-  viewProjector,
-  type View,
-} from './draw';
+import { drawBox, drawGrid, drawOrigin, drawRig, drawSprite, toSprite, type View } from './draw';
 import { characterIssues, characterStats, frameCount, rigOf } from './character';
 import { rigged } from './characters';
 import {
@@ -249,13 +240,13 @@ export default function App() {
               ? poseOnLoop(rig, anim, 0, l + 1)
               : undefined;
         if (prev)
-          drawRig(ctx, def, prev, viewProjector(v, sprite), {
+          drawRig(ctx, def, prev, sprite, v, {
             alpha: 0.4,
             tint: '#c58cff',
             joints: false,
           });
         if (next)
-          drawRig(ctx, def, next, viewProjector(v, sprite), {
+          drawRig(ctx, def, next, sprite, v, {
             alpha: 0.4,
             tint: '#5ef0c0',
             joints: false,
@@ -272,7 +263,7 @@ export default function App() {
         if (next) pose = lerpPose(pose, next, frac);
       }
       if (pose)
-        drawRig(ctx, def, pose, viewProjector(v, sprite), {
+        drawRig(ctx, def, pose, sprite, v, {
           labels: toggles.labels,
           meta: frac > 0 ? undefined : meta?.[f],
           highlight: hover?.joint ?? null,

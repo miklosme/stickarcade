@@ -17,27 +17,42 @@ original.
 
 Graphics work is rendering only: it reads the `Game` state the engine produces and draws it. Actors
 whose sprite is covered by a pose solver registered in `src/anim/index.ts` (the five rigged
-characters and the crate) are drawn as lit 3D models by `CastRenderer` (`src/game/cast.ts`,
-interleaved by depth inside `GameRenderer` in `src/game/render.ts`), with soft contact shadows
-under grounded objects (`src/game/shadow.ts`). Sprites not in the registry stay on `drawActor` (the
-Three.js sprite batch, which draws new-style 2D art from `src/game/art.json` when available, and
-falls back to the Original's sprites when `GameRenderer.sprites = true` or in the HUD). The stage
-is already repainted: `drawWorld` and `drawGround` draw its painted layers. When a graphics change
-seems to need a gameplay change, stop and ask the user.
+characters and the crate) or a rigid prop registered in `src/game/cast-props.ts` (the four
+power-ups: hp, shield, bonus, and the saw wheel) are drawn as lit 3D models by `CastRenderer`
+(`src/game/cast.ts`, interleaved by depth inside `GameRenderer` in `src/game/render.ts`), with soft
+contact shadows under grounded objects (`src/game/shadow.ts`). Sprites not in the registry stay on
+`drawActor` (the Three.js sprite batch, which draws new-style 2D art from `src/game/art.json` when
+available, and falls back to the Original's sprites when `GameRenderer.sprites = true`). The UI
+batch draws remade 2D UI sprites from `src/game/ui.json` (built from `concept-art/renders/08-ui/`
+by `bun run ui:build`) when `GameRenderer.sprites = false`, and falls back to the Original's UI
+sprites when `GameRenderer.sprites = true`. The stage is already repainted: `drawWorld` and
+`drawGround` draw its painted layers. When a graphics change seems to need a gameplay change, stop
+and ask the user.
 
 ## Scope
 
 - **3D, driven by rigs:** stickman (player), Skeleton, octopus, sheep, bean, and the falling and
   rolling crates.
-- **2D for now, as new-style sprites:** the pick-ups (hp, shield, bonus), their glow, the saw wheel
-  and the particles (smoke, planks, mud, swing trail), drawn at 4× in the Cast's look (`ART.md`).
-  The first plan had the planks, smoke and power-ups as 3D objects without rigs; none of them is
-  modelled.
+- **3D, rigid props (no rigs):** the pick-ups (hp, shield, bonus) and the saw wheel, built in
+  Blender and drawn by `CastRenderer` with deterministic render-only orientation (`src/game/cast-props.ts`).
+- **Procedural stylized particles:** smoke (`s_smoke`, `s_smoke_bordered` — crate breaks and the
+  rolling saw wheel's trail), drawn as deterministic cartoon puff clusters by `SmokeRenderer`
+  (`src/game/smoke.ts`, `RENDERING.md`).
+- **2D for now, as new-style sprites:** the pick-up glow (`s_powerup_glow`) and the remaining 2D
+  effects (planks, mud, swing trail), drawn at 4× in the Cast's look (`ART.md`). The first plan had
+  the planks as 3D objects without rigs; they are not modelled.
 - **2D, repainted:** the stage (sky, sun, cypresses, windmill, hedge, barn, trees, bushes, ground),
   as painted parallax layers taken from the concept art. Also the logo of the title screen: one
   picture, cut out of the concept the user chose (`bun run logo:build`; the header of
   `scripts/logo-build.ts` has the steps).
-- **Stays 2D, as in the original:** menus, HUD, buttons, prompts and fonts.
+- **2D, remade UI:** the 25 drawn UI sprites (34 frames: menu and pause buttons, social buttons,
+  pause icon, skull lives, HUD shield and bonus icons, BONUS pop-up, score signboard, monster
+  counter splat, tutorial line, score digits `s_font_score`, floating text banners and tutorial
+  gesture hands), rendered by the image model in the wood-graffiti logo's look (`bun run ui:art`)
+  and packed at 2× game size on the exact Original sizes and origins (`bun run ui:build`, `ART.md`).
+- **Stays 2D, as in the original:** the high-score bitmap fonts (`font_highscore`, `font_bigscore`),
+  the single-colour alpha-gradient overlays (`s_pause_fade`, `s_tutorial_fade`, `s_glow_immortal`,
+  `s_hero_highlight`), and unused sprites.
 
 ## Order of work
 
@@ -46,9 +61,9 @@ through a rig that the user validates first.
 
 1. **Rigs.** Each animated sprite gets a rig: one pose per original frame, stored in
    `src/rig/`.
-2. **Review.** The user checks the poses in the rig review page (`bun run rig`) and over live
-   gameplay (`bun run dev`), then reports problems in words. An agent applies them to the pose JSON.
-   The review tools are read-only by the user's choice; fixes go into the data.
+2. **Review.** The user checks the poses in the rig review page (`bun run rig`), then reports
+   problems in words. An agent applies them to the pose JSON. The review page is read-only by the
+   user's choice; fixes go into the data.
 3. **3D models and rendering.** This starts when the user says the rigs are approved.
 
 The current phase is in the Status section of `RIGGING.md`.
@@ -115,13 +130,16 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   pipeline from the concept frame to the game, the widget that shows the stage inline in a T3 Code
   thread, and `bun run stage:render`, which renders the stage to a PNG the size of the concept frame.
 - `ART.md`: read it before touching `art/`, `scripts/art-build.ts`, `scripts/art-pickups.ts`,
-  `scripts/art-particles.ts` or `src/game/art.json`, or adding new-style 2D sprite art (pick-ups,
-  particles, effects). It holds the 4× source layout, the generators, the atlas packer
-  (`bun run art:build`) and how `Batch` draws the packed pages.
+  `scripts/art-particles.ts`, `src/game/art.json`, `concept-art/prompts/jobs-ui.ts`,
+  `scripts/ui-art.ts`, `scripts/ui-build.ts` or `src/game/ui.json`, or adding new-style 2D sprite
+  art (pick-ups, particles, effects, UI). It holds the 4× source layout, the generators, the atlas
+  packers (`bun run art:build`, `bun run ui:build`) and how `Batch` draws the packed pages.
 - `RENDERING.md`: read it before touching `src/game/render.ts`, `src/game/cast.ts`,
-  `src/game/cast-load.ts`, `src/game/cast-crate.ts`, `src/game/shadow.ts`, `src/shot.ts` or
+  `src/game/cast-load.ts`, `src/game/cast-crate.ts`, `src/game/cast-props.ts`,
+  `src/game/cast-bean-ink.ts`, `src/game/shadow.ts`, `src/game/smoke.ts`, `src/shot.ts` or
   `scripts/game-shot.ts`. It holds the 3D Cast layer (interleaving, lights, stage environment,
-  per-material rim, shield and bonus-ghost states), the crate's wood shader, contact shadows, and
+  per-material rim, shield and bonus-ghost states), the rigid props, the crate's wood shader and
+  its variants, the bean's ink death, contact shadows, the smoke particle system, and
   `bun run game:shot`.
 - `MODELS.md`: read it before touching `src/viewer/` or `blender/`, making or changing a 3D model,
   or showing a model to the user. It holds the build conventions, textures (`bun run texture`), the

@@ -30,13 +30,17 @@ It stays the same 2D game. Only the graphics change.
 
 - **Stays exactly as it is:** the gameplay. The simulation, coordinate system, collision masks,
   hitboxes, hit frames, timers and animation frame counts are the original's, because the game is
-  balanced around them. The menus, HUD and other UI also stay as the original 2D artwork.
+  balanced around them.
 - **Becomes 3D:** the characters (stickman, Skeleton, octopus, sheep, bean) and the crates, drawn
-  with WebGL. They play the original animations pose for pose. Pick-ups and particles (smoke,
-  planks, mud, swing trail) are redrawn as new-style 2D sprites ([ART.md](ART.md)).
-- **Is repainted, in 2D:** the stage. The camera only scrolls sideways, so a 3D stage would show
-  nothing a painting does not. Its parallax layers are cut out of the concept art with an image
-  model. See [STAGE.md](STAGE.md).
+  with WebGL. They play the original animations pose for pose. The pick-ups and the saw wheel are
+  3D models too, and smoke is a particle system ([RENDERING.md](RENDERING.md)). The pick-up glow,
+  planks, mud and the swing trail are redrawn as new-style 2D sprites ([ART.md](ART.md)).
+- **Is repainted, in 2D:** the stage, the title logo, and the UI sprites (buttons, HUD panels,
+  icons, score digits, prompts and tutorial hands). The camera only scrolls sideways, so a 3D stage
+  would show nothing a painting does not; its parallax layers are cut out of the concept art with
+  an image model ([STAGE.md](STAGE.md)), and the UI sprites are remade in the wood-graffiti logo's
+  look at 2× game size ([ART.md](ART.md)). The high-score bitmap fonts and single-colour fade
+  overlays stay the original's.
 - **Target look:** the polished 3D look of a top-earning mobile game.
 
 ## Roadmap
@@ -67,10 +71,6 @@ bun run viewer   # the viewer for the models made in Blender (/viewer.html)
 
 Open the local URL printed by Vite. To play on a phone on the same Wi-Fi, open
 the Network URL printed by Vite. The server listens on all interfaces for this.
-
-In dev builds the game draws every character's rig over its 3D model. Press **R** to hide the
-rigs and the game UI (for recording footage), and **R** again to bring them back. Production
-builds never include the rigs.
 
 ```sh
 bun test

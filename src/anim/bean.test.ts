@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assets } from '../game/assets';
 import beanRig from '../rig/characters/bean';
-import model, { bodyOf } from './bean';
+import model, { BEAN_DISSOLVED, beanDeathField, bodyOf } from './bean';
 import { bakeAnimation, prepareModel } from './clip';
 
 const { character, spec } = model;
@@ -67,8 +67,22 @@ test('bean: with the mouth closed, the scaled body ends within 4 px of crown, ba
   expect(worst).toBeLessThan(4);
 });
 
-test('bean: the death is an ink splash that lands, flattens and is gone by frame 15', async () => {
-  // Posed through three.js's mixer on the real model, ink drops included.
+test('bean: the death starts as two merged ink spheres, necks, disintegrates and vanishes by frame 15', async () => {
+  // Frame 0: upper and lower primary spheres are merged with strong liquid blend within the bean's footprint.
+  const f0 = beanDeathField(0);
+  expect(f0.mainBlend).toBeGreaterThan(6);
+  expect(f0.blobs[0]!.position.y).toBeGreaterThan(f0.blobs[1]!.position.y + 10);
+  expect(f0.blobs[0]!.radius.x).toBeGreaterThan(10);
+  expect(f0.blobs[1]!.radius.x).toBeGreaterThan(10);
+  // Frame 2: upper and lower spheres pull apart while the 4 bridge spheres stretch a liquid neck between them.
+  const f2 = beanDeathField(2);
+  expect(f2.blobs[0]!.position.distanceTo(f2.blobs[1]!.position)).toBeGreaterThan(
+    f0.blobs[0]!.position.distanceTo(f0.blobs[1]!.position) + 5,
+  );
+  for (let i = 6; i <= 9; i++) expect(f2.blobs[i]!.radius.x).toBeGreaterThan(1.5);
+
+  // Posed through three.js's mixer on the real model: rigid body/mouth/eyes/limbs are hidden and
+  // replaced by smooth ink spheres that never dip below ground and vanish by frame 15.
   const buffer = await Bun.file('blender/models/bean/bean-body.glb').arrayBuffer();
   const root = (await new GLTFLoader().parseAsync(buffer, '')).scene;
   const rest = prepareModel(root, spec);
@@ -87,36 +101,27 @@ test('bean: the death is an ink splash that lands, flattens and is gone by frame
   const baked = bakeAnimation(character, rest, 's_bean_die', 'flat');
   expect(baked.count).toBe(18);
   let action = mixer.clipAction(baked.clip).play();
-  let landed = false;
   for (let frame = 0; frame < baked.count; frame++) {
     const meshes = shown(frame);
     // Nothing goes under the ground.
     for (const mesh of meshes) expect(new THREE.Box3().setFromObject(mesh).min.y).toBeGreaterThan(-0.5);
-    // The limbs burst with the body; the red inside of the mouth is hidden: the bean is ink.
-    for (const mesh of meshes) expect(['rubber', 'eye']).toContain((mesh.material as THREE.Material).name);
+    // Only smooth ink meshes are drawn: no rigid shell halves, mouth hollows, eyes or limbs.
+    for (const mesh of meshes) expect((mesh.material as THREE.Material).name).toBe('ink');
+    expect(meshes.some((m) => m.name.startsWith('lowerBody') || m.name.startsWith('upperBody'))).toBe(false);
     expect(meshes.some((m) => m.parent?.name.startsWith('nearUpperArm'))).toBe(false);
-    // Ink drops are in the air on the first frames.
-    if (frame === 1)
-      expect(meshes.filter((m) => m.parent?.name.startsWith('ink')).length).toBeGreaterThan(20);
-    // The upper half comes down dome up, its cut on the ground.
-    const upper = root.getObjectByName('upperBody')!;
-    const at = upper.getWorldPosition(new THREE.Vector3());
-    if (Math.abs(at.y) < 1e-6) {
-      landed = true;
-      expect(
-        new THREE.Vector3(0, 1, 0).applyQuaternion(upper.getWorldQuaternion(new THREE.Quaternion())).y,
-      ).toBeGreaterThan(0.999);
-    }
-    // Everything is gone by frame 15.
-    if (frame >= 15) expect(meshes).toEqual([]);
+    // Active disintegration drops exist through frame 14 and are completely gone by frame 15.
+    if (frame < BEAN_DISSOLVED) expect(meshes.length).toBeGreaterThan(0);
+    if (frame >= BEAN_DISSOLVED) expect(meshes).toEqual([]);
   }
-  expect(landed).toBe(true);
   action.stop();
 
-  // In every other animation the drops are hidden.
-  const run = bakeAnimation(character, rest, 's_bean_run', 'flat');
-  action = mixer.clipAction(run.clip).play();
-  expect(shown(0).filter((m) => m.parent?.name.startsWith('ink'))).toEqual([]);
+  // In every other animation, all death ink spheres (and the source `inkSphere`) are hidden.
+  for (const name of ['s_bean_stand', 's_bean_run', 's_bean_bite']) {
+    const anim = bakeAnimation(character, rest, name, 'flat');
+    action = mixer.clipAction(anim.clip).play();
+    expect(shown(0).filter((m) => (m.material as THREE.Material).name === 'ink')).toEqual([]);
+    action.stop();
+  }
 });
 
 test('bean: the mud stain is not played by the model', () => {

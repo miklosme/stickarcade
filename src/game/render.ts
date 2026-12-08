@@ -5,8 +5,10 @@ import { Game, type Actor } from './engine';
 import { SHADOW, stage, stageBack, stageGround, stageNames, type StageDraw } from './stage';
 import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
 import { ShadowRenderer } from './shadow';
+import { isSmokeSprite, SmokeRenderer } from './smoke';
 import logo from './logo.json';
 import artManifest from './art.json';
+import uiManifest from './ui.json';
 
 interface ArtPage {
   file: string;
@@ -29,11 +31,19 @@ export const art = artManifest as {
   pages: ArtPage[];
   sprites: Record<string, ArtFrame[]>;
 };
+export const ui = uiManifest as {
+  scale: number;
+  pages: ArtPage[];
+  sprites: Record<string, ArtFrame[]>;
+};
+const extraPages: ArtPage[] = [...art.pages, ...ui.pages];
+const UI_PAGE_OFFSET = art.pages.length;
 
 // The batch's base textures (material 0): the Original's atlas pages, then the painted Stage's
 // layers (stage.ts), then the logo (logo.json, built by scripts/logo-build.ts). New-style 2D
-// sprite art (art.json, built by scripts/art-build.ts) is bound to separate materials of at most
-// 16 textures each, drawn in order through BufferGeometry groups so draw order is preserved.
+// sprite art (art.json, built by scripts/art-build.ts) and remade 2D UI art (ui.json, built by
+// scripts/ui-build.ts) are bound to separate materials of at most 16 textures each, drawn in order
+// through BufferGeometry groups so draw order is preserved.
 const LOGO_PAGE = assets.pages.length + stageNames.length;
 const TEXTURES = LOGO_PAGE + 1;
 const MAX_ART_TEXTURES = 16;
@@ -94,8 +104,10 @@ void main(){
 }
 // One ordered triangle stream preserves GM draw order while batching every atlas.
 export class Batch {
-  /** When true, `sprite()` always draws the Original's art (2D reference mode and HUD). */
+  /** When true, `sprite()` and `'digits'` text always draw the Original's art (2D reference mode). */
   original = false;
+  /** When true, `sprite()` also resolves remade UI sprites from `src/game/ui.json` (used by `uiBatch`). */
+  useUI = false;
   geometry = new THREE.BufferGeometry();
   material: THREE.ShaderMaterial;
   private materials: THREE.ShaderMaterial[];
@@ -154,10 +166,7 @@ export class Batch {
         }),
       );
     }
-    this.mesh = new THREE.Mesh(
-      this.geometry,
-      this.materials.length > 1 ? this.materials : this.material,
-    );
+    this.mesh = new THREE.Mesh(this.geometry, this.materials.length > 1 ? this.materials : this.material);
     this.mesh.frustumCulled = false;
   }
   private useMaterial(materialIndex: number) {
@@ -231,6 +240,7 @@ export class Batch {
   }
   private artQuad(
     frame: ArtFrame,
+    pageOffset: number,
     x: number,
     y: number,
     sx: number,
@@ -241,9 +251,10 @@ export class Batch {
   ) {
     if (alpha <= 0 || sx === 0 || sy === 0 || frame.dw <= 0 || frame.dh <= 0) return;
     if (this.count + 6 > this.capacity) throw new Error('Sprite batch capacity exceeded');
-    const pageSpec = art.pages[frame.page]!;
-    this.useMaterial(1 + Math.floor(frame.page / MAX_ART_TEXTURES));
-    const localPage = frame.page % MAX_ART_TEXTURES;
+    const absPage = frame.page + pageOffset;
+    const pageSpec = extraPages[absPage]!;
+    this.useMaterial(1 + Math.floor(absPage / MAX_ART_TEXTURES));
+    const localPage = absPage % MAX_ART_TEXTURES;
     const c = Math.cos((angle * Math.PI) / 180),
       s = Math.sin((angle * Math.PI) / 180);
     const r = ((color >> 16) & 255) / 255,
@@ -284,8 +295,16 @@ export class Batch {
       const frames = art.sprites[name];
       if (frames?.length) {
         const f = frames[Math.floor(Math.max(0, frame)) % frames.length]!;
-        this.artQuad(f, x, y, sx, sy, angle, color, alpha);
+        this.artQuad(f, 0, x, y, sx, sy, angle, color, alpha);
         return;
+      }
+      if (this.useUI) {
+        const uiFrames = ui.sprites[name];
+        if (uiFrames?.length) {
+          const f = uiFrames[Math.floor(Math.max(0, frame)) % uiFrames.length]!;
+          this.artQuad(f, UI_PAGE_OFFSET, x, y, sx, sy, angle, color, alpha);
+          return;
+        }
       }
     }
     const s = assets.sprites[name];
@@ -414,9 +433,18 @@ export class Batch {
     let xx = x - (align === 'right' ? width : align === 'center' ? width / 2 : 0);
     for (const c of chars) {
       if (font === 'digits') {
-        const metric = assets.digitMetrics[+c],
-          f = assets.sprites.s_font_score!.frames[+c];
-        if (!metric || !f) continue;
+        const metric = assets.digitMetrics[+c];
+        if (!metric) continue;
+        if (!this.original && this.materials.length > 1) {
+          const uf = ui.sprites.s_font_score?.[+c];
+          if (uf) {
+            this.artQuad(uf, UI_PAGE_OFFSET, xx - metric.left, y, 1, 1, 0, color, alpha);
+            xx += metric.width + 5;
+            continue;
+          }
+        }
+        const f = assets.sprites.s_font_score!.frames[+c];
+        if (!f) continue;
         const region = { ...f, x: f.x + metric.left, w: metric.width };
         this.quad(region, xx, y, region.w, region.h, 0, 0, 1, 1, 0, color, alpha);
         xx += metric.width + 5;
@@ -538,12 +566,9 @@ export function drawGround(b: Batch, g: Game, painted = true) {
   b.end();
 }
 // In-game HUD and prompts: score, lives, shield/bonus timers, the immortal
-// glow, flashes, the logo and the tutorial. Dev clean mode (R) hides them.
+// glow, flashes, the logo and the tutorial. Staged stills (`hideUI`) omit them.
 function drawHud(b: Batch, g: Game, half: number) {
-  const prev = b.original;
-  b.original = true;
-  try {
-    if (!g.shield) {
+  if (!g.shield) {
     b.sprite('s_hud_score', 0, 0, g.guiShift);
     b.sprite('s_hud_monsters', 0, g.width, g.guiShift);
     b.text(g.guiScore, 32, g.guiShift + 32, 'digits', 'left', g.bonus ? 0xbd1717 : 0xffffff);
@@ -591,11 +616,8 @@ function drawHud(b: Batch, g: Game, half: number) {
       b.sprite('s_hand_tap', 0, g.width - 200, kick ? 345 : 245, 1, 1, 0, 0xffffff, Math.min(0.9, t.alpha));
     }
   }
-  } finally {
-    b.original = prev;
-  }
 }
-/** hideUI: dev clean mode (R) for recording; leave out everything but the menus needed to navigate. */
+/** hideUI: leave out the in-game HUD and pause button (used by `bun run game:shot` for staged stills). */
 export function drawUI(b: Batch, g: Game, hideUI = false) {
   b.begin();
   const half = Math.floor(g.width / 2);
@@ -671,10 +693,13 @@ function screenMaterial(fragment: string, uniforms: Record<string, THREE.IUnifor
     toneMapped: false,
   });
 }
-type WorldStep = { kind: 'batch'; start: number; count: number } | { kind: 'cast'; draw: CastDraw };
+type WorldStep =
+  | { kind: 'batch'; start: number; count: number }
+  | { kind: 'cast'; draw: CastDraw }
+  | { kind: 'smoke'; start: number; count: number };
 
 export class GameRenderer {
-  /** Dev clean mode (R): draw the game without its UI (render-only; gameplay is unaffected). */
+  /** Draw the game without its HUD (render-only; used by `bun run game:shot` for staged stills). */
   hideUI = false;
   /**
    * Draw the Cast as the Original's sprites, not as 3D models. `bun run game:shot` sets it to make
@@ -696,6 +721,7 @@ export class GameRenderer {
   private cast: CastLibrary | null = null;
   private castRenderer = new CastRenderer();
   private shadowRenderer: ShadowRenderer;
+  private smokeRenderer = new SmokeRenderer();
   private drawSize = new THREE.Vector2();
   private disposed = false;
   constructor(textures: THREE.Texture[], cast?: Promise<CastLibrary>) {
@@ -704,6 +730,7 @@ export class GameRenderer {
     this.worldBatch = new Batch(textures);
     this.groundBatch = new Batch(textures);
     this.uiBatch = new Batch(textures);
+    this.uiBatch.useUI = true;
     this.batchScene.add(this.worldBatch.mesh);
     this.groundScene.add(this.groundBatch.mesh);
     this.displayMaterial = screenMaterial(
@@ -729,6 +756,7 @@ export class GameRenderer {
   private planWorld(g: Game, library: CastLibrary): WorldStep[] {
     const b = this.worldBatch;
     b.begin();
+    this.smokeRenderer.begin();
     const steps: WorldStep[] = [];
     let segStart = 0;
     const flush = () => {
@@ -736,6 +764,10 @@ export class GameRenderer {
         steps.push({ kind: 'batch', start: segStart, count: b.count - segStart });
         segStart = b.count;
       }
+    };
+    const flushSmoke = () => {
+      const range = this.smokeRenderer.flushSegment();
+      if (range) steps.push({ kind: 'smoke', start: range.start, count: range.count });
     };
     drawStageBack(b, g, true);
     if (g.bonus > 0 && g.player.visible) {
@@ -768,6 +800,7 @@ export class GameRenderer {
       if (e.kind === 'skull' || e.kind === 'mud' || (this.hideUI && e.kind === 'float')) continue;
       if (!e.visible || !e.alive) continue;
       if (e.kind !== 'float' && e.sprite && library.bySprite.has(e.sprite)) {
+        flushSmoke();
         if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y);
         flush();
         if (e.alpha > 0 && e.sx !== 0 && e.sy !== 0) {
@@ -785,15 +818,22 @@ export class GameRenderer {
               angle: e.angle,
               color: e.color,
               alpha: e.alpha,
+              tick: g.tickCount,
             },
           });
         }
+      } else if (e.kind !== 'float' && e.sprite && isSmokeSprite(e.sprite)) {
+        flush();
+        this.smokeRenderer.addActor(e, g.viewX);
       } else {
+        flushSmoke();
         drawActor(b, e, g);
       }
     }
     flush();
+    flushSmoke();
     b.end();
+    this.smokeRenderer.end();
     return steps;
   }
   render(gl: THREE.WebGLRenderer, g: Game) {
@@ -833,6 +873,9 @@ export class GameRenderer {
           this.worldBatch.geometry.setDrawRange(step.start, step.count);
           gl.setRenderTarget(this.worldTarget);
           gl.render(this.batchScene, this.camera);
+        } else if (step.kind === 'smoke') {
+          gl.setRenderTarget(this.worldTarget);
+          this.smokeRenderer.renderRange(gl, this.camera, step.start, step.count);
         } else {
           this.castRenderer.renderActor(gl, this.cast, step.draw, g.width, this.worldTarget);
         }
@@ -856,6 +899,7 @@ export class GameRenderer {
     this.disposed = true;
     this.castRenderer.dispose();
     this.shadowRenderer.dispose();
+    this.smokeRenderer.dispose();
     this.worldBatch.dispose();
     this.groundBatch.dispose();
     this.uiBatch.dispose();

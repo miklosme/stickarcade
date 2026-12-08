@@ -27,13 +27,6 @@ rig drawn over the sprite.
 - **Clicking the stage** copies a reference such as
   `stickman s_stickman_punch frame 6: nearHand (now at 192, 63)` for feedback.
 
-**In gameplay:** `bun run dev` draws the rig of every rigged sprite over the running game (dev builds only;
-production never includes it). It uses the same transform as each sprite (position, facing,
-scale, rotation and fade), so you can see the rigs in real play. The rigs are on at every
-load. Press **R** for clean mode, to record footage: no rigs and no game UI (HUD, lives, the immortal
-glow, flashes, floating scores, tutorial prompts); menus and the pause screen stay. Press **R** again
-to bring both back.
-
 The page is review only. Report problems in words, for example "punch frame 5: the near elbow should
 be on the bend, around (150, 62)", and an agent applies them to the data.
 
@@ -41,12 +34,12 @@ be on the bend, around (150, 62)", and an agent applies them to the data.
 
 Each character owns four files, and nothing else needs to change to rig it:
 
-| File                                       | Holds                                                   |
-| ------------------------------------------ | ------------------------------------------------------- |
-| `src/rig/characters/<id>.ts`               | `Character`: label, rig topologies, game timing         |
-| `src/rig/data/<id>.json`                   | `RigFile`: the poses (schema in `src/rig/rigs.ts`)      |
-| `src/rig/characters/<id>.test.ts`          | runs the shared checks in `src/rig/rig-suite.ts`        |
-| `src/rig/characters/__snapshots__/<id>...` | the expected bone-length flags                          |
+| File                                       | Holds                                              |
+| ------------------------------------------ | -------------------------------------------------- |
+| `src/rig/characters/<id>.ts`               | `Character`: label, rig topologies, game timing    |
+| `src/rig/data/<id>.json`                   | `RigFile`: the poses (schema in `src/rig/rigs.ts`) |
+| `src/rig/characters/<id>.test.ts`          | runs the shared checks in `src/rig/rig-suite.ts`   |
+| `src/rig/characters/__snapshots__/<id>...` | the expected bone-length flags                     |
 
 Every character is already registered in `src/rig/characters/index.ts`. The review page lists a
 character once its JSON has at least one animation.

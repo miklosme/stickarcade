@@ -1,14 +1,27 @@
-// What the crate's solver promises: on every frame of the five crate animations, the rigid 86 px
-// model sits on the rig's four corners with its front brace on the bottomLeft → topRight diagonal,
-// and rolls smoothly across the sprite frame. Checked on the real GLB through three.js's mixer.
+// What the crate's solver promises: on every frame of the five crate animations, the rigid 3D
+// crate sits at a three-quarter angle showing depth (front, side, and top faces) while keeping
+// its screen footprint, ground contact, and front diagonal brace (bottomLeft → topRight) faithful
+// to the rig, and rolls smoothly across the sprite frame. Checked on the real GLB through three.js's mixer.
 import { expect, test } from 'bun:test';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bakeAnimation, clipTime, prepareModel } from './clip';
-import model, { CORNERS, fitCrate, HALF_SIDE, type CornerId } from './crate';
+import model, {
+  BASE_PITCH_DEG,
+  BASE_YAW_DEG,
+  CORNERS,
+  CRATE_SCALE,
+  fitCrate,
+  HALF_SIDE,
+  projectedHalfHeight,
+  type CornerId,
+} from './crate';
 
 const { character, spec } = model;
 const CORNER_IDS = Object.keys(CORNERS) as CornerId[];
+const CUBE_CORNERS = [-HALF_SIDE, HALF_SIDE].flatMap((x) =>
+  [-HALF_SIDE, HALF_SIDE].flatMap((y) => [-HALF_SIDE, HALF_SIDE].map((z) => new THREE.Vector3(x, y, z))),
+);
 
 async function load() {
   const buffer = await Bun.file('blender/models/crate/crate-body.glb').arrayBuffer();
@@ -56,63 +69,78 @@ test('crate: fitCrate recovers an exact 86 px square with zero error', () => {
   expect(Math.abs(fit.angle - angle)).toBeLessThan(1e-9);
 });
 
-test('crate: the rigid model stays unstretched, in the game plane, on its four rig corners and brace', async () => {
-  let worst = 0;
-  let worstWhere = '';
-  const perAnim: Record<string, { dist: number; where: string }> = {};
+test('crate: stays uniformly scaled, turned in 3D, aligned to the rig footprint and front brace', async () => {
+  let worstBottomErr = 0;
+  let worstBottomWhere = '';
   const localBrace = new THREE.Vector3(1, 1, 0).normalize();
 
   await everyFrame(({ name, frame, crate, joints }) => {
     const scale = crate.getWorldScale(new THREE.Vector3());
-    expect(scale.x).toBeCloseTo(1, 6);
-    expect(scale.y).toBeCloseTo(1, 6);
-    expect(scale.z).toBeCloseTo(1, 6);
+    expect(scale.x).toBeCloseTo(CRATE_SCALE, 6);
+    expect(scale.y).toBeCloseTo(CRATE_SCALE, 6);
+    expect(scale.z).toBeCloseTo(CRATE_SCALE, 6);
 
     const q = crate.getWorldQuaternion(new THREE.Quaternion());
-    // Rotation is strictly about Z: the front face still faces the game camera (+Z).
+    // Turned subtly in 3D so front dominates while side and a thin top sliver remain visible.
     const normal = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
-    expect(normal.z).toBeCloseTo(1, 6);
-    expect(Math.hypot(normal.x, normal.y)).toBeLessThan(1e-6);
+    expect(normal.z, `${name} ${frame}`).toBeGreaterThan(0.9);
+    expect(Math.hypot(normal.x, normal.y), `${name} ${frame}`).toBeGreaterThan(0.11);
+    expect(Math.hypot(normal.x, normal.y), `${name} ${frame}`).toBeLessThan(0.32);
 
-    // Every corner of the 86 px box lies near its rig corner.
-    for (const id of CORNER_IDS) {
-      const [mx, my] = CORNERS[id];
-      const onModel = crate.localToWorld(new THREE.Vector3(mx, my, 0));
-      const atRig = joints[id]!;
-      const dist = Math.hypot(onModel.x - atRig.x, onModel.y - atRig.y);
-      if (dist > (perAnim[name]?.dist ?? -1)) perAnim[name] = { dist, where: `frame ${frame} ${id}` };
-      if (dist > worst) {
-        worst = dist;
-        worstWhere = `${name} frame ${frame} ${id}`;
-      }
+    // Centre X matches rig centroid; lowest visible Y stays grounded on the rig's bottom edge.
+    const pos = crate.getWorldPosition(new THREE.Vector3());
+    const rigFit = fitCrate(joints);
+    expect(Math.abs(pos.x - rigFit.center.x), `${name} ${frame}`).toBeLessThan(1e-4);
+
+    let rigMinY = Infinity;
+    for (const id of CORNER_IDS) rigMinY = Math.min(rigMinY, joints[id]!.y);
+    const modelMinY = pos.y - projectedHalfHeight(q);
+    const bottomErr = Math.abs(modelMinY - rigMinY);
+    if (bottomErr > worstBottomErr) {
+      worstBottomErr = bottomErr;
+      worstBottomWhere = `${name} frame ${frame}`;
     }
 
-    // The model's front brace (bottomLeft -> topRight) aligns with the rig's brace diagonal.
-    const modelBrace = localBrace.clone().applyQuaternion(q);
+    // The model's front brace (bottomLeft -> topRight) still aligns with the rig's brace diagonal.
+    const modelBrace = localBrace.clone().applyQuaternion(q).setZ(0).normalize();
     const rigBrace = joints.topRight!.clone().sub(joints.bottomLeft!).setZ(0).normalize();
-    expect(modelBrace.x * rigBrace.x + modelBrace.y * rigBrace.y, `${name} ${frame}`).toBeGreaterThan(0.999);
+    const braceDot = modelBrace.x * rigBrace.x + modelBrace.y * rigBrace.y;
+    expect(braceDot, `${name} ${frame}`).toBeGreaterThan(0.95);
   });
 
-  console.log(
-    'crate worst corner distance (game px):',
-    Object.entries(perAnim)
-      .map(([name, info]) => `${name}=${info.dist.toFixed(2)} (${info.where})`)
-      .join(', '),
-    `| overall=${worst.toFixed(2)} (${worstWhere})`,
-  );
-  // The drawn crate's edges vary between 81.5 and 88.1 px; worst is 2.33 px on s_box2 frame 25.
-  expect(worst).toBeLessThan(2.5);
+  expect(worstBottomErr, worstBottomWhere).toBeLessThan(0.05);
 });
 
-test('crate: resting frames sit upright on the ground', async () => {
+test('crate: resting frames sit upright on the ground with a faithful 86 px screen footprint', async () => {
   await everyFrame(({ name, frame, crate }) => {
     const resting = (name === 's_box1' && frame === 17) || (name === 's_box3' && frame === 11);
     if (!resting) return;
     const pos = crate.getWorldPosition(new THREE.Vector3());
-    // Bottom of the 86 px crate sits on y = 0 (within 1 px of the sprite's ground line).
-    expect(Math.abs(pos.y - HALF_SIDE), `${name} ${frame}`).toBeLessThan(1);
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(crate.getWorldQuaternion(new THREE.Quaternion()));
-    expect(up.y, `${name} ${frame}`).toBeGreaterThan(0.999);
+    const q = crate.getWorldQuaternion(new THREE.Quaternion());
+    // Visible bottom sits on y = 0 (within 1 px of the sprite's ground line).
+    expect(Math.abs(pos.y - projectedHalfHeight(q)), `${name} ${frame}`).toBeLessThan(1);
+
+    // Projected screen width and height of the 3/4 cube stay close to the 86 px sprite square.
+    let minX = Infinity,
+      maxX = -Infinity,
+      minY = Infinity,
+      maxY = -Infinity;
+    for (const c of CUBE_CORNERS) {
+      const w = crate.localToWorld(c.clone());
+      minX = Math.min(minX, w.x);
+      maxX = Math.max(maxX, w.x);
+      minY = Math.min(minY, w.y);
+      maxY = Math.max(maxY, w.y);
+    }
+    expect(maxX - minX, `${name} ${frame} width`).toBeGreaterThan(84);
+    expect(maxX - minX, `${name} ${frame} width`).toBeLessThan(94);
+    expect(maxY - minY, `${name} ${frame} height`).toBeGreaterThan(82);
+    expect(maxY - minY, `${name} ${frame} height`).toBeLessThan(92);
+
+    // Front face points subtly right (+X) and down (-Y) per BASE_YAW_DEG / BASE_PITCH_DEG.
+    const front = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+    expect(front.x, `${name} ${frame}`).toBeCloseTo(Math.sin(THREE.MathUtils.degToRad(BASE_YAW_DEG)), 2);
+    expect(front.y, `${name} ${frame}`).toBeCloseTo(-Math.sin(THREE.MathUtils.degToRad(BASE_PITCH_DEG)), 2);
   });
 });
 
@@ -144,7 +172,7 @@ test('crate: rolling moves forward across the sprite frame and blends smoothly',
     let prev = start;
     for (let t = 0.25; t <= baked.count - 1; t += 0.25) {
       const cur = at(t);
-      expect(THREE.MathUtils.radToDeg(prev.q.angleTo(cur.q)), `${name} t=${t}`).toBeLessThan(8);
+      expect(THREE.MathUtils.radToDeg(prev.q.angleTo(cur.q)), `${name} t=${t}`).toBeLessThan(10);
       expect(prev.pos.distanceTo(cur.pos), `${name} t=${t}`).toBeLessThan(15);
       prev = cur;
     }

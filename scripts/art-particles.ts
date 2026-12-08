@@ -1,10 +1,10 @@
 // Generate the new-style 2D particle sprites at 4x the Original's size, aligned to each Original
 // frame's shape and origin:
-//   art/s_smoke/0..12.png           (400x400, origin 0,0)
-//   art/s_smoke_bordered/0..17.png  (400x400, origin 200,200)
 //   art/s_plank/0..3.png            (280x280, origin 140,160)
 //   art/s_bean_mud/0..10.png        (600x600, origin 460,400)
 //   art/s_swing/0.png               (840x1040, origin 188,1040)
+//
+// Smoke (`s_smoke`, `s_smoke_bordered`) is drawn by the procedural particle system in `src/game/smoke.ts`.
 //
 // Usage: bun run art:particles
 import { mkdir } from 'node:fs/promises';
@@ -178,482 +178,7 @@ function sampleBilinear(img: PNG, x: number, y: number): [number, number, number
 }
 
 // ============================================================================
-// 1. SMOKE (s_smoke & s_smoke_bordered)
-// ============================================================================
-// Opaque 3D cauliflower puffs made of overlapping round lobes (matching
-// 03-objects/smoke.webp and 04-scenes/scene-crate-burst.webp).
-// A fixed canonical cluster of 3D spheres provides temporal consistency across
-// frames 0..17, while SDF-peak packing ensures every detached satellite puff
-// and thin ring segment becomes plump 3D lobes with no flat cut-out edges.
-interface SmokeLobe {
-  x: number;
-  y: number;
-  z: number;
-  r: number;
-}
-
-// Hand-tuned canonical 3D cauliflower cluster around the 400x400 canvas.
-// Fewer, larger overlapping billows (6-10 active in full puffs) with varied z-depths that
-// merge via 3D smooth-union into one cohesive matte cloud mass (DESIGN.md: "Few big forms").
-const CANONICAL_LOBES: readonly SmokeLobe[] = [
-  // Foreground hero billows (central cluster for frames 0..2)
-  { x: 204, y: 204, z: 46, r: 64 },
-  { x: 146, y: 238, z: 32, r: 58 },
-  { x: 256, y: 226, z: 40, r: 60 },
-  { x: 162, y: 148, z: 36, r: 56 },
-  { x: 244, y: 146, z: 30, r: 56 },
-  // Midground ring billows (frame 2 body & frames 3..5 expanding ring)
-  { x: 198, y: 104, z: 24, r: 52 },
-  { x: 112, y: 186, z: 22, r: 52 },
-  { x: 290, y: 186, z: 28, r: 52 },
-  { x: 130, y: 280, z: 24, r: 52 },
-  { x: 276, y: 278, z: 22, r: 52 },
-  { x: 204, y: 296, z: 32, r: 54 },
-  // Outer ring & crown billows
-  { x: 138, y: 112, z: 18, r: 44 },
-  { x: 266, y: 112, z: 20, r: 44 },
-  { x: 96, y: 238, z: 16, r: 42 },
-  { x: 308, y: 236, z: 18, r: 42 },
-  { x: 160, y: 316, z: 16, r: 42 },
-  { x: 248, y: 316, z: 16, r: 42 },
-];
-
-// Deterministic smooth spatial hash for consistent z-depth and tuft angles
-function spatialHash(x: number, y: number, salt = 0): number {
-  const s = Math.sin(x * 0.043 + y * 0.071 + salt * 1.913) * 43758.5453;
-  return s - Math.floor(s);
-}
-
-function spatialZ(x: number, y: number): number {
-  return 12 + spatialHash(x, y, 0) * 22;
-}
-
-// Polynomial smooth minimum for organic metaball-like lobe merging
-function smin(a: number, b: number, k: number): number {
-  const h = clamp(0.5 + (0.5 * (b - a)) / k, 0, 1);
-  return lerp(b, a, h) - k * h * (1 - h);
-}
-
-function renderSmokeFrame(orig: PNG, bordered: boolean, frameIdx: number, totalFrames: number): PNG {
-  const W = orig.width * SCALE;
-  const H = orig.height * SCALE;
-
-  const fullMask = new Uint8Array(W * H);
-
-  for (let y = 0; y < H; y++) {
-    const sy = Math.floor(y / SCALE);
-    for (let x = 0; x < W; x++) {
-      const sx = Math.floor(x / SCALE);
-      const si = (sy * orig.width + sx) * 4;
-      const a = orig.data[si + 3]!;
-      if (a > 128) {
-        fullMask[y * W + x] = 1;
-      }
-    }
-  }
-
-  // Use one continuous SDF from the Original's full silhouette across all frames so
-  // dissipating tufts shrink monotonically and never vanish or pop back between frames.
-  const sdfFull = signedDistance(fullMask, W, H);
-  const inset = bordered ? 0.5 : 0.0;
-  const sdfBase = new Float32Array(W * H);
-  for (let i = 0; i < W * H; i++) {
-    sdfBase[i] = sdfFull[i]! - inset;
-  }
-
-  // Lightly smooth the silhouette SDF without erasing thin ring segments or small satellites
-  const sdf = gaussianBlur(sdfBase, W, H, 1.3);
-
-  // Build active 3D cauliflower lobes for this frame:
-  // 1) Activate canonical lobes whose centers sit well inside the silhouette (temporal consistency).
-  // 2) Connected-component-aware packing at full 1px resolution so every detached satellite tuft
-  //    is preserved and sized proportionally to its Original area (monotonic dissipation).
-  const lobes: SmokeLobe[] = [];
-  const frameScale = frameIdx === 0 ? 0.48 : frameIdx === 1 ? 0.68 : 1.0;
-
-  for (const cl of CANONICAL_LOBES) {
-    const ix = clamp(Math.round(cl.x), 0, W - 1);
-    const iy = clamp(Math.round(cl.y), 0, H - 1);
-    const d = sdf[iy * W + ix]!;
-    if (d > 7.5) {
-      // Cap radius so the lobe stays faithful to the Original's silhouette while bulging naturally
-      const r = clamp(Math.min(cl.r * frameScale, d + 10.0), 18, 64);
-      lobes.push({ x: cl.x, y: cl.y, z: cl.z, r });
-    }
-  }
-
-  // Track 2D coverage of placed lobes
-  const cov = new Float32Array(W * H);
-  cov.fill(-1e6);
-  const stampCoverage = (l: SmokeLobe) => {
-    const x0 = Math.max(0, Math.floor(l.x - l.r - 4));
-    const x1 = Math.min(W - 1, Math.ceil(l.x + l.r + 4));
-    const y0 = Math.max(0, Math.floor(l.y - l.r - 4));
-    const y1 = Math.min(H - 1, Math.ceil(l.y + l.r + 4));
-    for (let y = y0; y <= y1; y++) {
-      const dy = y - l.y;
-      const row = y * W;
-      for (let x = x0; x <= x1; x++) {
-        const dx = x - l.x;
-        const val = l.r - Math.sqrt(dx * dx + dy * dy);
-        if (val > cov[row + x]!) cov[row + x] = val;
-      }
-    }
-  };
-  for (const l of lobes) stampCoverage(l);
-
-  // Full-resolution connected components of fullMask so every single detached satellite tuft
-  // (even 2 game px^2 wisps in late frames) is kept and sized to match its Original area.
-  const seen = new Uint8Array(W * H);
-  const queue = new Int32Array(W * H);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const start = y * W + x;
-      if (seen[start] || !fullMask[start]) continue;
-      let head = 0;
-      let tail = 0;
-      queue[tail++] = start;
-      seen[start] = 1;
-      let compPixels = 0;
-      let sumX = 0;
-      let sumY = 0;
-      let peakD = -1e6;
-      let peakX = x;
-      let peakY = y;
-      let anyCovered = false;
-      while (head < tail) {
-        const cur = queue[head++]!;
-        const cx0 = cur % W;
-        const cy0 = (cur / W) | 0;
-        compPixels++;
-        sumX += cx0;
-        sumY += cy0;
-        const d = sdf[cur]!;
-        if (d > peakD) {
-          peakD = d;
-          peakX = cx0;
-          peakY = cy0;
-        }
-        if (cov[cur]! > 0) anyCovered = true;
-        if (cx0 + 1 < W && !seen[cur + 1] && fullMask[cur + 1]) {
-          seen[cur + 1] = 1;
-          queue[tail++] = cur + 1;
-        }
-        if (cx0 - 1 >= 0 && !seen[cur - 1] && fullMask[cur - 1]) {
-          seen[cur - 1] = 1;
-          queue[tail++] = cur - 1;
-        }
-        if (cy0 + 1 < H && !seen[cur + W] && fullMask[cur + W]) {
-          seen[cur + W] = 1;
-          queue[tail++] = cur + W;
-        }
-        if (cy0 - 1 >= 0 && !seen[cur - W] && fullMask[cur - W]) {
-          seen[cur - W] = 1;
-          queue[tail++] = cur - W;
-        }
-      }
-      if (!anyCovered && compPixels >= 4) {
-        const eqR = Math.sqrt(compPixels / Math.PI);
-        const cxC = sumX / compPixels;
-        const cyC = sumY / compPixels;
-        const z1 = spatialZ(cxC, cyC);
-        if (eqR < 6.5) {
-          // Tiny dissipating wisp: single plump puff matching its exact Original footprint
-          const l1: SmokeLobe = { x: cxC, y: cyC, z: z1, r: clamp(eqR * 1.0, 2.2, 6.5) };
-          lobes.push(l1);
-          stampCoverage(l1);
-        } else {
-          // Organic 2-lobe cloud tuft whose combined area matches the Original tuft's area
-          const ang = spatialHash(cxC, cyC, 1) * Math.PI * 2;
-          const off = eqR * 0.46;
-          const l1: SmokeLobe = {
-            x: lerp(cxC, peakX, 0.35) - Math.cos(ang) * off * 0.35,
-            y: lerp(cyC, peakY, 0.35) - Math.sin(ang) * off * 0.35,
-            z: z1 + 3,
-            r: clamp(eqR * 0.84, 5.5, 30),
-          };
-          const l2: SmokeLobe = {
-            x: lerp(cxC, peakX, 0.35) + Math.cos(ang) * off * 0.65,
-            y: lerp(cyC, peakY, 0.35) + Math.sin(ang) * off * 0.65,
-            z: z1 - 3,
-            r: clamp(eqR * 0.68, 4.5, 25),
-          };
-          lobes.push(l1, l2);
-          stampCoverage(l1);
-          stampCoverage(l2);
-        }
-      }
-    }
-  }
-
-  // Fill uncovered ring and interior regions so expanding rings (frames 3..10) follow
-  // the Original's covered area closely while staying chunky and cohesive (no tiny beads).
-  const minBigPeak = frameIdx <= 1 ? 8.0 : 7.5;
-  for (let iter = 0; iter < 14; iter++) {
-    let bestD = minBigPeak;
-    let bestX = -1;
-    let bestY = -1;
-    for (let y = 4; y < H - 4; y += 2) {
-      const row = y * W;
-      for (let x = 4; x < W - 4; x += 2) {
-        const d = sdf[row + x]!;
-        if (d > bestD && cov[row + x]! < -2.5) {
-          bestD = d;
-          bestX = x;
-          bestY = y;
-        }
-      }
-    }
-    if (bestX < 0) break;
-    const r = clamp(bestD + 8.5, 20, 52);
-    const l: SmokeLobe = { x: bestX, y: bestY, z: spatialZ(bestX, bestY), r };
-    lobes.push(l);
-    stampCoverage(l);
-  }
-
-  // Compute macro cloud center and span so shading reads as one unified volume
-  // (upper-right lit, lower-left softly shaded) rather than isolated glossy balls.
-  let sumW = 0;
-  let cx = W * 0.5;
-  let cy = H * 0.5;
-  let maxLobeR = 16;
-  if (lobes.length > 0) {
-    let sx = 0;
-    let sy = 0;
-    for (const l of lobes) {
-      const w = l.r * l.r;
-      sx += l.x * w;
-      sy += l.y * w;
-      sumW += w;
-      if (l.r > maxLobeR) maxLobeR = l.r;
-    }
-    cx = sx / sumW;
-    cy = sy / sumW;
-  }
-  let macroR = 40;
-  for (const l of lobes) {
-    const ext = Math.hypot(l.x - cx, l.y - cy) + l.r;
-    if (ext > macroR) macroR = ext;
-  }
-
-  // Sun up and to the right (DESIGN.md)
-  const lx0 = 0.6;
-  const ly0 = -0.64;
-  const lz0 = 0.48;
-  const lLen = Math.hypot(lx0, ly0, lz0);
-  const lx = lx0 / lLen;
-  const ly = ly0 / lLen;
-  const lz = lz0 / lLen;
-
-  // Warm matte cream cloud palette sampled from concept-art/renders/03-objects/smoke.webp
-  // and scene-crate-burst.webp (richer lobe creases, crisp sunlit crests ~231-235, same mean ~199):
-  const colDeep: [number, number, number] = [96, 102, 100];
-  const colShade: [number, number, number] = [136, 142, 140];
-  const colMid: [number, number, number] = [182, 183, 175];
-  const colLit: [number, number, number] = [229, 227, 217];
-  const colPeak: [number, number, number] = [238, 236, 227];
-
-  // Smoke puffs are opaque (like smoke.webp and scene-crate-burst.webp); only the very last
-  // tiny dissipating wisps gently fade out.
-  let frameAlpha = 1.0;
-  if (bordered && frameIdx >= 15) {
-    frameAlpha = lerp(0.92, 0.65, (frameIdx - 15) / Math.max(1, totalFrames - 16));
-  } else if (!bordered && frameIdx >= 11) {
-    frameAlpha = lerp(0.92, 0.68, (frameIdx - 11) / Math.max(1, totalFrames - 12));
-  }
-
-  // Smooth-union blend radius: smooth enough that big pillows merge into one cohesive
-  // billowing cloud (no cobblestone seams), tight enough to keep soft shadowed valleys.
-  const k2d = clamp(maxLobeR * 0.16, 4, 10);
-  const k3d = clamp(maxLobeR * 0.18, 5, 11);
-
-  const out = new PNG({ width: W, height: H });
-  const nearIdx = new Int32Array(Math.max(1, lobes.length));
-
-  const evalSdf3D = (px: number, py: number, pz: number, count: number): number => {
-    const l0 = lobes[nearIdx[0]!]!;
-    let d = Math.hypot(px - l0.x, py - l0.y, pz - l0.z) - l0.r;
-    for (let k = 1; k < count; k++) {
-      const l = lobes[nearIdx[k]!]!;
-      const di = Math.hypot(px - l.x, py - l.y, pz - l.z) - l.r;
-      d = smin(d, di, k3d);
-    }
-    return d;
-  };
-
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      let nearCount = 0;
-      let d2d = 1e6;
-      let zHi = -1e6;
-      let zCore = -1e6;
-
-      for (let i = 0; i < lobes.length; i++) {
-        const l = lobes[i]!;
-        const dx = x - l.x;
-        const dy = y - l.y;
-        const limit = l.r + k3d + 3;
-        const d2 = dx * dx + dy * dy;
-        if (d2 > limit * limit) continue;
-        nearIdx[nearCount++] = i;
-        const dist = Math.sqrt(d2);
-        const sd2 = dist - l.r;
-        d2d = nearCount === 1 ? sd2 : smin(d2d, sd2, k2d);
-        const top = l.z + l.r + k3d * 0.35;
-        if (top > zHi) zHi = top;
-        if (d2 < l.r * l.r) {
-          const zc = l.z + Math.sqrt(l.r * l.r - d2) * 0.1;
-          if (zc > zCore) zCore = zc;
-        } else if (l.z > zCore) {
-          zCore = l.z;
-        }
-      }
-
-      if (nearCount === 0 || d2d > 1.2) continue;
-      // Crisp, opaque outer edge (~0.45 game px AA)
-      const alpha = smoothstep(0.95, -0.85, d2d) * frameAlpha;
-      if (alpha <= 0.002) continue;
-
-      // Find front-most z on the smooth-union 3D cloud surface via bisection
-      let lo = zCore;
-      let hi = zHi;
-      // Ensure lo is inside (or near the minimum of F along z)
-      if (evalSdf3D(x, y, lo, nearCount) > 0) {
-        lo -= 14;
-      }
-      for (let it = 0; it < 7; it++) {
-        const mid = (lo + hi) * 0.5;
-        if (evalSdf3D(x, y, mid, nearCount) <= 0) lo = mid;
-        else hi = mid;
-      }
-      const pz = (lo + hi) * 0.5;
-
-      // Smooth 3D surface normal from central differences of the smooth-union SDF
-      const eps = 1.2;
-      let gx = evalSdf3D(x + eps, y, pz, nearCount) - evalSdf3D(x - eps, y, pz, nearCount);
-      let gy = evalSdf3D(x, y + eps, pz, nearCount) - evalSdf3D(x, y - eps, pz, nearCount);
-      let gz = evalSdf3D(x, y, pz + eps, nearCount) - evalSdf3D(x, y, pz - eps, nearCount);
-      if (gz < 0.05) gz = 0.05;
-      const gLen = Math.hypot(gx, gy, gz) || 1;
-      const lnx = gx / gLen;
-      const lny = gy / gLen;
-      const lnz = gz / gLen;
-
-      // Macro puff normal so the whole cloud shades as one cohesive billowing mass
-      const mx = clamp((x - cx) / macroR, -1, 1);
-      const my = clamp((y - cy) / macroR, -1, 1);
-      const mz = Math.sqrt(Math.max(0.18, 1 - 0.65 * (mx * mx + my * my)));
-      const mLen = Math.hypot(mx, my, mz) || 1;
-
-      const nx0 = lnx * 0.66 + (mx / mLen) * 0.34;
-      const ny0 = lny * 0.66 + (my / mLen) * 0.34;
-      const nz0 = lnz * 0.66 + (mz / mLen) * 0.34;
-      const nLen = Math.hypot(nx0, ny0, nz0) || 1;
-      const nx = nx0 / nLen;
-      const ny = ny0 / nLen;
-      const nz = nz0 / nLen;
-
-      // Exact lobe-to-lobe crease detector: where the two closest spheres meet (d2 - d1 -> 0).
-      // Weighted away from sunlit crests so bright billows merge smoothly while shaded valleys
-      // between big lobes carry rich, soft creases.
-      let dMin1 = 1e6;
-      let dMin2 = 1e6;
-      for (let k = 0; k < nearCount; k++) {
-        const l = lobes[nearIdx[k]!]!;
-        const di = Math.hypot(x - l.x, y - l.y, pz - l.z) - l.r;
-        if (di < dMin1) {
-          dMin2 = dMin1;
-          dMin1 = di;
-        } else if (di < dMin2) {
-          dMin2 = di;
-        }
-      }
-
-      // Soft matte Lambertian sun light (no specular dot) with rich shadow rolloff
-      const ndotl = nx * lx + ny * ly + nz * lz;
-      const sunTerm = clamp((ndotl + 0.14) / 1.14, 0, 1);
-
-      const crease =
-        (nearCount > 1 ? 1 - smoothstep(0.0, 12.0, dMin2 - dMin1) : 0) * (1 - sunTerm * 0.62);
-
-      // Gentle camera-facing fill so randomly rotated puffs stay coherent without washing out shade
-      const dome = 0.08 + 0.44 * Math.pow(clamp(nz, 0, 1), 0.9);
-
-      // Soft valley Ambient Occlusion + sun-weighted lobe creases + gentle lobe-on-lobe sun shadow
-      let ao = 1.0 - crease * 0.32;
-      let castShadow = 1.0;
-      for (let j = 0; j < lobes.length; j++) {
-        const o = lobes[j]!;
-        const vx = o.x - x;
-        const vy = o.y - y;
-        const vz = o.z - pz;
-        const dist2 = vx * vx + vy * vy + vz * vz;
-        const maxRange = o.r * 2.1;
-        if (dist2 > maxRange * maxRange) continue;
-        const dist = Math.sqrt(dist2);
-        const gap = dist - o.r;
-
-        // Only occlude from lobes that sit outside/beside this surface point (not the lobe we're on)
-        if (gap > -o.r * 0.35 && gap < o.r * 0.62) {
-          const facing = (vx * lnx + vy * lny + vz * lnz) / Math.max(dist, 1e-4);
-          if (facing > 0.02) {
-            const prox = smoothstep(o.r * 0.62, -o.r * 0.15, gap);
-            ao *= 1 - prox * facing * 0.66;
-          }
-        }
-
-        // Soft cast shadow from neighboring lobes toward the sun
-        const t = vx * lx + vy * ly + vz * lz;
-        if (t > o.r * 0.2) {
-          const perp = Math.sqrt(Math.max(0, dist2 - t * t));
-          if (perp < o.r * 1.15) {
-            const s = smoothstep(o.r * 1.15, o.r * 0.35, perp) * smoothstep(o.r * 0.2, o.r * 0.65, t);
-            castShadow *= 1 - s * 0.52;
-          }
-        }
-      }
-      ao = clamp(ao, 0.22, 1.0);
-      castShadow = clamp(castShadow, 0.40, 1.0);
-
-      // 75% directional upper-right sun + 25% rotation-invariant fill, sculpted by valley AO
-      const raw = (sunTerm * 0.75 + dome * 0.25) * (0.24 + 0.76 * ao) * castShadow;
-      const light = clamp((raw - 0.11) / 0.77, 0, 1);
-
-      let r: number, g: number, b: number;
-      if (light < 0.26) {
-        const t = smoothstep(0.0, 0.26, light);
-        r = lerp(colDeep[0], colShade[0], t);
-        g = lerp(colDeep[1], colShade[1], t);
-        b = lerp(colDeep[2], colShade[2], t);
-      } else if (light < 0.54) {
-        const t = smoothstep(0.26, 0.54, light);
-        r = lerp(colShade[0], colMid[0], t);
-        g = lerp(colShade[1], colMid[1], t);
-        b = lerp(colShade[2], colMid[2], t);
-      } else if (light < 0.80) {
-        const t = smoothstep(0.54, 0.80, light);
-        r = lerp(colMid[0], colLit[0], t);
-        g = lerp(colMid[1], colLit[1], t);
-        b = lerp(colMid[2], colLit[2], t);
-      } else {
-        const t = smoothstep(0.80, 1.0, light);
-        r = lerp(colLit[0], colPeak[0], t);
-        g = lerp(colLit[1], colPeak[1], t);
-        b = lerp(colLit[2], colPeak[2], t);
-      }
-
-      const oi = (y * W + x) * 4;
-      out.data[oi] = Math.round(clamp(r, 0, 245));
-      out.data[oi + 1] = Math.round(clamp(g, 0, 242));
-      out.data[oi + 2] = Math.round(clamp(b, 0, 232));
-      out.data[oi + 3] = Math.round(clamp(alpha * 255, 0, 255));
-    }
-  }
-  return out;
-}
-
-// ============================================================================
-// 2. PLANKS (s_plank) — extracted cleanly from 03-objects/planks.webp
+// 1. PLANKS (s_plank) — extracted cleanly from 03-objects/planks.webp
 // ============================================================================
 interface Box {
   minX: number;
@@ -753,8 +278,12 @@ function extractPlankCutouts(planksImg: PNG): PNG[] {
   // Order components to match s_plank frames 0..3:
   // 0: top-left, 1: top-right, 2: bottom-left (diagonal), 3: bottom-right (wide)
   const midY = h / 2;
-  const top = comps.filter((c) => (c.box.minY + c.box.maxY) / 2 < midY).sort((a, b) => a.box.minX - b.box.minX);
-  const bot = comps.filter((c) => (c.box.minY + c.box.maxY) / 2 >= midY).sort((a, b) => a.box.minX - b.box.minX);
+  const top = comps
+    .filter((c) => (c.box.minY + c.box.maxY) / 2 < midY)
+    .sort((a, b) => a.box.minX - b.box.minX);
+  const bot = comps
+    .filter((c) => (c.box.minY + c.box.maxY) / 2 >= midY)
+    .sort((a, b) => a.box.minX - b.box.minX);
   const ordered = [...top, ...bot];
 
   return ordered.map((comp) => {
@@ -974,7 +503,7 @@ function fitPlankToOriginal(cutout: PNG, orig: PNG): PNG {
 }
 
 // ============================================================================
-// 3. MUD (s_bean_mud) — glossy black liquid drips matching 03-objects/mud.webp
+// 2. MUD (s_bean_mud) — glossy black liquid drips matching 03-objects/mud.webp
 // ============================================================================
 function renderMudFrame(orig: PNG): PNG {
   const W = orig.width * SCALE;
@@ -1094,7 +623,7 @@ function renderMudFrame(orig: PNG): PNG {
 }
 
 // ============================================================================
-// 4. SWING TRAIL (s_swing) — luminous blue-white ribbon from 03-objects/swing.webp
+// 3. SWING TRAIL (s_swing) — luminous blue-white ribbon from 03-objects/swing.webp
 // ============================================================================
 function renderSwing(orig: PNG, swingImg: PNG): PNG {
   const W = orig.width * SCALE;
@@ -1206,35 +735,7 @@ async function main() {
 
   let totalWritten = 0;
 
-  // 1. s_smoke (13 frames)
-  {
-    const s = sprite('s_smoke');
-    const dir = `${ART_DIR}/s_smoke`;
-    await mkdir(dir, { recursive: true });
-    for (let i = 0; i < s.frames.length; i++) {
-      const orig = extractFrame(s.frames[i]!);
-      const img = renderSmokeFrame(orig, false, i, s.frames.length);
-      await save(img, `${dir}/${i}.png`);
-      totalWritten++;
-    }
-    console.log(`s_smoke: ${s.frames.length} frames (${s.width * SCALE}x${s.height * SCALE})`);
-  }
-
-  // 2. s_smoke_bordered (18 frames)
-  {
-    const s = sprite('s_smoke_bordered');
-    const dir = `${ART_DIR}/s_smoke_bordered`;
-    await mkdir(dir, { recursive: true });
-    for (let i = 0; i < s.frames.length; i++) {
-      const orig = extractFrame(s.frames[i]!);
-      const img = renderSmokeFrame(orig, true, i, s.frames.length);
-      await save(img, `${dir}/${i}.png`);
-      totalWritten++;
-    }
-    console.log(`s_smoke_bordered: ${s.frames.length} frames (${s.width * SCALE}x${s.height * SCALE})`);
-  }
-
-  // 3. s_plank (4 frames)
+  // 1. s_plank (4 frames)
   {
     const s = sprite('s_plank');
     const dir = `${ART_DIR}/s_plank`;
@@ -1249,7 +750,7 @@ async function main() {
     console.log(`s_plank: ${s.frames.length} frames (${s.width * SCALE}x${s.height * SCALE})`);
   }
 
-  // 4. s_bean_mud (11 frames)
+  // 2. s_bean_mud (11 frames)
   {
     const s = sprite('s_bean_mud');
     const dir = `${ART_DIR}/s_bean_mud`;
@@ -1263,7 +764,7 @@ async function main() {
     console.log(`s_bean_mud: ${s.frames.length} frames (${s.width * SCALE}x${s.height * SCALE})`);
   }
 
-  // 5. s_swing (1 frame)
+  // 3. s_swing (1 frame)
   {
     const s = sprite('s_swing');
     const dir = `${ART_DIR}/s_swing`;

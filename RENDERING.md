@@ -1,7 +1,8 @@
 # Rendering: the 3D Cast layer, shadows and `game:shot`
 
 Read this before touching `src/game/render.ts`, `src/game/cast.ts`, `src/game/cast-load.ts`,
-`src/game/cast-crate.ts`, `src/game/shadow.ts`, `src/shot.ts` or `scripts/game-shot.ts`.
+`src/game/cast-crate.ts`, `src/game/cast-props.ts`, `src/game/cast-bean-ink.ts`,
+`src/game/shadow.ts`, `src/game/smoke.ts`, `src/shot.ts` or `scripts/game-shot.ts`.
 `DESIGN.md` defines the target look; this file describes how the game renders it and how
 `bun run game:shot` verifies it.
 
@@ -11,24 +12,30 @@ Read this before touching `src/game/render.ts`, `src/game/cast.ts`, `src/game/ca
 screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` on top.
 
 1. **`drawGround`** fills `groundBatch` with the painted `ground` layer (`STAGE.md`).
-2. **`drawUI`** fills `uiBatch`: `s_bean_mud` is drawn first (using new-style 2D art when
-   `GameRenderer.sprites` is `false`), then `drawHud` sets `Batch.original = true` so the HUD,
-   menus, buttons, prompts and fonts stay the Original's 2D art.
+2. **`drawUI`** fills `uiBatch`: `s_bean_mud` is drawn first (using new-style 2D art from
+   `src/game/art.json` when `GameRenderer.sprites` is `false`), then `drawHud`, menus, buttons,
+   prompts and score digits draw the remade 2D UI sprites from `src/game/ui.json`
+   (`uiBatch.useUI = true`, `ART.md`), leaving only the high-score bitmap fonts and single-colour fade/glow gradients
+   on the Original's atlas. When `GameRenderer.sprites` is `true`, `uiBatch.original = true` draws
+   the Original's UI sprites everywhere.
 3. **World pass:**
    - When `GameRenderer.sprites` is `false` and the `CastLibrary` has loaded, `planWorld` walks the
      painted Stage back layers (`drawStageBack`), the bonus-mode red ghost (`g.bonus > 0`), and all
      visible actors sorted by `depth` descending then `id` ascending.
-   - Actors whose `sprite` is in `library.bySprite` (the five rigged characters and the crate) flush
-     the preceding 2D batch segment and emit a `cast` step for `CastRenderer.renderActor`. All other
-     world actors stay in `worldBatch` (drawing new-style 2D sprites from `src/game/art.json` when
-     available, or the Original's atlas). 3D models and 2D sprites thus interleave in exact
-     GameMaker depth order.
+   - Actors whose `sprite` is in `library.bySprite` (the five rigged characters, the crate, and the
+     four rigid 3D power-ups) flush the preceding 2D batch segment (after drawing `s_powerup_glow`
+     behind floating pick-ups) and emit a `cast` step for `CastRenderer.renderActor`. Smoke
+     actors (`s_smoke`, `s_smoke_bordered`) flush the preceding 2D batch segment and queue into a
+     contiguous `smoke` step drawn by `SmokeRenderer`. All other world actors stay in `worldBatch`
+     (drawing new-style 2D sprites from `src/game/art.json` when available, or the Original's
+     atlas). 3D models, smoke particles and 2D sprites thus interleave in exact GameMaker depth
+     order.
    - `groundScene` draws the painted `ground` layer over the Cast so the grass blades stand in front
      of their feet.
    - `ShadowRenderer.render` draws soft contact shadows over the grass strip.
    - When `GameRenderer.sprites` is `true` (or before `cast` finishes loading), `drawWorld` and
      `drawGround` draw everything through the 2D batch (`Batch.original = this.sprites`), skipping
-     `CastRenderer` and `ShadowRenderer`.
+     `CastRenderer`, `SmokeRenderer` and `ShadowRenderer`.
 
 ## Loading models (`src/game/cast-load.ts`)
 
@@ -41,6 +48,9 @@ in `src/game/cast-load.ts`:
   on `socket_<part>` empties, calls `prepareModel(template, spec)` once (`ANIMATION.md`), calls
   `applyCrateSurface(template)` for `models/crate`, and bakes every animation clip once in `'flat'`
   depth mode.
+- For each rigid prop registered in `src/game/cast-props.ts` (`models/powerup-{hp,shield,bonus,wheel}`),
+  it loads the GLB straight without a rig solver or baked clips and maps its sprite name in
+  `bySprite` with `anim: null`.
 - `GameRenderer.ready` resolves when `loadCastLibrary()` finishes and the library is attached.
 
 ## The Cast layer (`src/game/cast.ts`)
@@ -57,11 +67,22 @@ in `src/game/cast-load.ts`:
 - **Instance pooling.** `CastRenderer` pools `ModelInstance` clones per actor across frames
   (`beginFrame` / `endFrame`) and tracks each actor's animation loop count (`loopOf`) for
   `alternate` half-cycle clips.
-- **Stepped poses (`steppedClipTime`).** In the game, `CastRenderer` samples each clip at
-  `steppedClipTime(anim, pos, loop)` (`src/anim/clip.ts`), holding the reviewed pose of
+- **Rigid props (`src/game/cast-props.ts`).** The four power-ups (`s_powerup_hp`, `s_powerup_shield`,
+  `s_powerup_bonus`, `s_powerup_wheel`) are rigid models without skeletons or rig clips. `CastRenderer`
+  applies a deterministic render-only `YXZ` Euler orientation (`pitch`, `yaw`, and the engine's Z
+  `angle`) computed purely from game state: floating pick-ups gently rock about Y and X on
+  `g.tickCount` alone (6° per tick; not the actor's `pulse`, which restarts when a collected pick-up
+  becomes its `fade` actor and would snap the model) so their 3D volume reads inside each Original
+  sprite's outline, while the saw wheel stays parallel to the camera (`yaw = 0`, `pitch = 0`) and
+  spins purely around its Z axle from `actor.angle`. Freezing the game freezes the motion.
+- **Stepped poses (`steppedClipTime`) and falling-Crate tumble.** In the game, `CastRenderer` samples
+  each clip at `steppedClipTime(anim, pos, loop)` (`src/anim/clip.ts`), holding the reviewed pose of
   `floor(frame)` rather than blending between frames. Blending between frames lets limbs run ahead
-  of or deviate from the 2D sprite's stride and silhouette between whole frames. The viewer and
-  animation widget still offer blending via `clipTime`.
+  of or deviate from the 2D sprite's stride and silhouette between whole frames. While a Crate drops
+  from the sky (`vy > 0`, `y < GROUND`, holding frame 0), `CastRenderer` adds a deterministic 3D
+  yaw/pitch tumble derived from altitude and actor id (kept small: at most about 11° of yaw and
+  6° of pitch) that eases smoothly to 0 before impact. The
+  viewer and animation widget still offer blending via `clipTime`.
 - **Lights, environment and rim.**
   - `CastRenderer`'s constructor sets up one warm directional sun key up and to the right and a
     sky/ground-bounce `HemisphereLight` (no second directional light, so glossy jelly keeps a single
@@ -74,6 +95,16 @@ in `src/game/cast-load.ts`:
     to the right for both facings. It chains after any existing `onBeforeCompile` /
     `customProgramCacheKey` (such as the crate's wood shader) so it never replaces a material's own
     shader.
+- **Bean death ink shader (`src/game/cast-bean-ink.ts`).** For `s_bean_die`, `CastRenderer` draws the
+  deterministic blob field from `beanDeathField(frame)` (`src/anim/bean.ts`) through `BeanInkRenderer`,
+  a raymarched 3D smooth-union (`smin`) metaball shader lit by the Stage's upper-right sun and
+  composited through the same HDR tone-mapping pass. The upper and lower ink spheres merge on impact,
+  pull apart with a concave liquid neck, and disintegrate into round matte charcoal-black drops
+  shaded to match the living bean's matte rubber material (`models/bean`, soft broad sheen and warm
+  sun Fresnel rim, no clearcoat glint or mirror sky reflection).
+  The quad it shades is fitted to the frame's ink, and the field of each whole frame is computed
+  once. The ink spheres in the bean's GLB play the death in the viewer and the animation preview
+  only: `loadCastLibrary()` hides them in the game's template.
 - **Appearance states (`applyAppearance`).**
   - **Normal Stickman (`color === 0`):** uses the model's authored materials untouched (the frozen
     engine tints the white Stickman sprite black).
@@ -87,20 +118,42 @@ in `src/game/cast-load.ts`:
 
 ## Crate wood shader (`src/game/cast-crate.ts`)
 
-The crate GLB (`blender/models/crate/crate-body.glb`) is one mesh of 43 disconnected bevelled pieces
-with vertex colours and no UVs or image texture. Its painted wood surface is added by a shader at
-load time so the reviewed Blender model stays untouched:
+The Crate Model (`blender/models/crate/crate-body.glb`) is one mesh of 43 disconnected bevelled
+pieces (12 non-overlapping 45°-mitered frame beams, 1 inner core, and per face: 3 recessed upright
+boards, 1 rear diagonal brace, 1 front diagonal brace) with vertex colours and no UVs or image
+texture. Its painted wood surface is added by a shader at load time:
 
-- `applyCrateSurface(template)` runs once in `loadCastLibrary()`. It finds the connected components
-  in object space, classifies each piece (`CratePartKind`: `Core`, `InnerBoard`, `RearBrace`,
-  `FrontBrace`, `Frame`), writes object-space `aCrateGrain` and `aCrateFace` vertex attributes, and
-  replaces the material with `CrateWoodMaterial`.
+- `applyCrateSurface(template, options?)` runs once in `loadCastLibrary()`. It finds the connected
+  components in object space, classifies each piece (`CratePartKind`: `Core`, `InnerBoard`,
+  `RearBrace`, `FrontBrace`, `Frame`, distinguishing front vs rear braces by radial depth per face),
+  writes object-space `aCrateGrain` and `aCrateFace` vertex attributes, and replaces the material
+  with `CrateWoodMaterial`.
 - `CrateWoodMaterial` subclasses `THREE.MeshStandardMaterial` so Three.js's `clone()` keeps the
-  shader intact when `CastRenderer` clones per-actor instances. Its fragment hook adds broad painted
-  wood grain, 45° frame corner mitres, plank seams and analytical contact crevices in object space,
-  so the surface turns and rolls with the crate.
-- All wood colours live in `CRATE_WOOD_PALETTE` in `src/game/cast-crate.ts` so they can be retuned
-  together with the Cast light rig.
+  shader, `palette` (`CrateWoodPalette`), `wear` (`CrateSurfaceWear`), `marking` (`CrateMarking`),
+  `grainSeed` and live `woodUniforms` intact when `CastRenderer` clones per-actor instances. Its
+  fragment hook adds broad painted wood grain (wrapping seamlessly across each frame beam's rounded
+  outer corner bevel), sparse broad wood knots, optional weathered bevel scuffing, brushed cargo
+  paint markings, 45° miter groove and recessed inner-wall AO, plank seams and analytical contact
+  crevices in object space, so the surface turns and tumbles cleanly with the 3D Crate.
+- **Five deterministic surface variants (`CRATE_VARIANTS`).** Every Crate shares the same single
+  mesh and compiled WebGL shader program (`customProgramCacheKey`), and switches surface look in
+  place via `woodUniforms` (zero shader recompiles, pooling-safe):
+  - **`honey`:** warm honey-caramel pine (`CRATE_WOOD_PALETTE`), unpainted.
+  - **`cedar`:** rich reddish cedar with warm-cream painted corner caps wrapping each mitered corner
+    (`CrateMarkStyle.CornerCaps`).
+  - **`walnut`:** deep chocolate walnut with twin ochre-gold painted bands across the front diagonal
+    brace (`CrateMarkStyle.BraceBands`).
+  - **`driftwood`:** sun-bleached weathered taupe timber with stronger plank-to-plank tone drift,
+    deeper aged grain and worn bevel edges, unpainted.
+  - **`birch`:** pale blonde birch with cerulean-teal painted cargo bands wrapping the midpoint of
+    each outer frame beam (`CrateMarkStyle.FrameBands`).
+- **Deterministic per-actor selection (`crateVariantForActor`).** `CastRenderer.renderActor` selects
+  a Crate's variant and per-crate `grainSeed` purely from the frozen actor's stable `id` (a
+  block-shuffled 32-bit integer hash so long-run distribution is uniform and neighbouring crates
+  almost always differ), keeping the same look across falling, landing and rolling (`s_box1..3`,
+  `s_box_roll1..2`) without touching `engine.ts` or using `Math.random()`. Each `ModelInstance`
+  tracks `appliedCrateId` and calls `CrateWoodMaterial.setVariantForActor(id)` when bound to a
+  different crate actor.
 
 ## Contact shadows (`src/game/shadow.ts`)
 
@@ -120,24 +173,55 @@ load time so the reviewed Blender model stays untouched:
   shrink with height (`airborneScale`).
 - Skipped when `GameRenderer.sprites = true`.
 
+## Smoke particles (`src/game/smoke.ts`)
+
+- `SmokeRenderer` replaces static 2D smoke frames (`s_smoke`, `s_smoke_bordered`) with a stylized
+  cartoon particle system for both crate breaks and the rolling saw wheel's trail.
+- **Pure and deterministic (`emitSmokeActor`).** Each smoke actor emits 15 particles (back shadow
+  billows, chunky hero billows, sunlit crown lobes and detached satellite pufflets/wisps) whose
+  positions, radii, rotations, shapes and shade biases are a pure function of the frozen actor's
+  `id`, `sprite`, position, `angle`, `frame`, scale, `alpha` and `color` (hashed via 32-bit
+  integer mixing, never wall-clock time or `Math.random()`). Pausing freezes the smoke, and
+  replaying to a tick (`live(tick)`) produces identical frames.
+- **Coalesced depth batches and cartoon contour.** Adjacent smoke actors at the same depth (such as
+  the 8 actors from `breakBox` at depth 145) merge into one `smoke` step drawn in two passes inside
+  one indexed draw call: first an expanded cool-slate cartoon contour pass (`DESIGN.md` "The line",
+  1.2–1.85 game px on full billows, tapering on tiny wisps and slightly heavier on the underside)
+  behind all fills, then all shaded fills sorted back-to-front by particle layer. Because all
+  outlines precede all fills, the line wraps around the outer boundary of each merged cloud cluster
+  with no interior overlap rings. Puffs stay opaque for their whole life and leave by shrinking to
+  nothing, as the Original's smoke does: a see-through puff would show its neighbours' contours
+  through its fill. Both `s_smoke` and `s_smoke_bordered` receive the
+  contour so crate bursts and saw-wheel trails read consistently against the bright sky and sun.
+- **Cartoon puff shader.** Each quad evaluates a 5-lobe smooth-union silhouette in rotated local
+  space (an expanded silhouette for the outline pass, and a smooth paraboloid height field for 3D
+  normals in the fill pass), shaded with world-locked upper-right sun light in soft warm-cream to
+  cool-slate tone steps (`DESIGN.md`).
+- Skipped when `GameRenderer.sprites = true`, so 2D reference mode draws the Original's smoke
+  sprites.
+
 ## Photographing the game: `bun run game:shot`
 
 `scripts/game-shot.ts` photographs the game's own renderer in fixed states and stacks each picture
 against its reference. Needs `google-chrome` and ImageMagick (`magick`).
 
 ```sh
-bun run game:shot [--out DIR] [view ...]
+bun run game:shot [--out DIR] [--all-frames] [view ...]
 ```
 
-Default output directory is `.cache/shot`. Omitting `view` runs all 38 views. A group name (`scenes`,
-`anim`, `live`) expands to every view in that group.
+Default output directory is `.cache/shot`. Omitting `view` runs all 46 views. A group name (`scenes`,
+`anim`, `live`, `ui`) expands to every view in that group. `--all-frames` makes an `anim-<sprite>` view
+show every frame of its animation, not eight of them.
 
-| View | Group | What it shows | `<view>.png` |
-| --- | --- | --- | --- |
-| `action`, `burst` | `scenes` | The two gameplay frames (`concept-art/tools/scenes.ts`) | Game above the concept frame (`1376 × 768` each) |
-| `effects` | `scenes` | Swing trail, shielded player + bonus ghost, sheepball, fading corpse; below it, the player's death in the grey death fade | Game above its 2D picture (`1376 × 768` each) |
-| `anim-<sprite>` (27 views) | `anim` | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left | Each row of the game above the same row in 2D |
-| `live-<tick>` (8 views) | `live` | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800, with HUD | Game above its 2D picture |
+| View                                                                                              | Group    | What it shows                                                                                                                     | `<view>.png`                                     |
+| ------------------------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `action`, `burst`                                                                                 | `scenes` | The two gameplay frames (`concept-art/tools/scenes.ts`)                                                                           | Game above the concept frame (`1376 × 768` each) |
+| `effects`                                                                                         | `scenes` | Swing trail, shielded player + bonus ghost, sheepball, fading corpse; below it, the player's death in the grey death fade         | Game above its 2D picture (`1376 × 768` each)    |
+| `powerups`                                                                                        | `scenes` | All four 3D power-ups (`hp`, `shield`, `bonus`, `wheel`) at four ticks/angles across their rock and spin cycle                    | Each row of the game above the same row in 2D    |
+| `crates`                                                                                          | `scenes` | All five Crate surface variants side by side at rest (facing right and left), plus falling and rolling Crates                     | Game above its 2D picture (`1376 × 768` each)    |
+| `anim-<sprite>` (27 views)                                                                        | `anim`   | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left                      | Each row of the game above the same row in 2D    |
+| `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI)                            | `live`   | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD | Game above its 2D picture                        |
+| `ui-menu`, `ui-pause`, `ui-scores`, `ui-hud`, `ui-tutorial-swipe`, `ui-tutorial-attack` (6 views) | `ui`     | Fixed UI screens (title menu, pause screen, scoreboard, main HUD + power-up timers, swipe and attack tutorial prompts)            | Each screen of the game above its 2D picture     |
 
 Each view writes three files: `<view>.3d.png` (current game), `<view>.2d.png` (Original 2D art via
 `GameRenderer.sprites = true`), and `<view>.png` (the stacked comparison).
@@ -152,7 +236,7 @@ across GPUs) on free ports.
   new-style 2D sprites (`Batch.original = true`), no contact shadows.
 - **`GameRenderer.ready`** resolves only once all 3D models and baked clips are loaded.
 - **`window.stickarcadeShot`** (`src/shot.ts`, dev-only, omitted from production builds) exposes
-  `stage`, `live`, `sprites` and `settle`. `live(tick)` always replays from tick 0 with a fixed seed
+  `stage`, `live`, `ui`, `sprites` and `settle`. `live(tick)` always replays from tick 0 with a fixed seed
   (`seeded(1)`) so a view never depends on prior views' loop counts or RNG state.
 - **Dispatch by sprite name.** A staged actor may carry any `kind`; `CastRenderer` and `Batch`
   decide what to draw from `actor.sprite`, matching the Original's sprite path.

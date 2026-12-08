@@ -111,18 +111,21 @@ preview returned. `<model>` is a folder under `blender/models/` that has a solve
 
 ## Registered solvers
 
-| Model    | Solver                 | Notes                                                                                                    |
-| -------- | ---------------------- | -------------------------------------------------------------------------------------------------------- |
-| Stickman | `src/anim/stickman.ts` | all six animations; head clears near limbs                                                               |
-| Bean     | `src/anim/bean.ts`     | body from the rig; limbs and the death (an ink splash) animated in 3D (user, 2026-12-03); no mud         |
-| Octopus  | `src/anim/octopus.ts`  | all five animations; soft dome, eyes clamped to dome surface, skinned tentacle, ground clip              |
-| Sheep    | `src/anim/sheep.ts`    | run, jump and dead (the bare fleece)                                                                     |
-| Skeleton | `src/anim/skeleton.ts` | rigid parts, passes near the rig; smooth run curve                                                       |
-| Crate    | `src/anim/crate.ts`    | all five animations (`s_box1`–`3`, `s_box_roll1`–`2`); rigid 2D Kabsch fit to the four corners           |
+| Model    | Solver                 | Notes                                                                                                                                                                                                                                                          |
+| -------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stickman | `src/anim/stickman.ts` | all six animations; head clears near limbs                                                                                                                                                                                                                     |
+| Bean     | `src/anim/bean.ts`     | body from the rig; limbs and the death (two merged ink spheres necking and disintegrating into drops) animated procedurally in 3D; no mud                                                                                                                      |
+| Octopus  | `src/anim/octopus.ts`  | all five animations; soft dome, eyes clamped to dome surface, skinned tentacle, ground clip                                                                                                                                                                    |
+| Sheep    | `src/anim/sheep.ts`    | run, jump and dead (the bare fleece)                                                                                                                                                                                                                           |
+| Skeleton | `src/anim/skeleton.ts` | rigid parts, passes near the rig; smooth run curve                                                                                                                                                                                                             |
+| Crate    | `src/anim/crate.ts`    | all five animations (`s_box1`–`3`, `s_box_roll1`–`2`); 2D Kabsch fit viewed at a subtle three-quarter 3D angle (`9°` yaw, `3°` pitch; `R_x · R_y · R_z`) with gentle tilt/airborne tumble, uniform footprint scale (`0.93`), and bottom-aligned ground contact |
 
-All six models (the five characters and the crate) are registered in `src/anim/index.ts` and drawn
-as posed 3D models in the game (`src/game/cast.ts`, `src/game/cast-load.ts`, `RENDERING.md`),
+All six rigged models (the five characters and the crate) are registered in `src/anim/index.ts` and
+drawn as posed 3D models in the game (`src/game/cast.ts`, `src/game/cast-load.ts`, `RENDERING.md`),
 facing left as a mirror image (`sx = -1`) and stepping poses on whole frames (`steppedClipTime`).
+The four power-up props (`models/powerup-{hp,shield,bonus,wheel}`) have no rigs or pose solvers;
+they are registered in `src/game/cast-props.ts` and driven by deterministic render-only orientation
+in `CastRenderer` (`RENDERING.md`).
 
 Known gaps on the stickman:
 

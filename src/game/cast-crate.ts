@@ -1,42 +1,301 @@
 // Procedural painted wood surface for the 3D crate model (blender/models/crate/crate-body.glb).
 //
-// The crate GLB is one mesh of 43 disconnected bevelled pieces (12 frame beams, 1 inner core, and
-// on each of the 6 faces: 3 upright inner boards, 1 rear diagonal brace, 1 front diagonal brace)
-// with vertex colours and no UVs. At model-prepare time we classify each connected component in
-// object space, write per-piece grain and face-layout attributes onto the geometry, and replace
-// the flat `wood` material with `CrateWoodMaterial`, a MeshStandardMaterial subclass whose shader
-// adds broad hand-painted wood grain, 45° frame corner miters, plank seams, and object-space
-// contact crevices. Everything lives in object space so the surface turns and rolls with the crate.
+// The crate GLB is one mesh of 43 disconnected bevelled pieces (12 non-overlapping 45° mitered
+// frame beams, 1 inner core, and on each of the 6 faces: 3 deeply recessed upright inner boards,
+// 1 rear diagonal brace, 1 front diagonal brace) with vertex colours and no UVs. At model-prepare
+// time we classify each connected component in object space, write per-piece grain and face-layout
+// attributes onto the geometry, and replace the flat `wood` material with `CrateWoodMaterial`, a
+// MeshStandardMaterial subclass whose shader adds broad hand-painted wood grain, seamless beam
+// wrap across rounded outer corners, miter/recess cavity crevices, and object-space contact AO.
+// Everything lives in object space so the surface turns and tumbles cleanly with the 3D crate.
 import * as THREE from 'three';
 
+/** Colour palette (sRGB hex) for `CrateWoodMaterial`. */
+export interface CrateWoodPalette {
+  /** Outer frame beams (mid body). */
+  frame: number;
+  /** Front diagonal brace (warm sunlit honey-caramel). */
+  frontBrace: number;
+  /** Rear diagonal brace (bright warm wood, distinct from the recessed inner boards). */
+  rearBrace: number;
+  /** Recessed inner vertical planks (deep shaded warm wood behind the frame and X-brace). */
+  innerBoard: number;
+  /** Broad lighter painted grain bands and bevel catchlights. */
+  grainLight: number;
+  /** Broad darker painted grain bands and tapering brushstrokes. */
+  grainDark: number;
+  /** Deep warm umber for plank seams, corner miters, and contact crevices (never grey/black). */
+  crevice: number;
+  /** Inner core box seen through the gaps between recessed planks. */
+  core: number;
+}
+
+export interface CrateSurfaceWear {
+  /** Multiplier on board-to-board tone variation (1.0 for classic honey pine). */
+  boardDrift: number;
+  /** Multiplier on grain band and brushstroke contrast (1.0 default). */
+  grainContrast: number;
+  /** Soft lightened wear along outer bevel ridges and plank rims (0..1). */
+  edgeWear: number;
+  /** Sparse broad hand-painted wood knots along boards (0..1). */
+  knotStrength: number;
+}
+
+export const enum CrateMarkStyle {
+  None = 0,
+  /** Painted corner caps wrapping the mitered frame ends. */
+  CornerCaps = 1,
+  /** Twin painted cargo bands across each face's front diagonal brace. */
+  BraceBands = 2,
+  /** Painted cargo band wrapping the midpoint of every outer frame beam. */
+  FrameBands = 3,
+}
+
+export interface CrateMarking {
+  style: CrateMarkStyle;
+  /** Painted cargo accent colour (sRGB hex). */
+  color: number;
+  /** Paint coverage opacity (0..1). */
+  opacity: number;
+  /** Underlying wood-grain bleed / brushed wear through the paint (0..1). */
+  distress: number;
+}
+
+export type CrateVariantId = 'honey' | 'cedar' | 'walnut' | 'driftwood' | 'birch';
+
+export interface CrateVariant {
+  id: CrateVariantId;
+  palette: Readonly<CrateWoodPalette>;
+  wear: Readonly<CrateSurfaceWear>;
+  marking: Readonly<CrateMarking>;
+}
+
 /**
- * Wood base colours (sRGB hex), kept in one place so they can be retuned together if the Cast
- * lighting rig changes. Tuned under the current CastRenderer rig toward `crate.webp`,
+ * Default wood base colours (sRGB hex), kept in one place so they can be retuned together if the
+ * Cast lighting rig changes or overridden per variant via `CrateWoodMaterialOptions.palette`.
+ * Tuned under the current CastRenderer rig toward `crate.webp`, `turnaround-crate.webp`,
  * `material-board.webp`, and `scene-action.webp`.
  */
-export const CRATE_WOOD_PALETTE = {
-  /** Outer frame beams (mid body). */
-  frame: 0xdd9255,
-  /** Front diagonal brace (warm sunlit honey-caramel). */
-  frontBrace: 0xe49a5d,
-  /** Rear diagonal brace (bright warm wood, distinct from the recessed inner boards). */
-  rearBrace: 0xd1874d,
-  /** Recessed inner vertical planks (deep shaded warm wood behind the frame and X-brace). */
-  innerBoard: 0x9e592a,
-  /** Broad lighter painted grain bands and bevel catchlights. */
-  grainLight: 0xf1b374,
-  /** Broad darker painted grain bands and tapering brushstrokes. */
-  grainDark: 0x935229,
-  /** Deep warm umber for plank seams, corner miters, and contact crevices (never grey/black). */
-  crevice: 0x180702,
-  /** Inner core box seen through the gaps between recessed planks. */
-  core: 0x140602,
-} as const;
+export const CRATE_WOOD_PALETTE: Readonly<CrateWoodPalette> = {
+  frame: 0xec9e58,
+  frontBrace: 0xf0a661,
+  rearBrace: 0xdb8e4d,
+  innerBoard: 0xad622e,
+  grainLight: 0xf8c282,
+  grainDark: 0xa25929,
+  crevice: 0x260c03,
+  core: 0x1c0902,
+};
 
-const CRATE_OPEN_HALF = 32.0; // H - FW = 43 - 11
-const FRONT_BRACE_HALF_W = 6.25; // crate.py: w = 12.5
-const REAR_BRACE_HALF_W = 5.5; // crate.py: w = 11.0
-const FRAME_HALF_W = 5.5; // crate.py: FW = 11.0
+const DEFAULT_WEAR: Readonly<CrateSurfaceWear> = {
+  boardDrift: 1.0,
+  grainContrast: 1.0,
+  edgeWear: 0.0,
+  knotStrength: 0.14,
+};
+
+const NO_MARKING: Readonly<CrateMarking> = {
+  style: CrateMarkStyle.None,
+  color: 0xffffff,
+  opacity: 0.0,
+  distress: 0.0,
+};
+
+/**
+ * The five procedural Crate surface variants, all in the same hand-painted toy-wood family
+ * (`DESIGN.md`) while clearly distinct at 86 px game size in wood tone, weathering, and painted
+ * cargo markings. Lighting stays strictly the renderer's job.
+ */
+export const CRATE_VARIANTS: readonly CrateVariant[] = [
+  {
+    id: 'honey',
+    palette: CRATE_WOOD_PALETTE,
+    wear: DEFAULT_WEAR,
+    marking: NO_MARKING,
+  },
+  {
+    id: 'cedar',
+    palette: {
+      frame: 0xc9583a,
+      frontBrace: 0xda6a48,
+      rearBrace: 0xb0472f,
+      innerBoard: 0x7c2c1d,
+      grainLight: 0xee956e,
+      grainDark: 0x742317,
+      crevice: 0x240705,
+      core: 0x180403,
+    },
+    wear: {
+      boardDrift: 1.15,
+      grainContrast: 1.15,
+      edgeWear: 0.12,
+      knotStrength: 0.28,
+    },
+    marking: {
+      style: CrateMarkStyle.CornerCaps,
+      color: 0xf7e4b6,
+      opacity: 0.9,
+      distress: 0.2,
+    },
+  },
+  {
+    id: 'walnut',
+    palette: {
+      frame: 0x875332,
+      frontBrace: 0x9c613b,
+      rearBrace: 0x734427,
+      innerBoard: 0x562f1a,
+      grainLight: 0xc68959,
+      grainDark: 0x482412,
+      crevice: 0x1a0903,
+      core: 0x120602,
+    },
+    wear: {
+      boardDrift: 1.18,
+      grainContrast: 1.22,
+      edgeWear: 0.3,
+      knotStrength: 0.36,
+    },
+    marking: {
+      style: CrateMarkStyle.BraceBands,
+      color: 0xf0bc46,
+      opacity: 0.92,
+      distress: 0.22,
+    },
+  },
+  {
+    id: 'driftwood',
+    palette: {
+      frame: 0xbba284,
+      frontBrace: 0xcbb394,
+      rearBrace: 0xa28b6f,
+      innerBoard: 0x79634c,
+      grainLight: 0xe9d8be,
+      grainDark: 0x6f5a44,
+      crevice: 0x2a1e15,
+      core: 0x1e150e,
+    },
+    wear: {
+      boardDrift: 1.85,
+      grainContrast: 1.3,
+      edgeWear: 0.44,
+      knotStrength: 0.48,
+    },
+    marking: NO_MARKING,
+  },
+  {
+    id: 'birch',
+    palette: {
+      frame: 0xf1d6a2,
+      frontBrace: 0xf8e1b0,
+      rearBrace: 0xdec086,
+      innerBoard: 0xb49058,
+      grainLight: 0xfff2d2,
+      grainDark: 0xa98249,
+      crevice: 0x311e0c,
+      core: 0x221407,
+    },
+    wear: {
+      boardDrift: 0.85,
+      grainContrast: 0.86,
+      edgeWear: 0.08,
+      knotStrength: 0.16,
+    },
+    marking: {
+      style: CrateMarkStyle.FrameBands,
+      color: 0x4592a8,
+      opacity: 0.9,
+      distress: 0.2,
+    },
+  },
+];
+
+function hash32(x: number): number {
+  let h = x | 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/**
+ * Deterministic variant index for a crate actor id. Shuffles each consecutive block of
+ * `CRATE_VARIANTS.length` ids via a pure 32-bit integer hash so long-run distribution is balanced
+ * and neighbouring crates almost always differ. Returns `0` (`honey`) for non-positive ids.
+ */
+export function crateVariantIndex(actorId: number): number {
+  const id = actorId | 0;
+  if (id <= 0) return 0;
+  const n = CRATE_VARIANTS.length;
+  const k = id - 1;
+  const block = Math.floor(k / n);
+  const slot = k - block * n;
+  const order = [0, 1, 2, 3, 4];
+  let seed = hash32(Math.imul(block + 1, 0x9e3779b1) ^ 0x517cc1b7);
+  for (let i = n - 1; i > 0; i--) {
+    seed = hash32(seed + i);
+    const j = seed % (i + 1);
+    const tmp = order[i]!;
+    order[i] = order[j]!;
+    order[j] = tmp;
+  }
+  return order[slot]!;
+}
+
+/** Deterministic per-crate wood grain seed offset (0 for non-positive ids). */
+export function crateGrainSeed(actorId: number): number {
+  const id = actorId | 0;
+  if (id <= 0) return 0;
+  const h = hash32(Math.imul(id, 0x85ebca77) ^ 0xc2b2ae3d);
+  return (h & 0xffff) / 512;
+}
+
+/** Resolves the deterministic surface variant and grain seed for an actor id. */
+export function crateVariantForActor(actorId: number): {
+  variant: CrateVariant;
+  index: number;
+  grainSeed: number;
+} {
+  const index = crateVariantIndex(actorId);
+  return {
+    variant: CRATE_VARIANTS[index]!,
+    index,
+    grainSeed: crateGrainSeed(actorId),
+  };
+}
+
+export interface CrateWoodUniforms {
+  uWoodFrame: { value: THREE.Color };
+  uWoodFrontBrace: { value: THREE.Color };
+  uWoodRearBrace: { value: THREE.Color };
+  uWoodInnerBoard: { value: THREE.Color };
+  uWoodGrainLight: { value: THREE.Color };
+  uWoodGrainDark: { value: THREE.Color };
+  uWoodCrevice: { value: THREE.Color };
+  uWoodCore: { value: THREE.Color };
+  uWoodSeed: { value: number };
+  uWoodWear: { value: THREE.Vector4 };
+  uWoodMarkColor: { value: THREE.Color };
+  uWoodMarkParams: { value: THREE.Vector4 };
+}
+
+export interface CrateWoodMaterialOptions extends THREE.MeshStandardMaterialParameters {
+  /** Optional base variant preset (defaults to `CRATE_VARIANTS[0]`, honey pine). */
+  variant?: CrateVariant;
+  /** Optional partial palette overrides on top of `variant`. */
+  palette?: Partial<CrateWoodPalette>;
+  /** Optional partial wear overrides on top of `variant`. */
+  wear?: Partial<CrateSurfaceWear>;
+  /** Optional partial marking overrides on top of `variant`. */
+  marking?: Partial<CrateMarking>;
+  /** Optional grain pattern seed offset (0 for the default crate). */
+  grainSeed?: number;
+}
+
+const CRATE_HALF_SIDE = 43.0; // crate.py: H = S / 2 = 43.0
+const CRATE_OPEN_HALF = 31.6; // crate.py: H - FW = 43.0 - 11.4
+const FRONT_BRACE_HALF_W = 6.3; // crate.py: w = 12.6
+const REAR_BRACE_HALF_W = 5.6; // crate.py: w = 11.2
+const FRAME_HALF_W = 5.7; // crate.py: FW / 2 = 5.7
 
 export const enum CratePartKind {
   Core = 0,
@@ -131,6 +390,7 @@ function findConnectedComponents(geometry: THREE.BufferGeometry): Component[] {
   }
 
   const comps = [...byRoot.values()];
+  const bracesByFace = new Map<number, Component[]>();
   for (const c of comps) {
     for (let k = 0; k < 3; k++) {
       c.size[k] = c.max[k]! - c.min[k]!;
@@ -141,29 +401,31 @@ function findConnectedComponents(geometry: THREE.BufferGeometry): Component[] {
     const midDim = sorted[1]!;
     const maxDim = sorted[2]!;
 
-    if (minDim > 60) {
+    if (minDim > 55) {
       c.kind = CratePartKind.Core;
     } else if (maxDim > 80) {
       c.kind = CratePartKind.Frame;
     } else {
-      const faceAxis =
-        c.size[0] <= c.size[1] && c.size[0] <= c.size[2]
-          ? 0
-          : c.size[1] <= c.size[2]
-            ? 1
-            : 2;
+      const faceAxis = c.size[0] <= c.size[1] && c.size[0] <= c.size[2] ? 0 : c.size[1] <= c.size[2] ? 1 : 2;
       const faceSign = c.center[faceAxis]! >= 0 ? 1 : -1;
       c.faceAxis = faceAxis;
       c.faceSign = faceSign;
       c.faceKey = faceAxis * 2 + (faceSign > 0 ? 0 : 1);
       if (midDim < 30) {
         c.kind = CratePartKind.InnerBoard;
-      } else if (Math.abs(c.center[faceAxis]!) > 40.5) {
-        c.kind = CratePartKind.FrontBrace;
       } else {
-        c.kind = CratePartKind.RearBrace;
+        const list = bracesByFace.get(c.faceKey) ?? [];
+        list.push(c);
+        bracesByFace.set(c.faceKey, list);
       }
     }
+  }
+  // Classify each face's brace pair by radial depth from the crate centre so deeper/shallower
+  // recess layouts in crate.py never misclassify FrontBrace vs RearBrace.
+  for (const list of bracesByFace.values()) {
+    list.sort((a, b) => Math.abs(b.center[b.faceAxis]!) - Math.abs(a.center[a.faceAxis]!));
+    if (list[0]) list[0].kind = CratePartKind.FrontBrace;
+    for (let i = 1; i < list.length; i++) list[i]!.kind = CratePartKind.RearBrace;
   }
   return comps;
 }
@@ -218,8 +480,6 @@ function vertexDeclarations(): string {
   return `
 attribute vec4 aCrateGrain;
 attribute vec4 aCrateFace;
-varying vec3 vCrateLocalPos;
-varying vec3 vCrateLocalNormal;
 varying vec4 vCrateGrain;
 varying vec4 vCrateFace;
 `;
@@ -227,8 +487,6 @@ varying vec4 vCrateFace;
 
 function vertexBody(): string {
   return `
-  vCrateLocalPos = position;
-  vCrateLocalNormal = normalize(normal);
   vCrateGrain = aCrateGrain;
   vCrateFace = aCrateFace;
 `;
@@ -244,9 +502,11 @@ uniform vec3 uWoodGrainLight;
 uniform vec3 uWoodGrainDark;
 uniform vec3 uWoodCrevice;
 uniform vec3 uWoodCore;
+uniform float uWoodSeed;
+uniform vec4 uWoodWear;
+uniform vec3 uWoodMarkColor;
+uniform vec4 uWoodMarkParams;
 
-varying vec3 vCrateLocalPos;
-varying vec3 vCrateLocalNormal;
 varying vec4 vCrateGrain;
 varying vec4 vCrateFace;
 
@@ -268,50 +528,78 @@ float crateNoise(vec2 p) {
 }
 
 // Broad hand-painted wood grain along a board's length: organic flowing light-dark-light bands
-// across narrow planks and braces, broader multi-band grain on wide inner planks, plus sparse
-// tapering brushstrokes.
+// across narrow planks and braces, broader multi-band grain on wide inner planks, sparse
+// tapering brushstrokes, and optional broad wood knots.
 vec3 paintWoodBoard(vec3 baseCol, float along, float across, float halfW, float seed, bool widePlank) {
   float w1 = crateNoise(vec2(along * 0.036 + seed * 3.17, across * 0.08 + seed * 1.41)) - 0.5;
   float w2 = crateNoise(vec2(along * 0.082 - seed * 2.13, across * 0.16 + seed * 4.29)) - 0.5;
   float warpedAcross = across + w1 * 2.8 + w2 * 1.0;
 
-  // Slight deterministic board-to-board tone variation (DESIGN.md: small value drift per board).
-  float boardDrift = (fract(sin(seed * 19.73) * 43758.5453) - 0.5) * 0.10;
+  // Deterministic board-to-board tone variation (DESIGN.md: small value drift per board).
+  float boardDrift = (fract(sin(seed * 19.73) * 43758.5453) - 0.5) * (0.10 * uWoodWear.x);
   vec3 col = baseCol * (1.0 + boardDrift);
 
   // Broad painterly tonal blotch along the length of the board (subtle, low contrast).
   float lengthTone = crateNoise(vec2(along * 0.024 + seed * 6.1, seed * 2.3)) - 0.5;
-  col *= 1.0 + lengthTone * 0.09;
+  col *= 1.0 + lengthTone * (0.09 * mix(1.0, uWoodWear.x, 0.45));
+
+  float contrast = uWoodWear.y;
 
   if (widePlank) {
-    // 20 px wide inner board: 2-3 broad wavy vertical grain bands + soft tapering brush streaks,
+    // ~20 px wide inner board: 2-3 broad wavy vertical grain bands + soft tapering brush streaks,
     // scaled relative to the recessed base tone so cavities stay deeply shaded behind the frame.
     float gWave = sin(warpedAcross * 0.48 + seed * 2.1 + w1 * 1.5);
     float darkBand = smoothstep(-0.15, 0.72, -gWave);
     float lightBand = smoothstep(0.18, 0.82, gWave);
     float streak = smoothstep(0.55, 0.84, crateNoise(vec2(along * 0.030 + seed * 5.3, warpedAcross * 0.42 + seed)));
-    vec3 innerDark = baseCol * vec3(0.56, 0.48, 0.40);
-    vec3 innerLight = mix(baseCol, uWoodGrainLight, 0.36);
-    col = mix(col, innerDark, darkBand * 0.45 + streak * 0.28);
-    col = mix(col, innerLight, lightBand * 0.24);
+    vec3 innerDark = baseCol * vec3(0.58, 0.50, 0.42);
+    vec3 innerLight = mix(baseCol, uWoodGrainLight, 0.34);
+    col = mix(col, innerDark, clamp((darkBand * 0.42 + streak * 0.26) * contrast, 0.0, 0.78));
+    col = mix(col, innerLight, clamp(lightBand * 0.24 * contrast, 0.0, 0.48));
   } else {
-    // 11..12.5 px frame beam or diagonal brace: organic asymmetric light-dark-light painted grain
+    // 11..12.6 px frame beam or diagonal brace: organic asymmetric light-dark-light painted grain
     // meandering gently along the board, with tapering darker grain streaks.
     float off = (fract(sin(seed * 37.13) * 43758.5453) - 0.5) * 0.42;
     float uNorm = warpedAcross / max(halfW, 1.0);
     float uMeander = uNorm + off + w1 * 0.52;
-    float mainBand = exp(-pow(uMeander * 2.15, 2.0));
-    // Secondary flowing grain line offset from the main band so it reads as wood, not a groove.
+    float meanderScaled = uMeander * 2.15;
+    float mainBand = exp(-(meanderScaled * meanderScaled));
     float grainWave = smoothstep(0.25, 0.88, sin(warpedAcross * 0.72 + seed * 2.7 + w1 * 2.4));
     float sideLight = smoothstep(0.26, 0.74, abs(uMeander)) * (1.0 - smoothstep(0.82, 1.04, abs(across) / max(halfW, 1.0)));
-    // Sparse tapering brushstroke accents along the board.
     float stroke = smoothstep(0.56, 0.85, crateNoise(vec2(along * 0.032 + seed * 7.1, warpedAcross * 0.52 - seed * 1.9)));
     float lightStreak = smoothstep(0.60, 0.87, crateNoise(vec2(along * 0.036 - seed * 4.3, warpedAcross * 0.46 + seed * 2.7)));
-    col = mix(col, uWoodGrainDark, mainBand * 0.34 + grainWave * 0.18 + stroke * 0.24);
-    col = mix(col, uWoodGrainLight, sideLight * 0.28 + lightStreak * 0.20);
+    col = mix(col, uWoodGrainDark, clamp((mainBand * 0.32 + grainWave * 0.17 + stroke * 0.22) * contrast, 0.0, 0.78));
+    col = mix(col, uWoodGrainLight, clamp((sideLight * 0.26 + lightStreak * 0.18) * contrast, 0.0, 0.56));
+  }
+
+  // Sparse broad hand-painted wood knots (>= 4 px wide, readable without fine noise).
+  if (uWoodWear.w > 0.001) {
+    float knotPeriod = 68.0;
+    float shifted = along + seed * 17.3;
+    float knotCell = floor(shifted / knotPeriod);
+    float knotRand = crateHash(vec2(knotCell, seed * 3.7));
+    if (knotRand > 0.56) {
+      float kAlong = shifted - (knotCell + 0.5) * knotPeriod;
+      float kAcross = across - (crateHash(vec2(knotCell + 7.1, seed * 2.3)) - 0.5) * halfW * 0.85;
+      float kDist = length(vec2(kAlong * 0.24, kAcross * 0.58));
+      float knotRing = (1.0 - smoothstep(1.35, 2.5, kDist)) * smoothstep(0.25, 1.05, kDist);
+      float knotCore = 1.0 - smoothstep(0.6, 1.45, kDist);
+      col = mix(col, uWoodGrainDark, clamp((knotCore * 0.52 + knotRing * 0.26) * uWoodWear.w, 0.0, 0.65));
+    }
   }
 
   return col;
+}
+
+// Blends brushed cargo paint onto a board surface with subtle wood-grain bleed-through so the
+// marking reads as painted wood rather than a flat sticker.
+vec3 applyCratePaint(vec3 woodCol, float mask, float along, float across, float seed) {
+  if (mask <= 0.001) return woodCol;
+  float grainBleed = crateNoise(vec2(along * 0.055 + seed * 4.7, across * 0.44 - seed * 2.1));
+  float paintWear = mix(1.0, 0.62 + 0.38 * smoothstep(0.18, 0.74, grainBleed), uWoodMarkParams.z);
+  float tonalDrift = 1.0 + (crateNoise(vec2(along * 0.03 + seed * 1.9, across * 0.12)) - 0.5) * 0.09;
+  vec3 paintCol = uWoodMarkColor * tonalDrift;
+  return mix(woodCol, paintCol, clamp(mask * uWoodMarkParams.y * paintWear, 0.0, 0.96));
 }
 `;
 }
@@ -323,7 +611,8 @@ function fragmentColorHook(): string {
     float partType = floor(vCrateGrain.w + 0.5);
     float along = vCrateGrain.x;
     float across = vCrateGrain.y;
-    float seed = vCrateGrain.z;
+    float seed = vCrateGrain.z + uWoodSeed;
+    float markStyle = floor(uWoodMarkParams.x + 0.5);
 
     vec3 woodCol = uWoodFrame;
     float ao = 1.0;
@@ -333,98 +622,109 @@ function fragmentColorHook(): string {
       woodCol = uWoodCore;
     } else if (partType < 1.5) {
       // Inner recessed vertical planks: painted grain + plank seams + frame & X-brace crevices.
-      float halfW = 10.2;
+      float halfW = 10.0;
       woodCol = paintWoodBoard(uWoodInnerBoard, along, across, halfW, seed, true);
 
       // Plank edge bevel highlight just inside the edge, then dark seam right at the gap.
       float edgeDist = halfW - abs(across);
-      float edgeRim = smoothstep(0.9, 2.1, edgeDist) * (1.0 - smoothstep(2.1, 3.8, edgeDist));
-      woodCol = mix(woodCol, uWoodGrainLight, edgeRim * 0.10);
-      float seamDark = 1.0 - smoothstep(0.4, 2.2, edgeDist);
-      ao *= mix(1.0, 0.06, seamDark);
+      float edgeRim = smoothstep(0.8, 2.0, edgeDist) * (1.0 - smoothstep(2.0, 3.6, edgeDist));
+      float scuff = 0.45 + 0.55 * crateNoise(vec2(along * 0.045 + seed * 3.1, seed * 5.7));
+      woodCol = mix(woodCol, uWoodGrainLight, edgeRim * (0.12 + uWoodWear.z * 0.18 * scuff));
+      float seamDark = 1.0 - smoothstep(0.3, 2.0, edgeDist);
+      ao *= mix(1.0, 0.14, seamDark);
 
-      // Analytical contact AO / shadow under outer frame and both diagonal braces.
+      // Analytical contact AO / cavity shadow under outer frame and both diagonal braces.
       vec2 fuv = vCrateFace.xy;
       float dFrame = ${CRATE_OPEN_HALF.toFixed(1)} - max(abs(fuv.x), abs(fuv.y));
-      float frameAO = 1.0 - smoothstep(0.0, 6.8, dFrame);
+      float frameAO = 1.0 - smoothstep(0.0, 7.2, dFrame);
       float dFront = abs(vCrateFace.z) - ${FRONT_BRACE_HALF_W.toFixed(2)};
-      float frontAO = 1.0 - smoothstep(-0.3, 5.2, dFront);
+      float frontAO = 1.0 - smoothstep(-0.3, 5.4, dFront);
       float dRear = abs(vCrateFace.w) - ${REAR_BRACE_HALF_W.toFixed(2)};
       float rearAO = 1.0 - smoothstep(-0.3, 4.8, dRear);
       float contact = max(frameAO, max(frontAO, rearAO));
-      ao *= mix(1.0, 0.06, contact * contact * 0.50 + contact * 0.50);
+      ao *= mix(1.0, 0.16, contact * contact * 0.50 + contact * 0.50);
     } else if (partType < 2.5) {
-      // Rear diagonal brace: bright warm wood, clearly separated from inner boards, with crisp
+      // Rear diagonal brace: warm wood clearly separated from inner boards, with crisp
       // contact shadow where the front brace crosses over it and where it tucks under the frame.
       woodCol = paintWoodBoard(uWoodRearBrace, along, across, ${REAR_BRACE_HALF_W.toFixed(2)}, seed, false);
 
       float edgeDist = ${REAR_BRACE_HALF_W.toFixed(2)} - abs(across);
-      float edgeDark = 1.0 - smoothstep(0.0, 1.2, edgeDist);
-      ao *= mix(1.0, 0.46, edgeDark);
+      float edgeDark = 1.0 - smoothstep(0.0, 1.3, edgeDist);
+      ao *= mix(1.0, 0.56, edgeDark);
 
       vec2 fuv = vCrateFace.xy;
       float dFrame = ${CRATE_OPEN_HALF.toFixed(1)} - max(abs(fuv.x), abs(fuv.y));
-      float frameAO = 1.0 - smoothstep(0.0, 5.2, dFrame);
+      float frameAO = 1.0 - smoothstep(0.0, 5.4, dFrame);
       float dFront = abs(vCrateFace.z) - ${FRONT_BRACE_HALF_W.toFixed(2)};
-      float frontCrossAO = 1.0 - smoothstep(-0.4, 4.8, dFront);
+      float frontCrossAO = 1.0 - smoothstep(-0.4, 5.0, dFront);
       float contact = max(frameAO * 0.85, frontCrossAO);
-      ao *= mix(1.0, 0.14, contact);
+      ao *= mix(1.0, 0.24, contact);
     } else if (partType < 3.5) {
-      // Front diagonal brace: bright honey-caramel wood with clear light-dark-light grain bands
-      // and crisp bevelled edges so it pops cleanly over the rear brace and inner boards.
+      // Front diagonal brace: clear light-dark-light grain bands and crisp bevelled edges so it
+      // pops cleanly over the rear brace and inner boards.
       woodCol = paintWoodBoard(uWoodFrontBrace, along, across, ${FRONT_BRACE_HALF_W.toFixed(2)}, seed, false);
 
+      // Style 2 (BraceBands): twin chunky hand-painted cargo bands across the front diagonal brace.
+      if (abs(markStyle - 2.0) < 0.5) {
+        float wobble = (crateNoise(vec2(along * 0.12 + seed * 2.1, across * 0.16)) - 0.5) * 1.4;
+        float bandDist = abs(abs(along) + wobble - 17.0);
+        float bandMask = 1.0 - smoothstep(3.8, 4.9, bandDist);
+        woodCol = applyCratePaint(woodCol, bandMask, along, across, seed);
+      }
+
       float edgeDist = ${FRONT_BRACE_HALF_W.toFixed(2)} - abs(across);
-      float edgeDark = 1.0 - smoothstep(0.0, 1.15, edgeDist);
-      ao *= mix(1.0, 0.58, edgeDark);
+      float edgeWearRim = smoothstep(0.5, 1.6, edgeDist) * (1.0 - smoothstep(1.6, 3.0, edgeDist));
+      float scuff = 0.4 + 0.6 * crateNoise(vec2(along * 0.05 + seed * 2.7, seed * 4.3));
+      woodCol = mix(woodCol, uWoodGrainLight, edgeWearRim * uWoodWear.z * 0.24 * scuff);
+      float edgeDark = 1.0 - smoothstep(0.0, 1.25, edgeDist);
+      ao *= mix(1.0, 0.68, edgeDark);
 
       vec2 fuv = vCrateFace.xy;
       float dFrame = ${CRATE_OPEN_HALF.toFixed(1)} - max(abs(fuv.x), abs(fuv.y));
-      float frameAO = 1.0 - smoothstep(0.0, 3.6, dFrame);
-      ao *= mix(1.0, 0.48, frameAO);
+      float frameAO = 1.0 - smoothstep(0.0, 3.8, dFrame);
+      ao *= mix(1.0, 0.56, frameAO);
     } else {
-      // Outer frame: 12 beams meeting at crisp 45° corner miters on all 6 faces.
-      // Determine dominant face in object space so overlapping corner beams agree seamlessly.
-      vec3 ap = abs(vCrateLocalPos);
-      vec2 fuv;
-      float faceDepth;
-      float faceId;
-      if (ap.z >= ap.x && ap.z >= ap.y) {
-        fuv = vCrateLocalPos.xy;
-        faceDepth = ap.z;
-        faceId = vCrateLocalPos.z >= 0.0 ? 1.0 : 2.0;
-      } else if (ap.x >= ap.y && ap.x >= ap.z) {
-        fuv = vCrateLocalPos.zy;
-        faceDepth = ap.x;
-        faceId = vCrateLocalPos.x >= 0.0 ? 3.0 : 4.0;
-      } else {
-        fuv = vCrateLocalPos.xz;
-        faceDepth = ap.y;
-        faceId = vCrateLocalPos.y >= 0.0 ? 5.0 : 6.0;
+      // Outer frame: 12 non-overlapping 45° mitered beams. Each beam carries its own continuous
+      // along/across grain coordinates so grain wraps seamlessly over the rounded outer bevels
+      // with zero face-boundary seam, while real 3D miter V-grooves separate adjacent beams.
+      woodCol = paintWoodBoard(uWoodFrame, along, across, ${(FRAME_HALF_W * 1.45).toFixed(2)}, seed, false);
+
+      // vCrateFace for Frame parts holds: (dMiter, cavityDepth, outerRidgeProx, 0)
+      float dMiter = vCrateFace.x;
+      float cavityDepth = vCrateFace.y;
+      float outerRidge = vCrateFace.z;
+      float onOuterPaint = 1.0 - smoothstep(2.4, 6.0, cavityDepth);
+
+      // Painted frame markings applied before ridge scuff & miter crevice AO so corners wrap in 3D.
+      float paintMask = 0.0;
+      if (abs(markStyle - 1.0) < 0.5) {
+        // Style 1 (CornerCaps): chunky painted corner caps wrapping each 45° mitered corner end.
+        float wobble = (crateNoise(vec2(along * 0.14 + seed * 3.1, across * 0.14)) - 0.5) * 1.5;
+        paintMask = smoothstep(25.0, 26.4, abs(along) + wobble) * onOuterPaint;
+        woodCol = applyCratePaint(woodCol, paintMask, along, across, seed);
+      } else if (abs(markStyle - 3.0) < 0.5) {
+        // Style 3 (FrameBands): bold painted cargo band wrapping the midpoint of each frame beam.
+        float wobble = (crateNoise(vec2(along * 0.12 - seed * 2.3, across * 0.14)) - 0.5) * 1.4;
+        paintMask = (1.0 - smoothstep(8.2, 9.4, abs(along + wobble))) * onOuterPaint;
+        woodCol = applyCratePaint(woodCol, paintMask, along, across, seed);
       }
 
-      // Split across the 45° corner miter diagonal |u| == |v| so horizontal and vertical beams
-      // switch grain direction cleanly right at the miter groove.
-      bool horizBeam = abs(fuv.y) >= abs(fuv.x);
-      float bAlong = horizBeam ? fuv.x : fuv.y;
-      float bAcross = horizBeam
-        ? (abs(fuv.y) - 37.5) * sign(fuv.y)
-        : (abs(fuv.x) - 37.5) * sign(fuv.x);
-      float bSeed = faceId * 7.3 + (horizBeam ? 1.7 : 4.9) + (horizBeam ? sign(fuv.y) : sign(fuv.x)) * 2.1;
+      // Subtle warm catchlight + optional weathered scuffing along the rounded outer cube ridge.
+      float ridgeScuff = 0.45 + 0.55 * crateNoise(vec2(along * 0.045 + seed * 1.7, across * 0.09));
+      float woodRidge = outerRidge * (1.0 - paintMask * 0.72);
+      woodCol = mix(woodCol, uWoodGrainLight, woodRidge * (0.28 + uWoodWear.z * 0.30 * ridgeScuff));
+      woodCol = mix(woodCol, woodCol * 1.15 + vec3(0.025), outerRidge * paintMask * 0.42);
 
-      woodCol = paintWoodBoard(uWoodFrame, bAlong, bAcross, ${FRAME_HALF_W.toFixed(2)}, bSeed, false);
+      // Crisp warm-umber shadow tucked into the physical 45° miter V-groove on outer faces.
+      float onOuter = 1.0 - smoothstep(1.2, 3.2, cavityDepth);
+      float miterGroove = (1.0 - smoothstep(0.25, 1.45, dMiter)) * onOuter;
+      float miterLip = smoothstep(1.2, 2.2, dMiter) * (1.0 - smoothstep(2.2, 3.6, dMiter)) * onOuter;
+      woodCol = mix(woodCol, uWoodGrainLight, miterLip * 0.22 * (1.0 - paintMask * 0.65));
+      ao *= mix(1.0, 0.28, miterGroove);
 
-      // 45° corner miter seam + warm bevel lip beside it on the outer frame face.
-      float inCorner = smoothstep(31.2, 32.3, min(abs(fuv.x), abs(fuv.y))) * smoothstep(38.0, 40.5, faceDepth);
-      float dMiter = abs(abs(fuv.x) - abs(fuv.y)) * 0.70710678;
-      float miterGroove = (1.0 - smoothstep(0.35, 1.35, dMiter)) * inCorner;
-      float miterLip = smoothstep(1.1, 2.0, dMiter) * (1.0 - smoothstep(2.0, 3.4, dMiter)) * inCorner;
-      woodCol = mix(woodCol, uWoodGrainLight, miterLip * 0.30);
-      ao *= mix(1.0, 0.12, miterGroove);
-
-      // Inner frame rim darkening where the frame steps down into the recessed opening.
-      float innerRim = 1.0 - smoothstep(31.8, 33.4, max(abs(fuv.x), abs(fuv.y)));
-      ao *= mix(1.0, 0.42, innerRim);
+      // Progressive cavity AO down the inner step-in walls toward the recessed opening.
+      float wallAO = smoothstep(1.2, 9.2, cavityDepth);
+      ao *= mix(1.0, 0.62, wallAO);
     }
 
     // Apply warm crevice shading (tinted toward uWoodCrevice, never neutral grey/black).
@@ -437,10 +737,23 @@ function fragmentColorHook(): string {
 /**
  * MeshStandardMaterial subclass for the crate's painted wood. Overrides `clone()` implicitly via
  * Three.js's `new this.constructor().copy(this)` so `CastRenderer`'s per-instance material cloning
- * keeps the procedural wood shader intact without modifying `src/game/cast.ts`.
+ * keeps the procedural wood shader intact.
+ *
+ * All surface variants share one compiled WebGL program (`customProgramCacheKey`) and update
+ * persistent `woodUniforms` in-place via `applyVariant()` / `setVariantForActor()`, so pooled
+ * crate instances switch variants with zero shader recompiles and zero per-frame allocations.
  */
 export class CrateWoodMaterial extends THREE.MeshStandardMaterial {
-  constructor(parameters?: THREE.MeshStandardMaterialParameters) {
+  readonly palette: CrateWoodPalette;
+  readonly wear: CrateSurfaceWear;
+  readonly marking: CrateMarking;
+  readonly woodUniforms: CrateWoodUniforms;
+  grainSeed: number;
+  variantId: CrateVariantId;
+
+  constructor(options?: CrateWoodMaterialOptions) {
+    const { variant, palette, wear, marking, grainSeed = 0, ...parameters } = options ?? {};
+    const base = variant ?? CRATE_VARIANTS[0]!;
     super({
       color: 0xffffff,
       roughness: 0.78,
@@ -449,16 +762,48 @@ export class CrateWoodMaterial extends THREE.MeshStandardMaterial {
       ...parameters,
     });
     this.name = 'wood';
-    this.customProgramCacheKey = () => 'stickarcade-crate-wood-v1';
+    this.variantId = base.id;
+    this.palette = { ...base.palette, ...palette };
+    this.wear = { ...base.wear, ...wear };
+    this.marking = { ...base.marking, ...marking };
+    this.grainSeed = grainSeed;
+    this.woodUniforms = {
+      uWoodFrame: { value: new THREE.Color(this.palette.frame) },
+      uWoodFrontBrace: { value: new THREE.Color(this.palette.frontBrace) },
+      uWoodRearBrace: { value: new THREE.Color(this.palette.rearBrace) },
+      uWoodInnerBoard: { value: new THREE.Color(this.palette.innerBoard) },
+      uWoodGrainLight: { value: new THREE.Color(this.palette.grainLight) },
+      uWoodGrainDark: { value: new THREE.Color(this.palette.grainDark) },
+      uWoodCrevice: { value: new THREE.Color(this.palette.crevice) },
+      uWoodCore: { value: new THREE.Color(this.palette.core) },
+      uWoodSeed: { value: this.grainSeed },
+      uWoodWear: {
+        value: new THREE.Vector4(
+          this.wear.boardDrift,
+          this.wear.grainContrast,
+          this.wear.edgeWear,
+          this.wear.knotStrength,
+        ),
+      },
+      uWoodMarkColor: { value: new THREE.Color(this.marking.color) },
+      uWoodMarkParams: {
+        value: new THREE.Vector4(this.marking.style, this.marking.opacity, this.marking.distress, 0),
+      },
+    };
+    this.customProgramCacheKey = () => 'stickarcade-crate-wood-v3';
     this.onBeforeCompile = (shader) => {
-      shader.uniforms.uWoodFrame = { value: new THREE.Color(CRATE_WOOD_PALETTE.frame) };
-      shader.uniforms.uWoodFrontBrace = { value: new THREE.Color(CRATE_WOOD_PALETTE.frontBrace) };
-      shader.uniforms.uWoodRearBrace = { value: new THREE.Color(CRATE_WOOD_PALETTE.rearBrace) };
-      shader.uniforms.uWoodInnerBoard = { value: new THREE.Color(CRATE_WOOD_PALETTE.innerBoard) };
-      shader.uniforms.uWoodGrainLight = { value: new THREE.Color(CRATE_WOOD_PALETTE.grainLight) };
-      shader.uniforms.uWoodGrainDark = { value: new THREE.Color(CRATE_WOOD_PALETTE.grainDark) };
-      shader.uniforms.uWoodCrevice = { value: new THREE.Color(CRATE_WOOD_PALETTE.crevice) };
-      shader.uniforms.uWoodCore = { value: new THREE.Color(CRATE_WOOD_PALETTE.core) };
+      shader.uniforms.uWoodFrame = this.woodUniforms.uWoodFrame;
+      shader.uniforms.uWoodFrontBrace = this.woodUniforms.uWoodFrontBrace;
+      shader.uniforms.uWoodRearBrace = this.woodUniforms.uWoodRearBrace;
+      shader.uniforms.uWoodInnerBoard = this.woodUniforms.uWoodInnerBoard;
+      shader.uniforms.uWoodGrainLight = this.woodUniforms.uWoodGrainLight;
+      shader.uniforms.uWoodGrainDark = this.woodUniforms.uWoodGrainDark;
+      shader.uniforms.uWoodCrevice = this.woodUniforms.uWoodCrevice;
+      shader.uniforms.uWoodCore = this.woodUniforms.uWoodCore;
+      shader.uniforms.uWoodSeed = this.woodUniforms.uWoodSeed;
+      shader.uniforms.uWoodWear = this.woodUniforms.uWoodWear;
+      shader.uniforms.uWoodMarkColor = this.woodUniforms.uWoodMarkColor;
+      shader.uniforms.uWoodMarkParams = this.woodUniforms.uWoodMarkParams;
 
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\n${vertexDeclarations()}`)
@@ -469,13 +814,66 @@ export class CrateWoodMaterial extends THREE.MeshStandardMaterial {
         .replace('#include <color_fragment>', fragmentColorHook());
     };
   }
+
+  /** Syncs the live WebGL uniform values from `palette`, `wear`, `marking`, and `grainSeed`. */
+  syncUniforms(): void {
+    const u = this.woodUniforms;
+    u.uWoodFrame.value.setHex(this.palette.frame);
+    u.uWoodFrontBrace.value.setHex(this.palette.frontBrace);
+    u.uWoodRearBrace.value.setHex(this.palette.rearBrace);
+    u.uWoodInnerBoard.value.setHex(this.palette.innerBoard);
+    u.uWoodGrainLight.value.setHex(this.palette.grainLight);
+    u.uWoodGrainDark.value.setHex(this.palette.grainDark);
+    u.uWoodCrevice.value.setHex(this.palette.crevice);
+    u.uWoodCore.value.setHex(this.palette.core);
+    u.uWoodSeed.value = this.grainSeed;
+    u.uWoodWear.value.set(
+      this.wear.boardDrift,
+      this.wear.grainContrast,
+      this.wear.edgeWear,
+      this.wear.knotStrength,
+    );
+    u.uWoodMarkColor.value.setHex(this.marking.color);
+    u.uWoodMarkParams.value.set(this.marking.style, this.marking.opacity, this.marking.distress, 0);
+  }
+
+  /** Applies a variant preset and grain seed in-place (pooling-safe, no shader recompile). */
+  applyVariant(variant: CrateVariant, grainSeed = 0): void {
+    this.variantId = variant.id;
+    Object.assign(this.palette, variant.palette);
+    Object.assign(this.wear, variant.wear);
+    Object.assign(this.marking, variant.marking);
+    this.grainSeed = grainSeed;
+    this.syncUniforms();
+  }
+
+  /** Deterministically selects and applies the surface variant for a crate actor id. */
+  setVariantForActor(actorId: number): CrateVariant {
+    const { variant, grainSeed } = crateVariantForActor(actorId);
+    this.applyVariant(variant, grainSeed);
+    return variant;
+  }
+
+  override copy(source: this): this {
+    super.copy(source);
+    this.variantId = source.variantId;
+    Object.assign(this.palette, source.palette);
+    Object.assign(this.wear, source.wear);
+    Object.assign(this.marking, source.marking);
+    this.grainSeed = source.grainSeed;
+    this.syncUniforms();
+    return this;
+  }
 }
 
 /**
  * Classifies the crate mesh's connected components, attaches object-space grain & face-layout
  * attributes to its BufferGeometry, and installs `CrateWoodMaterial`.
  */
-export function applyCrateSurface(template: THREE.Object3D): CrateComponentSummary {
+export function applyCrateSurface(
+  template: THREE.Object3D,
+  options?: CrateWoodMaterialOptions,
+): CrateComponentSummary {
   const summary: CrateComponentSummary = {
     core: 0,
     frame: 0,
@@ -517,7 +915,7 @@ export function applyCrateSurface(template: THREE.Object3D): CrateComponentSumma
       else if (c.kind === CratePartKind.RearBrace) summary.rearBrace++;
       else if (c.kind === CratePartKind.FrontBrace) summary.frontBrace++;
 
-      if (c.kind === CratePartKind.Core || c.kind === CratePartKind.Frame) {
+      if (c.kind === CratePartKind.Core) {
         for (const v of c.verts) {
           const i4 = v * 4;
           grainAttr[i4 + 2] = seed;
@@ -526,14 +924,52 @@ export function applyCrateSurface(template: THREE.Object3D): CrateComponentSumma
         return;
       }
 
+      if (c.kind === CratePartKind.Frame) {
+        // Each mitered beam runs along its longest axis (`beamAxis`), with cross-section on (o0, o1).
+        const beamAxis =
+          c.size[0] >= c.size[1] && c.size[0] >= c.size[2] ? 0 : c.size[1] >= c.size[2] ? 1 : 2;
+        const [o0, o1] = beamAxis === 0 ? [1, 2] : beamAxis === 1 ? [0, 2] : [0, 1];
+        const s0 = c.center[o0]! >= 0 ? 1 : -1;
+        const s1 = c.center[o1]! >= 0 ? 1 : -1;
+        const midCross = (CRATE_OPEN_HALF + CRATE_HALF_SIDE) * 0.5;
+
+        for (const v of c.verts) {
+          const along = pos.getComponent(v, beamAxis);
+          const a0 = Math.abs(pos.getComponent(v, o0));
+          const a1 = Math.abs(pos.getComponent(v, o1));
+          // Continuous wrap coordinate across both outer faces and the rounded outer corner bevel,
+          // offset from 0 so the dark central wood grain band stays on the flat faces, never on the ridge.
+          const d0 = pos.getComponent(v, o0) * s0 - midCross;
+          const d1 = pos.getComponent(v, o1) * s1 - midCross;
+          const across = (d0 - d1) * 0.85 + 2.8;
+
+          // Distance from the 45° miter plane (|along| == min(|o0|, |o1|)) and depth into cavity.
+          const dMiter = Math.abs(Math.min(a0, a1) - Math.abs(along)) * Math.SQRT1_2;
+          const cavityDepth = Math.max(0, CRATE_HALF_SIDE - Math.max(a0, a1));
+          // Proximity to the rounded outer cube ridge where both cross-axes approach H.
+          const ridgeDist = Math.hypot(CRATE_HALF_SIDE - a0, CRATE_HALF_SIDE - a1);
+          const outerRidge = Math.max(0, Math.min(1, 1 - (ridgeDist - 0.8) / 3.2));
+
+          const i4 = v * 4;
+          grainAttr[i4] = along;
+          grainAttr[i4 + 1] = across;
+          grainAttr[i4 + 2] = seed;
+          grainAttr[i4 + 3] = c.kind;
+
+          faceAttr[i4] = dMiter;
+          faceAttr[i4 + 1] = cavityDepth;
+          faceAttr[i4 + 2] = outerRidge;
+          faceAttr[i4 + 3] = 0;
+        }
+        return;
+      }
+
       const [uAxis, vAxis] = faceAxes(c.faceAxis);
       const frontDir = faceFrontDir.get(c.faceKey) ?? [Math.SQRT1_2, Math.SQRT1_2];
       const rearDir = faceRearDir.get(c.faceKey) ?? [Math.SQRT1_2, -Math.SQRT1_2];
-      // Across vectors perpendicular to each brace direction.
       const frontAcross: [number, number] = [-frontDir[1], frontDir[0]];
       const rearAcross: [number, number] = [-rearDir[1], rearDir[0]];
 
-      // For inner boards, identify which in-plane axis is the long (~66) grain axis vs wide (~20.4) axis.
       const boardLongAxis = c.size[uAxis]! > c.size[vAxis]! ? uAxis : vAxis;
       const boardWideAxis = boardLongAxis === uAxis ? vAxis : uAxis;
       const boardWideCenter = c.center[boardWideAxis]!;
@@ -574,7 +1010,7 @@ export function applyCrateSurface(template: THREE.Object3D): CrateComponentSumma
     geom.setAttribute('aCrateFace', new THREE.BufferAttribute(faceAttr, 4));
 
     const prevMaterials = [mesh.material].flat();
-    const woodMat = new CrateWoodMaterial({ side: THREE.DoubleSide });
+    const woodMat = new CrateWoodMaterial({ side: THREE.DoubleSide, ...options });
     mesh.material = woodMat;
     for (const m of prevMaterials) m?.dispose();
   });

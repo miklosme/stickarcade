@@ -77,7 +77,7 @@ The Octopus's attacking limb, which comes out of the ground in front of it.
 The Enemy with a fleece, which jumps.
 
 **Bean**:
-The Enemy with a body made of two halves hinged at the mouth, which bites.
+The Enemy that is a living splash of ink: two merged spheres (upper and lower) hinged at the mouth, which bites and disintegrates into ink drops when killed.
 
 **Gear**:
 An object a character holds, such as the Skeleton's sword and shield.
@@ -143,7 +143,9 @@ The shadow of the Wheel on the Tower. The renderer draws it from the Wheel's sil
 A moving object that is not part of the Cast: Crates, planks, smoke and power-ups.
 
 **Crate**:
-A Prop that falls or rolls into the Cast.
+A Prop that falls or rolls into the Cast. One Model drawn in five procedural painted-wood surface
+variants (**honey**, **cedar**, **walnut**, **driftwood**, **birch**), chosen deterministically from
+each Crate's actor id.
 _Avoid_: box
 
 ## Rigging
@@ -209,12 +211,15 @@ _Avoid_: concept art, model sheet
 A 3D object made in Blender that replaces a Sprite of the Cast or of a Prop.
 
 **New-style art**:
-2D sprites in the Cast's Look (4× resolution, no black outline) that replace the Original's sprites for Props and effects without Blender Models: pick-ups, the saw wheel, the pick-up glow, smoke, planks, mud and the swing trail.
+2D sprites in the Cast's Look (4× resolution, no black outline) that replace the Original's sprites for Props and effects without Blender Models: the pick-up glow, planks, mud and the swing trail.
+
+**UI art**:
+The 2D UI sprites (buttons, HUD panels, HUD icons, score digits, text banners and tutorial gesture hands) remade in the wood-graffiti logo's Look at 2× resolution (`src/game/ui.json`, `public/assets/ui-*.webp`), matching each Original sprite's exact size and origin.
 
 ## Rendering
 
 **Cast layer**:
-The 3D rendering pass (`CastRenderer`) that draws the rigged Models (the Cast and Crates) lit by the Stage's sun, interleaved by depth with the 2D sprite batch.
+The 3D rendering pass (`CastRenderer`) that draws the 3D Models (the Cast, Crates, and power-ups) lit by the Stage's sun, interleaved by depth with the 2D sprite batch.
 
 **Contact shadow**:
 The soft shadow drawn on the grass blades where a grounded character, Crate, sheepball or saw wheel meets the Ground (`ShadowRenderer`).

@@ -9,13 +9,17 @@ import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { steppedClipTime, type BakedAnimation } from '../anim/clip';
 import type { RigSpec } from '../anim/solve';
-import { clamp, HEIGHT, VIEW_WIDTH } from './assets';
+import { clamp, GROUND, HEIGHT, VIEW_WIDTH } from './assets';
+import { BeanInkRenderer } from './cast-bean-ink';
+import { CrateWoodMaterial } from './cast-crate';
 import type { Actor } from './engine';
+import type { PropDef } from './cast-props';
 
 export interface PreparedModel {
   id: string;
   template: THREE.Group;
-  spec: RigSpec;
+  spec: RigSpec | null;
+  prop?: PropDef;
   clips: Map<string, BakedAnimation>;
   groundClip: boolean;
   matrixNodes: string[];
@@ -23,7 +27,7 @@ export interface PreparedModel {
 
 export interface CastLibrary {
   models: Map<string, PreparedModel>;
-  bySprite: Map<string, { model: PreparedModel; anim: BakedAnimation }>;
+  bySprite: Map<string, { model: PreparedModel; anim: BakedAnimation | null }>;
   dispose(): void;
 }
 
@@ -42,6 +46,8 @@ export interface CastDraw {
   color: number;
   alpha: number;
   ghost?: boolean;
+  /** Game simulation tick count for deterministic render-only motion on rigid props. */
+  tick?: number;
 }
 
 interface RimUniforms {
@@ -74,9 +80,11 @@ interface ModelInstance {
   materials: MaterialSlot[];
   appliedColor: number;
   appliedGhost: boolean;
+  appliedCrateId: number;
 }
 
 const STICKMAN_ID = 'models/stickman';
+const CRATE_ID = 'models/crate';
 const SHIELD_BODY_COLOR = new THREE.Color(0xf4f6fa);
 const SHIELD_FACE_COLOR = new THREE.Color(0xffffff);
 const SHIELD_EMISSIVE = new THREE.Color(0x555c68);
@@ -84,6 +92,9 @@ const GHOST_EMISSIVE = new THREE.Color(0x550808);
 const TEMP_COLOR = new THREE.Color();
 const TEMP_NORMAL = new THREE.Vector3();
 const TEMP_POINT = new THREE.Vector3();
+const TEMP_EULER = new THREE.Euler();
+const TEMP_QUAT = new THREE.Quaternion();
+const TEMP_SAVED_QUAT = new THREE.Quaternion();
 
 const compositeVertex = `
 varying vec2 at;
@@ -144,7 +155,7 @@ function createStageEnvironment() {
   const scene = new THREE.Scene();
   const sky = new THREE.SphereGeometry(40, 32, 16);
   const colors: number[] = [];
-  const top = new THREE.Color(0.50, 0.68, 0.86);
+  const top = new THREE.Color(0.5, 0.68, 0.86);
   const horizon = new THREE.Color(0.84, 0.86, 0.84);
   const ground = new THREE.Color(0.48, 0.45, 0.36);
   const c = new THREE.Color();
@@ -259,12 +270,100 @@ function prepareCastMaterial(
   if (isStickmanEye || mat.name === 'pupil') {
     baseRimScale = 0.0;
     mat.envMapIntensity = 0.25;
+  } else if (modelId.startsWith('models/powerup-')) {
+    if (mat.name === 'powerupRed') {
+      mat.color.setRGB(0.76, 0.035, 0.032);
+      mat.roughness = 0.22;
+      mat.envMapIntensity = 0.78;
+      sunColor.set(0.55, 0.22, 0.14);
+      skyColor.set(0.1, 0.06, 0.08);
+      fresnelPow = 3.2;
+      sunBias = 0.08;
+      skyBias = 0.2;
+    } else if (mat.name === 'powerupRedSide') {
+      mat.color.setRGB(0.32, 0.012, 0.018);
+      mat.roughness = 0.3;
+      mat.envMapIntensity = 0.45;
+      sunColor.set(0.28, 0.1, 0.08);
+      fresnelPow = 3.0;
+      sunBias = 0.15;
+    } else if (mat.name === 'powerupIvory') {
+      mat.color.setRGB(0.86, 0.8, 0.7);
+      mat.roughness = 0.34;
+      mat.envMapIntensity = 0.36;
+      sunColor.set(0.22, 0.19, 0.12);
+      fresnelPow = 2.8;
+      sunBias = 0.16;
+      lightScale.set(1.06, 1.0, 0.92, 0.0);
+    } else if (mat.name === 'powerupWing') {
+      mat.color.setRGB(0.86, 0.8, 0.7);
+      mat.roughness = 0.48;
+      mat.envMapIntensity = 0.18;
+      sunColor.set(0.2, 0.17, 0.1);
+      fresnelPow = 3.0;
+      sunBias = 0.2;
+      lightScale.set(1.14, 1.0, 0.68, 0.0);
+    } else if (mat.name === 'powerupBezel') {
+      mat.color.setRGB(0.038, 0.042, 0.052);
+      mat.roughness = 0.38;
+      mat.metalness = 0.14;
+      mat.envMapIntensity = 0.45;
+      sunColor.set(0.95, 0.82, 0.56);
+      skyColor.set(0.12, 0.16, 0.22);
+      fresnelPow = 2.6;
+      sunBias = 0.08;
+      skyBias = 0.22;
+    } else if (mat.name === 'powerupSilver') {
+      mat.color.setRGB(0.82, 0.84, 0.86);
+      mat.roughness = 0.26;
+      mat.metalness = 0.36;
+      mat.envMapIntensity = 0.88;
+      sunColor.set(0.3, 0.28, 0.24);
+      fresnelPow = 2.8;
+      sunBias = 0.12;
+    } else if (mat.name === 'powerupWood') {
+      mat.roughness = 0.62;
+      mat.envMapIntensity = 0.42;
+      sunColor.set(0.24, 0.16, 0.08);
+      fresnelPow = 2.8;
+      sunBias = 0.18;
+    } else if (mat.name === 'steel') {
+      mat.color.setRGB(0.56, 0.59, 0.63);
+      mat.metalness = 0.42;
+      mat.roughness = 0.32;
+      mat.envMapIntensity = 0.92;
+      sunColor.set(0.28, 0.27, 0.24);
+      skyColor.set(0.12, 0.15, 0.18);
+      fresnelPow = 2.8;
+      sunBias = 0.1;
+      skyBias = 0.2;
+    } else if (mat.name === 'steelPanel') {
+      mat.color.setRGB(0.32, 0.35, 0.39);
+      mat.metalness = 0.52;
+      mat.roughness = 0.44;
+      mat.envMapIntensity = 0.86;
+      sunColor.set(0.18, 0.18, 0.17);
+      skyColor.set(0.1, 0.13, 0.16);
+      fresnelPow = 3.0;
+      sunBias = 0.14;
+      skyBias = 0.22;
+    } else if (mat.name === 'steelDark') {
+      mat.color.setRGB(0.08, 0.09, 0.11);
+      mat.metalness = 0.42;
+      mat.roughness = 0.42;
+      mat.envMapIntensity = 0.65;
+      sunColor.set(0.3, 0.26, 0.2);
+      fresnelPow = 2.8;
+      sunBias = 0.14;
+    } else {
+      mat.envMapIntensity = 0.45;
+    }
   } else if (mat.name === 'rubber' || mat.name === 'grip') {
     // Charcoal-black rubber: neutralize the GLB's slight blue bias so cores stay crisp black.
     // Thin limbs (stickman) get a bright warm sun-side edge; plump bodies (bean) keep a tight
     // thin warm rim with zero cool sky wash so they never turn pale grey.
     if (modelId === 'models/bean') {
-      mat.color.setRGB(0.011, 0.011, 0.010);
+      mat.color.setRGB(0.011, 0.011, 0.01);
       mat.roughness = 0.36;
       mat.envMapIntensity = 0.24;
       sunColor.set(0.85, 0.72, 0.46);
@@ -278,12 +377,12 @@ function prepareCastMaterial(
       skyColor.set(0.0, 0.0, 0.0);
       fresnelPow = 1.92;
       sunBias = -0.02;
-      skyBias = 0.20;
+      skyBias = 0.2;
     } else {
-      mat.color.setRGB(0.010, 0.010, 0.010);
+      mat.color.setRGB(0.01, 0.01, 0.01);
       mat.roughness = Math.max(mat.roughness ?? 0.42, 0.44);
-      mat.envMapIntensity = 0.20;
-      sunColor.set(0.84, 0.72, 0.50);
+      mat.envMapIntensity = 0.2;
+      sunColor.set(0.84, 0.72, 0.5);
       skyColor.set(0.0, 0.0, 0.0);
       fresnelPow = 2.9;
       sunBias = 0.14;
@@ -294,11 +393,11 @@ function prepareCastMaterial(
     // the squashed death puddle deep cerulean instead of catching grazing sky mirror reflection.
     mat.color.setRGB(0.036, 0.292, 0.595);
     mat.envMapIntensity = 0.72;
-    sunColor.set(0.46, 0.60, 0.70);
-    skyColor.set(0.30, 0.44, 0.54);
+    sunColor.set(0.46, 0.6, 0.7);
+    skyColor.set(0.3, 0.44, 0.54);
     fresnelPow = 4.2;
     sunBias = 0.04;
-    skyBias = 0.10;
+    skyBias = 0.1;
     lightScale.set(1.0, 1.0, 1.0, 1.0);
   } else if (mat.name === 'bone') {
     // Matte warm ivory bone lifted to match the concept skull luminance while keeping warm shadow fill.
@@ -307,7 +406,7 @@ function prepareCastMaterial(
     sunColor.set(0.18, 0.14, 0.08);
     fresnelPow = 3.0;
     sunBias = 0.22;
-    lightScale.set(1.04, 1.0, 1.10, 0.0);
+    lightScale.set(1.04, 1.0, 1.1, 0.0);
   } else if (mat.name === 'steelPanel') {
     // Recessed shield body: neutral satin gunmetal weighted toward broad X-symmetric IBL and
     // hemisphere fill (attenuated direct key) so right- and left-facing shields share the concept grey.
@@ -332,7 +431,7 @@ function prepareCastMaterial(
     skyColor.set(0.08, 0.09, 0.09);
     fresnelPow = 3.2;
     sunBias = 0.15;
-    skyBias = 0.20;
+    skyBias = 0.2;
     lightScale.set(0.32, 0.08, 1.18, 0.0);
   } else if (mat.name === 'steelDark') {
     mat.color.setRGB(0.19, 0.205, 0.225);
@@ -349,7 +448,7 @@ function prepareCastMaterial(
     sunColor.set(0.16, 0.14, 0.09);
     fresnelPow = 3.0;
     sunBias = 0.22;
-    lightScale.set(0.68, 0.78, 1.30, 0.0);
+    lightScale.set(0.68, 0.78, 1.3, 0.0);
   } else if (mat.name === 'wool') {
     // Sheep wool: lower ambient fill deepens the shaded undersides and lobe crevices while keeping
     // the sunlit upper fleece bright.
@@ -357,7 +456,7 @@ function prepareCastMaterial(
     sunColor.set(0.16, 0.14, 0.09);
     fresnelPow = 3.0;
     sunBias = 0.22;
-    lightScale.set(1.16, 1.0, 0.80, 0.0);
+    lightScale.set(1.16, 1.0, 0.8, 0.0);
   } else if (mat.name === 'eyeWhite') {
     // Matte light surfaces: warm-neutral ground bounce keeps shadow sides luminous without flattening form.
     mat.envMapIntensity = 0.28;
@@ -365,10 +464,11 @@ function prepareCastMaterial(
     fresnelPow = 3.0;
     sunBias = 0.22;
   } else if (modelId === 'models/crate') {
-    mat.envMapIntensity = 0.40;
-    sunColor.set(0.16, 0.13, 0.08);
-    fresnelPow = 2.8;
-    sunBias = 0.18;
+    mat.envMapIntensity = 0.42;
+    sunColor.set(0.24, 0.17, 0.08);
+    fresnelPow = 2.6;
+    sunBias = 0.14;
+    lightScale.set(1.04, 1.0, 1.12, 0.0);
   } else {
     mat.envMapIntensity = 0.35;
   }
@@ -475,6 +575,7 @@ function cloneInstance(model: PreparedModel): ModelInstance {
     materials,
     appliedColor: -1,
     appliedGhost: false,
+    appliedCrateId: -1,
   };
 }
 
@@ -571,6 +672,7 @@ export class CastRenderer {
   private compositeCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private compositeGeometry = new THREE.PlaneGeometry(2, 2);
   private compositeMaterial: THREE.ShaderMaterial;
+  private beanInk = new BeanInkRenderer();
 
   private bound = new Map<Actor, ModelInstance>();
   private free = new Map<string, ModelInstance[]>();
@@ -585,7 +687,7 @@ export class CastRenderer {
     // one warm sun key up and to the right (+X, +Y, +Z), sunlit sky / warm grass-soil ground bounce
     // hemisphere fill (no second directional light so glossy jelly keeps a single round highlight),
     // and per-material Fresnel rims in prepareCastMaterial.
-    const hemi = new THREE.HemisphereLight(0xd8e8f4, 0x7c7b72, 0.50);
+    const hemi = new THREE.HemisphereLight(0xd8e8f4, 0x7c7b72, 0.5);
     const key = new THREE.DirectionalLight(0xffe9c2, 2.32);
     key.position.set(220, 380, 300);
     this.scene.add(hemi, key);
@@ -714,35 +816,96 @@ export class CastRenderer {
     const { model, anim } = entry;
     // Sample the baked rig clip at the sprite's whole frame and loop count so 3D stays on the 2D pose.
     // The loop is counted for an actor that is not drawn too, so it comes back on the right one.
-    const pos = Math.max(0, draw.frame) % anim.count;
-    const loop = this.loopOf(draw.loopSource, draw.sprite, pos);
+    const pos = anim ? Math.max(0, draw.frame) % anim.count : 0;
+    const loop = anim ? this.loopOf(draw.loopSource, draw.sprite, pos) : 0;
 
     // An actor wholly off the screen (a sheepball kicked away) would still cost a full-screen pass.
     const reach = OFFSCREEN_REACH * Math.max(Math.abs(draw.sx), Math.abs(draw.sy));
-    if (draw.x < -reach || draw.x > logicalWidth + reach || draw.y < -reach || draw.y > HEIGHT + reach) return;
+    if (draw.x < -reach || draw.x > logicalWidth + reach || draw.y < -reach || draw.y > HEIGHT + reach)
+      return;
 
     this.ensureGpu(gl, worldTarget.width, worldTarget.height);
     const target = this.castTarget!;
-    const inst = this.acquire(model, draw.actor, !!draw.ghost);
-    if (inst.activeSprite !== draw.sprite) {
-      inst.activeAction?.stop();
-      let action = inst.actions.get(draw.sprite);
-      if (!action) {
-        action = inst.mixer.clipAction(anim.clip);
-        inst.actions.set(draw.sprite, action);
-      }
-      action.reset().play();
-      inst.activeAction = action;
-      inst.activeSprite = draw.sprite;
+
+    // Bean death (`s_bean_die`): render the procedural two-sphere ink field through the 3D
+    // smooth-union metaball shader so the spheres merge, neck and disintegrate in the bean's matte look.
+    if (draw.sprite === 's_bean_die') {
+      const steppedFrame = Math.floor(pos);
+      if (!this.beanInk.prepare(steppedFrame, draw.x, draw.y, draw.sx, draw.sy, draw.angle, draw.color))
+        return;
+      this.camera.right = logicalWidth;
+      this.camera.updateProjectionMatrix();
+      this.scene.add(this.beanInk.wrapper);
+      gl.setRenderTarget(target);
+      gl.setClearColor(0x000000, 0);
+      gl.clear(true, true, false);
+      gl.render(this.scene, this.camera);
+      this.scene.remove(this.beanInk.wrapper);
+      this.compositeMaterial.uniforms.opacity!.value = alpha;
+      gl.setRenderTarget(worldTarget);
+      gl.render(this.compositeScene, this.compositeCamera);
+      return;
     }
-    inst.activeAction!.time = steppedClipTime(anim, pos, loop);
-    inst.mixer.update(0);
+
+    const inst = this.acquire(model, draw.actor, !!draw.ghost);
+    if (anim) {
+      if (inst.activeSprite !== draw.sprite) {
+        inst.activeAction?.stop();
+        let action = inst.actions.get(draw.sprite);
+        if (!action) {
+          action = inst.mixer.clipAction(anim.clip);
+          inst.actions.set(draw.sprite, action);
+        }
+        action.reset().play();
+        inst.activeAction = action;
+        inst.activeSprite = draw.sprite;
+      }
+      inst.activeAction!.time = steppedClipTime(anim, pos, loop);
+      inst.mixer.update(0);
+    }
+
+    // A crate dropping from the sky holds frame 0 while vy > 0; add a smooth, deterministic 3D
+    // tumble driven solely by altitude and actor id, easing to 0 before impact so landing never pops.
+    // Restore the mixer's quaternion after rendering so paused/held frames never accumulate tumble
+    // across Three.js PropertyMixer cache hits.
+    let tumbledCrate: THREE.Object3D | null = null;
+    if (model.id === CRATE_ID) {
+      const crateId = draw.actor?.id ?? 0;
+      if (inst.appliedCrateId !== crateId) {
+        inst.appliedCrateId = crateId;
+        for (const slot of inst.materials) {
+          if (slot.material instanceof CrateWoodMaterial) slot.material.setVariantForActor(crateId);
+        }
+      }
+      if (draw.actor && !draw.actor.kicked && draw.actor.vy > 0 && draw.y < GROUND) {
+        const crateNode = inst.root.getObjectByName('crate');
+        if (crateNode) {
+          tumbledCrate = crateNode;
+          TEMP_SAVED_QUAT.copy(crateNode.quaternion);
+          const fallT = clamp((GROUND - draw.y) / GROUND, 0, 1);
+          const ease = fallT * fallT;
+          const phase = (draw.actor.id * 2.3999632) % (Math.PI * 2);
+          const tumbleYaw = Math.sin(fallT * Math.PI * 1.5 + phase) * 0.2 * ease;
+          const tumblePitch = Math.cos(fallT * Math.PI * 1.2 + phase * 0.7) * 0.1 * ease;
+          TEMP_EULER.set(tumblePitch, tumbleYaw, 0, 'XYZ');
+          TEMP_QUAT.setFromEuler(TEMP_EULER);
+          crateNode.quaternion.premultiply(TEMP_QUAT);
+        }
+      }
+    }
 
     // Place in 3D space (+X right, +Y up, +Z toward camera).
     const rad = (draw.angle * Math.PI) / 180;
     const zScale = (Math.abs(draw.sx) + Math.abs(draw.sy)) / 2;
     inst.wrapper.position.set(draw.x, -draw.y, 0);
-    inst.wrapper.rotation.set(0, 0, rad);
+    if (model.prop) {
+      const { pitch, yaw } = model.prop.pose(draw.actor, draw.tick ?? 0);
+      inst.wrapper.rotation.order = 'YXZ';
+      inst.wrapper.rotation.set(pitch, yaw, rad);
+    } else {
+      inst.wrapper.rotation.order = 'XYZ';
+      inst.wrapper.rotation.set(0, 0, rad);
+    }
     inst.wrapper.scale.set(draw.sx, draw.sy, zScale);
     inst.wrapper.updateMatrixWorld(true);
 
@@ -766,6 +929,7 @@ export class CastRenderer {
     gl.clear(true, true, false);
     gl.render(this.scene, this.camera);
     this.scene.remove(inst.wrapper);
+    if (tumbledCrate) tumbledCrate.quaternion.copy(TEMP_SAVED_QUAT);
 
     // Composite onto worldTarget with NeutralToneMapping, linear -> sRGB, and actor alpha.
     this.compositeMaterial.uniforms.opacity!.value = alpha;
@@ -775,8 +939,7 @@ export class CastRenderer {
 
   dispose() {
     for (const inst of this.bound.values()) disposeObjectTree(inst.root, false);
-    for (const bucket of this.free.values())
-      for (const inst of bucket) disposeObjectTree(inst.root, false);
+    for (const bucket of this.free.values()) for (const inst of bucket) disposeObjectTree(inst.root, false);
     for (const inst of this.ghosts.values()) disposeObjectTree(inst.root, false);
     this.bound.clear();
     this.free.clear();
@@ -788,5 +951,6 @@ export class CastRenderer {
     this.dropEnvironment();
     this.compositeGeometry.dispose();
     this.compositeMaterial.dispose();
+    this.beanInk.dispose();
   }
 }

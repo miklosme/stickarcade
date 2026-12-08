@@ -4,7 +4,7 @@
 import bpy, bmesh, math, random
 from mathutils import Vector, Matrix
 
-REPO = '/home/miklosme/github/stickarcade-3D'
+REPO = globals().get('REPO', '/home/miklosme/github/stickarcade-3D')
 
 
 def reset():
