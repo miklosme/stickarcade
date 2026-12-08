@@ -101,9 +101,10 @@ The current phase is in the Status section of `RIGGING.md`.
   between poses remains available in the viewer and animation preview.
 - **Facing left is a mirror image** of the model, the same as the sprite flip (`image_xscale = -1`).
   The Skeleton's sword switches hands; silhouettes and hitboxes keep matching.
-- **The look is defined in `DESIGN.md`:** the polished look of a top-earning stylized mobile game,
-  with a clean toy-like cast in front of a hand-painted cartoon stage. Read it before making or
-  changing anything that is seen. The concept art it is drawn from is in `concept-art/`.
+- **The look is defined in `DESIGN.md`:** the polished look of a top-earning stylized 3D mobile
+  game, with a clean toy-like cast in front of a matching stylized 3D-rendered 2D stage (like the
+  barn, windmill tower, and ground). Read it before making or changing anything that is seen. The
+  concept art it is drawn from is in `concept-art/`.
 
 ## Image models
 
