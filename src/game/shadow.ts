@@ -65,7 +65,7 @@ uniform vec4 uPos[${MAX_SHADOWS}]; // cx, cy, rx, ry
 uniform vec4 uOpt[${MAX_SHADOWS}]; // strength, flatSpan, 0, 0
 uniform vec3 uTint;
 uniform sampler2D uGround;
-uniform vec4 uGroundRect; // viewX, groundY, groundW, groundH
+uniform vec4 uGroundRect; // viewX - groundX, groundY, groundW, groundH
 uniform float uHasGround;
 varying vec2 vPos;
 
@@ -586,7 +586,7 @@ export class ShadowRenderer {
       this.posUniforms[i]!.set(s.cx, s.cy, s.rx, s.ry);
       this.optUniforms[i]!.set(s.strength, s.flatSpan, 0, 0);
     }
-    this.groundRect.x = g.viewX;
+    this.groundRect.x = g.viewX - stage.layers.ground!.x;
     this.material.uniforms.uCount!.value = count;
     const bandHeight = BAND_BOTTOM - BAND_TOP;
     this.mesh.position.set(g.width * 0.5, BAND_TOP + bandHeight * 0.5, 0);

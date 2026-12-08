@@ -361,7 +361,8 @@ precision highp float;
 
 uniform sampler2D uField;
 uniform sampler2D uGround;
-uniform vec4 uGroundRect; // viewX, groundY, groundW, groundH
+uniform vec4 uGroundRect; // viewX - groundX, groundY, groundW, groundH
+uniform float uGroundX;   // ground layer origin X in world game px
 uniform vec4 uBandRect;   // viewWidth, bandTop, bandHeight, hasGround
 uniform vec2 uTexel;      // 1 / bandTargetWidth, 1 / bandTargetHeight
 uniform vec4 uTint;       // rgb tint, a = actor.alpha
@@ -427,7 +428,7 @@ bool sampleSplash(
 
   // On the standing top grass fringe, world-locked blade selectivity darkens individual blades
   // while leaving neighboring blades bright yellow.
-  float wx = vPos.x + uGroundRect.x;
+  float wx = vPos.x + uGroundRect.x + uGroundX;
   float bladeWave = 0.5 + 0.5 * sin(wx * 1.55 + sin(wx * 0.43) * 1.9);
   float bladeMod = mix(1.0, mix(0.14, 1.32, smoothstep(0.28, 0.70, bladeWave)), isTop);
 
@@ -563,6 +564,7 @@ export class MudSplashRenderer {
       uField: { value: null as THREE.Texture | null },
       uGround: { value: groundTexture ?? null },
       uGroundRect: { value: this.groundRect },
+      uGroundX: { value: stage.layers.ground!.x },
       uBandRect: { value: this.bandRect },
       uTexel: { value: this.texel },
       uTint: { value: this.tint },
@@ -684,7 +686,7 @@ export class MudSplashRenderer {
         this.ensureTarget(gl, worldTarget.width, worldTarget.height);
         this.fieldCamera.right = g.width;
         this.fieldCamera.updateProjectionMatrix();
-        this.groundRect.x = g.viewX;
+        this.groundRect.x = g.viewX - stage.layers.ground!.x;
         this.bandRect.x = g.width;
         this.compositeMesh.position.set(g.width * 0.5, MUD_BAND_TOP + BAND_HEIGHT * 0.5, 0);
         this.compositeMesh.scale.set(g.width, BAND_HEIGHT, 1);

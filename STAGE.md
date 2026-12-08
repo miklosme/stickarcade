@@ -131,7 +131,9 @@ numbers that place things are in `LAYOUT` at the top of the script.
 - **Past the frame.**
   - Hedge and ground: the extensions are stitched onto the frame's strip. Each one lies over the
     strip's last 30% and takes over in a short cross-fade, after its colours are matched to the
-    strip's.
+    strip's. The ground keeps the painted overhang past both world edges (`x: -23`, `w: 2047`,
+    covering world x `-23..2024`, 4094 px at 2×) so camera shake (up to ±8 game pixels) never
+    exposes its edge.
   - Bushes: the three slices are placed 1:1 at fixed layer columns (`bushes-left` at 0, `bushes`
     at 410, `bushes-right` at 1007), each 853 game pixels wide, with 64-game-pixel cross-fades
     where they overlap. Paint that reaches more than 3 game pixels outside `stage/masks/bushes.webp`

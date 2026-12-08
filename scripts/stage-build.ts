@@ -56,8 +56,11 @@ const LAYOUT = {
     bottom: 376,
   },
   trees: { width: 1440, rate: 0.5, bottom: 384 },
-  // the ground is in world coordinates: the frame shows world x 574..1427
-  ground: { width: 2000, x0: FRAME_VIEW_X, left: ['ground-left'], right: ['ground-right'] },
+  // the ground is in world coordinates: the frame shows world x 574..1427.
+  // pad: extend past both world edges (0 and 2000) so camera shake (up to ±8 px) never exposes
+  // the ground's edge; the existing ground-left / ground-right panorama reaches -23..2024 (4094 px
+  // at 2×, within WebGL's 4096 texture limit).
+  ground: { width: 2000, pad: 24, x0: FRAME_VIEW_X, left: ['ground-left'], right: ['ground-right'] },
   // the windmill's origin on the frame: 480 + layer(0.8), on the ground line; the hub is 170 above
   // tower: the height of s_windmill, which the Concept frame keeps
   windmill: { x: 480 + ((FRAME_VIEW_X * 0.8 - 8) | 0) - FRAME_VIEW_X, hub: 170, tower: 246 },
@@ -629,12 +632,12 @@ async function bushes() {
 }
 
 async function ground() {
-  const { width, x0, left, right } = LAYOUT.ground;
+  const { width, pad, x0, left, right } = LAYOUT.ground;
   const { img: src, x0: own, w } = await panorama('ground', left, right);
-  const dst = canvas(width * K, VIEW.h * K);
+  const dst = canvas((width + 2 * pad) * K, VIEW.h * K);
   const s = (VIEW.w * K) / w;
-  draw(dst, src, 0, 0, src.w, src.h, x0 * K - own * s, 0, src.w * s, VIEW.h * K);
-  await save('ground', dst);
+  draw(dst, src, 0, 0, src.w, src.h, (x0 + pad) * K - own * s, 0, src.w * s, VIEW.h * K);
+  await save('ground', dst, -pad);
 }
 
 /**
