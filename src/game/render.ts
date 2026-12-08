@@ -450,13 +450,21 @@ export class Batch {
   ) {
     let chars = [...String(value)];
     const uiFont = !this.original && this.materials.length > 1 && font !== 'digits' ? ui.fonts?.[font] : undefined;
+    // one lookup for measuring and drawing, so an unsupported character takes the width of the `?`
+    // that is drawn for it
+    const uiGlyph = (c: string) => uiFont?.glyphs[c] ?? uiFont?.glyphs['?'];
+    const fontGlyph = (c: string) => assets.fonts[font]!.glyphs[c] ?? assets.fonts[font]!.glyphs['?'];
     const measure = (cs: string[]) =>
       cs.reduce(
         (w, c) =>
           w +
           (font === 'digits'
-            ? (assets.digitMetrics[+c]?.width ?? 0) + 5
-            : (uiFont?.glyphs[c]?.shift ?? assets.fonts[font]!.glyphs[c]?.shift ?? 0)),
+            ? assets.digitMetrics[+c]
+              ? assets.digitMetrics[+c]!.width + 5
+              : 0
+            : uiFont
+              ? (uiGlyph(c)?.shift ?? 0)
+              : (fontGlyph(c)?.shift ?? 0)),
         0,
       );
     while (chars.length && measure(chars) > maxWidth) chars.pop();
@@ -480,12 +488,12 @@ export class Batch {
         this.quad(region, xx, y, region.w, region.h, 0, 0, 1, 1, 0, color, alpha);
         xx += metric.width + 5;
       } else if (uiFont) {
-        const glyph = uiFont.glyphs[c] ?? uiFont.glyphs['?'];
+        const glyph = uiGlyph(c);
         if (!glyph) continue;
         this.artQuad(glyph, UI_PAGE_OFFSET, xx, y, 1, 1, 0, color, alpha);
         xx += glyph.shift;
       } else {
-        const glyph = assets.fonts[font]!.glyphs[c] ?? assets.fonts[font]!.glyphs['?'];
+        const glyph = fontGlyph(c);
         if (!glyph) continue;
         this.quad(glyph, xx + glyph.offset, y, glyph.w, glyph.h, 0, 0, 1, 1, 0, color, alpha);
         xx += glyph.shift;
@@ -959,7 +967,7 @@ export class GameRenderer {
               color: e.color,
               alpha: e.alpha,
               tick: g.tickCount,
-              beanFlight: e.sprite === 's_bean_die' ? beanDeathFlightOf(e, g.player) : undefined,
+              beanFlight: e.sprite === 's_bean_die' ? beanDeathFlightOf(e) : undefined,
             },
           });
         }
@@ -1031,7 +1039,7 @@ export class GameRenderer {
       // the ground goes over the Cast: its grass stands in front of their feet
       gl.setRenderTarget(this.worldTarget);
       gl.render(this.groundScene, this.camera);
-      this.shadowRenderer.render(gl, g, this.cast!, this.camera, (e) => beanDeathFlightOf(e, g.player));
+      this.shadowRenderer.render(gl, g, this.cast!, this.camera, (e) => beanDeathFlightOf(e));
       this.mudRenderer.render(gl, g, this.camera, this.worldTarget);
     }
 

@@ -9,23 +9,20 @@ import { expect, test } from 'bun:test';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { assets } from '../game/assets';
+import { Game } from '../game/engine';
+import { Scoreboard } from '../game/scores';
 import beanRig from '../rig/characters/bean';
 import model, {
   BEAN_DISSOLVED,
   BEAN_KICK_FLIGHT_K,
   BEAN_KICK_FLIGHT_MAX,
   BEAN_KICK_FLIGHT_MIN,
-  BEAN_KICK_REACH_MAX,
-  BEAN_KICK_REACH_MIN,
-  BEAN_PUNCH_REACH_MAX,
-  BEAN_PUNCH_REACH_MIN,
   beanDeathField,
   beanDeathFlightOf,
   beanKickFlightDistance,
   bodyOf,
   DEFAULT_BEAN_UPPER_FLIGHT,
-  observeBeanDeaths,
-  resolveBeanDeathFlight,
+  latchBeanMeleeDeaths,
 } from './bean';
 import { bakeAnimation, prepareModel } from './clip';
 
@@ -210,61 +207,36 @@ test('bean: kick death flight distance is inverse to player distance, clamped, a
   expect(beanKickFlightDistance(20)).toBeGreaterThan(beanKickFlightDistance(80));
   expect(beanKickFlightDistance(200)).toBe(BEAN_KICK_FLIGHT_MIN);
 
-  const kickingRight = {
-    alive: true,
-    visible: true,
-    x: 500,
-    sx: 1,
-    sprite: 's_stickman_kick',
-    action: 'kick',
-  };
-  const kickingLeft = { ...kickingRight, sx: -1 };
+  // The flight is latched at the kill inside the real `Game.hit`, from the player's position then.
+  const game = new Game(853, new Scoreboard(), () => 0.5);
+  game.start();
+  game.tutorial = null;
+  game.actors = game.actors.filter((e) => e.kind !== 'intro');
+  game.player.visible = true;
+  latchBeanMeleeDeaths(game);
+  const deadBean = () => game.actors.findLast((e) => e.sprite === 's_bean_die')!;
+  for (const [attack, sx, dx] of [
+    ['kick', 1, 30],
+    ['kick', -1, 70],
+    ['kick', 1, 90],
+  ] as const) {
+    game.player.sx = sx;
+    const bean = game.spawnEnemy('bean', game.player.x + sx * dx);
+    game.hit(attack);
+    expect(bean.alive).toBe(false);
+    const dead = deadBean();
+    expect(beanDeathFlightOf(dead)).toBe(beanKickFlightDistance(dead.x - game.player.x));
+    // It never shifts mid-flight when the stickman moves away afterwards.
+    const latched = beanDeathFlightOf(dead);
+    game.player.x += 300;
+    expect(beanDeathFlightOf(dead)).toBe(latched);
+    game.player.x -= 300;
+  }
+  // A Bean killed some other way (saw wheel, rolling crate, sheepball) keeps the default flight.
+  game.kill(game.spawnEnemy('bean', game.player.x + 20));
+  expect(beanDeathFlightOf(deadBean())).toBe(DEFAULT_BEAN_UPPER_FLIGHT);
 
-  // Close kick flies further than far kick (both facings).
-  const closeRight = resolveBeanDeathFlight({ x: 520, sx: -1 }, kickingRight);
-  const farRight = resolveBeanDeathFlight({ x: 590, sx: -1 }, kickingRight);
-  expect(closeRight).toBe(beanKickFlightDistance(20));
-  expect(farRight).toBe(beanKickFlightDistance(90));
-  expect(closeRight).toBeGreaterThan(farRight);
-  expect(farRight).toBeGreaterThan(DEFAULT_BEAN_UPPER_FLIGHT);
-
-  const closeLeft = resolveBeanDeathFlight({ x: 480, sx: 1 }, kickingLeft);
-  const farLeft = resolveBeanDeathFlight({ x: 410, sx: 1 }, kickingLeft);
-  expect(closeLeft).toBe(closeRight);
-  expect(farLeft).toBe(farRight);
-
-  // Punch kills use the derived punch reach window (60 ± 36 ± 44, -5 slide -> [-25, 140]).
-  expect(BEAN_KICK_REACH_MIN).toBe(-43);
-  expect(BEAN_KICK_REACH_MAX).toBe(122);
-  expect(BEAN_PUNCH_REACH_MIN).toBe(-25);
-  expect(BEAN_PUNCH_REACH_MAX).toBe(140);
-  const punchingRight = { ...kickingRight, action: 'punch', sprite: 's_stickman_punch' };
-  expect(resolveBeanDeathFlight({ x: 520, sx: -1 }, punchingRight)).toBe(beanKickFlightDistance(20));
-  expect(resolveBeanDeathFlight({ x: 635, sx: -1 }, punchingRight)).toBe(beanKickFlightDistance(135));
-  expect(resolveBeanDeathFlight({ x: 635, sx: -1 }, kickingRight)).toBe(DEFAULT_BEAN_UPPER_FLIGHT);
-  expect(resolveBeanDeathFlight({ x: 650, sx: -1 }, punchingRight)).toBe(DEFAULT_BEAN_UPPER_FLIGHT);
-  expect(
-    resolveBeanDeathFlight({ x: 540, sx: -1 }, { ...punchingRight, sprite: 's_stickman_headup' }),
-  ).toBe(beanKickFlightDistance(40));
-
-  // observeBeanDeaths latches the flight distance on the death tick so it never changes mid-flight
-  // after the stickman finishes attacking and moves away.
-  const dyingBean = { alive: true, sprite: 's_bean_die', x: 530, sx: -1 };
-  observeBeanDeaths({ actors: [dyingBean], player: kickingRight });
-  const movedPlayer = { ...kickingRight, x: 700, action: 'run', sprite: 's_stickman_run' };
-  expect(beanDeathFlightOf(dyingBean, movedPlayer)).toBe(beanKickFlightDistance(30));
-
-  // Non-melee causes (standing/running player, hidden player, or out-of-reach projectile kill)
-  // keep the default trajectory.
-  expect(resolveBeanDeathFlight({ x: 540, sx: -1 }, { ...kickingRight, visible: false })).toBe(
-    DEFAULT_BEAN_UPPER_FLIGHT,
-  );
-  expect(
-    resolveBeanDeathFlight({ x: 540, sx: -1 }, { ...kickingRight, action: 'run', sprite: 's_stickman_run' }),
-  ).toBe(DEFAULT_BEAN_UPPER_FLIGHT);
-  expect(resolveBeanDeathFlight({ x: 700, sx: -1 }, kickingRight)).toBe(DEFAULT_BEAN_UPPER_FLIGHT);
-  expect(resolveBeanDeathFlight({ x: 400, sx: -1 }, kickingRight)).toBe(DEFAULT_BEAN_UPPER_FLIGHT);
-
+  const closeRight = beanKickFlightDistance(20);
   // Dynamic flight moves the upper sphere and its impact bounce drops further backward (-X in model space)
   // while keeping frame 0, the lower sphere, and the dissolve frame unchanged.
   const def0 = beanDeathField(0, DEFAULT_BEAN_UPPER_FLIGHT);

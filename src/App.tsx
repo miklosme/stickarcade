@@ -1,3 +1,4 @@
+import { latchBeanMeleeDeaths } from './anim/bean';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -100,7 +101,9 @@ export default function App() {
     } catch {
       board = new Scoreboard();
     }
-    return new Game(size.logicalWidth, board);
+    const game = new Game(size.logicalWidth, board);
+    latchBeanMeleeDeaths(game);
+    return game;
   }, []);
   const audio = useMemo(() => new GameAudio(), []);
   const inputDevice = useMemo(

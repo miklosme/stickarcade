@@ -372,9 +372,13 @@ if (import.meta.main) {
   let free = 4;
   const waiting: (() => void)[] = [];
   const done = new Map<string, Promise<void>>();
+  const visiting: string[] = [];
   const start = (job: Job): Promise<void> => {
     let p = done.get(job.name);
     if (!p) {
+      if (visiting.includes(job.name))
+        throw new Error(`stage jobs read from each other: ${[...visiting, job.name].join(' -> ')}`);
+      visiting.push(job.name);
       p = (async () => {
         const deps = selected.filter((j) => readsFrom(job).includes(j.name));
         try {
@@ -399,6 +403,7 @@ if (import.meta.main) {
         console.log(result);
         if (result.startsWith('FAIL')) throw new Error(`${job.name} failed`);
       })();
+      visiting.pop();
       done.set(job.name, p);
     }
     return p;

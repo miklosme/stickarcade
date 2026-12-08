@@ -138,9 +138,9 @@ Above the scalloped top and directly below the straight horizontal bottom cut of
   },
   {
     name: 'trees',
-    refs: ['card:trees-frame', 'stage/art/barn.webp', 'stage/art/bushes.webp'],
+    refs: ['card:trees-frame', 'stage/art/barn.webp', 'stage/art/ground.webp'],
     key: 'magenta',
-    prompt: `Image 1 is a strict 1:1 silhouette mask template of two trees (flat matte golden-ochre crown silhouettes + flat matte terracotta trunk/branch silhouettes on pure magenta #ff00ff). Image 2 (barn) and Image 3 (stylized 3D bushes) are finished stage assets of this top-earning stylized 3D mobile game, showing the target polished stylized 3D-rendered look (clean sculpted forms, smooth soft-shaded 3D volumes, warm upper-right sunlight, soft ambient occlusion in crevices, crisp clean edges, NO visible brush strokes and NO gouache).
+    prompt: `Image 1 is a strict 1:1 silhouette mask template of two trees (flat matte golden-ochre crown silhouettes + flat matte terracotta trunk/branch silhouettes on pure magenta #ff00ff). Image 2 (barn) and Image 3 (stylized 3D ground with sculpted grass tufts) are finished stage assets of this top-earning stylized 3D mobile game, showing the target polished stylized 3D-rendered look (clean sculpted forms, smooth soft-shaded 3D volumes, warm upper-right sunlight, soft ambient occlusion in crevices, crisp clean edges, NO visible brush strokes and NO gouache).
 
 STRICT MASK & SILHOUETTE RULE (CRITICAL):
 - Image 1 ALREADY shows 100% of the exact footprint of BOTH trees — their exact canopy outlines, widths, heights, trunk shapes, branch positions, and huge empty magenta margins!
@@ -149,7 +149,7 @@ STRICT MASK & SILHOUETTE RULE (CRITICAL):
 
 Crowns & VARIED FOLIAGE CLUSTERING (CRITICAL):
 - BOTH the smaller left tree AND the larger middle tree stand at the EXACT SAME foreground depth with ZERO atmospheric haze — render BOTH trees with the EXACT SAME warm golden-ochre hue, saturation and brightness! Do NOT make the left tree pale, washed-out, foggy or peach-beige!
-- Avoid uniform giant dough-like or popcorn-like round balls! Inside each crown's exact silhouette from image 1, build the canopy out of varied, layered medium-and-small sculpted 3D leaf clusters and crisp overlapping scalloped foliage tufts (matching the varied leafy cluster sculpting of image 3's bushes, without copying image 3's green colour), NO visible gouache brushwork, NO hand-painted strokes, NO flat cel-shading, and NO photorealistic micro-noise.
+- Avoid uniform giant dough-like or popcorn-like round balls! Inside each crown's exact silhouette from image 1, build the canopy out of varied, layered medium-and-small sculpted 3D leaf clusters and crisp overlapping scalloped foliage tufts (matching the chunky sculpted cluster modelling of image 3's grass tufts, without copying image 3's yellow-green colour), NO visible gouache brushwork, NO hand-painted strokes, NO flat cel-shading, and NO photorealistic micro-noise.
 - Keep the colour strictly TRUE WARM GOLDEN OCHRE (with an earthy olive-gold undertone — NEVER orange, NEVER tangerine, NEVER red-gold, NEVER washed-out beige!):
   * Bright sunlit upper-right 3D leaf clusters: warm yellow-gold ochre (#d4b244, #cda33e) with a soft pale-gold rim (#e0c664) along the sunny upper-right crest.
   * Body midtone 3D leaf clusters: warm golden-ochre (#b68a30, #9e7b28).

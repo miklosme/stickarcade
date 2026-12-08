@@ -45,6 +45,13 @@ export function GamePrompt({ kind, defaultName, scale, onConfirm, onCancel }: Ga
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      // An Enter held from the menu button that opened the prompt auto-repeats: it must never confirm
+      // (leave the game, or submit the name) by itself. Only a fresh press counts.
+      if (event.key === 'Enter' && event.repeat) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
@@ -61,8 +68,9 @@ export function GamePrompt({ kind, defaultName, scale, onConfirm, onCancel }: Ga
         onConfirm('yes');
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    // capture: runs before the focused input or button can act on a repeated Enter
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [kind, onCancel, onConfirm]);
 
   const isName = kind === 'name-entry';
