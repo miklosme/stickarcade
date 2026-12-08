@@ -12,6 +12,8 @@
 //   powerups         (group "scenes") the four 3D power-ups at four ticks of their rock and spin
 //   crates           (group "scenes") every procedural crate surface variant side by side at rest
 //                    (facing right and left), plus falling and rolling crates
+//   crates-break     (group "scenes") all five crate variants breaking via `game.breakBox`, each
+//                    paired beside an unbroken crate of the same variant to compare plank shades
 //   mud              (group "scenes") Bean ground splash progression (frames 0, 2, 5, 10 and mirrored)
 //                    and uniform alpha fade on the painted grass blades
 //   anim-<sprite>    (group "anim") one animation of a rigged sprite: up to eight of its frames
@@ -268,6 +270,41 @@ function crateShowcase(): StagedScene[] {
 
   return [{ actors: [...restRight, ...fallingRight] }, { actors: [...leftGround, ...fallingLeft] }];
 }
+/** Stages all five Crate variants breaking via `game.breakBox`, beside an unbroken crate of each variant. */
+function crateBreakShowcase(): StagedScene[] {
+  const n = CRATE_VARIANTS.length;
+  const idsByVariant: number[][] = Array.from({ length: n }, () => []);
+  for (let id = 1; idsByVariant.some((list) => list.length < 2); id++) {
+    const v = crateVariantIndex(id);
+    if (idsByVariant[v]!.length < 2) idsByVariant[v]!.push(id);
+  }
+  const makeRow = (variantIndices: number[]): StagedScene => {
+    const count = variantIndices.length;
+    const actors: Place[] = [];
+    const breakBoxes: { id: number; x: number; y: number; ticks: number }[] = [];
+    variantIndices.forEach((v, i) => {
+      const centerX = Math.round(viewX + ((i + 0.5) * VIEW_WIDTH) / count);
+      actors.push({
+        id: idsByVariant[v]![0]!,
+        kind: 'box',
+        depth: 200,
+        sprite: 's_box1',
+        frame: 17,
+        x: centerX - 64,
+        y: GROUND,
+        sx: 1,
+      });
+      breakBoxes.push({
+        id: idsByVariant[v]![1]!,
+        x: centerX + 46,
+        y: GROUND,
+        ticks: 6,
+      });
+    });
+    return { actors, breakBoxes };
+  };
+  return [makeRow([0, 1, 2]), makeRow([3, 4])];
+}
 
 const rigs = ['stickman', 'skeleton', 'octopus', 'sheep', 'bean', 'crates'];
 const views: View[] = [
@@ -276,6 +313,7 @@ const views: View[] = [
   { name: 'effects', group: 'scenes', states: [effects, death] },
   { name: 'powerups', group: 'scenes', states: powerupStates, band: [215, 415] },
   { name: 'crates', group: 'scenes', states: crateShowcase() },
+  { name: 'crates-break', group: 'scenes', states: crateBreakShowcase() },
   {
     name: 'mud',
     group: 'scenes',

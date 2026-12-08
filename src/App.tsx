@@ -20,6 +20,7 @@ function Scene({
   update,
   requestName,
   shot,
+  observe,
 }: {
   game: Game;
   textures: THREE.Texture[];
@@ -29,11 +30,19 @@ function Scene({
   requestName: () => Promise<string | null>;
   /** While set, the game stands still in the state `bun run game:shot` gave it (dev). */
   shot?: { current: Shot | null };
+  /** Dev hook so `shot.live`/`shot.stage` can feed ticks into the renderer's plank tracker. */
+  observe?: { current: (() => void) | null };
 }) {
   const renderer = useMemo(() => new GameRenderer(textures, cast), [textures, cast]);
   const fingerprint = useRef('');
   const asking = useRef(false);
-  useEffect(() => () => renderer.dispose(), [renderer]);
+  useEffect(() => {
+    if (observe) observe.current = () => renderer.observe(game);
+    return () => {
+      if (observe) observe.current = null;
+      renderer.dispose();
+    };
+  }, [renderer, game, observe]);
   useFrame(({ gl }, delta) => {
     const still = shot?.current;
     if (!still && !document.hidden && !asking.current) game.advance(delta);
@@ -92,10 +101,11 @@ export default function App() {
   const stage = useRef<HTMLDivElement>(null);
   // Dev builds can hold the game still in a given state for `bun run game:shot` (src/shot.ts).
   const shot = useRef<Shot | null>(null);
+  const observe = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (import.meta.env.DEV) {
       const host = window as unknown as { stickarcadeShot?: unknown };
-      void import('./shot').then(({ createShot }) => (host.stickarcadeShot = createShot(game, shot)));
+      void import('./shot').then(({ createShot }) => (host.stickarcadeShot = createShot(game, shot, observe)));
       return () => {
         delete host.stickarcadeShot;
       };
@@ -346,6 +356,7 @@ export default function App() {
               update={update}
               requestName={requestName}
               shot={shot}
+              observe={observe}
             />
           </Canvas>
         )}
