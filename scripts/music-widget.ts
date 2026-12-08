@@ -5,8 +5,9 @@
 //
 // <song> is a file name in src/music/songs/ without `.js`, e.g. `brazilian-phonk`. Default
 // output: .cache/music/<song>.html. The page is src/music/widget.html with the song's code put in
-// place of __SONG__ and its stems (public/music/<song>/<stem>.ogg, from `bun run music:stems`)
-// embedded as base64. It is a snapshot: build and render it again after the song changes.
+// place of __SONG__, its stems (public/music/<song>/<stem>.ogg, from `bun run music:stems`)
+// embedded as base64, and the game's mixing code (src/music/levels.ts) in place of __LEVELS__. It
+// is a snapshot: build and render it again after the song changes.
 import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -31,8 +32,13 @@ for (const { id } of song.stems) {
   }
   audio[id] = Buffer.from(await ogg.arrayBuffer()).toString('base64');
 }
+// The widget mixes with the game's own code, as plain JavaScript without its exports.
+const levels = new Bun.Transpiler({ loader: 'ts' })
+  .transformSync(await Bun.file(`${root}/src/music/levels.ts`).text())
+  .replace(/^export /gm, '');
 const html = (await Bun.file(`${root}/src/music/widget.html`).text())
   .replace('__TITLE__', title)
+  .replace('__LEVELS__', () => levels)
   .replace('__SONG__', () => code)
   .replace('__STEM_AUDIO__', () => JSON.stringify(audio));
 await Bun.write(out, html);

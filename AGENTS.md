@@ -132,9 +132,11 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
   sprite. It holds the data format, the tools and the conventions.
 - `PORTING.md`: read it before touching `src/game/`, or when you need an original value or its GML
   source path.
-- `MUSIC.md`: read it before touching `src/music/` or `reaper/`, making or changing a song, or
-  showing music to the user. It holds the REAPER workflow, the song format and the widget that
-  plays a song inline in a T3 Code thread.
+- `MUSIC.md`: read it before touching `src/music/`, `src/game/music.ts`,
+  `src/game/music-director.ts` or `reaper/`, making or changing a song, or showing music to the
+  user. It holds the REAPER workflow, the song format, how the game plays a song (intensity
+  milestones, combo heat, the immortal and bonus states) and the widget that plays a song inline in
+  a T3 Code thread.
 - `STAGE.md`: read it before touching `stage/`, `public/assets/stage/` or `src/game/stage.ts`,
   changing a piece of the stage, or showing the stage to the user. It holds the layers, the
   pipeline from the concept frame to the game, the widget that shows the stage inline in a T3 Code

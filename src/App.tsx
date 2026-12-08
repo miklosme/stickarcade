@@ -17,6 +17,9 @@ import {
 import { InputDeviceTracker, KEYBOARD_MEDIA_QUERY } from './game/input-device';
 import { Scoreboard } from './game/scores';
 import { GameAudio } from './game/audio';
+import { GameMusic } from './game/music';
+import { MusicDirector } from './game/music-director';
+import { song, songName } from './game/music-song';
 import { art, buttons, GameRenderer, ui, uiSpriteStyle, type GameButton } from './game/render';
 import type { CastLibrary } from './game/cast';
 import { loadCastLibrary } from './game/cast-load';
@@ -52,6 +55,7 @@ function Scene({
 }) {
   const renderer = useMemo(() => new GameRenderer(textures, cast), [textures, cast]);
   const fingerprint = useRef('');
+  const director = useMemo(() => new MusicDirector(game), [game]);
   useEffect(() => {
     if (observe) observe.current = () => renderer.observe(game);
     return () => {
@@ -63,6 +67,7 @@ function Scene({
     const still = shot?.current;
     if (!still && !document.hidden && shouldAdvanceSimulation(menuStateRef.current)) game.advance(delta);
     audio.play(game.sounds.splice(0));
+    if (audio.music && !still) audio.music.update(director.update(game, delta, audio.music.bar));
     renderer.hideUI = still ? !still.hud : false;
     renderer.promptOpen = isPromptState(menuStateRef.current);
     renderer.sprites = still?.sprites ?? false;
@@ -105,7 +110,7 @@ export default function App() {
     latchBeanMeleeDeaths(game);
     return game;
   }, []);
-  const audio = useMemo(() => new GameAudio(), []);
+  const audio = useMemo(() => new GameAudio(new GameMusic(song, songName)), []);
   const inputDevice = useMemo(
     () =>
       new InputDeviceTracker({
@@ -290,6 +295,7 @@ export default function App() {
     };
     const visibility = () => {
       if (document.hidden) blur();
+      audio.setHidden(document.hidden);
       game.accumulator = 0;
     };
     window.addEventListener('keydown', down);

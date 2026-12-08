@@ -25,12 +25,12 @@
   .steps i.beat { height: 10px; margin-top: -2px; }
   .steps i.on { background: var(--primary, #6d5cf5); }
   .box { border: 1px solid var(--border, color-mix(in srgb, CanvasText 18%, transparent)); border-radius: var(--radius, 8px); padding: 14px 16px; display: grid; gap: 10px; }
-  .row { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 12px; }
+  .row { display: grid; grid-template-columns: 116px 1fr 44px; align-items: center; gap: 12px; }
   .row > label { display: flex; align-items: center; gap: 8px; font-weight: 500; }
   .num { text-align: right; font-family: var(--font-mono, ui-monospace, monospace); font-size: 12px; }
   input[type=range] { width: 100%; margin: 0; accent-color: var(--primary, #6d5cf5); }
   .stem { display: grid; gap: 3px; transition: opacity 0.15s; }
-  .stem .hint { padding-left: 108px; }
+  .stem .hint { padding-left: 128px; }
   .stems.soloing .stem:not(.solo) { opacity: 0.4; }
   button.name {
     font: inherit; font-weight: 500; color: inherit; background: none; cursor: pointer;
@@ -40,11 +40,23 @@
   button.name:hover { border-color: var(--border, color-mix(in srgb, CanvasText 18%, transparent)); }
   .stem.solo button.name { border-color: var(--primary, #6d5cf5); }
   .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-  .meter { margin-left: 108px; margin-right: 56px; height: 3px; border-radius: 2px; background: var(--border, color-mix(in srgb, CanvasText 12%, transparent)); overflow: hidden; }
+  .meter { margin-left: 128px; margin-right: 56px; height: 3px; border-radius: 2px; background: var(--border, color-mix(in srgb, CanvasText 12%, transparent)); overflow: hidden; }
   .meter b { display: block; height: 100%; width: 0; border-radius: 2px; }
   .head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .states { display: flex; gap: 18px; flex-wrap: wrap; }
+  .states label { display: flex; align-items: center; gap: 7px; font-weight: 500; cursor: pointer; }
+  .states input { accent-color: var(--primary, #6d5cf5); margin: 0; }
+  .states:empty { display: none; }
+  .pick { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .pick:empty { display: none; }
+  .pick strong { margin-right: 6px; }
+  .pick button {
+    font: inherit; font-size: 13px; color: inherit; background: none; cursor: pointer; padding: 5px 10px;
+    border: 1px solid var(--border, color-mix(in srgb, CanvasText 18%, transparent)); border-radius: calc(var(--radius, 8px) - 2px);
+  }
+  .pick button[aria-pressed=true] { background: var(--primary, #6d5cf5); color: var(--primary-foreground, #fff); border-color: transparent; }
   @media (max-width: 480px) {
-    .row { grid-template-columns: 78px 1fr 36px; gap: 8px; }
+    .row { grid-template-columns: 96px 1fr 36px; gap: 8px; }
     .stem .hint { padding-left: 0; }
     .meter { margin-left: 0; margin-right: 0; }
     .pos { margin-left: 0; width: 100%; }
@@ -70,7 +82,9 @@
       <input id="intensity" type="range" min="0" max="1" step="0.01">
       <span class="num" id="intensityNum"></span>
     </div>
-    <div class="hint">Moving this sets the stem levels below, the way the game would. You can still move each stem by hand afterwards.</div>
+    <div class="states" id="states"></div>
+    <div id="picks"></div>
+    <div class="hint">These set the stem levels below, the way the game would. You can still move each stem by hand afterwards.</div>
   </div>
 
   <div class="box stems" id="stems">
@@ -94,6 +108,8 @@ return song;
 })();
 // Each stem's Ogg file from public/music/<song>/, base64.
 const STEM_AUDIO = __STEM_AUDIO__;
+// src/music/levels.ts, the same code the game mixes with: stemLevels, songRate, SongClock, glideRate.
+__LEVELS__
 </script>
 <script>
 // ---------------------------------------------------------------------------
@@ -105,7 +121,15 @@ const STEP = 60 / song.bpm / 4, LOOP = TOTAL * STEP;
 const STEM_IDS = song.stems.map((s) => s.id);
 const levels = {};                 // fader positions
 let solo = null;                   // id of the soloed stem, or null
-let ctx = null, out = null, gains = {}, meters = {}, sources = [], t0 = 0;
+const states = { bonus: false, immortal: false };   // the power-up states, as the game would set them
+// Optional `song.alternatives`, { <stem id>: [<alternative stem ids>] }: candidate versions of a
+// stem to compare. The picked one plays in place of the stem. Prototyping only; the game ignores it.
+const picked = Object.fromEntries(Object.keys(song.alternatives ?? {}).map((id) => [id, id]));
+// An overlay stem (a state stem that replaces nothing) is what is left when the low end drops away.
+const overlay = (id) => { const s = song.stems.find((x) => x.id === id); return !!s.state && s.replaces === undefined; };
+let ready = false;                 // the audio graph is built: `ctx` exists from the start of loading
+let ctx = null, out = null, highpass = null, gains = {}, meters = {}, sources = [];
+const clock = new SongClock();     // where the song is, while the bonus state changes its rate
 const buffers = {};                // decoded once, reused by every AudioContext
 
 // What each stem actually plays at: its fader, or 0 when another stem is soloed. A soloed stem
@@ -114,7 +138,7 @@ const audible = () =>
   Object.fromEntries(STEM_IDS.map((id) => [id, !solo ? levels[id] : solo === id ? levels[id] || 1 : 0]));
 
 function applyLevels() {
-  if (!ctx) return;
+  if (!ready) return;
   const a = audible();
   for (const id of STEM_IDS) gains[id].gain.setTargetAtTime(a[id], ctx.currentTime, 0.05);
 }
@@ -138,11 +162,36 @@ function toggleSolo(id) {
   applyLevels();
 }
 
-function setIntensity(i) {
+// The game's mix: intensity and the power-up states to a level per stem, and the immortal high-pass.
+function applyMix() {
+  const i = Number($('intensity').value);
   $('intensityNum').textContent = Math.round(i * 100);
   $('ilabel').textContent = song.intensity.label(i);
-  const target = song.intensity.levels(i);
+  const target = stemLevels(song, i, states);
+  // A picked alternative plays in place of its stem, at that stem's level; the others are silent.
+  for (const [base, alts] of Object.entries(song.alternatives ?? {})) {
+    for (const alt of alts) target[alt] = 0;
+    if (picked[base] !== base) { target[picked[base]] = target[base]; target[base] = 0; }
+  }
   for (const id of STEM_IDS) setStem(id, Math.round(target[id] * 100) / 100);
+  applyHighpass();
+  applyRate();
+}
+
+// The bonus state plays the song faster (and so higher); every stem glides together.
+function applyRate() {
+  if (!ready) return;
+  const rate = songRate(song, states);
+  if (rate === clock.rate) return;
+  const time = ctx.currentTime + 0.03;
+  glideRate(sources, clock.rate, rate, time);
+  clock.setRate(rate, time);
+}
+
+const highpassHz = () => (states.immortal && song.immortal ? song.immortal.highpass : 20);
+function applyHighpass() {
+  // The low end sweeps away as the shield comes up, and slams back the moment it ends.
+  if (ready) highpass.frequency.setTargetAtTime(highpassHz(), ctx.currentTime, states.immortal ? 0.35 : 0.03);
 }
 
 function bytes(b64) {
@@ -158,8 +207,13 @@ async function start() {
   out = ctx.createGain();
   out.gain.value = Number($('volume').value);
   out.connect(ctx.destination);
+  highpass = ctx.createBiquadFilter();
+  highpass.type = 'highpass';
+  highpass.frequency.value = highpassHz();
+  highpass.connect(out);
   const a = audible();
-  t0 = ctx.currentTime + 0.1;
+  const t0 = ctx.currentTime + 0.1;
+  clock.start(t0);
   sources = [];
   for (const id of STEM_IDS) {
     gains[id] = ctx.createGain();
@@ -171,16 +225,19 @@ async function start() {
     src.loop = true;
     src.loopStart = 0;
     src.loopEnd = LOOP;            // the exact loop length; every stem wraps at the same point
-    src.connect(gains[id]).connect(out);
+    src.connect(gains[id]).connect(overlay(id) ? out : highpass);
     gains[id].connect(meters[id]);
     src.start(t0);
     sources.push(src);
   }
+  ready = true;
+  applyRate();
   $('play').textContent = 'Stop';
   requestAnimationFrame(draw);
 }
 
 function stop() {
+  ready = false;
   ctx.close();
   ctx = null;
   $('play').textContent = 'Play';
@@ -191,7 +248,7 @@ function stop() {
 const scratch = new Float32Array(256);
 function draw() {
   if (!ctx) return;
-  const t = ctx.currentTime - t0;
+  const t = clock.position(ctx.currentTime);
   if (t >= 0) showPosition(Math.floor((t % LOOP) / STEP) % TOTAL);
   for (const id of STEM_IDS) {
     meters[id].getFloatTimeDomainData(scratch);
@@ -238,16 +295,45 @@ song.stems.forEach(({ id, label, hint }, i) => {
 });
 $('stemsNote').textContent = 'click a name to solo it';
 
+// A checkbox for each power-up state the song has stems for.
+for (const [state, label] of [['bonus', 'Bonus power-up'], ['immortal', 'Immortal (shield)']]) {
+  if (!song.stems.some((s) => s.state === state)) continue;
+  const el = document.createElement('label');
+  el.innerHTML = `<input type="checkbox" id="st-${state}">${label}`;
+  $('states').append(el);
+  $('st-' + state).addEventListener('change', (e) => { states[state] = e.target.checked; applyMix(); });
+}
+
+// A row of buttons per stem with alternatives: the stem itself, then each alternative.
+for (const [base, alts] of Object.entries(song.alternatives ?? {})) {
+  const label = (id) => song.stems.find((s) => s.id === id).label;
+  const row = document.createElement('div');
+  row.className = 'pick';
+  row.innerHTML = `<strong>${label(base)}</strong>`;
+  for (const id of [base, ...alts]) {
+    const b = document.createElement('button');
+    b.textContent = id === base ? 'Current' : label(id);
+    b.setAttribute('aria-pressed', String(picked[base] === id));
+    b.addEventListener('click', () => {
+      picked[base] = id;
+      for (const x of row.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+      applyMix();
+    });
+    row.append(b);
+  }
+  $('picks').append(row);
+}
+
 $('intensity').value = song.intensity.value;
 $('play').addEventListener('click', () => (ctx ? stop() : start()));
-$('intensity').addEventListener('input', (e) => setIntensity(Number(e.target.value)));
+$('intensity').addEventListener('input', applyMix);
 $('volume').addEventListener('input', () => {
   const v = Number($('volume').value);
   $('volumeNum').textContent = Math.round(v * 100);
   if (ctx) out.gain.setTargetAtTime(v, ctx.currentTime, 0.03);
 });
 $('volumeNum').textContent = Math.round(Number($('volume').value) * 100);
-setIntensity(song.intensity.value);
+applyMix();
 </script>
 </body>
 </html>

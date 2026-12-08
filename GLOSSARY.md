@@ -266,3 +266,29 @@ _Avoid_: track
 
 **Stem**:
 One layer of a Song, such as drums or bass, faded in and out with Gameplay.
+
+**Intensity**:
+The number from 0 to 1 that says how much of a Song plays: a **Milestone** plus **Heat**.
+
+**Milestone**:
+A step up in Intensity when the player first kills an enemy of a kind with a punch or a kick, such as the first Skeleton. It never falls during a run.
+
+**Heat**:
+The part of Intensity that follows the combo streak up and cools down after it.
+
+**State stem**:
+A Stem that is silent until the bonus power-up runs or the Stickman is immortal: a **Variant** plays in place of another Stem, an **Overlay** plays on top.
+
+**Immortal**:
+The Stickman while the shield power-up is active. The music drops to a breakdown (no drums, no guitars, no low end) and the Overlay plays; the look is the **Shield state**.
+
+**Music director**:
+The code that reads the game each frame and decides the Intensity and the states of the music (`MusicDirector`).
+
+**Flanger sweep**:
+The whooshing "jet" sound an effect called a flanger puts on a sound (originally heard on the hi-hats and crash in `neon-chainsaw` before switching to clean industrial-stomp drums).
+_Avoid_: sweep, swoosh
+
+**Tom fill**:
+A short run down the toms at the end of a phrase, into the next section. When the toms bend down in pitch and echo, it produces the 80s **Syndrum** or **Simmons tom** ("laser") sound.
+_Avoid_: laser sound
