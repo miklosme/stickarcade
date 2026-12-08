@@ -23,6 +23,8 @@ interface ArtPage {
   file: string;
   w: number;
   h: number;
+  /** The page's normal map, when one of its frames has one. */
+  normal?: string;
 }
 interface ArtFrame {
   page: number;
@@ -34,6 +36,8 @@ interface ArtFrame {
   dh: number;
   ox: number;
   oy: number;
+  /** The frame has a normal map (`<frame>.n.png`): the game lights its edges from the sun. */
+  lit?: boolean;
 }
 interface ArtManifest {
   scale: number;
@@ -97,6 +101,8 @@ interface SourceItem {
   sprite: string;
   frame: number;
   img: PNG;
+  /** The frame's normal map, cut to the same box. */
+  normal?: PNG;
   tx0: number;
   ty0: number;
   originX: number;
@@ -171,10 +177,21 @@ for (const name of dirs) {
     const cropped = new PNG({ width: tw, height: th });
     PNG.bitblt(src, cropped, tx0, ty0, tw, th, 0, 0);
     bleed(cropped, 6);
+    let normal: PNG | undefined;
+    const normalPath = `${folder}/${frame}.n.png`;
+    if (await Bun.file(normalPath).exists()) {
+      const n = PNG.sync.read(Buffer.from(await Bun.file(normalPath).arrayBuffer()));
+      if (n.width !== expW || n.height !== expH) {
+        throw new Error(`art/${name}/${frame}.n.png: got ${n.width}x${n.height}, expected ${expW}x${expH}`);
+      }
+      normal = new PNG({ width: tw, height: th });
+      PNG.bitblt(n, normal, tx0, ty0, tw, th, 0, 0);
+    }
     items.push({
       sprite: name,
       frame,
       img: cropped,
+      normal,
       tx0,
       ty0,
       originX: spec.originX,
@@ -244,7 +261,7 @@ await mkdir(cacheDir, { recursive: true });
 
 // Remove stale art-*.webp pages before writing fresh ones.
 for (const file of await readdir(assetsDir)) {
-  if (/^art-\d+\.webp$/.test(file)) await unlink(`${assetsDir}/${file}`);
+  if (/^art-\d+(\.n)?\.webp$/.test(file)) await unlink(`${assetsDir}/${file}`);
 }
 
 const round4 = (n: number) => Math.max(4, Math.ceil(n / 4) * 4);
@@ -256,10 +273,15 @@ for (let p = 0; p < pageBuilds.length; p++) {
   const ph = Math.min(MAX_PAGE, round4(build.usedH));
   const sheet = new PNG({ width: pw, height: ph });
   sheet.data.fill(0);
+  // the page's normal map: flat (a normal that points out of the picture) wherever no frame has one
+  const lit = build.placed.some((p) => p.item.normal);
+  const normals = new PNG({ width: pw, height: ph });
+  for (let i = 0; i < pw * ph; i++) normals.data.set([128, 128, 255, 255], i * 4);
 
   for (const { item, x, y } of build.placed) {
     const { width: w, height: h } = item.img;
     PNG.bitblt(item.img, sheet, 0, 0, w, h, x, y);
+    if (item.normal) PNG.bitblt(item.normal, normals, 0, 0, w, h, x, y);
     // Extrude 1px RGB border into the gutter (alpha stays 0) so linear filtering never samples black.
     const copyRgb = (sx: number, sy: number, dx: number, dy: number) => {
       if (dx < 0 || dy < 0 || dx >= pw || dy >= ph) return;
@@ -289,6 +311,7 @@ for (let p = 0; p < pageBuilds.length; p++) {
       dh: h / SCALE,
       ox: item.originX - item.tx0 / SCALE,
       oy: item.originY - item.ty0 / SCALE,
+      ...(item.normal ? { lit: true } : {}),
     };
   }
 
@@ -297,8 +320,17 @@ for (let p = 0; p < pageBuilds.length; p++) {
   const outPath = `${root}/public/${outRel}`;
   await Bun.write(tmpPng, PNG.sync.write(sheet));
   await Bun.$`magick ${tmpPng} -quality 92 -define webp:exact=true -define webp:alpha-quality=100 ${outPath}`.quiet();
-  pages.push({ file: outRel, w: pw, h: ph });
-  console.log(`public/${outRel} ${pw}x${ph} (${build.placed.length} frames)`);
+  const normalRel = `assets/art-${p}.n.webp`;
+  if (lit) {
+    const tmpNormal = `${cacheDir}/art-${p}.n.png`;
+    await Bun.write(tmpNormal, PNG.sync.write(normals));
+    // lossless: a normal is a direction, and a lossy codec would bend it
+    await Bun.$`magick ${tmpNormal} -alpha off -define webp:lossless=true ${root}/public/${normalRel}`.quiet();
+  }
+  pages.push({ file: outRel, w: pw, h: ph, ...(lit ? { normal: normalRel } : {}) });
+  console.log(
+    `public/${outRel} ${pw}x${ph} (${build.placed.length} frames${lit ? ', with a normal map' : ''})`,
+  );
 }
 
 const manifest: ArtManifest = { scale: SCALE, pages, sprites: spriteFrames };

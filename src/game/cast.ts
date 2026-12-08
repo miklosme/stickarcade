@@ -15,6 +15,7 @@ import { addContour, applyContourAppearance, CONTOUR_MODELS, type ContourShell }
 import { CrateWoodMaterial } from './cast-crate';
 import type { Actor } from './engine';
 import type { PropDef } from './cast-props';
+import { glintSlide, glowLightsFor, sunDirection, TREE_SHADE, treeShadeUv, type GlowLight } from './light';
 
 export interface PreparedModel {
   id: string;
@@ -52,6 +53,36 @@ export interface CastDraw {
   /** Captured upper-body flight distance (game px) for `s_bean_die`. */
   beanFlight?: number;
 }
+
+/**
+ * What the light system knows this frame (src/game/light.ts): the view, the trees' picture that
+ * shades the Cast, and the things that glow. Without it the Cast is lit as the Stage is painted.
+ */
+export interface CastLight {
+  viewX: number;
+  width: number;
+  trees: THREE.Texture | null;
+  glow: GlowLight[];
+}
+
+// The light of the actor being drawn. Every Cast material reads these same uniforms: an actor is
+// drawn alone, so they are set once before its draw (CastRenderer.lightActor).
+const castLight = {
+  /** Where the sun's light comes from (+X right, +Y up, +Z to the camera). */
+  uCastSunDir: { value: new THREE.Vector3(0.42, 0.86, 0.28).normalize() },
+  /** The trees' picture, and from a screen point (game px) to the texel of it that shades the point. */
+  uCastShadeMap: { value: null as THREE.Texture | null },
+  uCastShadeAt: { value: new THREE.Vector4() },
+  /** How much of the sun's rim and highlights full shade takes (0: no shade), and one blur tap in u and v. */
+  uCastShade: { value: new THREE.Vector3() },
+  /** From gl_FragCoord to game pixels: the scale in x and y, and the screen's height. */
+  uCastPx: { value: new THREE.Vector3(1, 1, HEIGHT) },
+  /** How far the metal's glint streaks have slid, in game px. */
+  uCastGlint: { value: 0 },
+  /** The two glow lights that reach the actor: place on screen and radius; colour. */
+  uCastGlowPos: { value: [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, 1)] },
+  uCastGlowColor: { value: [new THREE.Vector3(), new THREE.Vector3()] },
+};
 
 interface RimUniforms {
   uRimSunColor: { value: THREE.Vector3 };
@@ -229,12 +260,39 @@ uniform vec3 uRimSunColor;
 uniform vec3 uRimSkyColor;
 uniform vec4 uRimParams;
 uniform vec4 uLightScale;
+uniform vec3 uCastSunDir;
+uniform sampler2D uCastShadeMap;
+uniform vec4 uCastShadeAt;
+uniform vec3 uCastShade;
+uniform vec3 uCastPx;
+uniform vec3 uCastGlowPos[ 2 ];
+uniform vec3 uCastGlowColor[ 2 ];
 varying float vCastFlat;
+`;
+
+// The trees' shade on the Cast (src/game/light.ts, TREE_SHADE): how much of the sun reaches this
+// fragment. It takes the sun's rim and the highlights, never the body's own light. castPx is the
+// fragment on screen in game pixels (+Y down).
+const CAST_SHADE_GLSL = /* glsl */ `
+vec2 castPx = vec2( gl_FragCoord.x * uCastPx.x, uCastPx.z - gl_FragCoord.y * uCastPx.y );
+float castSun = 1.0;
+if ( uCastShade.x > 0.0 ) {
+  vec2 castUv = vec2( castPx.x * uCastShadeAt.x + uCastShadeAt.y, castPx.y * uCastShadeAt.z + uCastShadeAt.w );
+  vec2 castTap = uCastShade.yz;
+  float castCover = texture2D( uCastShadeMap, castUv, 2.5 ).a * 2.0
+    + texture2D( uCastShadeMap, castUv + vec2( castTap.x, 0.0 ), 2.5 ).a
+    + texture2D( uCastShadeMap, castUv - vec2( castTap.x, 0.0 ), 2.5 ).a
+    + texture2D( uCastShadeMap, castUv + vec2( 0.0, castTap.y ), 2.5 ).a
+    + texture2D( uCastShadeMap, castUv - vec2( 0.0, castTap.y ), 2.5 ).a;
+  vec2 castIn = step( vec2( 0.0 ), castUv ) * step( castUv, vec2( 1.0 ) );
+  castSun = 1.0 - uCastShade.x * castCover / 6.0 * castIn.x * castIn.y;
+}
 `;
 
 const CAST_METAL_FRAG_DECL_GLSL = /* glsl */ `
 uniform vec4 uMetalParams;
 uniform vec3 uMetalTint;
+uniform float uCastGlint;
 varying vec3 vCastObjOffset;
 `;
 
@@ -250,8 +308,9 @@ if ( vCastFlat > 0.001 ) {
 
 const CAST_LIGHTS_END_GLSL = /* glsl */ `
 #include <lights_fragment_end>
+${CAST_SHADE_GLSL}
 reflectedLight.directDiffuse *= uLightScale.x;
-reflectedLight.directSpecular *= uLightScale.y;
+reflectedLight.directSpecular *= uLightScale.y * castSun;
 reflectedLight.indirectDiffuse *= uLightScale.z;
 if ( vCastFlat > 0.001 ) {
   reflectedLight.directSpecular *= ( 1.0 - 0.92 * vCastFlat );
@@ -268,8 +327,9 @@ if ( vCastFlat > 0.001 ) {
 // gear reads identically to facing-right gear without turning dark or blowing out.
 const CAST_METAL_LIGHTS_END_GLSL = /* glsl */ `
 #include <lights_fragment_end>
+${CAST_SHADE_GLSL}
 reflectedLight.directDiffuse *= uLightScale.x;
-reflectedLight.directSpecular *= uLightScale.y;
+reflectedLight.directSpecular *= uLightScale.y * castSun;
 reflectedLight.indirectDiffuse *= uLightScale.z;
 {
   vec3 mN0 = normalize( geometryNormal );
@@ -286,9 +346,10 @@ reflectedLight.indirectDiffuse *= uLightScale.z;
   vec2 mCurl = clamp( vCastObjOffset.xy / 64.0, -1.0, 1.0 ) * uMetalParams.w;
   vec3 mN = normalize( vec3( mN0.x + mCurl.x, mN0.y + mCurl.y, max( mN0.z, 0.14 ) ) );
 
-  // Banded cartoon studio-reflection elevation: X-balanced with a tiny upper-right sun lean so
-  // mirrored facing-left shields and blades keep the same crisp steel read as facing-right.
-  float mElev = clamp( mN.y * 0.92 + mN.x * 0.05, -1.0, 1.0 );
+  // Banded cartoon studio-reflection elevation: X-balanced with a small lean toward where the sun
+  // is for this actor (uCastSunDir), so mirrored facing-left shields and blades keep the same crisp
+  // steel read as facing-right, and the bright band shifts as the metal walks past the sun.
+  float mElev = clamp( mN.y * 0.92 + mN.x * ( 0.05 + 0.22 * uCastSunDir.x ), -1.0, 1.0 );
 
   // Neutral cool-steel studio reflection bands (slight cool cast, never saturated blue).
   vec3 mHorizonDark = vec3( 0.27, 0.29, 0.33 );
@@ -307,8 +368,9 @@ reflectedLight.indirectDiffuse *= uLightScale.z;
   // World/view-aligned diagonal cartoon glint bands + clean darker contrast band across broad flat
   // faces: stays anchored to the Stage's upper-right sun while the saw wheel spins and lands
   // identically on both Skeleton facings.
+  // The streaks mirror a world that stands still: they slide over the metal as it moves (uCastGlint).
   float mDiag = dot( vCastObjOffset.xy, normalize( vec2( 0.70, 0.71 ) ) );
-  float mPhase = mod( mDiag + 44.0, 88.0 ) - 44.0;
+  float mPhase = mod( mDiag + uCastGlint + 44.0, 88.0 ) - 44.0;
   float mFrontMask = smoothstep( 0.20, 0.62, max( mN0.z, 0.0 ) );
 
   // Clean darker steel reflection band on the lower-left side of the diagonal.
@@ -316,7 +378,8 @@ reflectedLight.indirectDiffuse *= uLightScale.z;
   // Bold primary diagonal cartoon highlight streak + crisp narrow parallel glint streak.
   float mMainStreak = smoothstep( 2.6, 4.4, mPhase ) * ( 1.0 - smoothstep( 15.2, 17.0, mPhase ) );
   float mThinStreak = smoothstep( 20.4, 21.8, mPhase ) * ( 1.0 - smoothstep( 25.0, 26.4, mPhase ) );
-  float mGlint = clamp( mMainStreak * 0.86 + mThinStreak * 1.0, 0.0, 1.0 ) * mFrontMask * uMetalParams.y;
+  // In the trees' shade the glints and the bevel sparks go nearly out; the steel body stays.
+  float mGlint = clamp( mMainStreak * 0.86 + mThinStreak * 1.0, 0.0, 1.0 ) * mFrontMask * uMetalParams.y * castSun;
   float mDarkAmt = mDarkBand * mFrontMask * uMetalParams.y;
 
   // Dual X-balanced crisp specular glints on bevels, blade ridge, shield rim and saw teeth.
@@ -324,7 +387,7 @@ reflectedLight.indirectDiffuse *= uLightScale.z;
   vec3 mH2 = normalize( normalize( vec3( -0.34, 0.74, 0.58 ) ) + mV );
   float mSpec1 = pow( max( dot( mN0, mH1 ), 0.0 ), 36.0 ) * 0.90;
   float mSpec2 = pow( max( dot( mN0, mH2 ), 0.0 ), 34.0 ) * 0.84;
-  float mSpec = ( mSpec1 + mSpec2 ) * uMetalParams.z;
+  float mSpec = ( mSpec1 + mSpec2 ) * uMetalParams.z * castSun;
 
   // Assemble smooth cool-steel body, clean darker band, crisp cartoon glint bands, and bevel glints.
   float mActive = clamp( uRimParams.w, 0.0, 1.0 );
@@ -342,10 +405,23 @@ const CAST_RIM_FRAGMENT_GLSL = /* glsl */ `
 {
   float castNdv = clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 );
   float castFresnel = pow( 1.0 - castNdv, uRimParams.x );
-  float castSunMask = smoothstep( uRimParams.y, 0.80, dot( geometryNormal, normalize( vec3( 0.42, 0.86, 0.28 ) ) ) );
+  float castSunMask = smoothstep( uRimParams.y, 0.80, dot( geometryNormal, uCastSunDir ) );
   float castSkyMask = smoothstep( uRimParams.z, 0.76, dot( geometryNormal, normalize( vec3( -0.62, 0.75, 0.22 ) ) ) );
   float castRimMul = uRimParams.w * ( 1.0 - vCastFlat );
-  outgoingLight += ( uRimSunColor * castSunMask + uRimSkyColor * castSkyMask ) * castFresnel * castRimMul;
+  outgoingLight += ( uRimSunColor * castSunMask * castSun + uRimSkyColor * castSkyMask ) * castFresnel * castRimMul;
+  // Glow lights (a floating pick-up, the shielded player): a coloured rim on the side that faces
+  // the light, and a little of the light on the surface itself. A thing without a rim (the bonus
+  // ghost, the eyes) takes none.
+  float castGlowOn = step( 0.001, uRimParams.w ) * ( 1.0 - vCastFlat );
+  for ( int i = 0; i < 2; i ++ ) {
+    vec3 castGlow = uCastGlowPos[ i ];
+    vec2 castTo = vec2( castGlow.x - castPx.x, castPx.y - castGlow.y );
+    float castReach = 1.0 / ( 1.0 + 3.0 * dot( castTo, castTo ) / ( castGlow.z * castGlow.z ) );
+    float castFace = dot( geometryNormal, normalize( vec3( castTo, castGlow.z * 0.45 ) ) );
+    float castGlowRim = pow( 1.0 - castNdv, 2.0 ) * smoothstep( 0.0, 0.7, castFace );
+    outgoingLight += uCastGlowColor[ i ] * castReach * castGlowOn
+      * ( castGlowRim * 1.25 + diffuseColor.rgb * max( castFace, 0.0 ) * 0.75 );
+  }
 }
 #include <opaque_fragment>
 `;
@@ -640,13 +716,14 @@ function prepareCastMaterial(
       ? { uMetalParams: { value: metalParams }, uMetalTint: { value: metalTint } }
       : null;
   mat.customProgramCacheKey = () =>
-    `${ownKey.call(mat)}|cast-rim-v2${metalUniforms ? '|stylized-metal-v1' : ''}`;
+    `${ownKey.call(mat)}|cast-rim-v3${metalUniforms ? '|stylized-metal-v2' : ''}`;
   mat.onBeforeCompile = (shader, renderer) => {
     own.call(mat, shader, renderer);
     shader.uniforms.uRimSunColor = rimUniforms.uRimSunColor;
     shader.uniforms.uRimSkyColor = rimUniforms.uRimSkyColor;
     shader.uniforms.uRimParams = rimUniforms.uRimParams;
     shader.uniforms.uLightScale = rimUniforms.uLightScale;
+    Object.assign(shader.uniforms, castLight);
     if (metalUniforms) {
       shader.uniforms.uMetalParams = metalUniforms.uMetalParams;
       shader.uniforms.uMetalTint = metalUniforms.uMetalTint;
@@ -859,6 +936,8 @@ export class CastRenderer {
   private ghosts = new Map<string, ModelInstance>();
   private usedThisFrame = new Set<Actor>();
   private loops = new WeakMap<Actor, { sprite: string; frame: number; loop: number }>();
+  /** The light of the frame being drawn; null draws the Cast lit as the Stage is painted. */
+  private light: CastLight | null = null;
 
   constructor() {
     this.camera.position.set(0, 0, 300);
@@ -968,8 +1047,40 @@ export class CastRenderer {
     bucket.push(inst);
   }
 
-  beginFrame() {
+  beginFrame(light: CastLight | null = null) {
     this.usedThisFrame.clear();
+    this.light = light;
+  }
+
+  /** Set the shared light uniforms for one actor at this place on screen, before it is drawn. */
+  private lightActor(draw: CastDraw, logicalWidth: number, target: THREE.WebGLRenderTarget) {
+    const u = castLight,
+      light = this.light;
+    u.uCastPx.value.set(logicalWidth / target.width, HEIGHT / target.height, HEIGHT);
+    const lights = light ? glowLightsFor(light.glow, draw.actor, draw.x, draw.y - 45) : [];
+    for (let i = 0; i < 2; i++) {
+      const l = lights[i];
+      u.uCastGlowPos.value[i]!.set(l?.x ?? 0, l?.y ?? 0, l?.radius ?? 1);
+      u.uCastGlowColor.value[i]!.set(...(l?.color ?? [0, 0, 0]));
+    }
+    if (!light) {
+      u.uCastSunDir.value.set(0.42, 0.86, 0.28).normalize();
+      u.uCastShade.value.set(0, 0, 0);
+      u.uCastGlint.value = 0;
+      return;
+    }
+    // the light of the actor's middle: a thing of the Cast is small beside its distance to the sun
+    u.uCastSunDir.value.set(...sunDirection(draw.x, draw.y - 45, light.width));
+    u.uCastGlint.value = glintSlide(draw.x, draw.y, light.width);
+    u.uCastShadeMap.value = light.trees;
+    const at = treeShadeUv(light.viewX, light.width);
+    u.uCastShadeAt.value.set(at.ax, at.bx, at.ay, at.by);
+    // one blur tap: the sigma of the shade's soft edge, in the trees' texture coordinates
+    u.uCastShade.value.set(
+      light.trees ? 1 - TREE_SHADE.keep : 0,
+      TREE_SHADE.soft * Math.SQRT2 * at.ax,
+      TREE_SHADE.soft * Math.SQRT2 * -at.ay,
+    );
   }
 
   endFrame() {
@@ -1006,6 +1117,7 @@ export class CastRenderer {
 
     this.ensureGpu(gl, worldTarget.width, worldTarget.height);
     const target = this.castTarget!;
+    this.lightActor(draw, logicalWidth, target);
 
     // Bean death (`s_bean_die`): render the procedural two-sphere ink field through the 3D
     // smooth-union metaball shader so the spheres merge, neck and disintegrate in the bean's rubber.

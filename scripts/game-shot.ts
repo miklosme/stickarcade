@@ -19,6 +19,10 @@
 //   anim-<sprite>    (group "anim") one animation of a rigged sprite: up to eight of its frames
 //                    (every frame with --all-frames) in rows on the ground, left to right, then
 //                    one more frame facing left
+//   light-<state>    (group "light") the light system (RENDERING.md): the sun clear of the trees,
+//                    peeking past a crown and hidden behind it, with Skeletons across the screen
+//                    and in the trees' shade; the glow lights; the barn's roof crossing the sun;
+//                    the wheel at four angles
 //   live-<tick>      (group "live") the scripted run of src/shot.ts at that tick, with the HUD
 //   ui-<screen>      (group "ui") fixed UI screens (menu, pause, scores, hud, tutorial-swipe,
 //                    tutorial-attack)
@@ -57,7 +61,7 @@ const viewX = WORLD_WIDTH / 2 - Math.floor(VIEW_WIDTH / 2);
 
 interface View {
   name: string;
-  group: 'scenes' | 'anim' | 'live' | 'ui';
+  group: 'scenes' | 'anim' | 'live' | 'ui' | 'light';
   /** The states to photograph: one, or one for each row of an animation. */
   states: (StagedScene | number | { ui: UiScreen; variant?: TutorialVariant })[];
   /** The concept frame this view is compared with. */
@@ -389,6 +393,65 @@ for (const id of rigs) {
   for (const [name, poses] of Object.entries(rig.animations))
     if (name !== 's_bean_mud') views.push(rows(name, poses.length));
 }
+// The light system. The camera decides where the sun stands among the trees: the third tree's crown
+// crosses it between about viewX 110 and 420. Actors are placed by where they are on screen.
+function lightScene(
+  at: number,
+  more: Place[] = [],
+  game: StagedScene['game'] = {},
+  player: StagedScene['player'] = {},
+): StagedScene {
+  const foe = { depth: -50 };
+  return {
+    game: { viewX: at, ...game },
+    actors: [
+      { kind: 'warrior', ...foe, sprite: 's_skeleton_run', frame: 2, x: at + 90, sx: 1 },
+      { kind: 'bean', ...foe, sprite: 's_bean_run', frame: 3, x: at + 200, sx: 1 },
+      { kind: 'warrior', ...foe, sprite: 's_skeleton_run', frame: 5, x: at + 330, sx: 1 },
+      { kind: 'sheep', ...foe, sprite: 's_sheep_run', frame: 1, x: at + 450, sx: -1 },
+      { kind: 'warrior', ...foe, sprite: 's_skeleton_run', frame: 2, x: at + 570, sx: -1 },
+      { kind: 'oct', ...foe, sprite: 's_oct_attack', frame: 15, x: at + 680, sx: -1 },
+      { kind: 'warrior', ...foe, sprite: 's_skeleton_run', frame: 5, x: at + 790, sx: -1 },
+      ...more,
+    ],
+    player: { sprite: 's_stickman_stand', frame: 0, sx: 1, x: at + 260, ...player },
+  };
+}
+views.push(
+  { name: 'light-clear', group: 'light', states: [lightScene(574)] },
+  { name: 'light-peek', group: 'light', states: [lightScene(412)] },
+  { name: 'light-hidden', group: 'light', states: [lightScene(250)] },
+  {
+    name: 'light-glow',
+    group: 'light',
+    states: [
+      lightScene(
+        700,
+        [
+          { kind: 'hp', depth: 150, sprite: 's_powerup_hp', x: 700 + 135, y: GROUND - 70 },
+          { kind: 'bonus', depth: 150, sprite: 's_powerup_bonus', x: 700 + 505, y: GROUND - 85 },
+          { kind: 'shield', depth: 150, sprite: 's_powerup_shield', x: 700 + 735, y: GROUND - 75 },
+        ],
+        { shield: 200 },
+        // the engine turns the player white while the shield lasts
+        { color: 0xffffff },
+      ),
+    ],
+  },
+  {
+    // the barn's roof crosses the sun: its rays leave the part of the disc that shows
+    name: 'light-barn',
+    group: 'light',
+    band: [30, 330],
+    states: [780, 860, 940].map((viewX) => ({ game: { viewX }, actors: [] })),
+  },
+  {
+    name: 'light-wheel',
+    group: 'light',
+    band: [60, 350],
+    states: [0, 100, 200, 300].map((windmill) => ({ game: { viewX: 0, windmill }, actors: [] })),
+  },
+);
 for (const tick of LIVE) views.push({ name: `live-${tick}`, group: 'live', states: [tick] });
 for (const a of asked) {
   const m = /^live-(\d+)$/.exec(a);

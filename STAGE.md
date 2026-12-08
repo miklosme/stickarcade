@@ -184,6 +184,44 @@ numbers that place things are in `LAYOUT` at the top of the script.
   another one.
 - This is rendering only. Nothing in `engine.ts` changed (`AGENTS.md`, "Gameplay is frozen").
 
+### The wheel's normal map and flat picture
+
+The wheel turns, so light painted into it turns with it. The game lights its edges from where the
+sun stands, with a normal map, and draws it from a flat picture that has the hub's painted
+highlight taken out (`RENDERING.md`, "The light system").
+
+```sh
+bun run stage:height [--force]   # the image model: stage/art/wheel-height.webp
+bun run stage:normals            # public/assets/stage/wheel.n.webp and wheel.flat.webp
+```
+
+- `scripts/stage-height.ts` asks the image model for a height map of
+  `public/assets/stage/wheel.webp` (white is nearest the camera: the hub highest, then the ropes
+  and the rounded spars, the patches, the cloth lowest), registers it onto the wheel's silhouette
+  and writes `stage/art/wheel-height.webp` (2× the layer) with its prompt and the registration
+  beside it in `wheel-height.prompt.txt`. Read the height map before building from it: a model
+  that keeps the picture's painted light in it makes one side of every spar higher.
+- `scripts/stage-normals.ts` turns it into the normal map (red: lean to the picture's right,
+  green: down the picture, blue: out of it), and adds a bevel along the silhouette, which the
+  height map does not have. `RELIEF`, `BEVEL` and `SMOOTH` set how strong it is.
+- It also writes `wheel.flat.webp`: `wheel.webp` with the hub made the same all the way round.
+  The hub is a round cap in the middle of the turn, so its painted highlight circled the pivot
+  as the wheel turned. Each ring of the cap about the pivot gets the ring's mean colour (`HUB`),
+  and the game puts the highlight where the sun has it. The spars and the sails keep their paint.
+  `wheel.webp` itself is not changed: the 2D reference and the stage preview show it.
+- Run both again after the wheel's picture changes (`bun run stage:art wheel`, `stage:build`),
+  the first with `--force`: the maps have to lie on the new picture, and without `--force`
+  `stage:height` builds from the model's last answer in `.cache/stage/`.
+
+### The light on the Stage
+
+The light system (`RENDERING.md`) adds to the painted Stage in the game: the sun's flare and
+shafts, the trees' shade on the grass, the lit edges of the wheel and the glow pools under the
+pick-ups. `src/game/light.ts` holds where the sun is (`SUN`, which must follow `LAYOUT.sun` in
+`scripts/stage-build.ts`) and the rate the trees scroll at (`TREES_RATE` in `stage.ts`). The
+stage preview and `bun run stage:render` show the Stage as painted, without the light system;
+`bun run game:shot light` shows it.
+
 ### The Wheel shadow
 
 The Concept frame has the wheel's shadow on the tower. The wheel turns in a plane parallel to the
@@ -232,6 +270,9 @@ default (`.cache/stage/stage.png`). Read it beside the Concept frame to judge a 
   `scripts/stage-build.ts` and build.
 - **The Wheel shadow lies wrong, or is too soft or too dark:** change `SHADOW` in
   `src/game/stage.ts`. No build is needed; make the widget or the Stage render again.
+- **The sun moves, or the trees change:** the flare, the shafts and the trees' shade follow the
+  layers by themselves; `SUN` in `src/game/light.ts` has to be moved by hand. Check with
+  `bun run game:shot light`.
 - **Don't paint over a layer by hand** in `public/assets/stage/`: the next build overwrites it.
 
 ## Known faults
