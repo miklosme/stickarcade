@@ -65,6 +65,11 @@ and ask the user.
   `s_text_{move_keys,punch_key,kick_key}`, `s_scoreboard_panel`, `s_scoreboard_badge`,
   `s_prompt_panel`, `s_button_{leave,ok,cancel}` and `s_text_{leave_title,leave_body,your_name}`
   are custom UI sprites not in `original.json`).
+- **Outside the game, the Share:** the X button's post links to one of four Share pages
+  (`public/s/<n>/`), each with a Share illustration as its link card (`public/share/<n>.jpg`).
+  `src/share.ts` holds the published address and the post's text; `bun run share:build` writes the
+  pages and cards from `concept-art/renders/09-share/`. The game is published by the
+  manually-started `Deploy to GitHub Pages` action.
 - **Stays 2D, as in the original:** the single-colour alpha-gradient overlays (`s_pause_fade`,
   `s_tutorial_fade`, `s_glow_immortal`, `s_hero_highlight`), and unused sprites.
 

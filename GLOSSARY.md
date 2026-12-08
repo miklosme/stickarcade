@@ -227,6 +227,15 @@ A 3D object made in Blender that replaces a Sprite of the Cast or of a Prop.
 **UI art**:
 The 2D UI sprites (buttons, sound toggle, HUD panels, HUD icons, score digits, text banners and tutorial gesture hands) remade in the wood-graffiti logo's Look at 2× resolution (`src/game/ui.json`, `public/assets/ui-*.webp`), matching each Original sprite's exact size and origin.
 
+**Share**:
+The post on X that the score screen's X button opens: the score, a challenge and a link to a Share page (`src/share.ts`).
+
+**Share illustration**:
+Key art of the fight that a Share shows as its picture (`concept-art/renders/09-share/`). Not a reference for the Look: it takes liberties the game does not.
+
+**Share page**:
+A page that only carries one Share illustration's card tags and sends the visitor on to the game (`public/s/<n>/`). There is one per Share illustration, because X reads one picture per address.
+
 ## Rendering
 
 **Cast layer**:
