@@ -51,64 +51,83 @@ async function barnCard() {
 }
 
 /**
- * The layout card of the trees outside the frame: the first, fourth and fifth tree of bg_trees, at
- * game size, each at its own height above the ground line. TREE_CARD lists their columns in the
- * layer and where the card puts them.
+ * Origin of the approved pre-PR trees silhouette mask (`stage/masks/trees.webp`, 2778 x 718 at K=2)
+ * in `trees` layer game coordinates.
+ */
+export const TREES_MASK_ORIGIN = { x: 62, y: 25 };
+
+let treesMaskDecoded: Promise<PNG> | undefined;
+function treesMask() {
+  return (treesMaskDecoded ??= (async () => {
+    const maskPng = `${cache}/mask-trees.png`;
+    await Bun.$`magick ${root}/stage/masks/trees.webp ${maskPng}`.quiet();
+    return PNG.sync.read(Buffer.from(await Bun.file(maskPng).arrayBuffer()));
+  })());
+}
+
+/** Convert a pre-PR tree pixel into a flat matte template (terracotta trunk/branch vs ochre crown). */
+function treeTemplateColour(r: number, g: number, b: number): [number, number, number] {
+  return r - g > 38 || (r < 110 && g < 80 && b < 70) ? [166, 99, 67] : [182, 138, 48];
+}
+
+/**
+ * The layout card of the trees outside the frame: the first, fourth and fifth trees of
+ * `stage/masks/trees.webp`, at game size, converted to flat matte silhouette templates on magenta.
  */
 export const TREE_CARD = [
   { from: 62, to: 276, at: 40 },
-  { from: 1178, to: 1287, at: 340 },
-  { from: 1303, to: 1439, at: 540 },
+  { from: 1176, to: 1288, at: 340 },
+  { from: 1298, to: 1451, at: 540 },
 ];
 async function treesCard() {
-  const original = await Bun.file(`${root}/src/game/original.json`).json();
-  const r = original.backgrounds.bg_trees;
-  const page = PNG.sync.read(
-    Buffer.from(await Bun.file(`${root}/public/${original.pages[r.page]}`).arrayBuffer()),
-  );
   const K = 2;
+  const mask = await treesMask();
   const card = new PNG({ width: 853 * K, height: 480 * K });
   const [kr, kg, kb] = KEYS.magenta.rgb;
   for (let i = 0; i < card.data.length; i += 4) card.data.set([kr, kg, kb, 255], i);
   for (const t of TREE_CARD)
-    for (let y = 0; y < r.h * K; y++)
+    for (let y = 0; y < mask.height; y++) {
+      const dy = TREES_MASK_ORIGIN.y * K + y;
+      if (dy < 0 || dy >= card.height) continue;
       for (let x = 0; x < (t.to - t.from + 1) * K; x++) {
-        const si = ((r.y + ((y / K) | 0)) * page.width + r.x + t.from + ((x / K) | 0)) * 4;
-        const a = page.data[si + 3]! / 255;
-        const di = (y * card.width + t.at * K + x) * 4;
-        for (let c = 0; c < 3; c++)
-          card.data[di + c] = Math.round(page.data[si + c]! * a + card.data[di + c]! * (1 - a));
+        const sx = (t.from - TREES_MASK_ORIGIN.x) * K + x;
+        if (sx < 0 || sx >= mask.width) continue;
+        const si = (y * mask.width + sx) * 4;
+        if (mask.data[si + 3]! <= 128) continue;
+        const dx = t.at * K + x;
+        if (dx < 0 || dx >= card.width) continue;
+        const col = treeTemplateColour(mask.data[si]!, mask.data[si + 1]!, mask.data[si + 2]!);
+        card.data.set([col[0], col[1], col[2], 255], (dy * card.width + dx) * 4);
       }
+    }
   const path = `${cache}/card-trees.png`;
   await Bun.write(path, PNG.sync.write(card));
   return path;
 }
 
 /**
- * The layout card of the two trees inside the Concept frame: bg_trees at the frame's camera
- * (columns 295..1148), on flat magenta, so the model repaints them from scratch at their exact
- * positions and heights instead of copying flat pixels from the frame.
+ * The layout card of the two trees inside the Concept frame: `stage/masks/trees.webp` at the
+ * frame's camera (columns 295..1148), converted to flat matte silhouette templates on pure magenta.
  */
 async function treesFrameCard() {
-  const original = await Bun.file(`${root}/src/game/original.json`).json();
-  const r = original.backgrounds.bg_trees;
-  const page = PNG.sync.read(
-    Buffer.from(await Bun.file(`${root}/public/${original.pages[r.page]}`).arrayBuffer()),
-  );
   const K = 2;
+  const mask = await treesMask();
   const x0 = 574 - ((574 * 0.5 - 8) | 0); // 295: frameX(0.5)
   const card = new PNG({ width: 853 * K, height: 480 * K });
   const [kr, kg, kb] = KEYS.magenta.rgb;
   for (let i = 0; i < card.data.length; i += 4) card.data.set([kr, kg, kb, 255], i);
-  for (let y = 0; y < r.h * K; y++)
+  for (let y = 0; y < mask.height; y++) {
+    const dy = TREES_MASK_ORIGIN.y * K + y;
+    if (dy < 0 || dy >= card.height) continue;
     for (let x = 0; x < 853 * K; x++) {
-      const si = ((r.y + ((y / K) | 0)) * page.width + r.x + x0 + ((x / K) | 0)) * 4;
-      const a = page.data[si + 3]! / 255;
-      if (a <= 0) continue;
-      const di = (y * card.width + x) * 4;
-      for (let c = 0; c < 3; c++)
-        card.data[di + c] = Math.round(page.data[si + c]! * a + card.data[di + c]! * (1 - a));
+      const sx = (x0 - TREES_MASK_ORIGIN.x) * K + x;
+      if (sx < 0 || sx >= mask.width) continue;
+      const si = (y * mask.width + sx) * 4;
+      if (mask.data[si + 3]! <= 128) continue;
+      const col = treeTemplateColour(mask.data[si]!, mask.data[si + 1]!, mask.data[si + 2]!);
+      card.data.set([col[0], col[1], col[2], 255], (dy * card.width + x) * 4);
     }
+  }
   const path = `${cache}/card-trees-frame.png`;
   await Bun.write(path, PNG.sync.write(card));
   return path;

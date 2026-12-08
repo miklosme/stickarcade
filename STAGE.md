@@ -73,10 +73,13 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
   same polished stylized 3D-rendered look as the barn, windmill tower, and ground** (clean readable
   sculpted forms, smooth soft-shaded volumes, soft upper-right light, soft ambient occlusion in
   crevices, crisp edges, subtle stylized texture, no visible brush strokes or gouache):
-  - `trees` uses `card:trees-frame` (`bg_trees` at the frame's camera, columns 295..1148) with
-    `stage/art/barn.webp` and `stage/art/bushes.webp` as 3D-render style references so the canopies
-    share the bushes' varied sculpted leaf-cluster detail. `trees-more` references
-    `stage/art/trees.webp` and `stage/art/barn.webp`.
+  - `trees` and `trees-more` use flat matte silhouette-mask cards built from the approved pre-PR
+    trees footprint (`stage/masks/trees.webp`) on pure magenta: `trees` (`card:trees-frame`, columns
+    295..1148) references `stage/art/barn.webp` and `stage/art/bushes.webp` so the canopies share
+    the bushes' varied sculpted leaf-cluster detail, and `trees-more` (`card:trees`) references
+    `stage/art/trees.webp` and `stage/art/barn.webp`. In the build, `trees()` places each of the
+    five trees into its exact pre-PR bounding box and softly trims any paint extending more than 3
+    game pixels outside `stage/masks/trees.webp`.
   - `cypresses` uses `card:cypresses` (the eight soft round-tipped, gently wavy column silhouettes
     at the frame's positions and heights, on pure blue) paired with `stage/art/tower.webp` and
     `stage/art/barn.webp` so every column keeps its soft rounded column species and pale sky-sage

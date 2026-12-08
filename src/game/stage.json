@@ -45,10 +45,10 @@
     },
     "trees": {
       "file": "assets/stage/trees.webp",
-      "x": 34,
-      "y": 36,
-      "w": 1441,
-      "h": 348
+      "x": 63,
+      "y": 26,
+      "w": 1388,
+      "h": 358
     },
     "bushes": {
       "file": "assets/stage/bushes.webp",
