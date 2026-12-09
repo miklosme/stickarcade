@@ -1341,3 +1341,82 @@ export class GameRenderer {
     this.displayMaterial.dispose();
   }
 }
+
+export interface RenderFrameInput {
+  game: Pick<
+    Game,
+    | 'tickCount'
+    | 'mode'
+    | 'started'
+    | 'paused'
+    | 'pauseOpaque'
+    | 'width'
+    | 'viewX'
+    | 'guiVisible'
+    | 'needsName'
+    | 'scoreName'
+    | 'nextId'
+    | 'board'
+    | 'player'
+  >;
+  renderer: Pick<GameRenderer, 'revision' | 'hideUI' | 'promptOpen' | 'sprites' | 'tutorialVariant'>;
+  /** Drawing buffer size in physical pixels (`gl.getDrawingBufferSize`). */
+  bufferWidth: number;
+  bufferHeight: number;
+  /** R3F canvas CSS size and DPR; any change triggers `gl.setSize`, which clears the canvas. */
+  canvasWidth: number;
+  canvasHeight: number;
+  dpr: number;
+  /** Incremented on canvas/page invalidations (WebGL context restored, page becoming visible again). */
+  epoch?: number;
+}
+
+/**
+ * Key over every input that can change the rendered canvas. Two consecutive animation frames with
+ * the same key produce an identical picture, so the frame loop can skip `GameRenderer.render`.
+ * Kept in one place so new non-tick inputs (or a `GameRenderer.revision` bump) are easy to add.
+ */
+export function renderFrameKey({
+  game,
+  renderer,
+  bufferWidth,
+  bufferHeight,
+  canvasWidth,
+  canvasHeight,
+  dpr,
+  epoch = 0,
+}: RenderFrameInput): string {
+  const p = game.player;
+  const latest = game.board.latest;
+  return [
+    game.tickCount,
+    game.mode,
+    game.started ? 1 : 0,
+    game.paused ? 1 : 0,
+    game.pauseOpaque,
+    game.width,
+    game.viewX,
+    game.guiVisible ? 1 : 0,
+    game.needsName ? 1 : 0,
+    game.scoreName,
+    latest ? `${latest.name}\x1f${latest.score}` : '',
+    game.nextId,
+    p.visible ? 1 : 0,
+    p.alive ? 1 : 0,
+    p.sx,
+    p.sprite,
+    p.frame,
+    p.action,
+    renderer.revision,
+    renderer.hideUI ? 1 : 0,
+    renderer.promptOpen ? 1 : 0,
+    renderer.sprites ? 1 : 0,
+    renderer.tutorialVariant,
+    bufferWidth,
+    bufferHeight,
+    canvasWidth,
+    canvasHeight,
+    dpr,
+    epoch,
+  ].join('|');
+}

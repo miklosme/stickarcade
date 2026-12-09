@@ -9,6 +9,19 @@ Read this before touching `src/game/render.ts`, `src/game/cast.ts`, `src/game/ca
 
 ## Frame pipeline (`src/game/render.ts`)
 
+`Scene`'s `useFrame` loop (`src/App.tsx`) advances the simulation, audio, music director and menu
+sync on every display refresh, but skips `GameRenderer.render` when `renderFrameKey` matches the
+last drawn frame (a canvas that is not drawn to keeps showing its previous picture). A frame is
+redrawn whenever any of the following changes: `game.tickCount`, non-tick game state that affects
+the picture (`mode`, `started`, `paused`, `pauseOpaque` while the pause overlay fades in, `width`,
+`viewX`, `guiVisible`, `needsName`, `scoreName`, `board.latest`, `nextId`, and
+`player.{visible,alive,sx,sprite,frame,action}`), the renderer's own inputs (`hideUI`, `promptOpen`,
+`sprites`, `tutorialVariant`, and `revision`), the drawing buffer or R3F canvas size/DPR, the first
+frame, a restored WebGL context (`webglcontextrestored`), the page becoming visible again, or while
+`shot.current` is active (`bun run game:shot` always draws). Anything new that changes what the
+renderer draws without a game tick (such as a 3D model, texture page or shader arriving
+asynchronously) must increment `GameRenderer.revision`.
+
 `GameRenderer.render` draws one frame into an off-screen `worldTarget`, then blits it to the
 screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` on top.
 

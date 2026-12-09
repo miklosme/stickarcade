@@ -1,6 +1,6 @@
 import { latchBeanMeleeDeaths } from './anim/bean';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { assets, assetUrl, HEIGHT, layout, TOUCH_THRESHOLD } from './game/assets';
 import { Game } from './game/engine';
@@ -28,6 +28,7 @@ import {
   GameRenderer,
   litColourPages,
   normalPages,
+  renderFrameKey,
   ui,
   uiSpriteStyle,
   type GameButton,
@@ -80,20 +81,40 @@ function Scene({
   /** Dev hook so `shot.live`/`shot.stage` can feed ticks into the renderer's plank tracker. */
   observe?: { current: (() => void) | null };
 }) {
+  const gl = useThree((s) => s.gl);
   const renderer = useMemo(
     () => new GameRenderer(textures, cast, loadOriginalPage),
     [textures, cast, loadOriginalPage],
   );
   const fingerprint = useRef('');
+  const lastFrameKey = useRef<string | null>(null);
+  const drawEpoch = useRef(0);
+  const drawSize = useMemo(() => new THREE.Vector2(), []);
   const director = useMemo(() => new MusicDirector(game), [game]);
   useEffect(() => {
+    lastFrameKey.current = null;
     if (observe) observe.current = () => renderer.observe(game);
     return () => {
       if (observe) observe.current = null;
       renderer.dispose();
     };
   }, [renderer, game, observe]);
-  useFrame(({ gl }, delta) => {
+  useEffect(() => {
+    const invalidate = () => {
+      drawEpoch.current++;
+    };
+    const onVisibility = () => {
+      if (!document.hidden) invalidate();
+    };
+    const canvas = gl.domElement;
+    canvas.addEventListener('webglcontextrestored', invalidate);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      canvas.removeEventListener('webglcontextrestored', invalidate);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [gl]);
+  useFrame(({ gl, size, viewport }, delta) => {
     const still = shot?.current;
     if (!still && !document.hidden && shouldAdvanceSimulation(menuStateRef.current)) game.advance(delta);
     audio.play(game.sounds.splice(0));
@@ -102,10 +123,27 @@ function Scene({
     renderer.promptOpen = isPromptState(menuStateRef.current);
     renderer.sprites = still?.sprites ?? false;
     renderer.tutorialVariant = still?.tutorialVariant ?? inputDevice.current;
-    renderer.render(gl, game);
     if (still) {
+      lastFrameKey.current = null;
+      renderer.render(gl, game);
       still.ready = renderer.ready;
       still.drawn++;
+    } else {
+      gl.getDrawingBufferSize(drawSize);
+      const key = renderFrameKey({
+        game,
+        renderer,
+        bufferWidth: drawSize.x,
+        bufferHeight: drawSize.y,
+        canvasWidth: size.width,
+        canvasHeight: size.height,
+        dpr: viewport.dpr,
+        epoch: drawEpoch.current,
+      });
+      if (key !== lastFrameKey.current) {
+        renderer.render(gl, game);
+        lastFrameKey.current = key;
+      }
     }
     const next = [
       game.mode,

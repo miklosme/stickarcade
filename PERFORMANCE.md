@@ -33,9 +33,13 @@ triangles, clears, framebuffer binds, MSAA resolves (`blitFramebuffer`), shader 
 texture uploads. It wraps `requestAnimationFrame` to time the game's frame callback (the "JS"
 column) and brackets the callback with an `EXT_disjoint_timer_query_webgl2` query (the "GPU"
 column: GPU time spent on the game's commands, not the vsync wait). Its own rAF loop cuts frames,
-so "frame ms" is the time between two displayed frames. With `--passes` it times each render target
-instead of the whole frame (`fbN WxH`, `msaa` for the Cast's multisampled target, `resolve` for its
-MSAA resolve, `canvas` for the screen).
+so "frame ms" is the time between two displayed frames. Because the game skips rendering on display
+frames whose state has not changed, the summary reports the share of animation frames that drew
+(`drew %`) and computes the draw-related columns (JS ms, GPU ms, draw calls, triangles and 3D actor
+passes) over frames that drew (`draws > 0`) rather than letting skipped frames distort the medians.
+With `--passes` it times each render target instead of the whole frame (`fbN WxH`, `msaa` for the
+Cast's multisampled target, `resolve` for its MSAA resolve, `canvas` for the screen) and averages
+over drawn frames.
 
 **Why runs repeat.** The probe seeds `Math.random` and sets a 5000 high score in `localStorage`, so
 the tutorial is skipped and the same enemies come. The bot only presses keys (Enter, then turns
@@ -80,13 +84,14 @@ hold. iPhones cannot be driven this way; use Safari's Web Inspector (Timelines) 
 
 ### `perf:dev` in detail
 
-It starts the dev server and Chrome as `game:shot` does. **Redundant redraws:** it presses Enter,
-then reads `window.stickarcadeSnapshot().tick` on every animation frame for 5 s and counts the frames
-whose tick equals the frame before. **Atlas use:** it imports `/src/game/render.ts` inside the page
-(the same module instance the game uses), wraps `Batch.prototype.quad` (the only path that samples an
-Original atlas page) and shows every UI screen in both tutorial variants plus the scripted run of
-`src/shot.ts` at ticks 100 to 4000. A sprite drawn only in a state none of these reach would be
-missed.
+It starts the dev server and Chrome as `game:shot` does. **Redundant redraws:** it wraps WebGL draw
+calls before the page loads, presses Enter, then watches `window.stickarcadeSnapshot().tick` and
+the frame's draw count on every animation frame for 5 s, printing how many frames drew and how many
+of those drawn frames had the same tick as the previous drawn frame. **Atlas use:** it imports
+`/src/game/render.ts` inside the page (the same module instance the game uses), wraps
+`Batch.prototype.quad` (the only path that samples an Original atlas page) and shows every UI screen
+in both tutorial variants plus the scripted run of `src/shot.ts` at ticks 100 to 4000. A sprite drawn
+only in a state none of these reach would be missed.
 
 ## Budgets
 

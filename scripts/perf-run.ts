@@ -345,50 +345,54 @@ const pct = (xs: number[], p: number) => {
   return s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]!;
 };
 function summarize(frames: Frame[], durationS: number) {
+  const drawn = frames.filter((f) => f.draws > 0);
   const dt = frames.map((f) => f.dt);
-  const gpu = frames.map((f) => f.gpu).filter((g): g is number => g !== null);
+  const gpu = drawn.map((f) => f.gpu).filter((g): g is number => g !== null);
   const median = pct(dt, 50);
+  const maxOrZero = (xs: number[]) => (xs.length ? Math.max(...xs) : 0);
   return {
     frames: frames.length,
+    drawnFrames: drawn.length,
+    drawnShare: frames.length ? drawn.length / frames.length : 0,
     fps: frames.length / durationS,
     dtP50: median,
     dtP95: pct(dt, 95),
     dtP99: pct(dt, 99),
-    dtMax: Math.max(...dt),
+    dtMax: maxOrZero(dt),
     /** Frames that took longer than 1.5 frame intervals: a dropped frame on screen. */
-    janky: frames.filter((f) => f.dt > median * 1.5).length / frames.length,
+    janky: frames.length ? frames.filter((f) => f.dt > median * 1.5).length / frames.length : 0,
     /** Frames over 50 ms: a stall a player sees, and how many of them linked a shader program. */
     hitches: frames.filter((f) => f.dt > 50).length,
     hitchesWithLink: frames.filter((f) => f.dt > 50 && f.programs > 0).length,
     jsP50: pct(
-      frames.map((f) => f.js),
+      drawn.map((f) => f.js),
       50,
     ),
     jsP95: pct(
-      frames.map((f) => f.js),
+      drawn.map((f) => f.js),
       95,
     ),
     gpuP50: pct(gpu, 50),
     gpuP95: pct(gpu, 95),
     gpuSamples: gpu.length,
     drawsP50: pct(
-      frames.map((f) => f.draws),
+      drawn.map((f) => f.draws),
       50,
     ),
-    drawsMax: Math.max(...frames.map((f) => f.draws)),
+    drawsMax: maxOrZero(drawn.map((f) => f.draws)),
     trisP50: pct(
-      frames.map((f) => f.tris),
+      drawn.map((f) => f.tris),
       50,
     ),
-    trisMax: Math.max(...frames.map((f) => f.tris)),
+    trisMax: maxOrZero(drawn.map((f) => f.tris)),
     /** MSAA resolves: one per 3D actor drawn (cast.ts draws each actor alone into its own target). */
     blitsP50: pct(
-      frames.map((f) => f.blits),
+      drawn.map((f) => f.blits),
       50,
     ),
-    blitsMax: Math.max(...frames.map((f) => f.blits)),
+    blitsMax: maxOrZero(drawn.map((f) => f.blits)),
     clearsP50: pct(
-      frames.map((f) => f.clears),
+      drawn.map((f) => f.clears),
       50,
     ),
     programsLinked: frames.reduce((s, f) => s + f.programs, 0),
@@ -513,15 +517,15 @@ async function measure(name: string, p: Profile) {
         },
       ]),
     );
-    const frameCount = (data.frames as Frame[]).length;
+    const drawnCount = (data.frames as Frame[]).filter((f) => f.draws > 0).length || 1;
     const passTable = Object.entries(
       data.passes as Record<string, { gpu: number; segments: number; draws: number }>,
     )
       .map(([target, e]) => ({
         target,
-        'GPU ms/frame': e.gpu / frameCount,
-        'segments/frame': e.segments / frameCount,
-        'draws/frame': e.draws / frameCount,
+        'GPU ms/frame': e.gpu / drawnCount,
+        'segments/frame': e.segments / drawnCount,
+        'draws/frame': e.draws / drawnCount,
       }))
       .sort((a, b) => b['GPU ms/frame'] - a['GPU ms/frame']);
     const result = {
@@ -553,6 +557,7 @@ try {
   await new Promise<void>((done) => server.httpServer.close(() => done()));
 }
 
+const f0 = (n: number) => (Number.isFinite(n) ? String(Math.round(n)) : '-');
 const f1 = (n: number) => (Number.isFinite(n) ? n.toFixed(1) : '-');
 console.log('\nLoad (ms from navigation; bytes as served, uncompressed by vite preview)');
 console.table(
@@ -567,20 +572,21 @@ console.table(
   })),
 );
 for (const phase of ['menu', 'play']) {
-  console.log(`\n${phase}`);
+  console.log(`\n${phase} (JS, GPU, draws, tris and actor passes are over frames that drew)`);
   console.table(
     results.map((r) => {
       const s = r.phases[phase]!;
       return {
         profile: r.profile,
         fps: f1(s.fps),
+        'drew %': f1(s.drawnShare * 100),
         'frame ms p50/p95/p99/max': `${f1(s.dtP50)} / ${f1(s.dtP95)} / ${f1(s.dtP99)} / ${f1(s.dtMax)}`,
         'dropped %': f1(s.janky * 100),
         'JS ms p50/p95': `${f1(s.jsP50)} / ${f1(s.jsP95)}`,
         'GPU ms p50/p95': `${f1(s.gpuP50)} / ${f1(s.gpuP95)}`,
-        'draws p50/max': `${s.drawsP50} / ${s.drawsMax}`,
-        'tris p50/max': `${Math.round(s.trisP50)} / ${Math.round(s.trisMax)}`,
-        'actor passes p50/max': `${s.blitsP50} / ${s.blitsMax}`,
+        'draws p50/max': `${f0(s.drawsP50)} / ${s.drawsMax}`,
+        'tris p50/max': `${f0(s.trisP50)} / ${Math.round(s.trisMax)}`,
+        'actor passes p50/max': `${f0(s.blitsP50)} / ${s.blitsMax}`,
         'hitches >50ms (with shader link)': `${s.hitches} (${s.hitchesWithLink})`,
         'long tasks': s.longtasks,
         'programs linked': s.programsLinked,
@@ -590,7 +596,7 @@ for (const phase of ['menu', 'play']) {
 }
 if (passes)
   for (const r of results) {
-    console.log(`\nGPU time by render target, ${r.profile} (menu and play together)`);
+    console.log(`\nGPU time by render target, ${r.profile} (per drawn frame, menu and play together)`);
     console.table(
       r.passes.map((e) => ({
         target: e.target,

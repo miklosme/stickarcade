@@ -4,10 +4,10 @@
 //
 // It starts the dev server and a headless Chrome (as `bun run game:shot` does) and measures:
 //
-// 1. Redundant redraws. The game steps its simulation at 30 Hz (assets.ts HZ) and the picture is a
-//    function of the game state only, yet the canvas is redrawn on every animation frame. It plays
-//    for 5 s and counts the animation frames whose tick (stickarcadeSnapshot().tick) is the same as
-//    the frame before: each of those redraws a picture identical to the one on screen.
+// 1. Redundant redraws. The game steps its simulation at 30 Hz (assets.ts HZ) and skips rendering
+//    when nothing the picture reads has changed. It wraps WebGL draw calls, plays for 5 s, and
+//    counts animation frames that issued draw calls while the tick (stickarcadeSnapshot().tick)
+//    was the same as at the previous drawn frame.
 // 2. Atlas use. Which parts of the Original's six 2048x2048 atlas pages (public/assets/atlas-*.png)
 //    the 3D game still draws; the game loads all six before its first frame and keeps them on the
 //    GPU (96 MB). It imports the game's own render module in the page (the same module instance the
@@ -81,15 +81,30 @@ try {
       throw new Error(JSON.stringify(m.error ?? m.result.exceptionDetails.exception?.description));
     return m.result.result.value;
   };
+  await send('Page.enable');
   await send('Emulation.setDeviceMetricsOverride', {
     width: 853,
     height: 480,
     deviceScaleFactor: 1,
     mobile: false,
   });
-  // high score 5000: no tutorial (engine.ts start())
+  // high score 5000: no tutorial (engine.ts start()); wrap WebGL draw calls to detect frames that draw
   await send('Page.addScriptToEvaluateOnNewDocument', {
-    source: `localStorage.setItem('stickarcade.highscores.v1', JSON.stringify([{ name: 'perf', score: 5000 }]))`,
+    source: `
+      localStorage.setItem('stickarcade.highscores.v1', JSON.stringify([{ name: 'perf', score: 5000 }]));
+      window.__drawCalls = 0;
+      for (const Ctor of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+        if (!Ctor) continue;
+        for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
+          const orig = Ctor.prototype[name];
+          if (!orig) continue;
+          Ctor.prototype[name] = function (...args) {
+            window.__drawCalls++;
+            return orig.apply(this, args);
+          };
+        }
+      }
+    `,
   });
   await send('Page.navigate', { url });
   for (let i = 0; !(await run('!!window.stickarcadeShot && !!window.stickarcadeSnapshot')); i++) {
@@ -102,19 +117,34 @@ try {
     await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
   await Bun.sleep(4000);
   const redraws = await run(`new Promise((done) => {
-    const ticks = [];
-    const start = performance.now();
+    let start = 0, frames = 0, drawn = 0, redundant = 0, firstTick = 0, lastTick = 0;
+    let lastDrawnTick = null;
     const step = () => {
-      ticks.push(stickarcadeSnapshot().tick);
+      const draws = window.__drawCalls;
+      window.__drawCalls = 0;
+      const tick = stickarcadeSnapshot().tick;
+      if (!start) {
+        start = performance.now();
+        firstTick = lastTick = tick;
+        if (draws > 0) lastDrawnTick = tick;
+        requestAnimationFrame(step);
+        return;
+      }
+      frames++;
+      lastTick = tick;
+      if (draws > 0) {
+        drawn++;
+        if (lastDrawnTick !== null && tick === lastDrawnTick) redundant++;
+        lastDrawnTick = tick;
+      }
       if (performance.now() - start < 5000) requestAnimationFrame(step);
-      else done({ frames: ticks.length, same: ticks.filter((t, i) => i > 0 && t === ticks[i - 1]).length,
-        ticks: ticks[ticks.length - 1] - ticks[0] });
+      else done({ frames, drawn, redundant, ticks: lastTick - firstTick });
     };
     requestAnimationFrame(step);
   })`);
   console.log(
-    `Redundant redraws: ${redraws.same} of ${redraws.frames} animation frames in 5 s showed the same tick as the frame before ` +
-      `(${((redraws.same / redraws.frames) * 100).toFixed(0)}%; ${redraws.ticks} ticks advanced, ${(redraws.ticks / 5).toFixed(1)} per second)`,
+    `Redundant redraws: ${redraws.redundant} of ${redraws.drawn} drawn frames (${redraws.frames} animation frames in 5 s, ` +
+      `${((redraws.drawn / redraws.frames) * 100).toFixed(0)}% drew; ${redraws.ticks} ticks advanced, ${(redraws.ticks / 5).toFixed(1)} per second)`,
   );
 
   // --- 2. atlas use
