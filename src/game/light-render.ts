@@ -350,6 +350,24 @@ export class LightRenderer {
     gl.render(this.flareScene, this.quadCamera);
   }
 
+  /** Precompile the glow-pool, light-shaft and flare programs against their real render targets. */
+  warmup(
+    gl: THREE.WebGLRenderer,
+    camera: THREE.OrthographicCamera,
+    worldTarget: THREE.WebGLRenderTarget,
+  ): Promise<THREE.Object3D>[] {
+    const pending: Promise<THREE.Object3D>[] = [];
+    if (this.glowMaterial.uniforms.uGround!.value) {
+      gl.setRenderTarget(worldTarget);
+      pending.push(gl.compileAsync(this.glowScene, camera));
+    }
+    gl.setRenderTarget(this.shaftTarget);
+    pending.push(gl.compileAsync(this.shaftScene, this.quadCamera));
+    gl.setRenderTarget(worldTarget);
+    pending.push(gl.compileAsync(this.flareScene, this.quadCamera));
+    return pending;
+  }
+
   dispose() {
     this.mask.dispose();
     this.maskTarget.dispose();

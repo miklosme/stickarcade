@@ -633,6 +633,11 @@ export class SmokeRenderer {
     gl.render(this.scene, camera);
   }
 
+  /** Precompile the smoke puff program into the currently bound world render target. */
+  warmup(gl: THREE.WebGLRenderer, camera: THREE.OrthographicCamera): Promise<THREE.Object3D> {
+    return gl.compileAsync(this.scene, camera);
+  }
+
   dispose(): void {
     this.geometry.dispose();
     this.material.dispose();

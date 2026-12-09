@@ -712,6 +712,29 @@ export class MudSplashRenderer {
     }
   }
 
+  /** Precompile the mud field, stain and wet-highlight programs against their real render targets. */
+  warmup(
+    gl: THREE.WebGLRenderer,
+    camera: THREE.OrthographicCamera,
+    worldTarget: THREE.WebGLRenderTarget,
+  ): Promise<THREE.Object3D>[] {
+    this.ensureTarget(gl, worldTarget.width, worldTarget.height);
+    const prev = this.compositeMesh.material;
+    const pending: Promise<THREE.Object3D>[] = [];
+    try {
+      gl.setRenderTarget(this.bandTarget);
+      pending.push(gl.compileAsync(this.fieldScene, this.fieldCamera));
+      gl.setRenderTarget(worldTarget);
+      this.compositeMesh.material = this.stainMaterial;
+      pending.push(gl.compileAsync(this.compositeScene, camera));
+      this.compositeMesh.material = this.specMaterial;
+      pending.push(gl.compileAsync(this.compositeScene, camera));
+    } finally {
+      this.compositeMesh.material = prev;
+    }
+    return pending;
+  }
+
   dispose(): void {
     this.bandTarget?.dispose();
     this.bandTarget = null;

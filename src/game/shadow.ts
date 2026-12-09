@@ -625,6 +625,11 @@ export class ShadowRenderer {
     gl.render(this.scene, camera);
   }
 
+  /** Precompile the contact-shadow program into the currently bound world render target. */
+  warmup(gl: THREE.WebGLRenderer, camera: THREE.OrthographicCamera): Promise<THREE.Object3D> {
+    return gl.compileAsync(this.scene, camera);
+  }
+
   dispose() {
     this.geometry.dispose();
     this.material.dispose();

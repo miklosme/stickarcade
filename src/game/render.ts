@@ -708,6 +708,17 @@ export class Batch {
     }
     return width;
   }
+  /** Precompile this batch's materials against the currently bound render target. */
+  warmup(gl: THREE.WebGLRenderer, camera: THREE.Camera, includeLit: boolean): Promise<THREE.Object3D> {
+    if (includeLit || this.litMaterial < 0) return gl.compileAsync(this.mesh, camera);
+    const prev = this.mesh.material;
+    this.mesh.material = this.materials.filter((_, i) => i !== this.litMaterial);
+    try {
+      return gl.compileAsync(this.mesh, camera);
+    } finally {
+      this.mesh.material = prev;
+    }
+  }
   dispose() {
     this.geometry.dispose();
     for (const m of this.materials) m.dispose();
@@ -1063,6 +1074,32 @@ type WorldStep =
   | { kind: 'cast'; draw: CastDraw }
   | { kind: 'smoke'; start: number; count: number };
 
+const SAVED_CLEAR = new THREE.Color();
+const SAVED_VIEWPORT = new THREE.Vector4();
+const SAVED_SCISSOR = new THREE.Vector4();
+
+function withPreservedState<T>(gl: THREE.WebGLRenderer, fn: () => T): T {
+  const prevTarget = gl.getRenderTarget();
+  const prevAutoClear = gl.autoClear;
+  const prevClipping = gl.localClippingEnabled;
+  const prevScissorTest = gl.getScissorTest();
+  gl.getClearColor(SAVED_CLEAR);
+  const prevClearAlpha = gl.getClearAlpha();
+  gl.getViewport(SAVED_VIEWPORT);
+  gl.getScissor(SAVED_SCISSOR);
+  try {
+    return fn();
+  } finally {
+    gl.setClearColor(SAVED_CLEAR, prevClearAlpha);
+    gl.autoClear = prevAutoClear;
+    gl.localClippingEnabled = prevClipping;
+    gl.setViewport(SAVED_VIEWPORT);
+    gl.setScissor(SAVED_SCISSOR);
+    gl.setScissorTest(prevScissorTest);
+    gl.setRenderTarget(prevTarget);
+  }
+}
+
 export class GameRenderer {
   /** Draw the game without its HUD (render-only; used by `bun run game:shot` for staged stills). */
   hideUI = false;
@@ -1089,6 +1126,7 @@ export class GameRenderer {
   uiBatch: Batch;
   screenGeometry = new THREE.PlaneGeometry(2, 2);
   displayMaterial: THREE.ShaderMaterial;
+  private displayMesh: THREE.Mesh;
   private cast: CastLibrary | null = null;
   private castRenderer = new CastRenderer();
   private faceDirector = new FaceDirector();
@@ -1101,6 +1139,9 @@ export class GameRenderer {
   private lightRenderer: LightRenderer;
   private treesTexture: THREE.Texture | null;
   private drawSize = new THREE.Vector2();
+  private gl: THREE.WebGLRenderer | null = null;
+  private warmupStarted = false;
+  private warmupHandle: number | null = null;
   private disposed = false;
   private loadOriginalPage?: OriginalPageLoader;
   private originalPages = new Set<number>([EAGER_ORIGINAL_PAGE]);
@@ -1132,6 +1173,7 @@ export class GameRenderer {
     const display = new THREE.Mesh(this.screenGeometry, this.displayMaterial);
     display.frustumCulled = false;
     display.renderOrder = -10;
+    this.displayMesh = display;
     this.uiBatch.mesh.renderOrder = 0;
     this.screen.add(display, this.uiBatch.mesh);
     if (cast) {
@@ -1139,6 +1181,7 @@ export class GameRenderer {
         if (!this.disposed) {
           this.cast = library;
           this.revision++;
+          if (this.gl) this.startWarmup();
         }
       });
       // Without the models the game plays on with the sprites. `ready` still rejects for game:shot.
@@ -1325,9 +1368,66 @@ export class GameRenderer {
 
     gl.autoClear = prevAutoClear;
     gl.localClippingEnabled = prevClipping;
+
+    if (!this.gl) {
+      this.gl = gl;
+      if (this.cast) this.startWarmup();
+    }
+  }
+  /**
+   * Precompile every shader program used in play, one small step per animation frame via
+   * `compileAsync` (`KHR_parallel_shader_compile`), without relying on `render` being called again.
+   */
+  private startWarmup() {
+    if (this.warmupStarted || this.disposed || !this.gl || !this.cast) return;
+    if (typeof requestAnimationFrame !== 'function') return;
+    this.warmupStarted = true;
+    const gl = this.gl;
+    const library = this.cast;
+    const steps: (() => Promise<unknown>[])[] = [
+      ...this.castRenderer.warmupSteps(gl, library, this.worldTarget),
+      () => {
+        gl.localClippingEnabled = true;
+        gl.setRenderTarget(this.worldTarget);
+        return [
+          this.worldBatch.warmup(gl, this.camera, true),
+          this.shadowRenderer.warmup(gl, this.camera),
+          this.smokeRenderer.warmup(gl, this.camera),
+          ...this.lightRenderer.warmup(gl, this.camera, this.worldTarget),
+        ];
+      },
+      () => {
+        gl.localClippingEnabled = true;
+        return this.mudRenderer.warmup(gl, this.camera, this.worldTarget);
+      },
+      () => {
+        gl.localClippingEnabled = false;
+        gl.setRenderTarget(null);
+        return [gl.compileAsync(this.displayMesh, this.camera), this.uiBatch.warmup(gl, this.camera, false)];
+      },
+    ];
+    let index = 0;
+    const runNext = () => {
+      this.warmupHandle = null;
+      if (this.disposed || gl.getContext().isContextLost()) return;
+      const step = steps[index++];
+      if (!step) return;
+      withPreservedState(gl, () => {
+        for (const p of step()) p.catch(() => {});
+      });
+      if (index < steps.length && !this.disposed) {
+        this.warmupHandle = requestAnimationFrame(runNext);
+      }
+    };
+    this.warmupHandle = requestAnimationFrame(runNext);
   }
   dispose() {
     this.disposed = true;
+    if (this.warmupHandle !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.warmupHandle);
+      this.warmupHandle = null;
+    }
+    this.gl = null;
     this.castRenderer.dispose();
     this.shadowRenderer.dispose();
     this.mudRenderer.dispose();

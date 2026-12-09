@@ -921,6 +921,33 @@ function applyAppearance(inst: ModelInstance, color: number) {
   }
 }
 
+/**
+ * Precompile only visible subtrees: three.js `compile` traverses invisible nodes too, which would
+ * compile programs the game never draws (such as the bean template's hidden ink spheres).
+ */
+function compileVisible(
+  gl: THREE.WebGLRenderer,
+  root: THREE.Object3D,
+  camera: THREE.Camera,
+  targetScene: THREE.Scene,
+): Promise<THREE.Object3D> {
+  const hidden: { node: THREE.Object3D; parent: THREE.Object3D }[] = [];
+  const collectHidden = (o: THREE.Object3D) => {
+    if (!o.visible) {
+      if (o.parent) hidden.push({ node: o, parent: o.parent });
+      return;
+    }
+    for (const child of o.children) collectHidden(child);
+  };
+  collectHidden(root);
+  for (const { node, parent } of hidden) parent.remove(node);
+  try {
+    return gl.compileAsync(root, camera, targetScene);
+  } finally {
+    for (const { node, parent } of hidden) parent.add(node);
+  }
+}
+
 /** Further than any model reaches from its origin, in game px at scale 1. */
 const OFFSCREEN_REACH = 320;
 
@@ -1264,6 +1291,59 @@ export class CastRenderer {
     this.compositeMaterial.uniforms.opacity!.value = alpha;
     gl.setRenderTarget(worldTarget);
     gl.render(this.compositeScene, this.compositeCamera);
+  }
+
+  private pooledInstance(model: PreparedModel): ModelInstance {
+    const free = this.free.get(model.id)?.[0];
+    if (free) return free;
+    const unbound = this.unbound.get(model.id);
+    if (unbound) return unbound;
+    for (const inst of this.bound.values()) if (inst.model.id === model.id) return inst;
+    const inst = cloneInstance(model);
+    this.recycle(inst);
+    return inst;
+  }
+
+  /**
+   * Incremental warm-up steps for every Cast shader program: stage PMREM + castTarget + composite,
+   * bean death ink, Stickman auras, and one step per loaded model (keeping each pre-cloned instance
+   * in the free pool so its compiled programs stay referenced and ready for reuse).
+   */
+  warmupSteps(
+    gl: THREE.WebGLRenderer,
+    library: CastLibrary,
+    worldTarget: THREE.WebGLRenderTarget,
+  ): (() => Promise<unknown>[])[] {
+    const steps: (() => Promise<unknown>[])[] = [
+      () => {
+        this.ensureGpu(gl, worldTarget.width, worldTarget.height);
+        gl.setRenderTarget(worldTarget);
+        return [gl.compileAsync(this.compositeScene, this.compositeCamera)];
+      },
+      () => {
+        this.ensureGpu(gl, worldTarget.width, worldTarget.height);
+        gl.localClippingEnabled = true;
+        gl.setRenderTarget(this.castTarget);
+        return [compileVisible(gl, this.beanInk.wrapper, this.camera, this.scene)];
+      },
+      () => this.aura.warmup(gl, worldTarget),
+    ];
+    for (const model of library.models.values()) {
+      if (CONTOUR_MODELS.has(model.id)) {
+        steps.push(() => {
+          this.pooledInstance(model);
+          return [];
+        });
+      }
+      steps.push(() => {
+        this.ensureGpu(gl, worldTarget.width, worldTarget.height);
+        const inst = this.pooledInstance(model);
+        gl.localClippingEnabled = true;
+        gl.setRenderTarget(this.castTarget);
+        return [compileVisible(gl, inst.wrapper, this.camera, this.scene)];
+      });
+    }
+    return steps;
   }
 
   dispose() {

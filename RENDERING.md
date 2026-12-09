@@ -78,6 +78,31 @@ in `src/game/cast-load.ts`:
   `bySprite` with `anim: null`.
 - `GameRenderer.ready` resolves when `loadCastLibrary()` finishes and the library is attached.
 
+## Shader warm-up (`src/game/render.ts`, `src/game/cast.ts`)
+
+After the first frame draws and `loadCastLibrary()` attaches the Cast, `GameRenderer.startWarmup`
+precompiles every WebGL shader program used in play via `WebGLRenderer.compileAsync`
+(`KHR_parallel_shader_compile`), spread across one small step per animation frame so it neither
+delays the title screen nor depends on `GameRenderer.render` being called every frame. Each step
+binds the exact render target, scene lights, environment map and `localClippingEnabled` state of
+the real draw (restoring the renderer's state afterwards) and skips hidden template nodes (such as
+the bean's hidden ink spheres) so no unused programs are linked:
+
+- **Cast (`CastRenderer.warmupSteps`):** the stage PMREM environment map and `castTarget`, the
+  HDR-to-sRGB composite pass, `BeanInkRenderer` (both sides of the double-sided transparent ink
+  shader), `CastAura` (gather, blur and aura passes), and one pre-cloned instance of every loaded
+  model (kept in the `free` pool so its compiled programs stay referenced and ready for reuse;
+  contour models pre-clone on their own step so `contourNormals` does not share a frame with shader
+  compilation).
+- **World and screen passes:** `worldBatch` (base, art and lit materials), `ShadowRenderer`,
+  `SmokeRenderer`, `LightRenderer` (glow pools, shafts and flare), `MudSplashRenderer` (`bandTarget`
+  field, stain and wet-highlight passes), `displayMaterial` (death-fade grayscale blit) and
+  `uiBatch` (base and art materials, without the unused lit material).
+
+Any new material, shader pass, render-target format or material variant (for example, a new model
+feature flag, clipping state or overlay shader) must be added to the warm-up; otherwise it will
+link mid-play on first use.
+
 ## The Cast layer (`src/game/cast.ts`)
 
 - **Per-actor render and composite.** `CastRenderer.renderActor` renders each actor alone into an
