@@ -1,13 +1,16 @@
 # The GitHub half of the performance gate (PERFORMANCE.md, "The gate"). It measures nothing: the
 # check needs a GPU and runs on the developer's machine (`bun run perf:check`), which signs the
 # commit off with the commit status `performance`. That status is the required check of `master`.
-# This workflow writes it for pull requests that need no measurement, because none of their files
-# can change the game's performance (`paths` in performance.json), and sets it to pending for the
-# others until the sign-off comes.
+# This workflow sets it for the pull requests that need no measurement, because none of their files
+# can change the game's performance (`paths` in performance.json).
+#
+# It runs on `pull_request_target`, so the workflow, the script and the paths are the base
+# branch's: a pull request cannot change the rules it is judged by. It never checks out or runs
+# the pull request's code; it only reads the list of its files.
 name: Performance gate
 
 on:
-  pull_request:
+  pull_request_target:
 
 permissions:
   contents: read

@@ -1,5 +1,16 @@
 import { expect, test } from 'bun:test';
-import { flatten, judge, limitFor, nest, passes, timeLimit, type Metric } from './perf-check';
+import {
+  flatten,
+  judge,
+  limitFor,
+  nest,
+  passes,
+  profileMetrics,
+  timeLimit,
+  type Metric,
+  type Phase,
+  type Run,
+} from './perf-check';
 import { loadConfig, performanceFiles, shortDescription } from './perf-status';
 
 const count = (id: string, value: number): Metric => ({ id, value, time: false, slack: 0 });
@@ -117,4 +128,14 @@ test('only files that ship in the game or measure it need the check', async () =
 test('a status description is cut at the 140 characters GitHub keeps', () => {
   expect(shortDescription('short')).toBe('short');
   expect(shortDescription('x'.repeat(200))).toHaveLength(140);
+});
+
+test('a run without GPU timer results fails its GPU limit: null in the JSON is not 0 ms', () => {
+  const phase = { frames: 1200, drawnFrames: 600, gpuTotal: null } as Phase;
+  const run = { phases: { menu: phase, fight: phase } } as Run;
+  const gpu = profileMetrics('software', run).find((m) => m.id === 'software / GPU ms per tick')!;
+  expect(gpu.value).toBeNaN();
+  expect(judge([gpu], { limits: { software: { 'GPU ms per tick': 215 } }, scenario: {} })[0]!.verdict).toBe(
+    'over',
+  );
 });

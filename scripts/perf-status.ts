@@ -1,6 +1,6 @@
 // What the performance gate's two halves share: `bun run perf:check` (the measurement, on the
 // developer's machine) and scripts/perf-gate.ts (the GitHub Action that says which pull requests
-// need it). Both write one commit status, `performance`, with the `gh` CLI. PERFORMANCE.md, "The
+// need none). Both write one commit status, `performance`, with the `gh` CLI. PERFORMANCE.md, "The
 // gate", explains the whole.
 import { $ } from 'bun';
 
@@ -37,17 +37,7 @@ export function performanceFiles(files: string[], paths: string[]): string[] {
   return files.filter((f) => globs.some((g) => g.match(f)));
 }
 
-export type State = 'success' | 'failure' | 'pending';
-
-/** The newest `performance` status of a commit, or null. `repo` is `owner/name`. */
-export async function latestStatus(repo: string, sha: string) {
-  const all = (await $`gh api repos/${repo}/commits/${sha}/statuses --paginate`.json()) as {
-    context: string;
-    state: State;
-    description: string;
-  }[];
-  return all.find((s) => s.context === STATUS_CONTEXT) ?? null;
-}
+export type State = 'success' | 'failure';
 
 /** GitHub cuts a status's description at 140 characters; cut it here, with a mark. */
 export const shortDescription = (text: string) => (text.length > 140 ? `${text.slice(0, 139)}…` : text);

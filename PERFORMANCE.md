@@ -33,7 +33,10 @@ neither. What runs there is the `Performance gate` workflow (`.github/workflows/
 - None matches `paths` in `performance.json` (documentation, concept art, sources of the art):
   it posts `performance` = `success` itself. Such a pull request needs no run.
 - One matches (the game's code, what it ships, its dependencies, the perf tools): it posts
-  `pending` until `perf:check` signs the commit off.
+  nothing, and the pull request waits for the sign-off of `perf:check`.
+
+The workflow runs from the base branch (`pull_request_target`) and reads `paths` there, so a pull
+request cannot change the rules it is judged by. It never runs the pull request's code.
 
 ### What it measures
 

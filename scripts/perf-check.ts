@@ -7,7 +7,7 @@
 //   bun run perf:check --sign-off      post the last result without measuring again: for a commit
 //                                      that was not on GitHub yet when it was checked
 //   bun run perf:check --update        measure three times and write the limits to performance.json
-//   --no-build                         reuse the build in .cache/perf/dist
+//   --no-build                         reuse the build in .cache/perf/dist; signs nothing off
 //
 // What it measures:
 //   models      every model's triangles and draw calls (perf-models.ts; static)
@@ -133,7 +133,7 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.len
 
 // --- measuring ------------------------------------------------------------------------------------
 /** What perf-run.ts writes for one profile (the fields used here). */
-interface Phase {
+export interface Phase {
   frames: number;
   drawnFrames: number;
   hitches: number;
@@ -148,9 +148,9 @@ interface Phase {
   clearsTotal: number;
   fbBindsTotal: number;
   jsTotal: number;
-  gpuTotal: number;
+  gpuTotal: number | null;
 }
-interface Run {
+export interface Run {
   fixed: boolean;
   load: { firstDraw: number; info: { renderer: string; gpuTimer: boolean } };
   gpuMemory: { peak: number };
@@ -186,8 +186,9 @@ async function runProfile(profile: string, seconds: number, build: boolean): Pro
   return run;
 }
 
-function profileMetrics(profile: string, run: Run): Metric[] {
-  const fight = run.phases.fight;
+export function profileMetrics(profile: string, run: Run): Metric[] {
+  // JSON has no NaN: a run without GPU timer results holds null, which must not count as 0 ms
+  const fight = { ...run.phases.fight, gpuTotal: run.phases.fight.gpuTotal ?? NaN };
   // the fixed step ticks on every second frame, however often the game draws
   const ticks = fight.frames / 2;
   const count = (name: string, value: number): Metric => ({
@@ -395,6 +396,9 @@ if (import.meta.main) {
   const { metrics, machine } = await measure(update ? 3 : 1, build);
 
   if (update) {
+    const missing = metrics.filter((m) => !Number.isFinite(m.value));
+    if (missing.length)
+      throw new Error(`Not measured, so no limit can be set: ${missing.map((m) => m.id).join(', ')}`);
     const old = flatten(config.limits);
     const limits: Record<string, number> = {};
     const scenario: Record<string, number> = {};
@@ -454,7 +458,9 @@ if (import.meta.main) {
       : `\nPASSED: ${rows.length} metrics are within their limits.`,
   );
 
-  if (!args.includes('--no-sign-off')) {
+  if (!build) {
+    console.log('NOT signed off: --no-build measures a build that may not be of this commit.');
+  } else if (!args.includes('--no-sign-off')) {
     const after = await git();
     if (before.dirty || after.dirty || before.head !== after.head) {
       const changes = (after.dirty || before.dirty).split('\n').filter(Boolean);
