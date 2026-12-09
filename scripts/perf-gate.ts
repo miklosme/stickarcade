@@ -21,24 +21,29 @@ if (import.meta.main) {
   const defaultBranch = process.env.DEFAULT_BRANCH;
   if (!pr || !sha || !repo || !defaultBranch)
     throw new Error('usage: bun scripts/perf-gate.ts <pull request number> <head sha> [--dry-run]');
-  const changed = (
-    await $`gh api repos/${repo}/pulls/${pr}/files --paginate --jq ${'.[] | .filename, (.previous_filename // empty)'}`.text()
-  )
-    .split('\n')
-    .filter(Boolean);
-  // the file list is the pull request's as it is now: say nothing about a commit it has left
-  // behind, or when it does not go into the default branch
-  const [head, base] = (await $`gh api repos/${repo}/pulls/${pr} --jq ${'.head.sha, .base.ref'}`.text())
-    .trim()
-    .split('\n');
-  if (head !== sha) {
-    console.log(`The pull request has moved on to ${head}: nothing to say about ${sha}`);
-    process.exit(0);
-  }
-  if (base !== defaultBranch) {
-    console.log(
-      `The pull request goes into ${base}, not ${defaultBranch}: ${STATUS_CONTEXT} is not set here`,
-    );
+  // Say nothing about a commit the pull request has left behind, or when it does not go into the
+  // default branch. Looked at before and after the files are listed: the list is the pull
+  // request's as it is at that moment.
+  const stale = async () => {
+    const [head, base] = (await $`gh api repos/${repo}/pulls/${pr} --jq ${'.head.sha, .base.ref'}`.text())
+      .trim()
+      .split('\n');
+    if (head !== sha) return `The pull request has moved on to ${head}: nothing to say about ${sha}`;
+    if (base !== defaultBranch)
+      return `The pull request goes into ${base}, not ${defaultBranch}: ${STATUS_CONTEXT} is not set here`;
+    return '';
+  };
+  let why = await stale();
+  const changed = why
+    ? []
+    : (
+        await $`gh api repos/${repo}/pulls/${pr}/files --paginate --jq ${'.[] | .filename, (.previous_filename // empty)'}`.text()
+      )
+        .split('\n')
+        .filter(Boolean);
+  why ||= await stale();
+  if (why) {
+    console.log(why);
     process.exit(0);
   }
   const hits = performanceFiles(changed, (await loadConfig()).paths);
