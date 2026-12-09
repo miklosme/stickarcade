@@ -39,9 +39,11 @@ neither. What runs there is the `Performance gate` workflow (`.github/workflows/
 - One matches (the game's code, what it ships, its dependencies, the perf tools): it posts
   nothing, and the pull request shows no `performance` check until `perf:check` signs it off.
 
-The workflow runs from the base branch (`pull_request_target`) and reads `paths` there, so a pull
-request cannot change the rules it is judged by. It never runs the pull request's code. It speaks
-only for pull requests into `master`; one into another branch needs the sign-off of `perf:check`.
+The workflow runs on `pull_request` (GitHub blocks `pull_request_target` in public repositories by
+default). It checks out the base commit and runs the script and reads `paths` there, so a pull
+request cannot change the script or the paths it is judged by. It never runs the pull request's
+code. It speaks only for pull requests into `master`; one into another branch, or one from a fork
+(whose token cannot post a status), needs the sign-off of `perf:check`.
 
 ### The deploy
 

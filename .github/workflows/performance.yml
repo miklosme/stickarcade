@@ -5,13 +5,15 @@
 # pull requests that need no measurement, because none of their files can change the game's
 # performance (`paths` in performance.json).
 #
-# It runs on `pull_request_target`, so the workflow, the script and the paths are the base
-# branch's: a pull request cannot change the rules it is judged by. It never checks out or runs
-# the pull request's code; it only reads the list of its files.
+# It runs on `pull_request`, not `pull_request_target`: GitHub blocks `pull_request_target` in
+# public repositories by default. It checks out the base commit, so the script and the paths are
+# the base branch's, and it never checks out or runs the pull request's code; it only reads the
+# list of its files. A pull request from a fork gets a read-only token and could not post the
+# status, so the job runs only for branches of this repository.
 name: Performance gate
 
 on:
-  pull_request_target:
+  pull_request:
 
 permissions:
   contents: read
@@ -24,9 +26,12 @@ concurrency:
 
 jobs:
   gate:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
       - uses: oven-sh/setup-bun@v2
       - run: bun scripts/perf-gate.ts "$PR" "$SHA"
         env:
