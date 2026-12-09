@@ -93,6 +93,10 @@ const UI_PAGE_OFFSET = art.pages.length;
 const LOGO_PAGE = assets.pages.length + stageNames.length;
 const TEXTURES = LOGO_PAGE + 1;
 const MAX_ART_TEXTURES = 16;
+/** The one Original atlas page loaded up front (the four overlay sprites the 3D game samples). */
+export const EAGER_ORIGINAL_PAGE = 1;
+/** Loads an Original atlas page (`assets.pages[page]`) on demand. */
+export type OriginalPageLoader = (page: number) => Promise<THREE.Texture>;
 
 /**
  * The colour pictures only the lit material draws, loaded after the art and UI pages: the wheel
@@ -282,6 +286,7 @@ export class Batch {
   lit = false;
   /** The lit material's place among the materials, or -1 when the normal maps are not loaded. */
   private litMaterial = -1;
+  private onPageNeeded?: (page: number) => void;
   geometry = new THREE.BufferGeometry();
   material: THREE.ShaderMaterial;
   private materials: THREE.ShaderMaterial[];
@@ -294,7 +299,8 @@ export class Batch {
   uv = new Float32Array(this.capacity * 2);
   page = new Float32Array(this.capacity);
   tint = new Float32Array(this.capacity * 4);
-  constructor(textures: THREE.Texture[]) {
+  constructor(textures: THREE.Texture[], onPageNeeded?: (page: number) => void) {
+    this.onPageNeeded = onPageNeeded;
     for (const [name, data, itemSize] of [
       ['position', this.position, 3],
       ['uv', this.uv, 2],
@@ -393,6 +399,12 @@ export class Batch {
   setSilhouette(on: boolean) {
     this.material.uniforms.silhouette!.value = on ? 1 : 0;
   }
+  /** Replace a base-atlas texture (e.g. a lazily loaded Original page) and mark the material for rebind. */
+  setTexture(page: number, texture: THREE.Texture) {
+    if (page < 0 || page >= TEXTURES) return;
+    (this.material.uniforms.atlas!.value as THREE.Texture[])[page] = texture;
+    this.material.uniformsNeedUpdate = true;
+  }
   end() {
     if (this.groupMaterial !== -1 && this.count > this.groupStart) {
       this.geometry.addGroup(this.groupStart, this.count - this.groupStart, this.groupMaterial);
@@ -420,6 +432,7 @@ export class Batch {
   ) {
     if (alpha <= 0 || sx === 0 || sy === 0) return;
     if (this.count + 6 > this.capacity) throw new Error('Sprite batch capacity exceeded');
+    if (region && this.onPageNeeded) this.onPageNeeded(region.page);
     this.useMaterial(region ? 0 : this.groupMaterial === -1 ? 0 : this.groupMaterial);
     const c = Math.cos((angle * Math.PI) / 180),
       s = Math.sin((angle * Math.PI) / 180),
@@ -694,6 +707,17 @@ export class Batch {
       }
     }
     return width;
+  }
+  /** Precompile this batch's materials against the currently bound render target. */
+  warmup(gl: THREE.WebGLRenderer, camera: THREE.Camera, includeLit: boolean): Promise<THREE.Object3D> {
+    if (includeLit || this.litMaterial < 0) return gl.compileAsync(this.mesh, camera);
+    const prev = this.mesh.material;
+    this.mesh.material = this.materials.filter((_, i) => i !== this.litMaterial);
+    try {
+      return gl.compileAsync(this.mesh, camera);
+    } finally {
+      this.mesh.material = prev;
+    }
   }
   dispose() {
     this.geometry.dispose();
@@ -1050,6 +1074,32 @@ type WorldStep =
   | { kind: 'cast'; draw: CastDraw }
   | { kind: 'smoke'; start: number; count: number };
 
+const SAVED_CLEAR = new THREE.Color();
+const SAVED_VIEWPORT = new THREE.Vector4();
+const SAVED_SCISSOR = new THREE.Vector4();
+
+function withPreservedState<T>(gl: THREE.WebGLRenderer, fn: () => T): T {
+  const prevTarget = gl.getRenderTarget();
+  const prevAutoClear = gl.autoClear;
+  const prevClipping = gl.localClippingEnabled;
+  const prevScissorTest = gl.getScissorTest();
+  gl.getClearColor(SAVED_CLEAR);
+  const prevClearAlpha = gl.getClearAlpha();
+  gl.getViewport(SAVED_VIEWPORT);
+  gl.getScissor(SAVED_SCISSOR);
+  try {
+    return fn();
+  } finally {
+    gl.setClearColor(SAVED_CLEAR, prevClearAlpha);
+    gl.autoClear = prevAutoClear;
+    gl.localClippingEnabled = prevClipping;
+    gl.setViewport(SAVED_VIEWPORT);
+    gl.setScissor(SAVED_SCISSOR);
+    gl.setScissorTest(prevScissorTest);
+    gl.setRenderTarget(prevTarget);
+  }
+}
+
 export class GameRenderer {
   /** Draw the game without its HUD (render-only; used by `bun run game:shot` for staged stills). */
   hideUI = false;
@@ -1064,6 +1114,8 @@ export class GameRenderer {
   tutorialVariant: TutorialVariant = 'touch';
   /** Resolves when everything the renderer draws with is loaded; a frame drawn before may lack models. */
   ready: Promise<void> = Promise.resolve();
+  /** Counts changes to what the renderer draws with that the Game state does not show (a model or a page arriving). */
+  revision = 0;
   batchScene = new THREE.Scene();
   groundScene = new THREE.Scene();
   screen = new THREE.Scene();
@@ -1074,6 +1126,7 @@ export class GameRenderer {
   uiBatch: Batch;
   screenGeometry = new THREE.PlaneGeometry(2, 2);
   displayMaterial: THREE.ShaderMaterial;
+  private displayMesh: THREE.Mesh;
   private cast: CastLibrary | null = null;
   private castRenderer = new CastRenderer();
   private faceDirector = new FaceDirector();
@@ -1086,17 +1139,27 @@ export class GameRenderer {
   private lightRenderer: LightRenderer;
   private treesTexture: THREE.Texture | null;
   private drawSize = new THREE.Vector2();
+  private gl: THREE.WebGLRenderer | null = null;
+  private warmupStarted = false;
+  private warmupHandle: number | null = null;
   private disposed = false;
-  constructor(textures: THREE.Texture[], cast?: Promise<CastLibrary>) {
+  private loadOriginalPage?: OriginalPageLoader;
+  private originalPages = new Set<number>([EAGER_ORIGINAL_PAGE]);
+  private batches: Batch[];
+  constructor(textures: THREE.Texture[], cast?: Promise<CastLibrary>, loadOriginalPage?: OriginalPageLoader) {
     this.camera.position.z = 10;
+    this.loadOriginalPage = loadOriginalPage;
+    const onPageNeeded = loadOriginalPage ? (page: number) => this.requestOriginalPage(page) : undefined;
     const groundTexture = textures[assets.pages.length + stageNames.indexOf('ground')];
     this.shadowRenderer = new ShadowRenderer(groundTexture);
     this.mudRenderer = new MudSplashRenderer(groundTexture);
     this.treesTexture = textures[assets.pages.length + stageNames.indexOf('trees')] ?? null;
-    this.lightRenderer = new LightRenderer(new Batch(textures), groundTexture);
-    this.worldBatch = new Batch(textures);
-    this.groundBatch = new Batch(textures);
-    this.uiBatch = new Batch(textures);
+    const lightBatch = new Batch(textures);
+    this.lightRenderer = new LightRenderer(lightBatch, groundTexture);
+    this.worldBatch = new Batch(textures, onPageNeeded);
+    this.groundBatch = new Batch(textures, onPageNeeded);
+    this.uiBatch = new Batch(textures, onPageNeeded);
+    this.batches = [this.worldBatch, this.groundBatch, this.uiBatch, lightBatch];
     this.uiBatch.useUI = true;
     this.batchScene.add(this.worldBatch.mesh);
     this.groundScene.add(this.groundBatch.mesh);
@@ -1110,15 +1173,43 @@ export class GameRenderer {
     const display = new THREE.Mesh(this.screenGeometry, this.displayMaterial);
     display.frustumCulled = false;
     display.renderOrder = -10;
+    this.displayMesh = display;
     this.uiBatch.mesh.renderOrder = 0;
     this.screen.add(display, this.uiBatch.mesh);
     if (cast) {
       this.ready = cast.then((library) => {
-        if (!this.disposed) this.cast = library;
+        if (!this.disposed) {
+          this.cast = library;
+          this.revision++;
+          if (this.gl) this.startWarmup();
+        }
       });
       // Without the models the game plays on with the sprites. `ready` still rejects for game:shot.
-      this.ready.catch(() => {});
+      this.ready.catch(() => this.requestAllOriginalPages());
     }
+  }
+  private requestOriginalPage(page: number) {
+    if (!this.loadOriginalPage || this.disposed) return;
+    if (page < 0 || page >= assets.pages.length || this.originalPages.has(page)) return;
+    this.originalPages.add(page);
+    const p = this.loadOriginalPage(page).then(
+      (texture) => {
+        if (this.disposed) return;
+        for (const batch of this.batches) batch.setTexture(page, texture);
+        this.revision++;
+      },
+      (error) => {
+        // The page stays in `originalPages`: it is not asked for again. `Batch.quad` asks on every
+        // tick, so a retry here would be a request per tick for as long as the page is unreachable.
+        if (!this.disposed) console.error(`Unable to load original atlas page ${page}`, error);
+        throw error;
+      },
+    );
+    this.ready = Promise.all([this.ready, p]).then(() => undefined);
+    this.ready.catch(() => {});
+  }
+  private requestAllOriginalPages() {
+    for (let i = 0; i < assets.pages.length; i++) this.requestOriginalPage(i);
   }
   private planWorld(g: Game, library: CastLibrary): WorldStep[] {
     const b = this.worldBatch;
@@ -1215,6 +1306,7 @@ export class GameRenderer {
     if (this.worldTarget.width !== this.drawSize.x || this.worldTarget.height !== this.drawSize.y) {
       this.worldTarget.setSize(this.drawSize.x, this.drawSize.y);
     }
+    if (this.sprites) this.requestAllOriginalPages();
     const use3D = !this.sprites && !!this.cast;
     this.worldBatch.original = this.sprites;
     this.uiBatch.original = this.sprites;
@@ -1275,9 +1367,76 @@ export class GameRenderer {
 
     gl.autoClear = prevAutoClear;
     gl.localClippingEnabled = prevClipping;
+
+    if (!this.gl) {
+      this.gl = gl;
+      gl.domElement.addEventListener('webglcontextrestored', this.restartWarmup);
+    }
+    // a no-op once the warm-up has started; after a restored context it starts here again, behind
+    // the frame that has rebuilt the Cast's environment
+    if (this.cast) this.startWarmup();
+  }
+  /** A restored context has lost every program: the next drawn frame starts the warm-up again. */
+  private restartWarmup = () => {
+    if (this.warmupHandle !== null) cancelAnimationFrame(this.warmupHandle);
+    this.warmupHandle = null;
+    this.warmupStarted = false;
+  };
+  /**
+   * Precompile every shader program used in play, one small step per animation frame via
+   * `compileAsync` (`KHR_parallel_shader_compile`), without relying on `render` being called again.
+   */
+  private startWarmup() {
+    if (this.warmupStarted || this.disposed || !this.gl || !this.cast) return;
+    if (typeof requestAnimationFrame !== 'function') return;
+    this.warmupStarted = true;
+    const gl = this.gl;
+    const library = this.cast;
+    const steps: (() => Promise<unknown>[])[] = [
+      ...this.castRenderer.warmupSteps(gl, library, this.worldTarget),
+      () => {
+        gl.localClippingEnabled = true;
+        gl.setRenderTarget(this.worldTarget);
+        return [
+          this.worldBatch.warmup(gl, this.camera, true),
+          this.shadowRenderer.warmup(gl, this.camera),
+          this.smokeRenderer.warmup(gl, this.camera),
+          ...this.lightRenderer.warmup(gl, this.camera, this.worldTarget),
+        ];
+      },
+      () => {
+        gl.localClippingEnabled = true;
+        return this.mudRenderer.warmup(gl, this.camera, this.worldTarget);
+      },
+      () => {
+        gl.localClippingEnabled = false;
+        gl.setRenderTarget(null);
+        return [gl.compileAsync(this.displayMesh, this.camera), this.uiBatch.warmup(gl, this.camera, false)];
+      },
+    ];
+    let index = 0;
+    const runNext = () => {
+      this.warmupHandle = null;
+      if (this.disposed || gl.getContext().isContextLost()) return;
+      const step = steps[index++];
+      if (!step) return;
+      withPreservedState(gl, () => {
+        for (const p of step()) p.catch(() => {});
+      });
+      if (index < steps.length && !this.disposed) {
+        this.warmupHandle = requestAnimationFrame(runNext);
+      }
+    };
+    this.warmupHandle = requestAnimationFrame(runNext);
   }
   dispose() {
     this.disposed = true;
+    if (this.warmupHandle !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(this.warmupHandle);
+      this.warmupHandle = null;
+    }
+    this.gl?.domElement.removeEventListener('webglcontextrestored', this.restartWarmup);
+    this.gl = null;
     this.castRenderer.dispose();
     this.shadowRenderer.dispose();
     this.mudRenderer.dispose();
@@ -1290,4 +1449,85 @@ export class GameRenderer {
     this.screenGeometry.dispose();
     this.displayMaterial.dispose();
   }
+}
+
+export interface RenderFrameInput {
+  game: Pick<
+    Game,
+    | 'tickCount'
+    | 'mode'
+    | 'started'
+    | 'paused'
+    | 'pauseOpaque'
+    | 'width'
+    | 'viewX'
+    | 'guiVisible'
+    | 'needsName'
+    | 'scoreName'
+    | 'nextId'
+    | 'board'
+    | 'player'
+  >;
+  renderer: Pick<GameRenderer, 'revision' | 'hideUI' | 'promptOpen' | 'sprites' | 'tutorialVariant'>;
+  /** Drawing buffer size in physical pixels (`gl.getDrawingBufferSize`). */
+  bufferWidth: number;
+  bufferHeight: number;
+  /** R3F canvas CSS size and DPR; any change triggers `gl.setSize`, which clears the canvas. */
+  canvasWidth: number;
+  canvasHeight: number;
+  dpr: number;
+  /** Incremented on canvas/page invalidations (WebGL context restored, page becoming visible again). */
+  epoch?: number;
+}
+
+/**
+ * Key over every input that can change the rendered canvas. Two consecutive animation frames with
+ * the same key produce an identical picture, so the frame loop can skip `GameRenderer.render`.
+ * Kept in one place so new non-tick inputs (or a `GameRenderer.revision` bump) are easy to add.
+ * The player's `sx`, `sprite`, `frame` and `action` are in it because input changes them between
+ * two ticks (a turn, a punch): they are not redundant with `tickCount`.
+ */
+export function renderFrameKey({
+  game,
+  renderer,
+  bufferWidth,
+  bufferHeight,
+  canvasWidth,
+  canvasHeight,
+  dpr,
+  epoch = 0,
+}: RenderFrameInput): string {
+  const p = game.player;
+  const latest = game.board.latest;
+  return [
+    game.tickCount,
+    game.mode,
+    game.started ? 1 : 0,
+    game.paused ? 1 : 0,
+    game.pauseOpaque,
+    game.width,
+    game.viewX,
+    game.guiVisible ? 1 : 0,
+    game.needsName ? 1 : 0,
+    game.scoreName,
+    latest ? `${latest.name}\x1f${latest.score}` : '',
+    game.nextId,
+    p.visible ? 1 : 0,
+    p.alive ? 1 : 0,
+    p.sx,
+    p.sprite,
+    p.frame,
+    p.action,
+    renderer.revision,
+    renderer.hideUI ? 1 : 0,
+    renderer.promptOpen ? 1 : 0,
+    renderer.sprites ? 1 : 0,
+    renderer.tutorialVariant,
+    bufferWidth,
+    bufferHeight,
+    canvasWidth,
+    canvasHeight,
+    dpr,
+    epoch,
+  ].join('|');
 }

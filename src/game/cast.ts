@@ -12,7 +12,23 @@ import type { RigSpec } from '../anim/solve';
 import { clamp, GROUND, HEIGHT, VIEW_WIDTH } from './assets';
 import { type Aura, AURA, CastAura } from './cast-aura';
 import { BeanInkRenderer } from './cast-bean-ink';
-import { addContour, applyContourAppearance, CONTOUR_MODELS, type ContourShell } from './cast-contour';
+import {
+  expandRect,
+  FACE_SLACK,
+  isEmptyRect,
+  measureModelBounds,
+  projectBoundsToScissor,
+  RASTER_MARGIN_PX,
+  rotateBoxAround,
+  type ScissorRect,
+} from './cast-bounds';
+import {
+  addContour,
+  applyContourAppearance,
+  CONTOUR_MODELS,
+  CONTOUR_PX,
+  type ContourShell,
+} from './cast-contour';
 import { CrateWoodMaterial } from './cast-crate';
 import { applyFace, findFaceRig, releaseFace, type FaceRig } from './cast-face';
 import { REST_FACE, type FacePose } from './face';
@@ -122,6 +138,8 @@ interface ModelInstance {
   activeAction: THREE.AnimationAction | null;
   /** Contour shells (src/game/cast-contour.ts); empty for models without the contour. */
   contour: ContourShell[];
+  /** Contour shell meshes skipped when measuring model bounds (extrusion is added in world XY). */
+  contourMeshes: Set<THREE.Object3D>;
   /** The stickman's eye parts (src/game/cast-face.ts); null for every other model. */
   face: FaceRig | null;
   clipPlane: THREE.Plane;
@@ -139,8 +157,23 @@ const TEMP_COLOR = new THREE.Color();
 const TEMP_NORMAL = new THREE.Vector3();
 const TEMP_POINT = new THREE.Vector3();
 const TEMP_EULER = new THREE.Euler();
-const TEMP_QUAT = new THREE.Quaternion();
+/** The falling crate's tumble: set when it is posed, read again for its bounds. */
+const TEMP_TUMBLE_QUAT = new THREE.Quaternion();
 const TEMP_SAVED_QUAT = new THREE.Quaternion();
+const TEMP_LOCAL_BOX = new THREE.Box3();
+const TEMP_PREV_SCISSOR = new THREE.Vector4();
+const TEMP_BODY_RECT: ScissorRect = { x: 0, y: 0, w: 0, h: 0 };
+const TEMP_CLEAR_RECT: ScissorRect = { x: 0, y: 0, w: 0, h: 0 };
+
+function setTargetScissor(target: THREE.WebGLRenderTarget, rect: ScissorRect) {
+  target.scissor.set(rect.x, rect.y, rect.w, rect.h);
+  target.scissorTest = true;
+}
+
+function resetTargetScissor(target: THREE.WebGLRenderTarget) {
+  target.scissor.set(0, 0, target.width, target.height);
+  target.scissorTest = false;
+}
 
 const compositeVertex = `
 varying vec2 at;
@@ -840,6 +873,7 @@ function cloneInstance(model: PreparedModel): ModelInstance {
   });
   const shade = CONTOUR_MODELS.get(model.id);
   const contour = shade === undefined ? [] : addContour(root, shade);
+  const contourMeshes = new Set<THREE.Object3D>(contour.map((c) => c.mesh));
 
   return {
     model,
@@ -850,6 +884,7 @@ function cloneInstance(model: PreparedModel): ModelInstance {
     activeSprite: null,
     activeAction: null,
     contour,
+    contourMeshes,
     face: model.id === STICKMAN_ID ? findFaceRig(root) : null,
     clipPlane,
     materials,
@@ -921,6 +956,33 @@ function applyAppearance(inst: ModelInstance, color: number) {
   }
 }
 
+/**
+ * Precompile only visible subtrees: three.js `compile` traverses invisible nodes too, which would
+ * compile programs the game never draws (such as the bean template's hidden ink spheres).
+ */
+function compileVisible(
+  gl: THREE.WebGLRenderer,
+  root: THREE.Object3D,
+  camera: THREE.Camera,
+  targetScene: THREE.Scene,
+): Promise<THREE.Object3D> {
+  const hidden: { node: THREE.Object3D; parent: THREE.Object3D }[] = [];
+  const collectHidden = (o: THREE.Object3D) => {
+    if (!o.visible) {
+      if (o.parent) hidden.push({ node: o, parent: o.parent });
+      return;
+    }
+    for (const child of o.children) collectHidden(child);
+  };
+  collectHidden(root);
+  for (const { node, parent } of hidden) parent.remove(node);
+  try {
+    return gl.compileAsync(root, camera, targetScene);
+  } finally {
+    for (const { node, parent } of hidden) parent.add(node);
+  }
+}
+
 /** Further than any model reaches from its origin, in game px at scale 1. */
 const OFFSCREEN_REACH = 320;
 
@@ -951,6 +1013,10 @@ export class CastRenderer {
   private unbound = new Map<string, ModelInstance>();
   private usedThisFrame = new Set<Actor>();
   private loops = new WeakMap<Actor, { sprite: string; frame: number; loop: number }>();
+  /** Cached model-space 3D bounds per stepped animation keyframe, measured lazily on first use. */
+  private frameBounds = new WeakMap<BakedAnimation, Map<number, THREE.Box3>>();
+  /** Cached model-space 3D bounds for rigid props (no animation clips), measured lazily on first use. */
+  private propBounds = new WeakMap<PreparedModel, THREE.Box3>();
   /** The light of the frame being drawn; null draws the Cast lit as the Stage is painted. */
   private light: CastLight | null = null;
 
@@ -1110,6 +1176,56 @@ export class CastRenderer {
     }
   }
 
+  private boundsFor(inst: ModelInstance, anim: BakedAnimation | null, time: number): THREE.Box3 {
+    if (anim) {
+      let byTime = this.frameBounds.get(anim);
+      if (!byTime) {
+        byTime = new Map();
+        this.frameBounds.set(anim, byTime);
+      }
+      let box = byTime.get(time);
+      if (!box) {
+        inst.wrapper.position.set(0, 0, 0);
+        inst.wrapper.rotation.order = 'XYZ';
+        inst.wrapper.rotation.set(0, 0, 0);
+        inst.wrapper.scale.set(1, 1, 1);
+        inst.wrapper.updateMatrixWorld(true);
+        box = measureModelBounds(inst.root, inst.contourMeshes);
+        if (inst.face && !box.isEmpty()) box.expandByScalar(FACE_SLACK);
+        byTime.set(time, box);
+      }
+      return box;
+    }
+    let box = this.propBounds.get(inst.model);
+    if (!box) {
+      inst.wrapper.position.set(0, 0, 0);
+      inst.wrapper.rotation.order = 'XYZ';
+      inst.wrapper.rotation.set(0, 0, 0);
+      inst.wrapper.scale.set(1, 1, 1);
+      inst.wrapper.updateMatrixWorld(true);
+      box = measureModelBounds(inst.root, inst.contourMeshes);
+      this.propBounds.set(inst.model, box);
+    }
+    return box;
+  }
+
+  private compositeScissored(
+    gl: THREE.WebGLRenderer,
+    worldTarget: THREE.WebGLRenderTarget,
+    rect: ScissorRect,
+    alpha: number,
+  ) {
+    this.compositeMaterial.uniforms.opacity!.value = alpha;
+    TEMP_PREV_SCISSOR.copy(worldTarget.scissor);
+    const prevScissorTest = worldTarget.scissorTest;
+    setTargetScissor(worldTarget, rect);
+    gl.setRenderTarget(worldTarget);
+    gl.render(this.compositeScene, this.compositeCamera);
+    worldTarget.scissor.copy(TEMP_PREV_SCISSOR);
+    worldTarget.scissorTest = prevScissorTest;
+    gl.setRenderTarget(worldTarget);
+  }
+
   renderActor(
     gl: THREE.WebGLRenderer,
     library: CastLibrary,
@@ -1128,7 +1244,8 @@ export class CastRenderer {
     const pos = anim ? Math.max(0, draw.frame) % anim.count : 0;
     const loop = anim ? this.loopOf(draw.loopSource, draw.sprite, pos) : 0;
 
-    // An actor wholly off the screen (a sheepball kicked away) would still cost a full-screen pass.
+    // An actor far off the screen (a sheepball kicked away) is not posed at all. One nearer the
+    // edge is posed, and skipped below when its scissor rectangle is empty.
     const reach = OFFSCREEN_REACH * Math.max(Math.abs(draw.sx), Math.abs(draw.sy));
     if (draw.x < -reach || draw.x > logicalWidth + reach || draw.y < -reach || draw.y > HEIGHT + reach)
       return;
@@ -1154,21 +1271,35 @@ export class CastRenderer {
         )
       )
         return;
+      const bodyRect = projectBoundsToScissor(
+        this.beanInk.getBounds(TEMP_LOCAL_BOX),
+        this.beanInk.wrapper.matrixWorld,
+        logicalWidth,
+        HEIGHT,
+        target.width,
+        target.height,
+        0,
+        RASTER_MARGIN_PX,
+        TEMP_BODY_RECT,
+      );
+      if (isEmptyRect(bodyRect)) return;
+      const clearRect = expandRect(bodyRect, 1, 1, 1, 1, target.width, target.height, TEMP_CLEAR_RECT);
       this.camera.right = logicalWidth;
       this.camera.updateProjectionMatrix();
       this.scene.add(this.beanInk.wrapper);
+      setTargetScissor(target, clearRect);
       gl.setRenderTarget(target);
       gl.setClearColor(0x000000, 0);
       gl.clear(true, true, false);
       gl.render(this.scene, this.camera);
       this.scene.remove(this.beanInk.wrapper);
-      this.compositeMaterial.uniforms.opacity!.value = alpha;
-      gl.setRenderTarget(worldTarget);
-      gl.render(this.compositeScene, this.compositeCamera);
+      resetTargetScissor(target);
+      this.compositeScissored(gl, worldTarget, bodyRect, alpha);
       return;
     }
 
     const inst = this.acquire(model, draw.actor);
+    let clipT = 0;
     if (anim) {
       if (inst.activeSprite !== draw.sprite) {
         inst.activeAction?.stop();
@@ -1181,9 +1312,13 @@ export class CastRenderer {
         inst.activeAction = action;
         inst.activeSprite = draw.sprite;
       }
-      inst.activeAction!.time = steppedClipTime(anim, pos, loop);
+      clipT = steppedClipTime(anim, pos, loop);
+      inst.activeAction!.time = clipT;
       inst.mixer.update(0);
     }
+
+    // Measure/fetch untumbled model-space bounds before applying face gaze or crate tumble.
+    const localBox = this.boundsFor(inst, anim, clipT);
 
     // The stickman's eyes take the expression, and the face ball turns with his gaze. The mixer
     // owns the face's turn, so it is given back after the draw.
@@ -1213,8 +1348,8 @@ export class CastRenderer {
           const tumbleYaw = Math.sin(fallT * Math.PI * 1.5 + phase) * 0.2 * ease;
           const tumblePitch = Math.cos(fallT * Math.PI * 1.2 + phase * 0.7) * 0.1 * ease;
           TEMP_EULER.set(tumblePitch, tumbleYaw, 0, 'XYZ');
-          TEMP_QUAT.setFromEuler(TEMP_EULER);
-          crateNode.quaternion.premultiply(TEMP_QUAT);
+          TEMP_TUMBLE_QUAT.setFromEuler(TEMP_EULER);
+          crateNode.quaternion.premultiply(TEMP_TUMBLE_QUAT);
         }
       }
     }
@@ -1234,6 +1369,33 @@ export class CastRenderer {
     inst.wrapper.scale.set(draw.sx, draw.sy, zScale);
     inst.wrapper.updateMatrixWorld(true);
 
+    // Project the posed 3D bounds to render-target pixels; skip draws wholly outside the viewport.
+    const drawBox = tumbledCrate
+      ? rotateBoxAround(localBox, tumbledCrate.position, TEMP_TUMBLE_QUAT, TEMP_LOCAL_BOX)
+      : localBox;
+    const worldMargin = inst.contour.length > 0 ? CONTOUR_PX : 0;
+    const bodyRect = projectBoundsToScissor(
+      drawBox,
+      inst.wrapper.matrixWorld,
+      logicalWidth,
+      HEIGHT,
+      target.width,
+      target.height,
+      worldMargin,
+      RASTER_MARGIN_PX,
+      TEMP_BODY_RECT,
+    );
+    if (isEmptyRect(bodyRect)) {
+      if (tumbledCrate) tumbledCrate.quaternion.copy(TEMP_SAVED_QUAT);
+      if (inst.face) releaseFace(inst.face);
+      return;
+    }
+
+    // The aura's blurs read the whole target and reach far beyond the body, so the one actor that
+    // carries an aura keeps full-screen passes.
+    const hasAura = !!draw.aura && (draw.aura.immortal > 0 || draw.aura.bonus > 0);
+    const clearRect = expandRect(bodyRect, 1, 1, 1, 1, target.width, target.height, TEMP_CLEAR_RECT);
+
     // Move the ground clipping plane with the actor (used by the octopus).
     if (model.groundClip) {
       const s = Math.sign(draw.sy) || 1;
@@ -1248,22 +1410,76 @@ export class CastRenderer {
     this.camera.updateProjectionMatrix();
 
     // Render this actor alone into the MSAA HDR target (exact self-occlusion, zero interpenetration).
+    // Scissoring `target` limits the clear, mesh draw, and WebGL 2 MSAA resolve (`blitFramebuffer`).
     this.scene.add(inst.wrapper);
+    if (!hasAura) setTargetScissor(target, clearRect);
     gl.setRenderTarget(target);
     gl.setClearColor(0x000000, 0);
     gl.clear(true, true, false);
     gl.render(this.scene, this.camera);
     this.scene.remove(inst.wrapper);
+    resetTargetScissor(target);
     if (tumbledCrate) tumbledCrate.quaternion.copy(TEMP_SAVED_QUAT);
     if (inst.face) releaseFace(inst.face);
 
     // The aura goes behind him, before he is laid over it.
-    if (draw.aura) this.aura.render(gl, target, worldTarget, draw.aura, logicalWidth, HEIGHT);
+    if (hasAura) this.aura.render(gl, target, worldTarget, draw.aura!, logicalWidth, HEIGHT);
 
     // Composite onto worldTarget with NeutralToneMapping, linear -> sRGB, and actor alpha.
-    this.compositeMaterial.uniforms.opacity!.value = alpha;
-    gl.setRenderTarget(worldTarget);
-    gl.render(this.compositeScene, this.compositeCamera);
+    this.compositeScissored(gl, worldTarget, bodyRect, alpha);
+  }
+
+  private pooledInstance(model: PreparedModel): ModelInstance {
+    const free = this.free.get(model.id)?.[0];
+    if (free) return free;
+    const unbound = this.unbound.get(model.id);
+    if (unbound) return unbound;
+    for (const inst of this.bound.values()) if (inst.model.id === model.id) return inst;
+    const inst = cloneInstance(model);
+    this.recycle(inst);
+    return inst;
+  }
+
+  /**
+   * Incremental warm-up steps for every Cast shader program: stage PMREM + castTarget + composite,
+   * bean death ink, Stickman auras, and one step per loaded model (keeping each pre-cloned instance
+   * in the free pool so its compiled programs stay referenced and ready for reuse).
+   */
+  warmupSteps(
+    gl: THREE.WebGLRenderer,
+    library: CastLibrary,
+    worldTarget: THREE.WebGLRenderTarget,
+  ): (() => Promise<unknown>[])[] {
+    const steps: (() => Promise<unknown>[])[] = [
+      () => {
+        this.ensureGpu(gl, worldTarget.width, worldTarget.height);
+        gl.setRenderTarget(worldTarget);
+        return [gl.compileAsync(this.compositeScene, this.compositeCamera)];
+      },
+      () => {
+        this.ensureGpu(gl, worldTarget.width, worldTarget.height);
+        gl.localClippingEnabled = true;
+        gl.setRenderTarget(this.castTarget);
+        return [compileVisible(gl, this.beanInk.wrapper, this.camera, this.scene)];
+      },
+      () => this.aura.warmup(gl, worldTarget),
+    ];
+    for (const model of library.models.values()) {
+      if (CONTOUR_MODELS.has(model.id)) {
+        steps.push(() => {
+          this.pooledInstance(model);
+          return [];
+        });
+      }
+      steps.push(() => {
+        this.ensureGpu(gl, worldTarget.width, worldTarget.height);
+        const inst = this.pooledInstance(model);
+        gl.localClippingEnabled = true;
+        gl.setRenderTarget(this.castTarget);
+        return [compileVisible(gl, inst.wrapper, this.camera, this.scene)];
+      });
+    }
+    return steps;
   }
 
   dispose() {

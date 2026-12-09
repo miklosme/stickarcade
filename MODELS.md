@@ -171,14 +171,18 @@ exported from it. `preview.png` is an old render; show the widget instead.
   The `bone` material multiplies in the `Color` vertex colours: they darken the skull's sockets and
   nose and are white on the rest of the body. The sword and shield's metal materials (`steel` for the
   blade and shield bevelled rim, `steelPanel` for the recessed shield face, `steelDark` for the
-  crossguard, pommel and shield back) use shiny, cartoony brushed/hammered cool steel textured with
-  `blender/textures/shared/stylized-metal.jpg` and `stylized-metal-normal.jpg` (reproducibly applied
-  and re-exported by `blender/scripts/skeleton-metal.py`), while `grip` stays dark matte rubber.
-- **Triangle budget.** The skull, chest, hands, pelvis and lower spine were reduced with a collapse
-  decimate (symmetric on the parts that cross the centre line), with no visible change at close range:
-  skull 14,000 to 4,200, chest 8,756 to 3,502, each hand 2,400 to 960, pelvis 2,198 to 878 and lower
-  spine 2,168 to 864. The body is 21,624 triangles with the neck (940) and the whole Skeleton with
-  gear 28,384.
+  crossguard, pommel and shield back) use shiny, cartoony brushed/hammered cool steel derived from
+  `blender/textures/shared/stylized-metal.jpg` and `stylized-metal-normal.jpg` and downscaled to
+  256×256 JPEGs packed into `skeleton.blend` (reproducibly applied and re-exported by
+  `blender/scripts/skeleton-metal.py`, leaving the 512×512 shared files untouched for
+  `powerup-wheel`), while `grip` stays dark matte rubber.
+- **Triangle budget.** Every part was reduced with collapse decimate (symmetric on parts that cross
+  the centre line, and on the shield via half-mesh planar dissolve + collapse + X mirror to preserve
+  bevels and smooth bowed panels; the sword blade stays untouched at 232): skull 2,250, chest 1,700,
+  pelvis 380, lower spine 358, neck 180, each upper arm 228, each forearm 210, each thigh 256, each
+  shin 256, each hand 320, each foot 320, sword 596 and shield 1,158. The body is 8,048 triangles
+  and the whole Skeleton with gear 9,802 (24 draw calls across the 17 rigid bones and the gear's
+  materials; 176 KB gzip across the three GLBs).
 
 ### Bean
 
@@ -502,3 +506,30 @@ and with the armature's parent cleared; in the `.blend` the armature is a child 
 
 The sheep's body is exported like the bean's, with the `body` and `socket_fleece` empties selected
 too. Its fleece is exported like a gear object.
+
+### Compression for the game
+
+The GLBs checked into `blender/models/` stay uncompressed, as Blender exports them: the viewer,
+inline widgets, tests and `perf:models` read them directly. When the game loads models through
+`src/game/cast-load.ts` (`?meshopt` imports), the Vite plugin in `vite-meshopt-glb.ts` (wired into
+`vite.config.ts`, `scripts/game-shot.ts` and `scripts/perf-dev.ts`) compresses each GLB on the fly
+with `EXT_meshopt_compression`, and `cast-load.ts` decodes them with three's `MeshoptDecoder`.
+
+The plugin must never change anything the rigs or renderer address:
+
+- **Every node's name, parent and local TRS** (the mesh nodes are the rig bones, plus `socket_*`,
+  the stickman's eye marks at scale `0.001`, `crate`, `dome`, `tentacle` and `inkSphere`).
+- **Positions stay exact `FLOAT32`** in object-space game pixels — never quantize `POSITION`
+  (quantizing positions injects node transforms or wrapper nodes, breaks direct object-space reads
+  in `cast-crate.ts`, `octopus.ts` and `cast.ts`, and flips near-coplanar bevel depth on the crate).
+- **Material names, mesh/primitive order, skins (joints, inverse bind matrices) and embedded
+  textures** stay intact. Never run scene-restructuring transforms (`flatten`, `join`, `instance`,
+  cross-name material `dedup`, or node `prune`).
+
+The only lossy step is quantization of what the eye does not resolve: normals and tangents to 8
+bits, UVs to 12 bits (gltf-transform leaves UVs outside 0..1 alone), vertex colours and skin
+weights to 8 bits. In `game:shot` views that shows as single levels of colour.
+
+To check the compressed download sizes that ship, run `bun run build` and inspect the emitted
+`dist/assets/*.glb` files (and their gzip/brotli sizes), or run `bun run perf:models` for the raw
+source budgets.

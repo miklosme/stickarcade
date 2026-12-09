@@ -286,12 +286,16 @@ export function createShot(
     },
     sprites(on) {
       if (!shot.current) throw new Error('Set up a shot first');
-      shot.current = { ...shot.current, sprites: on, drawn: 0 };
+      shot.current = { ...shot.current, sprites: on, drawn: 0, ready: null };
     },
     async settle() {
       const s = () => shot.current!;
       while (!s().ready) await frame();
-      await s().ready;
+      for (;;) {
+        const pending = s().ready!;
+        await pending;
+        if (s().ready === pending) break;
+      }
       const from = s().drawn;
       while (s().drawn < from + 2) await frame();
     },

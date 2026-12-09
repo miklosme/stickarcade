@@ -175,6 +175,10 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
 - `ANIMATION.md`: read it before touching `src/anim/`, giving a model a pose solver, changing how a
   model is posed from its rig, or showing an animation to the user. It holds the solver's rules, the
   animation controls of the viewer and the widget that plays an animation inline in a T3 Code thread.
+- `PERFORMANCE.md`: read it before a release, before changing how a frame is drawn, and before adding
+  or growing a 3D model or a texture. It holds the budgets, the tools that measure the game against
+  them (`bun run perf:models`, `perf:run`, `perf:dev`, `perf:profile`), how to run them on a real
+  phone, and the results of each review.
 - `docs/3D_PIPELINE.md` is a proposal that is not being followed yet. Ignore it when making
   decisions; use it for inspiration only.
 

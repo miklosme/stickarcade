@@ -4,6 +4,7 @@
 // bundle them too), composes each model registered in src/anim/index.ts with its gear on its
 // sockets, prepares the rig hierarchy once, and bakes every animation clip once.
 import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { bakeAnimation, prepareModel, type BakedAnimation } from '../anim/clip';
 import { animated } from '../anim/index';
@@ -14,7 +15,7 @@ import { CAST_PROPS, type PropDef } from './cast-props';
 const SOCKET_PREFIX = 'socket_';
 
 const glbUrls = import.meta.glob<string>('/blender/models/*/*.glb', {
-  query: '?url',
+  query: '?meshopt',
   import: 'default',
   eager: true,
 });
@@ -126,7 +127,9 @@ async function loadProp(loader: GLTFLoader, prop: PropDef, parts: PartUrl[]): Pr
 }
 
 export async function loadCastLibrary(): Promise<CastLibrary> {
+  await MeshoptDecoder.ready;
   const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
   const parts = partsByModel();
   const riggedEntries = Object.keys(animated)
     .filter((id) => parts.has(id))

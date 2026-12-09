@@ -281,6 +281,26 @@ export class CastAura {
     this.pass(gl, this.aura, world);
   }
 
+  /** Precompile the gather, blur and aura programs against their real render targets. */
+  warmup(gl: THREE.WebGLRenderer, worldTarget: THREE.WebGLRenderTarget): Promise<THREE.Object3D>[] {
+    const prev = this.mesh.material;
+    const pending: Promise<THREE.Object3D>[] = [];
+    try {
+      this.mesh.material = this.gather;
+      gl.setRenderTarget(this.mask);
+      pending.push(gl.compileAsync(this.scene, this.camera));
+      this.mesh.material = this.blur;
+      gl.setRenderTarget(this.temp);
+      pending.push(gl.compileAsync(this.scene, this.camera));
+      this.mesh.material = this.aura;
+      gl.setRenderTarget(worldTarget);
+      pending.push(gl.compileAsync(this.scene, this.camera));
+    } finally {
+      this.mesh.material = prev;
+    }
+    return pending;
+  }
+
   dispose() {
     for (const t of [this.mask, this.temp, this.narrow, this.wide]) t.dispose();
     this.quad.dispose();

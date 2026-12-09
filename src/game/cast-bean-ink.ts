@@ -291,6 +291,13 @@ export class BeanInkRenderer {
     return true;
   }
 
+  /** Local-space bounding box of the prepared ink quad (`uRect` at `z = 0`). */
+  getBounds(out = new THREE.Box3()): THREE.Box3 {
+    out.min.set(this.rect.x, this.rect.y, 0);
+    out.max.set(this.rect.x + this.rect.z, this.rect.y + this.rect.w, 0);
+    return out;
+  }
+
   dispose() {
     this.geometry.dispose();
     this.material.dispose();

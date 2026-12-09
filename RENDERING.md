@@ -1,13 +1,27 @@
 # Rendering: the 3D Cast layer, the light system, shadows and `game:shot`
 
 Read this before touching `src/game/render.ts`, `src/game/cast.ts`, `src/game/cast-load.ts`,
-`src/game/cast-crate.ts`, `src/game/cast-props.ts`, `src/game/cast-bean-ink.ts`,
-`src/game/cast-contour.ts`, `src/game/light.ts`, `src/game/light-render.ts`, `src/game/shadow.ts`,
-`src/game/mud.ts`, `src/game/smoke.ts`, `src/shot.ts` or `scripts/game-shot.ts`.
+`src/game/cast-bounds.ts`, `src/game/cast-crate.ts`, `src/game/cast-props.ts`,
+`src/game/cast-bean-ink.ts`, `src/game/cast-contour.ts`, `src/game/light.ts`,
+`src/game/light-render.ts`, `src/game/shadow.ts`, `src/game/mud.ts`, `src/game/smoke.ts`,
+`src/shot.ts` or `scripts/game-shot.ts`.
 `DESIGN.md` defines the target look; this file describes how the game renders it and how
 `bun run game:shot` verifies it.
 
 ## Frame pipeline (`src/game/render.ts`)
+
+`Scene`'s `useFrame` loop (`src/App.tsx`) advances the simulation, audio, music director and menu
+sync on every display refresh, but skips `GameRenderer.render` when `renderFrameKey` matches the
+last drawn frame (a canvas that is not drawn to keeps showing its previous picture). A frame is
+redrawn whenever any of the following changes: `game.tickCount`, non-tick game state that affects
+the picture (`mode`, `started`, `paused`, `pauseOpaque` while the pause overlay fades in, `width`,
+`viewX`, `guiVisible`, `needsName`, `scoreName`, `board.latest`, `nextId`, and
+`player.{visible,alive,sx,sprite,frame,action}`), the renderer's own inputs (`hideUI`, `promptOpen`,
+`sprites`, `tutorialVariant`, and `revision`), the drawing buffer or R3F canvas size/DPR, the first
+frame, a restored WebGL context (`webglcontextrestored`), the page becoming visible again, or while
+`shot.current` is active (`bun run game:shot` always draws). Anything new that changes what the
+renderer draws without a game tick (such as a 3D model, texture page or shader arriving
+asynchronously) must increment `GameRenderer.revision`.
 
 `GameRenderer.render` draws one frame into an off-screen `worldTarget`, then blits it to the
 screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` on top.
@@ -65,13 +79,65 @@ in `src/game/cast-load.ts`:
   `bySprite` with `anim: null`.
 - `GameRenderer.ready` resolves when `loadCastLibrary()` finishes and the library is attached.
 
+## Shader warm-up (`src/game/render.ts`, `src/game/cast.ts`)
+
+After the first frame draws and `loadCastLibrary()` attaches the Cast, `GameRenderer.startWarmup`
+precompiles every WebGL shader program used in play via `WebGLRenderer.compileAsync`
+(`KHR_parallel_shader_compile`), spread across one small step per animation frame so it neither
+delays the title screen nor depends on `GameRenderer.render` being called every frame. Each step
+binds the exact render target, scene lights, environment map and `localClippingEnabled` state of
+the real draw (restoring the renderer's state afterwards) and skips hidden template nodes (such as
+the bean's hidden ink spheres) so no unused programs are linked:
+
+- **Cast (`CastRenderer.warmupSteps`):** the stage PMREM environment map and `castTarget`, the
+  HDR-to-sRGB composite pass, `BeanInkRenderer` (both sides of the double-sided transparent ink
+  shader), `CastAura` (gather, blur and aura passes), and one pre-cloned instance of every loaded
+  model (kept in the `free` pool so its compiled programs stay referenced and ready for reuse;
+  contour models pre-clone on their own step so `contourNormals` does not share a frame with shader
+  compilation).
+- **World and screen passes:** `worldBatch` (base, art and lit materials), `ShadowRenderer`,
+  `SmokeRenderer`, `LightRenderer` (glow pools, shafts and flare), `MudSplashRenderer` (`bandTarget`
+  field, stain and wet-highlight passes), `displayMaterial` (death-fade grayscale blit) and
+  `uiBatch` (base and art materials, without the unused lit material).
+
+A restored WebGL context (`webglcontextrestored`) has lost every program, so the warm-up starts
+again behind the next drawn frame, which has rebuilt the Cast's environment.
+
+Any new material, shader pass, render-target format or material variant (for example, a new model
+feature flag, clipping state or overlay shader) must be added to the warm-up; otherwise it will
+link mid-play on first use.
+
 ## The Cast layer (`src/game/cast.ts`)
 
-- **Per-actor render and composite.** `CastRenderer.renderActor` renders each actor alone into an
-  MSAA half-float HDR `WebGLRenderTarget` with a depth buffer, then composites it onto `worldTarget`
-  with Three.js's `NeutralToneMapping` and linear-to-sRGB conversion after un-premultiplying alpha.
-  This gives exact self-occlusion, zero 3D interpenetration between actors, and clean silhouette
-  edges with no dark halo.
+- **Per-actor render, scissor rectangle, and composite (`src/game/cast-bounds.ts`).**
+  `CastRenderer.renderActor` renders each actor alone into an MSAA half-float HDR
+  `WebGLRenderTarget` with a depth buffer, then composites it onto `worldTarget` with Three.js's
+  `NeutralToneMapping` and linear-to-sRGB conversion after un-premultiplying alpha. This gives exact
+  self-occlusion, zero 3D interpenetration between actors, and clean silhouette edges with no dark
+  halo.
+  - Every stage of an actor's pass — clearing `castTarget`, drawing the actor, Three.js's WebGL 2
+    MSAA resolve (`blitFramebuffer` respects `SCISSOR_TEST`), and compositing onto `worldTarget` —
+    is restricted via `target.scissor` /
+    `target.scissorTest` (in render-target pixels, bottom-left origin) to a conservative rectangle
+    around the actor, then restored so later passes are unaffected. Because only the rectangle is
+    cleared in `castTarget`, the rest of the target holds stale pixels from earlier actors: any pass
+    that samples `castTarget` must stay strictly inside its cleared rectangle (leaving at least a
+    1 px cleared guard ring around the composite/body sample bounds for linear filtering).
+  - **What the rectangle must contain:** the posed model's cached per-keyframe 3D bounds (including
+    socketed gear such as the Skeleton's sword/shield and the Octopus's skinned tentacle, computed
+    lazily on first use and cached per stepped clip time), or the rigid prop's cached 3D bounds
+    transformed by its `pitch`/`yaw`/`angle`, or the Bean death ink's prepared `uRect`; runtime
+    deformations applied after posing (the Stickman's face gaze/marks via `FACE_SLACK`, the falling
+    Crate's 3D tumble rotated around its pivot); mirroring and scaling (`sx`, `sy`, `zScale`); the
+    view-space silhouette contour (`CONTOUR_PX`); and a `RASTER_MARGIN_PX` (2 px) MSAA/rounding
+    margin.
+  - **The actor that carries an aura is the exception.** The aura's blurs read the whole
+    `castTarget` and reach far beyond the body, so for that one actor (the Stickman while Immortal
+    or in the bonus) the clear, the draw and the resolve stay full-screen, as do the aura's passes.
+  - **Rule for new effects:** any new vertex extrusion, screen-space halo, blur, offset sample, or
+    procedural draw added to `CastRenderer` that can paint beyond the model's body must widen the
+    actor's scissor rectangle (and the cleared domain of every intermediate target it reads) to
+    contain it, or its edges will clip or pick up stale pixels from earlier actors.
 - **Coordinates, mirroring and clipping.** Game `(x, y)` (+Y down) maps to 3D `(x, -y, 0)` (+Y up,
   +Z toward the orthographic camera). Facing left (`sx = -1`) mirrors the wrapper directly, matching
   the sprite flip. Models with `groundClip` (the octopus) carry a per-instance `THREE.Plane` moved
