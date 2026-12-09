@@ -1,0 +1,17 @@
+model: google/gemini-nano-banana-3
+aspect: 16:9
+size2k: true
+refs:
+  - concept-art/renders/02-cast/cast--hero-ring-head.webp
+  - concept-art/renders/04-scenes/scene-action.webp
+  - concept-art/renders/04-scenes/scene-foliage.webp
+  - public/share/1.jpg
+  - brag-output/work/art/robot-sheet.png
+
+STYLE: polished stylized 3D game key art matching Image 1, Image 2, Image 3, and Image 4 (ignore Image 4's logo—strictly NO text, NO letters, NO numbers, NO watermarks anywhere). Smooth satin toy materials, chunky bevels, warm sunlit studio lighting, soft grounded shadows.
+
+CHARACTERS: Cute toy robots strictly matching Image 5 (cream rounded body, solid orange/blue/green/purple cap + matching backpack, centred bead antenna, dark visor with two warm glowing oval eyes, black rubber C-clamp arms, black feet).
+
+SCENE: Clean sunny stylized studio floor with a crisp three-quarter view of FIVE giant thin flat wooden theatre-flat panels standing upright one behind another like a giant pop-up paper theatre, separated by visible open floor space and held up by chunky wooden stage props! Each flat panel holds one distinct layer of the StickArcade farm stage from Image 2 and Image 3: back flat = sky and sun; second flat = pale cypresses; third flat = wooden windmill with pink sails and red barn; fourth flat = golden trees and olive bushes; front flat = bright yellow-green grass over red soil. Some edges show clean raw cream canvas and visible wooden frame edges so it reads instantly as flat painted scenery layers. Eight cute robots from Image 5 climb wooden ladders, roll paint rollers up long handles, dip brushes into plain coloured paint buckets (zero labels!), and paint the sky, windmill, golden trees, and front grass strip.
+
+TITLE SPACE: Keep the ENTIRE UPPER-LEFT THIRD completely open, calm, smooth pale warm studio backdrop (nothing tall in the upper-left third; keep the tall sky flat on the right side). Crystal clear concept at a glance, strictly zero text.

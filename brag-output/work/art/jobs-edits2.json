@@ -1,0 +1,27 @@
+[
+  {
+    "id": "sculpt",
+    "variant": "edit3",
+    "refs": [
+      "brag-output/work/art/candidates/sculpt/edit1.png"
+    ],
+    "prompt": "Make ONE surgical edit to Image 1 and leave EVERY OTHER PIXEL of the image completely identical:\nLook at the floating 3D axis gizmo at the upper right (to the right of the Skeleton's sword). Currently it mistakenly has FOUR arrows (one vertical green arrow pointing up, one extra green arrow pointing right-up, one red arrow pointing right-down, and one blue arrow pointing left-down).\nCOMPLETELY ERASE the extra green arrow that points to the right-up, replacing it cleanly with the out-of-focus workshop wall and wooden shelf behind it, so that the gizmo has STRICTLY THREE perpendicular arrows total: ONLY the vertical GREEN arrow pointing straight up, the RED arrow pointing right, and the BLUE arrow pointing left-forward, all meeting at the small grey sphere. Do not change anything else in the entire picture. Strictly zero text or letters."
+  },
+  {
+    "id": "sculpt",
+    "variant": "edit4",
+    "refs": [
+      "brag-output/work/art/candidates/sculpt/c1.png"
+    ],
+    "prompt": "Make ONLY two tiny clean colour/spacing edits to Image 1 while keeping the entire workbench, left third, turntable, half-wireframe/half-bone Skeleton with round shield and sword, and robots identical:\n1. Look at the floating 3D axis gizmo at the upper right: it currently has 3 arrows (one pointing up = green, one pointing back-right = green, one pointing front-right = blue) and a red sphere. Simply RECOLOUR the single arrow pointing back-right from green to bright RED, and make the origin sphere neutral light grey—so there are STILL EXACTLY THREE ARROWS TOTAL (1 vertical GREEN arrow, 1 RED arrow, 1 BLUE arrow). Do NOT add a fourth arrow! Strictly zero letters.\n2. Change the far-right robot's yellow-orange helmet cap to match the rich tangerine orange of the robot on the stool."
+  },
+  {
+    "id": "review",
+    "variant": "edit1",
+    "refs": [
+      "brag-output/work/art/candidates/review/c3.png",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "Make ONLY two tiny polish edits to Image 1 while keeping the exact farm stage, huge open top-band blue sky, wooden pedestal, exact Sheep model, Stickman pose, and robot positions completely identical:\n1. Change the small round antenna tip on top of the purple robot's head from orange to matching purple (matching Image 2's purple robot).\n2. Slightly clarify the separation between the Stickman's extended pointing hand and the blue robot's chest so the blue robot's dark visor and both arms holding the silver wrench to the sheep's wool read cleanly with zero awkward overlap.\nStrictly zero text, zero logos, keep the entire top third completely open blue sky."
+  }
+]

@@ -1,0 +1,9 @@
+model: google/gemini-nano-banana-3
+aspect: 16:9
+size2k: true
+refs:
+  - brag-output/work/art/candidates/sculpt/c1.png
+
+Make ONLY two tiny clean colour/spacing edits to Image 1 while keeping the entire workbench, left third, turntable, half-wireframe/half-bone Skeleton with round shield and sword, and robots identical:
+1. Look at the floating 3D axis gizmo at the upper right: it currently has 3 arrows (one pointing up = green, one pointing back-right = green, one pointing front-right = blue) and a red sphere. Simply RECOLOUR the single arrow pointing back-right from green to bright RED, and make the origin sphere neutral light grey—so there are STILL EXACTLY THREE ARROWS TOTAL (1 vertical GREEN arrow, 1 RED arrow, 1 BLUE arrow). Do NOT add a fourth arrow! Strictly zero letters.
+2. Change the far-right robot's yellow-orange helmet cap to match the rich tangerine orange of the robot on the stool.

@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>StickArcade 3D brag</title>
+<style>
+@font-face { font-family: Fredoka; font-weight: 700; src: url(/repo/public/assets/fonts/fredoka-bold.woff2) format('woff2'); }
+:root {
+  --ink: #0e1014; --panel: #171a21; --panel2: #1e222b; --line: #2c313c; --dim: #8b93a3;
+  --cream: #f6eedc; --red: #d42b32; --gold: #f4b63c; --grass: #a5cf3f; --sky: #8fcdf3;
+  --claude: #f08a5d; --gemini: #6aa8ff; --gpt: #46c79a; --banana: #f7cf4d;
+  --display: Fredoka, 'Ubuntu Sans', sans-serif;
+  --mono: 'Ubuntu Sans Mono', 'DejaVu Sans Mono', monospace;
+  --sans: 'Ubuntu Sans', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); }
+body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: antialiased; }
+#stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); }
+.scene { position: absolute; inset: 0; display: none; overflow: hidden; }
+.fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.abs { position: absolute; }
+.display { font-family: var(--display); font-weight: 700; line-height: 0.98; letter-spacing: -0.01em; }
+.mono { font-family: var(--mono); }
+.shadow { text-shadow: 0 6px 0 rgba(0,0,0,.55), 0 0 40px rgba(0,0,0,.45); }
+.outline { -webkit-text-stroke: 14px #14161b; paint-order: stroke fill; }
+
+/* captions over gameplay */
+.scrim-b { position: absolute; left: 0; right: 0; bottom: 0; height: 420px; background: linear-gradient(to top, rgba(8,9,12,.88), rgba(8,9,12,.55) 45%, rgba(8,9,12,0)); }
+.scrim-l { position: absolute; inset: 0; background: linear-gradient(to right, rgba(8,9,12,.82), rgba(8,9,12,.5) 42%, rgba(8,9,12,0) 70%); }
+.cap { position: absolute; left: 96px; bottom: 84px; right: 96px; }
+.cap .kicker { font-family: var(--mono); font-weight: 600; font-size: 28px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin-bottom: 14px; }
+.cap .line { font-family: var(--display); font-size: 84px; line-height: 1.02; color: #fff; }
+.cap .sub { font-family: var(--sans); font-weight: 500; font-size: 38px; color: #e7e2d6; margin-top: 16px; }
+
+/* hook */
+/* the hook's gameplay is recorded larger and anchored left, so the fight sits right of the line */
+#hook img.gp { inset: -300px auto auto 0; width: 2688px; height: 1512px; }
+#hook .words { position: absolute; left: 96px; top: 250px; }
+#hook .w { font-family: var(--display); font-size: 168px; line-height: 1.04; color: #fff; display: block; transform-origin: 0 60%; white-space: nowrap; }
+#hook .w.hot { display: inline-block; background: var(--red); padding: 0 34px 10px; margin: 8px 0 8px -34px; border-radius: 26px; transform-origin: 20% 60%; box-shadow: 0 12px 0 rgba(0,0,0,.35); }
+
+/* logo */
+.logo { position: absolute; left: 50%; top: 50%; width: 951px; height: 364px; margin: -182px 0 0 -475px; filter: drop-shadow(0 18px 30px rgba(0,0,0,.55)); }
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+.pill-unused { position: absolute; left: 50%; top: 236px; transform: translateX(-50%); white-space: nowrap; font-family: var(--display); font-size: 46px; color: #fff; background: rgba(14,16,20,.9); padding: 12px 34px 14px; border-radius: 999px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+
+/* chapter cards */
+.chapter .art { transform-origin: 50% 50%; }
+.chapter .shade { position: absolute; inset: 0; }
+.chapter .num { font-family: var(--mono); font-weight: 700; font-size: 34px; letter-spacing: .2em; color: var(--gold); }
+.chapter .title { font-family: var(--display); font-size: 176px; line-height: .95; color: #fff; }
+.chapter .title span { display: block; overflow: hidden; }
+.chapter .title span i { display: block; font-style: normal; }
+.chapter .sub { font-family: var(--sans); font-weight: 600; font-size: 44px; color: #fff; margin-top: 22px; }
+.chapter .block { position: absolute; }
+
+/* swarm wall */
+#swarm { background: linear-gradient(rgba(12,13,17,.55), rgba(12,13,17,.78)), url(backdrop.jpg) center/cover; }
+#swarm .head { position: absolute; left: 60px; top: 44px; right: 60px; display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 26px; color: var(--dim); }
+#swarm .legend { display: flex; gap: 34px; }
+#swarm .legend b { font-weight: 600; color: var(--cream); }
+.dot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; margin-right: 12px; vertical-align: -1px; }
+#prompt { position: absolute; left: 50%; top: 112px; transform: translateX(-50%); background: #262b36; border: 2px solid #3a4150; border-radius: 22px; padding: 18px 30px; font-family: var(--mono); font-size: 34px; color: #fff; white-space: nowrap; }
+#prompt .caret { display: inline-block; width: 16px; height: 36px; background: var(--cream); vertical-align: -6px; margin-left: 4px; }
+#wires { position: absolute; inset: 0; }
+#tiles { position: absolute; left: 60px; top: 300px; width: 1800px; }
+.tile { position: absolute; width: 432px; height: 92px; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 14px 18px 0 26px; overflow: hidden; }
+.tile::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: var(--c); }
+.tile .m { font-family: var(--mono); font-size: 18px; letter-spacing: .06em; color: var(--c); text-transform: uppercase; display: flex; justify-content: space-between; }
+.tile .t { font-family: var(--sans); font-weight: 600; font-size: 25px; color: var(--cream); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .s { font-family: var(--mono); color: var(--dim); }
+.tile.done .s { color: var(--gpt); }
+#orch { position: absolute; left: 50%; top: 196px; width: 520px; margin-left: -260px; height: 84px; background: #2a2019; border: 2px solid var(--claude); border-radius: 16px; padding: 12px 22px; }
+#orch .m { font-family: var(--mono); font-size: 18px; letter-spacing: .06em; color: var(--claude); text-transform: uppercase; }
+#orch .t { font-family: var(--sans); font-weight: 600; font-size: 26px; color: var(--cream); margin-top: 4px; }
+#swarm .veil { position: absolute; inset: 0; background: rgba(10,11,15,.9); opacity: 0; }
+#roles { position: absolute; left: 0; right: 0; top: 232px; text-align: center; }
+#roles .r { font-family: var(--display); font-size: 132px; line-height: 1.12; color: #fff; }
+#roles .r b { font-weight: 700; }
+#stats { position: absolute; left: 0; right: 0; bottom: 96px; display: flex; justify-content: center; gap: 90px; }
+.stat { text-align: center; }
+.stat .n { font-family: var(--display); font-size: 120px; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; }
+.stat .l { font-family: var(--mono); font-weight: 600; font-size: 28px; letter-spacing: .12em; text-transform: uppercase; color: var(--cream); margin-top: 10px; }
+
+/* concept wall */
+#wall { background: linear-gradient(rgba(12,13,17,.55), rgba(12,13,17,.78)), url(backdrop.jpg) center/cover; }
+#cards { position: absolute; left: 66px; top: 44px; width: 1788px; height: 769px; transform-origin: 50% 50%; }
+.card { position: absolute; width: 432px; height: 243px; border-radius: 14px; overflow: hidden; background: #1c1f26; box-shadow: 0 16px 40px rgba(0,0,0,.5), 0 0 0 2px #323846; }
+.card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* the stage, taken apart */
+#layers .dark { position: absolute; inset: 0; background: linear-gradient(rgba(12,13,17,.5), rgba(12,13,17,.8)), url(backdrop.jpg) center/cover; }
+#space { position: absolute; inset: 0; perspective: 2600px; perspective-origin: 50% 46%; }
+#planes { position: absolute; left: 0; top: -40px; width: 1920px; height: 1080px; transform-style: preserve-3d; display: none; }
+.plane { position: absolute; inset: 0; overflow: hidden; border-radius: 6px; }
+.plane img { position: absolute; max-width: none; }
+.plane .tag { position: absolute; left: 22px; top: 18px; font-family: var(--mono); font-weight: 700; font-size: 64px; letter-spacing: .08em; text-transform: uppercase; color: #fff; background: rgba(14,16,20,.86); padding: 8px 24px; border-radius: 14px; opacity: 0; }
+#layers .chip { position: absolute; left: 96px; top: 70px; font-family: var(--mono); font-weight: 700; font-size: 30px; letter-spacing: .12em; text-transform: uppercase; color: #fff; background: rgba(14,16,20,.88); border: 2px solid #3a4150; padding: 10px 22px; border-radius: 999px; transform-origin: 0 50%; }
+
+/* blender */
+#blender { background: linear-gradient(rgba(12,13,17,.55), rgba(12,13,17,.78)), url(backdrop.jpg) center/cover; }
+.window { position: absolute; border-radius: 18px; overflow: hidden; box-shadow: 0 40px 90px rgba(0,0,0,.6), 0 0 0 2px #323846; background: #000; }
+.window img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#mcp { position: absolute; left: 96px; bottom: 208px; width: 760px; background: rgba(14,16,20,.93); border: 2px solid #3a4150; border-radius: 16px; padding: 20px 26px; font-family: var(--mono); font-size: 25px; line-height: 1.5; color: #cfd6e4; box-shadow: 0 20px 50px rgba(0,0,0,.5); }
+#mcp .h { color: var(--claude); font-weight: 700; letter-spacing: .04em; margin-bottom: 6px; }
+#mcp .ln { white-space: pre; overflow: hidden; }
+#mcp .ok { color: var(--gpt); }
+.modes { position: absolute; right: 96px; bottom: 214px; display: flex; gap: 12px; font-family: var(--mono); font-size: 24px; }
+.modes span { padding: 8px 18px; border-radius: 999px; border: 2px solid #3a4150; color: var(--dim); background: rgba(14,16,20,.94); }
+.modes span.on { color: #14161b; background: var(--gold); border-color: var(--gold); font-weight: 700; }
+.band { position: absolute; left: 96px; right: 96px; bottom: 60px; }
+.band .line { font-family: var(--display); font-size: 80px; line-height: 1.04; color: #fff; }
+.band .line em { font-style: normal; color: var(--gold); }
+
+/* line-up */
+#lineup { background: radial-gradient(1250px 640px at 50% 40%, rgba(92,104,134,.62), rgba(12,13,17,0) 72%), linear-gradient(rgba(12,13,17,.5), rgba(12,13,17,.78)), url(backdrop.jpg) center/cover; }
+#grid { position: absolute; left: 110px; top: 50px; width: 1700px; height: 760px; }
+.cell { position: absolute; width: 340px; height: 380px; text-align: center; }
+.cell img { width: 320px; height: 320px; }
+.cell .floor { position: absolute; left: 60px; right: 60px; top: 276px; height: 34px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.5), rgba(0,0,0,0)); }
+.cell .n { font-family: var(--mono); font-weight: 600; font-size: 24px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin-top: -4px; }
+
+/* rig */
+#rig { background: linear-gradient(rgba(12,13,17,.55), rgba(12,13,17,.78)), url(backdrop.jpg) center/cover; }
+.pane { position: absolute; top: 110px; width: 520px; height: 620px; border-radius: 22px; border: 2px solid var(--line); overflow: hidden; }
+.pane img { position: absolute; left: -100px; top: -89px; width: 720px; height: 720px; }
+.pane .tag { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 0; text-align: center; font-family: var(--mono); font-weight: 700; font-size: 26px; letter-spacing: .14em; text-transform: uppercase; background: rgba(10,11,15,.72); }
+.pane .fr { color: #b9b4a8; font-weight: 500; }
+.arrow { position: absolute; top: 366px; width: 70px; text-align: center; font-family: var(--display); font-size: 84px; color: var(--gold); }
+
+/* T3 thread */
+#t3 { background: linear-gradient(rgba(12,13,17,.55), rgba(12,13,17,.78)), url(backdrop.jpg) center/cover; }
+#app { position: absolute; left: 110px; top: 40px; width: 1700px; height: 836px; border-radius: 20px; overflow: hidden; background: #131418; box-shadow: 0 40px 90px rgba(0,0,0,.6), 0 0 0 2px #2a2e38; }
+#app .bar { position: absolute; left: 0; right: 0; top: 0; height: 56px; background: #191b20; border-bottom: 2px solid #23262e; display: flex; align-items: center; padding: 0 24px; font-family: var(--mono); font-size: 22px; color: var(--dim); gap: 16px; }
+#app .bar b { color: var(--cream); font-weight: 700; }
+#app .bar .lights { display: flex; gap: 10px; margin-right: 10px; }
+#app .bar .lights i { width: 16px; height: 16px; border-radius: 50%; background: #343843; }
+#side { position: absolute; left: 0; top: 58px; bottom: 0; width: 400px; background: #101115; border-right: 2px solid #23262e; padding: 22px 18px; }
+#side .lab { font-family: var(--mono); font-size: 18px; letter-spacing: .14em; text-transform: uppercase; color: #606775; margin: 0 8px 14px; }
+#side .th { font-family: var(--sans); font-weight: 500; font-size: 22px; color: #a6adbb; padding: 11px 12px; border-radius: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#side .th.sel { background: #22252d; color: #fff; }
+#side .th .dot { width: 11px; height: 11px; margin-right: 12px; vertical-align: 1px; }
+#side .th.subth { padding-left: 38px; font-size: 20px; color: #7c8494; }
+#chat { position: absolute; left: 402px; right: 0; top: 58px; bottom: 0; overflow: hidden; }
+#chatcol { position: absolute; left: 50%; width: 900px; margin-left: -450px; top: 30px; }
+.msg-user { margin-left: auto; width: fit-content; max-width: 640px; background: #2a2e38; border-radius: 22px; padding: 16px 24px; font-family: var(--sans); font-weight: 500; font-size: 28px; color: #fff; margin-bottom: 20px; }
+.work { font-family: var(--mono); font-size: 21px; color: #8b93a3; padding: 7px 0; white-space: nowrap; }
+.work b { color: #c6cedd; font-weight: 600; }
+.work .ok { color: var(--gpt); }
+.msg-agent { font-family: var(--sans); font-weight: 500; font-size: 27px; color: #e9e4d8; margin: 14px 0 14px; }
+#frame { width: 900px; height: 560px; border-radius: 16px; overflow: hidden; border: 2px solid #2a2e38; background: #161618; position: relative; margin: 6px 0 18px; }
+#frame img { position: absolute; left: 0; top: 0; width: 100%; }
+#cursor { position: absolute; width: 34px; height: 34px; left: 0; top: 0; }
+#t3 .tagline { position: absolute; left: 110px; right: 110px; bottom: 50px; }
+#t3 .tagline .kick { font-family: var(--mono); font-weight: 700; font-size: 26px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
+#t3 .tagline .line { font-family: var(--display); font-size: 76px; line-height: 1.04; color: #fff; }
+#t3 .tagline .line em { font-style: normal; color: var(--gold); }
+
+/* everything else that was previewed in the thread */
+#previews { background: linear-gradient(rgba(12,13,17,.55), rgba(12,13,17,.78)), url(backdrop.jpg) center/cover; }
+#pvs { position: absolute; left: 90px; top: 40px; width: 1740px; height: 790px; display: grid; grid-template-columns: repeat(3, 560px); grid-auto-rows: 380px; gap: 30px; }
+.pv { border-radius: 16px; overflow: hidden; background: #161618; box-shadow: 0 24px 60px rgba(0,0,0,.55), 0 0 0 2px #2a2e38; position: relative; }
+.pv .h { height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; background: #1b1d22; border-bottom: 2px solid #23262e; font-family: var(--mono); font-size: 20px; color: var(--dim); }
+.pv .h b { font-family: var(--sans); font-weight: 700; font-size: 26px; color: #fff; }
+.pv img { position: absolute; left: 0; top: 54px; width: 100%; height: 326px; object-fit: cover; object-position: 50% 0; }
+#previews .tagline { position: absolute; left: 110px; right: 110px; bottom: 50px; }
+#previews .tagline .kick { font-family: var(--mono); font-weight: 700; font-size: 26px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin-bottom: 10px; }
+#previews .tagline .line { font-family: var(--display); font-size: 76px; line-height: 1.04; color: #fff; }
+#previews .tagline .line em { font-style: normal; color: var(--gold); }
+
+/* feature chip */
+.feat { position: absolute; left: 96px; bottom: 84px; right: 96px; }
+.feat .k { display: inline-block; font-family: var(--mono); font-weight: 700; font-size: 26px; letter-spacing: .14em; text-transform: uppercase; color: #14161b; background: var(--gold); padding: 8px 18px; border-radius: 999px; margin-bottom: 18px; }
+.feat .line { font-family: var(--display); font-size: 92px; line-height: 1.02; color: #fff; }
+.feat .sub { font-family: var(--sans); font-weight: 600; font-size: 40px; color: #efe9dc; margin-top: 14px; }
+.zoom { position: absolute; inset: 0; overflow: hidden; }
+.zoom img { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.loupe { position: absolute; width: 520px; height: 520px; border-radius: 50%; overflow: hidden; border: 8px solid #fff; box-shadow: 0 24px 60px rgba(0,0,0,.6); }
+.loupe img { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+#meters { position: absolute; right: 96px; bottom: 96px; width: 560px; background: rgba(14,16,20,.9); border: 2px solid #3a4150; border-radius: 18px; padding: 20px 24px; }
+#meters .h { font-family: var(--mono); font-weight: 700; font-size: 20px; letter-spacing: .12em; color: var(--dim); text-transform: uppercase; margin-bottom: 10px; }
+.meter { display: flex; align-items: center; gap: 14px; height: 34px; font-family: var(--mono); font-size: 21px; color: #cfd6e4; }
+.meter span { width: 178px; white-space: nowrap; }
+.meter i { flex: 1; height: 14px; border-radius: 7px; background: #262a33; overflow: hidden; position: relative; }
+.meter i b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px; background: linear-gradient(to right, var(--gpt), var(--gold) 70%, var(--red)); }
+.layer { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+
+/* numbers */
+#numbers .dark { position: absolute; inset: 0; background: rgba(8,9,12,.72); }
+#nums { position: absolute; left: 0; right: 0; top: 300px; display: flex; justify-content: center; gap: 70px; }
+#nums .stat .n { font-size: 220px; color: #fff; }
+#nums .stat .l { font-size: 34px; color: var(--gold); margin-top: 6px; }
+#nums .stat.h .n { color: var(--red); -webkit-text-stroke: 0; }
+
+/* outro */
+#outro .dark { position: absolute; inset: 0; background: linear-gradient(to bottom, rgba(8,9,12,0) 60%, rgba(8,9,12,.84) 76%, rgba(8,9,12,.96)); }
+#outro .logo { top: 176px; }
+#outro .cta { position: absolute; left: 0; right: 0; top: 842px; display: flex; justify-content: center; align-items: center; gap: 36px; }
+#outro .cta .line { font-family: var(--display); font-size: 72px; color: #fff; white-space: nowrap; }
+#outro .cta .url { font-family: var(--mono); font-weight: 700; font-size: 42px; color: #14161b; background: var(--gold); padding: 12px 30px; border-radius: 999px; white-space: nowrap; }
+#outro .tools { position: absolute; left: 0; right: 0; bottom: 44px; text-align: center; font-family: var(--mono); font-weight: 600; font-size: 27px; letter-spacing: .08em; color: #f1ebde; }
+#outro .tools b { color: var(--dim); font-weight: 600; margin: 0 14px; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 1 hook -->
+  <section class="scene" id="hook">
+    <img class="fill gp">
+    <div class="scrim-l"></div>
+    <div class="words">
+      <span class="w shadow">I asked an</span>
+      <span class="w hot">agent swarm</span>
+      <span class="w shadow">to make me</span>
+      <span class="w shadow">a game.</span>
+    </div>
+  </section>
+
+  <!-- 2 reveal -->
+  <section class="scene" id="reveal">
+    <img class="fill gp">
+    <img class="logo" src="/repo/public/assets/logo.webp">
+    <div class="flash"></div>
+  </section>
+
+  <!-- chapters -->
+  <section class="scene chapter" id="ch1">
+    <img class="fill art" src="/art/swarm.webp">
+    <div class="shade" style="background: linear-gradient(110deg, rgba(8,9,12,.78), rgba(8,9,12,.35) 45%, rgba(8,9,12,0) 68%)"></div>
+    <div class="block" style="left:96px; top:110px">
+      <div class="num">PART 1</div>
+      <div class="title shadow"><span><i>THE</i></span><span><i>SWARM</i></span></div>
+    </div>
+  </section>
+
+  <section class="scene" id="swarm">
+    <div class="head">
+      <div>stickarcade-3D · agent threads</div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--claude)"></i><b>Claude</b> Fable 5.2 · Opus 5.5</span>
+        <span><i class="dot" style="background:var(--gemini)"></i><b>Gemini</b> 4 Neon</span>
+        <span><i class="dot" style="background:var(--gpt)"></i><b>GPT</b>-6.2 Sol</span>
+      </div>
+    </div>
+    <svg id="wires" viewBox="0 0 1920 1080"></svg>
+    <div id="prompt"><span class="txt"></span><span class="caret"></span></div>
+    <div id="orch"><div class="m">Claude · orchestrator</div><div class="t">Integrate 3D Graphics Into Gameplay</div></div>
+    <div id="tiles"></div>
+    <div class="veil"></div>
+    <div id="roles">
+      <div class="r shadow"><b style="color:var(--claude)">Claude</b> orchestrates.</div>
+      <div class="r shadow"><b style="color:var(--gemini)">Gemini</b> builds.</div>
+      <div class="r shadow"><b style="color:var(--gpt)">GPT</b> reviews.</div>
+    </div>
+  </section>
+
+  <section class="scene chapter" id="ch2">
+    <img class="fill art" src="/art/painters.webp">
+    <div class="shade" style="background: linear-gradient(100deg, rgba(8,9,12,.8), rgba(8,9,12,.45) 30%, rgba(8,9,12,0) 50%)"></div>
+    <div class="block" style="left:96px; top:84px">
+      <div class="num">PART 2</div>
+      <div class="title shadow" style="font-size:140px"><span><i>CONCEPT</i></span><span><i>ART</i></span></div>
+      <div class="sub shadow">painted by Nano Banana</div>
+    </div>
+  </section>
+
+  <section class="scene" id="wall">
+    <div id="cards"></div>
+    <div class="band" style="text-align:center"><div class="line shadow" style="font-size:76px">First, the look: <em><span data-num="concepts"></span> concept renders.</em></div></div>
+  </section>
+
+  <section class="scene" id="layers">
+    <div class="dark"></div>
+    <img class="fill frame" src="/concepts/frame.jpg">
+    <div id="space"><div id="planes"></div></div>
+    <img class="fill gp">
+    <div class="scrim-b"></div>
+    <div class="chip"></div>
+    <div class="feat"><div class="k">painted by Nano Banana</div><div class="line shadow">A painted stage</div><div class="sub shadow">The concept frame, cut into parallax layers</div></div>
+  </section>
+
+  <section class="scene chapter" id="ch3">
+    <img class="fill art" src="/art/sculpt.webp">
+    <div class="shade" style="background: linear-gradient(100deg, rgba(8,9,12,.82), rgba(8,9,12,.4) 42%, rgba(8,9,12,0) 62%)"></div>
+    <div class="block" style="left:96px; top:300px">
+      <div class="num">PART 3</div>
+      <div class="title shadow"><span><i>3D</i></span><span><i>MODELS</i></span></div>
+      <div class="sub shadow">built by agents, in Blender</div>
+    </div>
+  </section>
+
+  <section class="scene" id="blender">
+    <div class="window" style="left:210px; top:36px; width:1500px; height:844px">
+      <img class="a"><img class="b">
+    </div>
+    <div class="modes"><span>wireframe</span><span>solid</span><span>material</span></div>
+    <div id="mcp">
+      <div class="h">mcp › blender.execute_blender_code</div>
+      <div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln ok"></div>
+    </div>
+    <div class="band"><div class="line shadow" style="font-size:76px">No hands on Blender. <em>Agents drive it over MCP.</em></div></div>
+  </section>
+
+  <section class="scene" id="lineup">
+    <div id="grid"></div>
+    <div class="band" style="text-align:center"><div class="line shadow">10 models. <em>I modelled none of them.</em></div></div>
+  </section>
+
+  <section class="scene chapter" id="ch4">
+    <img class="fill art" src="/art/director.webp">
+    <div class="shade" style="background: linear-gradient(to bottom, rgba(8,9,12,.74), rgba(8,9,12,.32) 34%, rgba(8,9,12,0) 52%)"></div>
+    <div class="block" style="left:1010px; top:54px">
+      <div class="num">PART 4</div>
+      <div class="title shadow" style="font-size:132px"><span><i>ANIMATION</i></span></div>
+      <div class="sub shadow">rigged by agents, from 2D sprites</div>
+    </div>
+  </section>
+
+  <section class="scene" id="rig">
+    <div id="tri">
+      <div class="pane" style="left:110px; background:#e9e4d6"><img class="s"><div class="tag" style="color:#fff">2D sprite <span class="fr"></span></div></div>
+      <div class="arrow" style="left:635px">›</div>
+      <div class="pane" style="left:700px; background:#12141a"><img class="r"><div class="tag" style="color:var(--gemini)">rig pose</div></div>
+      <div class="arrow" style="left:1225px">›</div>
+      <div class="pane" style="left:1290px; background:linear-gradient(#8fcdf3,#cfeaf7 76%,#a5cf3f 76%,#86b232)"><img class="m"><div class="tag" style="color:var(--gold)">3D model</div></div>
+    </div>
+    <div class="window" id="review" style="left:270px; top:36px; width:1380px; height:776px"><img class="rv"></div>
+    <div class="band" style="text-align:center"><div class="line shadow">400 frames. <em>Rigged by agents, from 2D sprites.</em></div></div>
+  </section>
+
+  <section class="scene chapter" id="ch5">
+    <img class="fill art" src="/art/review.webp">
+    <div class="shade" style="background: linear-gradient(to bottom, rgba(8,9,12,.76), rgba(8,9,12,.34) 34%, rgba(8,9,12,0) 54%)"></div>
+    <div class="block" style="left:0; right:0; top:46px; text-align:center">
+      <div class="num">PART 5</div>
+      <div class="title shadow" style="font-size:132px"><span><i>T3 CODE</i></span></div>
+      <div class="sub shadow" style="margin-top:10px">the only creative tool you need</div>
+    </div>
+  </section>
+
+  <section class="scene" id="t3">
+    <div id="app">
+      <div class="bar"><div class="lights"><i></i><i></i><i></i></div><b>T3 Code</b><span>stickarcade-3D</span><span style="margin-left:auto">Claude Opus 5.5 · full access</span></div>
+      <div id="side">
+        <div class="lab">Threads</div>
+        <div class="th sel"><i class="dot" style="background:var(--claude)"></i>Preview Skeleton Animation</div>
+        <div class="th"><i class="dot" style="background:var(--claude)"></i>Dynamic Sun Lighting</div>
+        <div class="th subth"><i class="dot" style="background:var(--gpt)"></i>Sol review: light system (round 2)</div>
+        <div class="th subth"><i class="dot" style="background:var(--gemini)"></i>Wheel height map (image model)</div>
+        <div class="th"><i class="dot" style="background:var(--claude)"></i>3D Assets and Bean Death Overhaul</div>
+        <div class="th subth"><i class="dot" style="background:var(--gemini)"></i>Crate as a 3D model</div>
+        <div class="th subth"><i class="dot" style="background:var(--gemini)"></i>Pick-ups as 3D models</div>
+        <div class="th subth"><i class="dot" style="background:var(--gpt)"></i>Council R3: GPT Sol</div>
+        <div class="th"><i class="dot" style="background:var(--claude)"></i>Explore 3D Arcade Logo Concepts</div>
+        <div class="th"><i class="dot" style="background:var(--claude)"></i>Preview Both Songs</div>
+        <div class="th"><i class="dot" style="background:var(--claude)"></i>Prototype 3D Trees and Bushes</div>
+      </div>
+      <div id="chat"><div id="chatcol">
+        <div class="msg-user" id="m1"></div>
+        <div class="work" id="w1"><span class="ok">✓</span> <b>Bash</b>  bun run anim:widget skeleton</div>
+        <div class="work" id="w2"><span class="ok">✓</span> <b>html_render</b>  .cache/viewer/skeleton-anim.html</div>
+        <div id="frame"><img class="wa"><svg id="cursor" viewBox="0 0 34 34"><path d="M5 3l22 13-10 2.5L12 29z" fill="#fff" stroke="#14161b" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
+      </div></div>
+    </div>
+    <div class="tagline"><div class="kick">The agent shows its work inside the thread</div><div class="line shadow">T3 Code is the only <em>creative tool</em> you need.</div></div>
+  </section>
+
+  <section class="scene" id="previews">
+    <div id="pvs">
+      <div class="pv"><div class="h"><b>Concept art</b><span>Nano Banana</span></div><img src="/concepts/faces.jpg"></div>
+      <div class="pv"><div class="h"><b>3D models</b><span>Blender MCP</span></div><img src="/widgets/stills/model.png"></div>
+      <div class="pv"><div class="h"><b>Animation</b><span>rigs</span></div><img src="/widgets/stills/anim.png"></div>
+      <div class="pv"><div class="h"><b>Stage</b><span>parallax layers</span></div><img src="/widgets/stills/stage.png"></div>
+      <div class="pv"><div class="h"><b>Lighting</b><span>sun, shade, shine</span></div><img src="/gameplay/light/t_003628.jpg"></div>
+      <div class="pv"><div class="h"><b>Music</b><span>REAPER MCP</span></div><img src="/widgets/stills/music.png"></div>
+    </div>
+    <div class="tagline"><div class="kick">All of it previewed inside the thread</div><div class="line shadow">T3 Code is the only <em>creative tool</em> you need.</div></div>
+  </section>
+
+  <!-- features -->
+  <section class="scene" id="f1">
+    <img class="fill gp">
+    <div class="scrim-b"></div>
+    <div class="feat"><div class="k">also built by the swarm</div><div class="line shadow">A light system</div><div class="sub shadow">Sun flare, tree shade, shine on metal</div></div>
+  </section>
+  <section class="scene" id="f2">
+    <img class="fill gp">
+    <div class="loupe"><img class="gpz"></div>
+    <div class="scrim-b"></div>
+    <div class="feat"><div class="k">also built by the swarm</div><div class="line shadow">A face with a temper</div><div class="sub shadow">He glares at whoever is closest</div></div>
+  </section>
+  <section class="scene" id="f3">
+    <img class="fill gp">
+    <img class="fill ins" src="/art/band.webp">
+    <div class="scrim-b"></div>
+    <div id="meters"><div class="h">Neon Chainsaw · stems</div></div>
+    <div class="feat"><div class="k">also built by the swarm</div><div class="line shadow">Music that follows the fight</div><div class="sub shadow">Composed by agents in REAPER</div></div>
+  </section>
+  <section class="scene" id="numbers">
+    <img class="fill gp">
+    <div class="dark"></div>
+    <div id="nums">
+      <div class="stat"><div class="n display shadow" data-num="agents"></div><div class="l">agents</div></div>
+      <div class="stat"><div class="n display shadow" data-num="commits"></div><div class="l">commits</div></div>
+      <div class="stat"><div class="n display shadow" data-num="days"></div><div class="l">work days</div></div>
+      <div class="stat h"><div class="n display shadow">1</div><div class="l">human</div></div>
+    </div>
+  </section>
+
+  <section class="scene" id="outro">
+    <img class="fill art" src="/art/finale.webp">
+    <div class="dark"></div>
+    <img class="logo" src="/repo/public/assets/logo.webp">
+    <div class="cta"><div class="line shadow">Play it in your browser</div><div class="url">miklosme.github.io/stickarcade</div></div>
+    <div class="tools"><span style="color:var(--dim)">made with</span>&nbsp; T3 Code<b>·</b>Claude<b>·</b>Gemini<b>·</b>GPT<b>·</b>Nano Banana<b>·</b>Blender MCP<b>·</b>REAPER MCP</div>
+  </section>
+
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

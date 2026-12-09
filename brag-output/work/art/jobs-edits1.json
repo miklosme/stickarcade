@@ -1,0 +1,38 @@
+[
+  {
+    "id": "swarm",
+    "variant": "edit1",
+    "refs": [
+      "brag-output/work/art/candidates/swarm/c2.png",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "Keep the entire composition, lighting, farm stage, giant Stickman, wooden scaffolding, ropes, crate-carrying robots, and huge open pale-blue sky in the upper-left third of Image 1 almost identical, making only these targeted polish fixes:\n1. Match every robot's backpack colour to its own helmet cap colour (just like Image 2: orange cap gets an orange backpack, blue cap gets a blue backpack, green cap gets a green backpack, purple cap gets a purple backpack—fix the mismatched backpacks on the bottom-center orange robot, the bottom-right blue robot, and the bottom-center-left green robot).\n2. Add a small crisp white four-point sparkle glint on the giant Stickman's cream head right where the top-right orange robot is polishing it with the white cloth.\n3. Add 5 more tiny robots from Image 2 climbing the ladders and working on the scaffolding planks so the swarm feels even busier (still keeping every robot strictly matching Image 2, and keeping the entire upper-left third completely open calm blue sky).\n4. Keep the giant Stickman with EXACTLY two smooth black rubber arms and two legs, exact deadpan half-lidded eyes, no mouth. Strictly NO text, NO letters, NO numbers, NO logos anywhere."
+  },
+  {
+    "id": "swarm",
+    "variant": "edit2",
+    "refs": [
+      "brag-output/work/art/candidates/swarm/c2.png",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "Polish Image 1 while keeping its exact composition, sunny farm stage, giant Stickman statue, scaffolding, crate-carrying team, and completely clear open pale-blue sky in the upper-left third:\n1. Fix all mismatched robot backpacks so every single robot's backpack matches its helmet cap colour exactly as shown in Image 2 (orange cap = orange backpack, blue cap = blue backpack, green cap = green backpack, purple cap = purple backpack).\n2. Add a tiny crisp white sparkle glint on the Stickman's cream head where the orange robot polishes it with the cloth, and remove the small blue paper/clipboard from the bottom-center orange robot (have it holding a small wooden mallet or pulling a rope instead).\n3. Add 4 more tiny robots from Image 2 onto the scaffolding and ladders to make the builder swarm even livelier, keeping the upper-left third 100% open blue sky.\n4. Zero text, zero letters, zero logos anywhere."
+  },
+  {
+    "id": "sculpt",
+    "variant": "edit1",
+    "refs": [
+      "brag-output/work/art/candidates/sculpt/c1.png",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "Keep Image 1's exact composition, sunlit wooden workbench, calm empty left third, turntable, half-wireframe/half-finished bone-white Skeleton Warrior with its broad steel sword and round steel shield, and the cute working robots almost completely unchanged, making ONLY these exact fixes:\n1. Fix the floating 3D coordinate axis gizmo arrows at the upper right so the three perpendicular arrows are three distinct primary colours: ONE bright RED arrow pointing right, ONE bright GREEN arrow pointing straight up, and ONE bright BLUE arrow pointing forward-left (currently there are two green arrows and no red arrow—make sure there is exactly one RED, one GREEN, and one BLUE 3D arrow meeting at a small neutral white/grey origin sphere, with ZERO letters X/Y/Z!).\n2. Clean up the separation between the purple robot in the foreground and the green robot behind it so the green robot's right arm is clearly separate and not touching the purple robot's head.\n3. Change the rightmost yellow-orange robot's cap to a rich tangerine orange (matching Image 2's orange robot).\n4. Keep the ENTIRE left third completely clean, soft, low-detail sunlit workshop wall and empty wooden bench. Strictly NO text, NO letters, NO numbers anywhere."
+  },
+  {
+    "id": "sculpt",
+    "variant": "edit2",
+    "refs": [
+      "brag-output/work/art/candidates/sculpt/c1.png",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "Edit Image 1 carefully while preserving its exact workbench lighting, uncluttered left third, round turntable, half-cyan-wireframe/half-ivory-bone Skeleton Warrior with sword and round steel shield, and robots:\n1. Replace the floating axis gizmo at the upper right with a crystal-clear 3D XYZ transform gizmo made of THREE perpendicular glossy arrows of three different colours: one bright RED arrow, one bright GREEN arrow, and one bright BLUE arrow meeting at a small grey ball (strictly NO letters or text on or near the arrows).\n2. Slightly nudge the green robot to the right so there is clean space between the purple robot's head and the green robot's arm, and make every robot's cap and backpack match Image 2's exact palette (orange, blue, green, purple).\n3. Keep everything else identical, with the entire left third calm, warm, and clear for a title. Strictly zero text anywhere."
+  }
+]

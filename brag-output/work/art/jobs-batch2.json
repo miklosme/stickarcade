@@ -1,0 +1,98 @@
+[
+  {
+    "id": "director",
+    "variant": "c1",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: polished stylized 3D mobile-game key art matching Image 1 (cast), Image 2 and Image 3 (farm stage), and Image 4 (key art polish—ignore Image 4's logo; strictly NO text, NO letters, NO numbers, NO logos, NO UI anywhere). Smooth satin toy materials, chunky bevelled shapes, warm upper-right sunlight, cool sky fill, bright rim lights, soft grounded contact shadows, no ink outlines.\n\nCHARACTERS: The Stickman strictly matches Image 1 (thin satin charcoal-black rubber stick limbs with EXACTLY two arms and two legs, big round cream-white ball head inside a thick black ring, deadpan half-lidded eyes, no mouth). Every small robot strictly matches Image 5 (plump cream pill body, solid orange/blue/green/purple rounded helmet cap with ear nubs and matching backpack, single centred bead antenna, dark glossy visor with two warm glowing oval eyes, black rubber arms with C-clamp hands, black feet).\n\nSCENE ('the human directs, the robots build'): Sunny wide shot on the StickArcade farm stage (bright yellow-green scalloped grass over orange-red soil along the bottom). On the LEFT side of the grass sits the full-sized Stickman lounging upright in a chunky stylized wooden folding director's chair (plain solid red canvas backrest and seat—STRICTLY NO TEXT on the chair). With one hand he holds a chunky red-and-cream megaphone up near his deadpan face; his other black rubber arm stretches straight forward toward the right, pointing decisively like a film director. Lying flat on the grass in the lower foreground in front of his chair is a chunky black-and-white diagonal-striped film clapperboard whose black slate face is completely blank (STRICTLY NO TEXT, NO LINES, NO LETTERS, NO NUMBERS on the clapperboard!). Stretching across the centre and lower-right grass in front of him is a neat horizontal row of FOUR small miniature black-rubber posed Stickman action figures (about knee-high to the director Stickman, each on a small round grey base, posed as consecutive frames of a karate kick: stance, wind-up, knee raise, full high kick). Four cute little robots from Image 5 (orange, blue, green, purple) stand beside the row enthusiastically holding up and adjusting the tiny figures' limbs like stop-motion animators. In the background on the LEFT side stand the windmill with torn pink sails and a golden tree softly hazed; the far right background drops down to low olive bushes and distant pale hills.\n\nTITLE SPACE: The ENTIRE UPPER-RIGHT THIRD of the frame MUST be calm, uncluttered, open pale-blue sunny sky—keep the posed figures, robots, trees, windmill, and barn completely out of the upper-right third. Readable at a glance, strictly zero text anywhere."
+  },
+  {
+    "id": "director",
+    "variant": "c2",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: premium stylized 3D game key art matching Image 1, Image 2, Image 3, and Image 4 (do NOT copy Image 4's logo—zero text, letters, numbers, or logos anywhere). Clean toy-like smooth surfaces, warm upper-right sunlight, soft contact shadows, bright rim highlights, no ink outlines.\n\nCHARACTERS: The Stickman strictly copies Image 1 (EXACTLY two thin black rubber arms and two legs, round cream head inside thick black ring, deadpan half-lidded eyes, no mouth). Every robot strictly copies Image 5 (cream rounded pill body, solid orange/blue/green/purple helmet cap with ear nubs and matching backpack, centred bead antenna, black glossy visor with two warm glowing oval eyes, black rubber arms with C-clamp mitten hands, black feet).\n\nSCENE: Sunny StickArcade farm stage with bright yellow-green grass over orange-red soil along the bottom. On the left-of-centre sits the Stickman in a chunky wooden folding director's chair (plain unprinted dark-red canvas—NO text!), wearing no clothes. Holding a stylized white-and-red megaphone with his left hand and pointing sharply to the right with his extended right arm, his half-lidded eyes stare deadpan at the work ahead of him. On the grass near his feet lies a chunky film clapperboard with black-and-white striped top bars and a completely blank solid-black slate (ZERO text or writing!). Arranged neatly from centre to lower-right across the grass is a sequence of four small toy-sized posed Stickman figures (each ~35% as tall as the seated Stickman, showing progressive punch-and-kick animation frames from crouch to full extended kick). Five cute robots from Image 5 crowd around the miniature figures—two lifting and holding a leaping figure in mid-air, one adjusting a tiny kicking leg, one steadying an arm, one checking the line-up. Behind the LEFT half of the scene stand the wooden windmill with pink patched sails, golden trees, and red barn far left, leaving the right horizon low.\n\nTITLE SPACE: Keep the ENTIRE UPPER-RIGHT THIRD completely calm, open, uninterrupted pale-blue sky so a big title reads cleanly there. Zero clutter, strictly zero text."
+  },
+  {
+    "id": "director",
+    "variant": "c3",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: polished stylized 3D mobile game illustration matching Image 1, Image 2, Image 3, and Image 4 (ignore Image 4's logo—strictly NO text, NO letters, NO numbers, NO logos anywhere). Smooth satin toy materials, chunky rounded shapes, warm sunlight from upper right, soft shadows.\n\nCHARACTERS: Stickman strictly matches Image 1 (EXACTLY two black rubber arms, two legs, cream round head inside thick black ring, half-lidded unimpressed eyes, no mouth). Robots strictly match Image 5 (cream pill body, orange/blue/green/purple helmet cap with matching backpack, centred bead antenna, black visor with two glowing warm oval eyes, black rubber C-clamp arms, black feet).\n\nSCENE: On the sunny StickArcade farm stage (yellow-green grass over red soil along the bottom), the Stickman sits tall on the LEFT side in a chunky wooden director's chair with plain red canvas (NO text on the chair). He holds a toy megaphone to his face with one hand and points firmly toward the right with the other. Resting on the grass right beside his chair is a plain black-and-white striped clapperboard with a completely blank smooth black board (NO text, NO chalk lines, NO numbers). Across the centre and lower-right grass, four cute toy robots (orange, blue, green, purple from Image 5) hold up and carefully pose a straight row of four small miniature Stickman figures showing step-by-step frames of a running-and-punching animation sequence—like physical stop-motion frames laid out in a row! Behind the left side sit the red barn, a golden tree, and the wooden windmill with pink sails; the right background is low olive bushes and pale rolling hills.\n\nTITLE SPACE: The ENTIRE UPPER-RIGHT THIRD is calm, clean, empty pale-blue sky for a big title—keep all tall objects strictly out of the upper-right third. Crystal-clear silhouette, zero text."
+  },
+  {
+    "id": "director",
+    "variant": "c4",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: clean stylized 3D game key art matching Image 1, Image 2, Image 3, and Image 4 (do NOT include Image 4's logo—strictly zero text, letters, numbers, or UI anywhere). Chunky bevelled toy materials, warm sunlight, soft shadows, no ink outlines.\n\nCHARACTERS: Stickman matches Image 1 exactly (two black rubber arms, two legs, round cream head inside thick black ring, half-lidded deadpan eyes, no mouth). Robots match Image 5 exactly (cream rounded body, orange/blue/green/purple cap + matching backpack, centred bead antenna, black visor with two warm glowing eyes, black rubber C-clamp arms, black feet).\n\nSCENE: Wide sunny shot on the StickArcade farm stage. On the left, seated sideways-three-quarter in a sturdy wooden folding director's chair (plain red canvas, NO text), the Stickman holds a bright red-and-cream megaphone in one hand and extends his other arm pointing straight toward the right. A blank black film clapperboard with black-and-white striped top clapper lies on the grass in front of the chair (zero writing or grid lines). In the centre and lower-right, a row of four small miniature posed Stickman figures stands on the grass showing consecutive frames of a flying kick, while four tiny robots from Image 5 stand right beside them holding and adjusting their arms and legs to match the director's orders. Soft hazed windmill and golden tree sit behind the left side of the stage; the right side stays low.\n\nTITLE SPACE: Leave the ENTIRE UPPER-RIGHT THIRD completely calm, empty, smooth pale-blue sky so a big title fits cleanly there. No clutter, strictly zero text."
+  },
+  {
+    "id": "review",
+    "variant": "c1",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: polished stylized 3D mobile-game key art matching Image 1 (cast), Image 2 and Image 3 (farm stage), and Image 4 (finished render polish—ignore Image 4's logo; strictly NO text, NO letters, NO numbers, NO logos anywhere). Smooth toy-like surfaces, chunky bevels, warm upper-right sunlight, bright rim lights, soft grounded shadows, no ink outlines.\n\nCHARACTERS: Stickman strictly matches Image 1 (EXACTLY two thin black rubber arms and two legs, big round cream head inside thick black ring, very unimpressed heavy half-lidded eyes, no mouth). The Sheep strictly matches Image 1 (plump matte ivory wool ball made of a few big soft rounded lobes, smooth black wedge-shaped head, four thin black rubber legs). Every robot strictly matches Image 5 (rounded cream pill body, solid orange/blue/green/purple helmet cap with ear nubs and matching backpack, centred bead antenna, dark glossy visor with two warm glowing oval eyes, black rubber arms with C-clamp hands, black feet).\n\nSCENE: Sunny wide-medium shot on the StickArcade farm stage (bright yellow-green grass over orange-red soil along the bottom, with low distant olive bushes, soft windmill, red barn, and golden trees kept LOW in the lower two-thirds). In the centre of the grass stands a chunky smooth warm-wooden display pedestal with the finished 3D Sheep model standing proudly on top of it. To the LEFT of the pedestal stands the Stickman, leaning slightly in with one hand on his hip, deadpan unimpressed expression, stretching his other black rubber arm straight out to point right at ONE specific spot on the sheep's wool/flank. Immediately to the RIGHT of the pedestal stands an orange robot from Image 5 facing the Stickman with both arms flung wide open in a proud, enthusiastic 'ta-da!' presenting pose. Perched on a tiny wooden step-stool right beside the sheep on the pedestal, a blue robot from Image 5 is ALREADY earnestly fixing that exact spot the Stickman is pointing at, using a tiny silver sculpting tool/wrench (with a tiny puff of wool/sparkle). Crystal-clear comic storytelling readable in one second!\n\nTITLE SPACE: The ENTIRE TOP BAND (full width across the top 30–35% of the frame) MUST be calm, clean, uninterrupted pale-blue sunny sky—keep the Stickman's head, the sheep, the windmill, trees, and barn well below the top third so a big title sits effortlessly across the top band. Zero text, zero logos."
+  },
+  {
+    "id": "review",
+    "variant": "c2",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: premium stylized 3D mobile game illustration matching Image 1, Image 2, Image 3, and Image 4 (do NOT copy Image 4's logo—NO text, NO letters, NO numbers, NO UI anywhere). Clean smooth toy materials, warm upper-right sunlight, soft ambient occlusion, crisp rim lights, no ink outlines.\n\nCHARACTERS: Stickman matches Image 1 exactly (two black rubber arms, two legs, cream round head in thick black ring, super unimpressed half-lidded eyes, no mouth). Sheep matches Image 1 exactly (round ivory wool lobes, smooth black wedge head, four thin black legs). Robots match Image 5 exactly (cream rounded body, orange/blue/green/purple cap + matching backpack, centred bead antenna, black glossy visor with two warm glowing oval eyes, black rubber C-clamp arms, black feet).\n\nSCENE: Sunny farm stage with bright yellow-green scalloped grass over red-orange soil along the bottom. Centre-stage sits a smooth round cream-stone exhibition pedestal on the grass, displaying the finished toy Sheep model from Image 1. On the right side of the pedestal, an orange-capped robot stands beaming proudly with arms spread wide presenting its masterpiece. On the left side of the pedestal stands the tall Stickman, completely unimpressed, one hand on his hip, pointing firmly with his other arm directly at one wool lobe on the sheep's side. Right at that exact spot, a green-capped robot standing on a tiny wooden crate beside the pedestal is already frantically fixing/trimming that exact spot with a tiny silver chisel/tool! Behind them across the lower two-thirds sit soft pale olive bushes, distant hills, the windmill at far left and red barn at far right—all kept low.\n\nTITLE SPACE: Keep the ENTIRE TOP BAND (full width across the top third of the frame) completely clear, calm, open pale-blue sky so a big title fits across the top band cleanly. Simple, hilarious, instantly readable; zero text."
+  },
+  {
+    "id": "review",
+    "variant": "c3",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: polished stylized 3D game key art matching Image 1, Image 2, Image 3, and Image 4 (ignore Image 4's logo—strictly zero text, zero letters, zero numbers, zero watermarks). Clean smooth toy-like materials, warm sunlight from upper right, soft grounded shadows, no ink outlines.\n\nCHARACTERS: Stickman matches Image 1 (EXACTLY two thin black rubber arms and two legs, big round cream head inside thick black ring, unimpressed half-lidded glare, no mouth). Sheep matches Image 1 (matte ivory lumpy wool body, black wedge-shaped head, four thin black legs). Robots match Image 5 (cream rounded pill body, orange/blue/green/purple cap + matching backpack, centred bead antenna, dark visor with two warm glowing oval eyes, black rubber C-clamp arms, black feet).\n\nSCENE: Sunny farm meadow stage (yellow-green grass over orange-red soil at bottom). In the centre sits a chunky wooden round pedestal displaying the finished 3D Sheep model. Standing on the left, the Stickman stares unimpressed with half-closed eyes, leaning slightly forward to point one straight black arm at a tiny spot near the sheep's back leg/flank. On the right side of the pedestal, a purple-capped robot gestures grandly toward the sheep with both arms open in proud presentation. Meanwhile, a blue-capped robot standing on a tiny stepladder right behind/beside the pedestal leans right in and is already carefully fixing that exact spot with a tiny silver wrench/sculpting spatula! Keep the red barn, windmill, golden trees, and bushes small and softly hazed in the lower background.\n\nTITLE SPACE: The ENTIRE TOP BAND (top 32% across the whole width) MUST remain calm, uninterrupted, clear pale-blue sky for a wide title. Zero clutter, strictly zero text."
+  },
+  {
+    "id": "review",
+    "variant": "c4",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: stylized 3D mobile-game key art matching Image 1, Image 2, Image 3, and Image 4 (ignore the logo on Image 4—NO text, NO letters, NO numbers, NO logos anywhere). Smooth toy materials, warm sunlight, soft shadows, crisp rim light.\n\nCHARACTERS: Stickman strictly copies Image 1 (two black rubber arms, two legs, cream head in black ring, unimpressed half-lidded eyes, no mouth). Sheep strictly copies Image 1 (chunky ivory wool lobes, smooth black wedge head, four thin black legs). Robots strictly copy Image 5 (cream pill body, orange/blue/green/purple smooth helmet cap + matching backpack, centred bead antenna, black glossy visor with two warm glowing eyes, black rubber C-clamp arms, black feet).\n\nSCENE: On the sunny StickArcade farm stage (bright yellow-green grass strip over orange-red soil along the bottom), a finished toy Sheep sits prominently on a chunky bevelled wooden pedestal in the centre. Right of the pedestal, an orange robot proudly presents the sheep with open arms and happy glowing eyes. Left of the pedestal, the Stickman stands with one hand on his hip looking utterly unimpressed, pointing a single straight arm at one spot on the sheep's head/shoulder. Perched right on the pedestal's corner beside that exact spot, a tiny blue robot is already busy fixing it with a tiny glowing sculpting stylus/wrench. Background farm pieces (distant pale windmill, low olive bushes, small barn) sit low and soft in the lower two-thirds.\n\nTITLE SPACE: Keep the ENTIRE TOP BAND (top third across the entire 16:9 width) completely calm, empty, smooth pale-blue sky for a big title. One hilarious, ultra-clear visual gag; zero text."
+  }
+]

@@ -1,0 +1,10 @@
+model: google/gemini-nano-banana-3
+aspect: 16:9
+size2k: true
+refs:
+  - brag-output/work/art/robot-sheet.png
+  - brag-output/work/art/sculpt.png
+
+STYLE: clean stylized 3D dark atmospheric background render matching the smooth toy-workshop world of Image 2 and the warm glowing robot eyes of Image 1. Strictly NO text, NO letters, NO numbers, NO logos, NO UI, NO bright highlights, NO sharp objects.
+
+SUBJECT: An abstract, very dark, calm, near-black background designed for white text overlays in a video: the stylized 3D workshop from Image 2 late at night with the lights turned off, heavily and smoothly out of focus (very shallow depth of field, soft velvety cinematic bokeh). Deep near-black charcoal and subtle midnight-indigo tones with VERY LOW CONTRAST across the entire frame. The ENTIRE MIDDLE of the frame is completely empty, smooth, dark near-black space with NOTHING readable in it. Far away in the deep blurred darkness near the lower-left and far-right edges, just 3 or 4 tiny, distant, softly blurred pairs of warm amber-cream glowing oval robot eye lights (echoing the warm eyes in Image 1) glow faintly in the night—small, subtle, calm, never bright or distracting. Barely-there dark blurred suggestion of a wooden workbench edge at the very bottom margin. Ultra-clean, moody, calm, zero clutter, zero sharp edges, strictly zero text.

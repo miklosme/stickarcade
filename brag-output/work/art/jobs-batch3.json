@@ -1,0 +1,98 @@
+[
+  {
+    "id": "band",
+    "variant": "c1",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: polished stylized 3D mobile-game key art matching the chunky bevelled toy materials and clean smooth surfaces of Image 1, Image 2, Image 3, and Image 4 (ignore Image 4's logo—strictly NO text, NO letters, NO numbers, NO band name, NO logos on the drums or amps anywhere!). Smooth toy-like surfaces, dramatic colourful dusk stage lighting, crisp rim lights, soft shadows, no ink outlines.\n\nCHARACTERS: Every band-member robot strictly matches Image 5 (rounded cream pill body, bold orange/blue/green/purple helmet cap with ear nubs and matching backpack, centred bead antenna, glossy dark visor with warm glowing eyes, charcoal-black rubber arms with C-clamp mitten hands, black feet). The audience consists of the small glossy charcoal-black Beans from Image 1 (tiny smooth black bean bodies with thin black stick arms and legs, tiny bright eye glints).\n\nSCENE (heavy synth-metal farm concert at dusk): On the StickArcade farm stage at dusk (bright yellow-green grass over orange-red soil along the bottom edge, lit by colourful neon pink and cyan stage bounce light), a compact, low wooden concert stage sits in the centre-lower half of the frame with chunky toy speaker cabinets (plain smooth black grilles—NO logos!) and bright **neon pink/magenta and electric cyan** stage floor spotlights beaming diagonally across the band. On stage, four cute robots from Image 5 play a fierce heavy synth-metal set:\n- Left: an orange-capped robot leaning back shredding a chunky stylized sharp-edged electric guitar (glossy black with glowing neon-pink trim).\n- Right: a blue-capped robot rocking out on a chunky retro synthesizer keyboard on a stand with glowing cyan keys and coloured synth knobs.\n- Centre-back: a purple-capped robot behind a chunky stylized heavy-metal drum kit (plain smooth black-and-chrome bass drum with ZERO text/logo, gleaming cymbals), raising both drumsticks high!\n- Far-left edge: a green-capped robot rocking a chunky electric bass guitar.\nIn front of the stage on the grass, a joyful crowd of 6–7 tiny black Beans from Image 1 head-bang wildly, jumping up and throwing their little stick arms in the air! Behind the stage in the middle third stands the familiar wooden windmill with pink sails silhouetted softly in dusk violet and caught with pink/cyan rim light, plus low olive bushes and the red barn tucked softly at the far right.\n\nTITLE SPACE: The ENTIRE TOP BAND (full width across the top 30–35% of the frame) MUST be calm, uncluttered, smooth gradient twilight/dusk sky (deep twilight indigo fading gently down to dusky violet-magenta)—keep the windmill top, stage light beams, and cymbals strictly BELOW the top third so a big title reads cleanly across the top dusk sky! Zero text, zero logos."
+  },
+  {
+    "id": "band",
+    "variant": "c2",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: premium stylized 3D game key art matching the toy-like smooth materials, wide bevels, and character designs of Image 1, Image 2, Image 3, and Image 4 (do NOT copy Image 4's logo—strictly NO text, NO letters, NO logos, NO drumhead lettering anywhere). Clean stylized 3D render, vibrant dusk stage lighting, no ink outlines.\n\nCHARACTERS: Band robots strictly copy Image 5 (cream rounded pill body, orange/blue/green/purple smooth helmet cap + matching backpack, centred ball-tip antenna, dark glossy visor with glowing oval eyes, black rubber C-clamp arms, black feet). Audience Beans strictly copy Image 1 (small glossy charcoal-black bean bodies with thin black stick arms & legs).\n\nSCENE: Sunset-into-dusk concert on the StickArcade farm stage (yellow-green grass over orange-red soil along the bottom edge, bathed in magenta and cyan glow). Centre-stage sits a low chunky wooden concert deck with plain black guitar amps and glowing neon-pink and electric-cyan floor spotlights shooting soft colourful light cones upward behind the band. Three fierce, adorable robots from Image 5 perform a heavy synth-metal show:\n- Left: an orange robot mid-riff shredding a spiky stylized black-and-pink electric guitar.\n- Centre: a purple robot hammering a chunky stylized rock drum kit (completely plain unprinted bass drumhead, cymbals gleaming with pink and cyan reflections).\n- Right: a blue robot jamming furiously on a double-tier retro synthesizer with glowing cyan light strips.\nIn the foreground on the grass in front of the stage, 6 little black Beans from Image 1 jump and head-bang wildly with ecstatic wide eyes and raised little stick arms. Behind the stage, softly hazed in twilight purple, stands the StickArcade wooden windmill with torn sails (kept low enough that its sails stay well below the top third of the frame), flanked by dusk-tinted olive bushes and a distant golden tree.\n\nTITLE SPACE: Leave the ENTIRE TOP BAND (top 32% across the full width) completely calm, smooth, open twilight dusk sky (deep indigo-blue smoothly blending to warm violet-rose) with NOTHING tall entering the top band. High contrast, joyful energy, strictly zero text."
+  },
+  {
+    "id": "band",
+    "variant": "c3",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: polished stylized 3D mobile-game illustration matching Image 1, Image 2, Image 3, and Image 4 (ignore Image 4's logo—strictly zero text, zero letters, zero numbers, zero logos on drums or amps). Smooth satin toy surfaces, chunky bevelled shapes, bold neon pink and cyan stage lighting against a warm dusk farm sky, no ink outlines.\n\nCHARACTERS: Robots strictly match Image 5 (cream rounded pill body, orange/blue/green/purple helmet cap + matching backpack, centred bead antenna, black glossy visor with glowing eyes, black rubber C-clamp arms, black feet). Little black Beans strictly match Image 1 (small glossy black bean characters with thin black limbs).\n\nSCENE: Heavy synth-metal mini-concert at dusk on the StickArcade farm. A compact low wooden stage rests on the grass over the orange-red soil cross-section. Intense neon-pink and electric-cyan stage floor lights rim-light a four-piece robot band from Image 5: an orange robot tearing up a glossy stylized electric guitar on the left; a green robot playing a chunky glowing cyan synthesizer keyboard on the right; a purple robot drumming energetically on a chunky stylized drum kit in the centre (plain glossy black bass drumhead—ZERO text or symbol!); and a blue robot rocking a keytar at stage front. Right in front of the stage on the grass, 7 tiny black Beans head-bang enthusiastically, leaping and pumping fists in the colourful glow. Behind them rises the wooden windmill with pink patched sails in moody dusk lighting, kept low in the middle band so the whole upper sky stays completely clear.\n\nTITLE SPACE: The ENTIRE TOP BAND (full width, top third of the 16:9 image) MUST be smooth, calm, open dusk sky (deep navy-indigo fading softly into twilight magenta) with zero lights, zero windmill tips, and zero clutter intruding into it. Strictly zero text."
+  },
+  {
+    "id": "band",
+    "variant": "c4",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: stylized 3D mobile-game key art matching Image 1, Image 2, Image 3, and Image 4 (ignore Image 4's logo—NO text, NO letters, NO numbers, NO logos anywhere). Smooth toy materials, chunky shapes, vibrant neon magenta and cyan stage lights, warm twilight atmosphere.\n\nCHARACTERS: Robots strictly match Image 5 (cream pill body, orange/blue/green/purple helmet cap + matching backpack, centred bead antenna, black visor with glowing eyes, black rubber C-clamp arms, black feet). Beans strictly match Image 1 (small glossy black bean figures with thin black limbs).\n\nSCENE: Small outdoor farm stage at dusk on the StickArcade grass-over-red-soil ground. Neon pink and cyan stage footlights illuminate three cute robots from Image 5 playing a heavy synth-metal gig: an orange robot rocking an electric guitar on the left, a purple robot smashing a stylized drum kit in the middle (completely plain dark bass drumhead, NO text), and a blue robot playing a chunky glowing synth keyboard on the right, backed by plain black speaker stacks. On the grass directly in front of the stage, 6 little black Beans head-bang wildly with ecstatic expressions and raised arms. Behind the low stage sits the familiar wooden windmill with patched pink sails softly silhouetted in dusk light, plus soft dark olive bushes and the red barn small on the far right—all kept in the lower two-thirds.\n\nTITLE SPACE: Keep the ENTIRE TOP BAND (top 32% across the full width) calm, uncluttered, smooth gradient dusk sky (deep twilight blue-indigo into soft purple) so a big title fits cleanly across the top band. Zero text, zero logos."
+  },
+  {
+    "id": "painters",
+    "variant": "c1",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: polished stylized 3D mobile-game key art matching the smooth toy-like surfaces, wide bevels, warm sunlight, and colour palette of Image 1, Image 2, Image 3, and Image 4 (ignore Image 4's logo—strictly NO text, NO letters, NO numbers, NO labels on paint buckets, NO logos anywhere). Clean stylized 3D render, soft shadows, no ink outlines.\n\nCHARACTERS: Every small robot strictly matches Image 5 (palm-sized cream rounded pill body, bold orange/blue/green/purple rounded helmet cap with ear nubs and matching backpack, centred bead antenna, dark glossy visor with two warm glowing oval eyes, black rubber arms with C-clamp mitten hands, black feet).\n\nSCENE ('the scenery is painted in layers'): Inside a bright, airy, softly sunlit stylized art studio with a smooth warm wooden floor, seen from a clear three-quarter perspective angle so depth between layers is unmistakably visible! Standing upright one behind another like giant flat 2D theatre scenery flats (each supported by visible chunky wooden A-frame stage braces and thin wooden frame edges, with clear empty floor gaps between each layer!) are FIVE huge flat painted canvases showing the exact layers of the StickArcade farm stage from Image 2 and Image 3, stacked back to front from right-back to centre-front:\n1. Furthest back flat: a tall flat canvas painted with the pale blue sky and soft glowing sun.\n2. Next flat forward: a cutout flat board painted with the pale hazed blue-green cypresses.\n3. Middle flat: a cutout flat panel painted with the wooden windmill with pink sails and the red barn with white trim (one corner still showing unfinished bare cream canvas!).\n4. Fourth flat forward: a cutout flat panel painted with the golden-yellow lumpy trees and olive bushes.\n5. Frontmost flat (closest to camera, low horizontal strip): a flat cutout board painted with the bright yellow-green scalloped grass over orange-red soil!\nEight cute robots from Image 5 are actively painting these layered theatre flats: an orange robot high on a wooden stepladder rolling blue sky paint onto the back flat with a paint roller; a blue robot on a ladder painting the windmill's pink sails with a brush; a green robot rolling golden-yellow paint onto the tree flat; a purple robot painting the scalloped grass strip in front with a roller; other robots carrying chunky plain paint buckets (blue, gold, red, green—ZERO text on buckets!).\n\nTITLE SPACE: Place the staggered theatre flats in the RIGHT TWO-THIRDS and lower-middle of the frame so the ENTIRE UPPER-LEFT THIRD is completely calm, clean, low-detail pale warm sunlit studio backdrop/air with NO tall canvases, NO ladders, and NO clutter intruding into the upper-left third! Instantly readable as layered theatre scenery, strictly zero text."
+  },
+  {
+    "id": "painters",
+    "variant": "c2",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: premium stylized 3D mobile-game illustration matching Image 1, Image 2, Image 3, and Image 4 (do NOT copy Image 4's logo—strictly NO text, NO letters, NO numbers, NO bucket labels anywhere). Clean chunky toy materials, warm studio sunlight, soft contact shadows, no ink outlines.\n\nCHARACTERS: Every little robot strictly copies Image 5 (rounded cream pill body, solid orange/blue/green/purple helmet cap with ear nubs and matching backpack, centred ball-tip antenna, dark glossy visor with two glowing warm oval eyes, black rubber C-clamp arms, black feet).\n\nSCENE: A bright, warm stylized 3D theatre workshop seen from a three-quarter side angle so you clearly see a row of huge thin flat painted scenery boards (theatre flats) standing upright one behind another in wooden floor stands with unmistakable open air gaps between them—clearly showing that the game's farm world is built out of flat painted parallax layers! From back-right to front-center:\n- Back flat: tall wooden-framed canvas painted with clear pale blue sky and warm white sun.\n- Second flat: thin flat cutout panel painted with pale blue-green cypresses.\n- Third flat: thin flat cutout panel painted with the StickArcade windmill (torn pink sails) and red barn with white trim.\n- Fourth flat: thin flat cutout panel painted with golden lumpy trees and round olive bushes.\n- Frontmost flat: low flat cutout strip painted with scalloped yellow-green grass over orange-red soil.\nSeven cute little robots from Image 5 swarm with chunky wooden stepladders, paint rollers, wide brushes, and colourful plain paint buckets (no text!) painting the flats—one purple robot on a ladder painting the windmill sail, a green robot rolling golden leaves on the tree flat, an orange robot rolling bright green onto the front grass flat (part of the flat edge still bare cream primer), a blue robot carrying a dripping paint bucket.\n\nTITLE SPACE: Arrange the stepped flats mainly across the RIGHT TWO-THIRDS and lower-centre so the ENTIRE UPPER-LEFT THIRD remains completely calm, soft, uncluttered light studio wall/space for a big title. Ultra-clear layered parallax storytelling, zero text."
+  },
+  {
+    "id": "painters",
+    "variant": "c3",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: polished stylized 3D game key art matching Image 1, Image 2, Image 3, and Image 4 (ignore Image 4's logo—strictly NO text, NO letters, NO numbers, NO watermarks anywhere). Smooth satin toy materials, chunky bevels, warm sunlit studio lighting, soft grounded shadows.\n\nCHARACTERS: Cute toy robots strictly matching Image 5 (cream rounded body, solid orange/blue/green/purple cap + matching backpack, centred bead antenna, dark visor with two warm glowing oval eyes, black rubber C-clamp arms, black feet).\n\nSCENE: Clean sunny stylized studio floor with a crisp three-quarter view of FIVE giant thin flat wooden theatre-flat panels standing upright one behind another like a giant pop-up paper theatre, separated by visible open floor space and held up by chunky wooden stage props! Each flat panel holds one distinct layer of the StickArcade farm stage from Image 2 and Image 3: back flat = sky and sun; second flat = pale cypresses; third flat = wooden windmill with pink sails and red barn; fourth flat = golden trees and olive bushes; front flat = bright yellow-green grass over red soil. Some edges show clean raw cream canvas and visible wooden frame edges so it reads instantly as flat painted scenery layers. Eight cute robots from Image 5 climb wooden ladders, roll paint rollers up long handles, dip brushes into plain coloured paint buckets (zero labels!), and paint the sky, windmill, golden trees, and front grass strip.\n\nTITLE SPACE: Keep the ENTIRE UPPER-LEFT THIRD completely open, calm, smooth pale warm studio backdrop (nothing tall in the upper-left third; keep the tall sky flat on the right side). Crystal clear concept at a glance, strictly zero text."
+  },
+  {
+    "id": "painters",
+    "variant": "c4",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: clean stylized 3D mobile-game render matching Image 1, Image 2, Image 3, and Image 4 (do NOT copy Image 4's logo—strictly zero text, letters, numbers, or logos anywhere). Smooth toy-like surfaces, warm sunlight, soft shadows, no ink outlines.\n\nCHARACTERS: Robots strictly matching Image 5 (rounded cream pill body, orange/blue/green/purple smooth helmet cap + matching backpack, centred bead antenna, glossy charcoal visor with two warm glowing oval eyes, black rubber C-clamp arms, black feet).\n\nSCENE: On a smooth sunlit wooden studio stage floor seen at a clear diagonal angle from the left-front, five huge freestanding flat painted scenery panels (like stage theatre flats with thin visible wooden edges and rear wooden struts) stand spaced one behind another, building up the exact StickArcade farm stage in separated 2D layers: sky flat in the far back-right, pale cypress flat ahead of it, windmill-and-barn flat in the middle, golden-tree-and-bush flat ahead of that, and the long low grass-and-red-soil flat right in front. Tiny cute robots from Image 5 work with wooden ladders, long-handled paint rollers, wide brushes, and plain paint buckets (no text on buckets!) painting the partly finished canvases—an orange robot on a ladder painting the barn/windmill layer, a green robot rolling yellow-green onto the front grass flat, a blue robot rolling pale sky blue onto the rear canvas, a purple robot carrying a paint bucket.\n\nTITLE SPACE: The ENTIRE UPPER-LEFT THIRD is completely calm, airy, low-detail pale warm studio space with zero canvases or ladders entering it. Reads immediately as 'scenery painted in layers', strictly zero text."
+  }
+]

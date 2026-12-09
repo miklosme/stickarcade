@@ -1,0 +1,702 @@
+[
+  {
+    "title": "Promo Video for Agent-Built 3D Game",
+    "model": "claude-fable-5-2",
+    "sub": false,
+    "items": 30,
+    "created": "2026-12-08T23:58:04.403Z"
+  },
+  {
+    "title": "Stickman Facial Expression Renderings",
+    "model": "claude-fable-5-2",
+    "sub": false,
+    "items": 295,
+    "created": "2026-12-08T23:02:21.595Z"
+  },
+  {
+    "title": "Sol review r2: CC BY-NC license",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 7,
+    "created": "2026-12-08T23:54:46.785Z"
+  },
+  {
+    "title": "Non-Commercial License With Attribution",
+    "model": "claude-opus-5-5",
+    "sub": false,
+    "items": 73,
+    "created": "2026-12-08T23:49:26.305Z"
+  },
+  {
+    "title": "Sol review: CC BY-NC license",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 8,
+    "created": "2026-12-08T23:54:11.308Z"
+  },
+  {
+    "title": "Sol review: stickman face system (round 3)",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 7,
+    "created": "2026-12-08T23:49:10.882Z"
+  },
+  {
+    "title": "Prepare X Sharing for Production",
+    "model": "claude-fable-5-2",
+    "sub": false,
+    "items": 124,
+    "created": "2026-12-08T23:18:45.942Z"
+  },
+  {
+    "title": "Sol review: stickman face system (round 2)",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 10,
+    "created": "2026-12-08T23:48:16.458Z"
+  },
+  {
+    "title": "Sol review: stickman face system (round 1)",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 17,
+    "created": "2026-12-08T23:46:21.126Z"
+  },
+  {
+    "title": "Sol review: X share for production (round 1)",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 11,
+    "created": "2026-12-08T23:46:14.485Z"
+  },
+  {
+    "title": "Sol review: wheel gloss and auras (round 2)",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 7,
+    "created": "2026-12-08T23:41:12.509Z"
+  },
+  {
+    "title": "Improve Windmill and Character Lighting",
+    "model": "claude-opus-5-5",
+    "sub": false,
+    "items": 249,
+    "created": "2026-12-08T22:59:09.953Z"
+  },
+  {
+    "title": "Sol review: wheel gloss and auras (round 1)",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 9,
+    "created": "2026-12-08T23:39:23.411Z"
+  },
+  {
+    "title": "Sol review: name prompt OK only",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 7,
+    "created": "2026-12-08T23:06:14.169Z"
+  },
+  {
+    "title": "Name Prompt Cancel Button",
+    "model": "claude-opus-5-5",
+    "sub": false,
+    "items": 98,
+    "created": "2026-12-08T22:59:59.596Z"
+  },
+  {
+    "title": "Sol review r1: bean music step",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 8,
+    "created": "2026-12-08T23:05:22.820Z"
+  },
+  {
+    "title": "Music Progression Trigger Timing",
+    "model": "claude-opus-5-5",
+    "sub": false,
+    "items": 67,
+    "created": "2026-12-08T23:03:36.836Z"
+  },
+  {
+    "title": "Dynamic Sun Lighting for Sprites",
+    "model": "claude-fable-5-2",
+    "sub": false,
+    "items": 449,
+    "created": "2026-12-08T20:25:39.426Z"
+  },
+  {
+    "title": "Sol review: light system (round 3, owner's fixes)",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 11,
+    "created": "2026-12-08T22:31:29.595Z"
+  },
+  {
+    "title": "Sol review: light system (round 1)",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 12,
+    "created": "2026-12-08T21:34:18.503Z"
+  },
+  {
+    "title": "Sol review: light system (round 2)",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 7,
+    "created": "2026-12-08T21:36:16.573Z"
+  },
+  {
+    "title": "Wheel height map (image model)",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 80,
+    "created": "2026-12-08T21:03:39.131Z"
+  },
+  {
+    "title": "Neon Chainsaw Drum Sound Prototypes",
+    "model": "gemini-4-neon",
+    "sub": false,
+    "items": 167,
+    "created": "2026-12-08T20:16:52.580Z"
+  },
+  {
+    "title": "Neon Chainsaw Drum Sweep Sound",
+    "model": "claude-opus-5-5",
+    "sub": false,
+    "items": 95,
+    "created": "2026-12-08T20:04:34.119Z"
+  },
+  {
+    "title": "Preview Both Songs",
+    "model": "claude-opus-5-5",
+    "sub": false,
+    "items": 245,
+    "created": "2026-12-08T18:45:33.237Z"
+  },
+  {
+    "title": "Sol review round 1: foliage stage",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 9,
+    "created": "2026-12-08T19:50:22.474Z"
+  },
+  {
+    "title": "Prototype 3D Trees and Bushes",
+    "model": "claude-opus-5-5",
+    "sub": false,
+    "items": 302,
+    "created": "2026-12-08T18:41:40.089Z"
+  },
+  {
+    "title": "Sol review round 2: game music",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 11,
+    "created": "2026-12-08T19:31:21.972Z"
+  },
+  {
+    "title": "Sol review round 1: game music",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 11,
+    "created": "2026-12-08T19:29:43.537Z"
+  },
+  {
+    "title": "Fix Score Name and Bean Materials",
+    "model": "claude-opus-5-5",
+    "sub": false,
+    "items": 248,
+    "created": "2026-12-08T18:22:03.829Z"
+  },
+  {
+    "title": "Sol review r2: score name, bean ink, engine port fixes",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 7,
+    "created": "2026-12-08T19:18:40.759Z"
+  },
+  {
+    "title": "Sol review r1: score name, bean ink, engine port fixes",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 12,
+    "created": "2026-12-08T19:17:05.796Z"
+  },
+  {
+    "title": "Sol review: cast contour r2",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 6,
+    "created": "2026-12-08T19:07:58.390Z"
+  },
+  {
+    "title": "Preview Skeleton and Sheep Contours",
+    "model": "claude-opus-5-5",
+    "sub": false,
+    "items": 134,
+    "created": "2026-12-08T18:45:09.454Z"
+  },
+  {
+    "title": "Sol review: cast contour r1",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 11,
+    "created": "2026-12-08T19:07:12.004Z"
+  },
+  {
+    "title": "Audit engine.ts vs original GML",
+    "model": "claude-opus-5-5",
+    "sub": true,
+    "items": 27,
+    "created": "2026-12-08T18:39:13.157Z"
+  },
+  {
+    "title": "Audit app layer state logic",
+    "model": "claude-opus-5-5",
+    "sub": true,
+    "items": 20,
+    "created": "2026-12-08T18:39:22.001Z"
+  },
+  {
+    "title": "Modernize Game UI and Graphics",
+    "model": "claude-opus-5-5",
+    "sub": false,
+    "items": 408,
+    "created": "2026-12-08T16:55:47.866Z"
+  },
+  {
+    "title": "Sol review round 2",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 22,
+    "created": "2026-12-08T17:57:24.200Z"
+  },
+  {
+    "title": "Sol review round 1",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 61,
+    "created": "2026-12-08T17:49:11.547Z"
+  },
+  {
+    "title": "Repaint foliage in 3D style",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 207,
+    "created": "2026-12-08T16:57:20.622Z"
+  },
+  {
+    "title": "Menu state machine and prompts",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 232,
+    "created": "2026-12-08T16:58:04.327Z"
+  },
+  {
+    "title": "Scoreboard redesign and font",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 151,
+    "created": "2026-12-08T16:58:16.919Z"
+  },
+  {
+    "title": "Bean death fling distance",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 117,
+    "created": "2026-12-08T16:57:39.825Z"
+  },
+  {
+    "title": "Keyboard tutorial variant",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 129,
+    "created": "2026-12-08T16:58:27.573Z"
+  },
+  {
+    "title": "Plain wood crates and planks",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 99,
+    "created": "2026-12-08T16:57:50.280Z"
+  },
+  {
+    "title": "Find stray grass-blade sprite",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 107,
+    "created": "2026-12-08T16:57:30.724Z"
+  },
+  {
+    "title": "Widen ground past camera shake",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 63,
+    "created": "2026-12-08T16:57:07.828Z"
+  },
+  {
+    "title": "Polish Art, Sharing, and Metal Materials",
+    "model": "claude-opus-5-5",
+    "sub": false,
+    "items": 280,
+    "created": "2026-12-08T13:39:42.695Z"
+  },
+  {
+    "title": "Sol review round 3",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 39,
+    "created": "2026-12-08T15:46:55.396Z"
+  },
+  {
+    "title": "Sol review round 5",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 11,
+    "created": "2026-12-08T15:54:21.958Z"
+  },
+  {
+    "title": "Sol review round 4",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 14,
+    "created": "2026-12-08T15:53:07.473Z"
+  },
+  {
+    "title": "Repaint foliage: bushes, trees, cypresses",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 384,
+    "created": "2026-12-08T13:41:45.177Z"
+  },
+  {
+    "title": "Sol review round 2",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 15,
+    "created": "2026-12-08T15:16:05.989Z"
+  },
+  {
+    "title": "Bean splash as grass-masked particles",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 191,
+    "created": "2026-12-08T13:41:31.729Z"
+  },
+  {
+    "title": "Sol review round 1",
+    "model": "gpt-6.2-sol",
+    "sub": true,
+    "items": 50,
+    "created": "2026-12-08T14:28:02.321Z"
+  },
+  {
+    "title": "Shiny cartoon metal: sword, shield, wheel",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 190,
+    "created": "2026-12-08T13:42:00.829Z"
+  },
+  {
+    "title": "UI: music button, drop Facebook, X icon",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 112,
+    "created": "2026-12-08T13:41:16.426Z"
+  },
+  {
+    "title": "Council R5: Gemini Neon",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 100,
+    "created": "2026-12-07T23:12:26.173Z"
+  },
+  {
+    "title": "Council R5: Claude Opus",
+    "model": "claude-opus-5-5",
+    "sub": true,
+    "items": 93,
+    "created": "2026-12-07T23:12:20.448Z"
+  },
+  {
+    "title": "UI sprites: fit the narrow texts, harden ui-build",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 182,
+    "created": "2026-12-07T22:30:45.419Z"
+  },
+  {
+    "title": "Council R4: Gemini Neon",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 97,
+    "created": "2026-12-07T22:24:58.832Z"
+  },
+  {
+    "title": "Council R4: Claude Opus",
+    "model": "claude-opus-5-5",
+    "sub": true,
+    "items": 83,
+    "created": "2026-12-07T22:24:53.324Z"
+  },
+  {
+    "title": "PR #4 feedback: wheel, bean ink, crate angle, smoke contour",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 160,
+    "created": "2026-12-07T21:39:31.960Z"
+  },
+  {
+    "title": "UI sprites remade like the logo (gateway fixed)",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 173,
+    "created": "2026-12-07T21:30:41.114Z"
+  },
+  {
+    "title": "Council R3: Gemini Neon",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 93,
+    "created": "2026-12-07T20:32:44.155Z"
+  },
+  {
+    "title": "Council R2: Gemini Neon",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 107,
+    "created": "2026-12-07T20:06:37.563Z"
+  },
+  {
+    "title": "Council R3: Claude Opus",
+    "model": "claude-opus-5-5",
+    "sub": true,
+    "items": 84,
+    "created": "2026-12-07T20:32:06.746Z"
+  },
+  {
+    "title": "Council R2: Claude Opus",
+    "model": "claude-opus-5-5",
+    "sub": true,
+    "items": 78,
+    "created": "2026-12-07T20:05:59.313Z"
+  },
+  {
+    "title": "Council R1: Gemini Neon",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 112,
+    "created": "2026-12-07T19:33:30.916Z"
+  },
+  {
+    "title": "Council R1: Claude Opus",
+    "model": "claude-opus-5-5",
+    "sub": true,
+    "items": 73,
+    "created": "2026-12-07T19:33:01.349Z"
+  },
+  {
+    "title": "Crate texture variants",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 137,
+    "created": "2026-12-07T18:59:06.943Z"
+  },
+  {
+    "title": "Bean death: ink blob disintegrates",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 143,
+    "created": "2026-12-07T18:31:38.647Z"
+  },
+  {
+    "title": "Pick-ups as 3D models",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 187,
+    "created": "2026-12-07T18:30:57.625Z"
+  },
+  {
+    "title": "Crate as a 3D model",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 145,
+    "created": "2026-12-07T18:29:42.260Z"
+  },
+  {
+    "title": "Crate-break smoke as particles",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 130,
+    "created": "2026-12-07T18:30:31.259Z"
+  },
+  {
+    "title": "UI sprites remade like the logo",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 102,
+    "created": "2026-12-07T18:30:08.623Z"
+  },
+  {
+    "title": "Remove rig-line debug overlay",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 71,
+    "created": "2026-12-07T18:31:14.098Z"
+  },
+  {
+    "title": "R5 review: Neon",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 170,
+    "created": "2026-12-07T14:36:11.117Z"
+  },
+  {
+    "title": "R5 review: Opus",
+    "model": "claude-opus-5-5",
+    "sub": true,
+    "items": 137,
+    "created": "2026-12-07T14:36:05.491Z"
+  },
+  {
+    "title": "R4 T4 octopus puddle place",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 95,
+    "created": "2026-12-07T14:05:20.512Z"
+  },
+  {
+    "title": "R4 T2 light rig third pass",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 140,
+    "created": "2026-12-07T14:04:43.089Z"
+  },
+  {
+    "title": "R4 T5 sheep ball, jaw, snout",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 116,
+    "created": "2026-12-07T14:05:37.616Z"
+  },
+  {
+    "title": "R4 T1 contact shadow strength",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 88,
+    "created": "2026-12-07T14:04:15.314Z"
+  },
+  {
+    "title": "R4 T3 smoke, mud, planks",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 75,
+    "created": "2026-12-07T14:05:07.090Z"
+  },
+  {
+    "title": "R4 T6 docs for the 3D Cast",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 66,
+    "created": "2026-12-07T14:06:00.463Z"
+  },
+  {
+    "title": "Round 4 review (Neon)",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 194,
+    "created": "2026-12-07T13:30:21.912Z"
+  },
+  {
+    "title": "Round 4 review (Opus)",
+    "model": "claude-opus-5-5",
+    "sub": true,
+    "items": 165,
+    "created": "2026-12-07T13:30:15.401Z"
+  },
+  {
+    "title": "R3 T2 light rig second pass",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 151,
+    "created": "2026-12-07T13:01:15.565Z"
+  },
+  {
+    "title": "R3 T4 Skeleton solver",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 119,
+    "created": "2026-12-07T13:01:49.844Z"
+  },
+  {
+    "title": "R3 T3 smoke, planks and mud",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 81,
+    "created": "2026-12-07T13:01:33.936Z"
+  },
+  {
+    "title": "R3 T5 octopus death and eye",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 90,
+    "created": "2026-12-07T13:02:06.578Z"
+  },
+  {
+    "title": "R3 T1 contact shadows again",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 99,
+    "created": "2026-12-07T13:00:47.129Z"
+  },
+  {
+    "title": "Round 3 review (Neon)",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 197,
+    "created": "2026-12-07T12:28:02.415Z"
+  },
+  {
+    "title": "Round 3 review (Opus)",
+    "model": "claude-opus-5-5",
+    "sub": true,
+    "items": 191,
+    "created": "2026-12-07T12:27:56.109Z"
+  },
+  {
+    "title": "R2 T4 smoke and mud art",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 87,
+    "created": "2026-12-07T11:56:16.903Z"
+  },
+  {
+    "title": "R2 T6 Skeleton skull and shield",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 110,
+    "created": "2026-12-07T11:56:52.594Z"
+  },
+  {
+    "title": "R2 T7 crate planks and grain",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 93,
+    "created": "2026-12-07T11:57:10.811Z"
+  },
+  {
+    "title": "R2 T8 HP bezel and pick-up glow",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 75,
+    "created": "2026-12-07T11:57:26.729Z"
+  },
+  {
+    "title": "R2 T5 Cast light rig and rim",
+    "model": "gemini-4-neon",
+    "sub": true,
+    "items": 90,
+    "created": "2026-12-07T11:56:38.486Z"
+  }
+]
