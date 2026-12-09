@@ -688,3 +688,5 @@ Cited through the notes: [gridline issue #19](https://github.com/artsaraiva/grid
 [VLM-SubtleBench](https://arxiv.org/html/2603.07888),
 [Anthropic on harness design](https://www.anthropic.com/engineering/harness-design-long-running-apps),
 [Claude Code best practices](https://code.claude.com/docs/en/best-practices.md).
+
+<!-- throwaway line: tests the performance gate's workflow -->
