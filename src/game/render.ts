@@ -1104,7 +1104,6 @@ export class GameRenderer {
   private disposed = false;
   private loadOriginalPage?: OriginalPageLoader;
   private originalPages = new Set<number>([EAGER_ORIGINAL_PAGE]);
-  private castPending = false;
   private batches: Batch[];
   constructor(textures: THREE.Texture[], cast?: Promise<CastLibrary>, loadOriginalPage?: OriginalPageLoader) {
     this.camera.position.z = 10;
@@ -1136,24 +1135,18 @@ export class GameRenderer {
     this.uiBatch.mesh.renderOrder = 0;
     this.screen.add(display, this.uiBatch.mesh);
     if (cast) {
-      this.castPending = true;
       this.ready = cast.then((library) => {
-        this.castPending = false;
         if (!this.disposed) {
           this.cast = library;
           this.revision++;
         }
       });
       // Without the models the game plays on with the sprites. `ready` still rejects for game:shot.
-      this.ready.catch(() => {
-        this.castPending = false;
-        this.requestAllOriginalPages();
-      });
+      this.ready.catch(() => this.requestAllOriginalPages());
     }
   }
   private requestOriginalPage(page: number) {
     if (!this.loadOriginalPage || this.disposed) return;
-    if (this.castPending && !this.sprites) return;
     if (page < 0 || page >= assets.pages.length || this.originalPages.has(page)) return;
     this.originalPages.add(page);
     const p = this.loadOriginalPage(page).then(
