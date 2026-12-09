@@ -24,12 +24,14 @@ import { shareIntentUrl } from './share';
 import {
   art,
   buttons,
+  EAGER_ORIGINAL_PAGE,
   GameRenderer,
   litColourPages,
   normalPages,
   ui,
   uiSpriteStyle,
   type GameButton,
+  type OriginalPageLoader,
 } from './game/render';
 import type { CastLibrary } from './game/cast';
 import { loadCastLibrary } from './game/cast-load';
@@ -38,10 +40,24 @@ import { GamePrompt } from './ui/GamePrompt';
 import type { Shot } from './shot';
 import logo from './game/logo.json';
 
+function configureOriginalPage(texture: THREE.Texture) {
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = false;
+  return texture;
+}
+
+function placeholderTexture() {
+  const texture = configureOriginalPage(new THREE.DataTexture(new Uint8Array(4), 1, 1));
+  texture.needsUpdate = true;
+  return texture;
+}
+
 function Scene({
   game,
   textures,
   cast,
+  loadOriginalPage,
   audio,
   inputDevice,
   update,
@@ -53,6 +69,7 @@ function Scene({
   game: Game;
   textures: THREE.Texture[];
   cast: Promise<CastLibrary>;
+  loadOriginalPage: OriginalPageLoader;
   audio: GameAudio;
   inputDevice: InputDeviceTracker;
   update: () => void;
@@ -63,7 +80,10 @@ function Scene({
   /** Dev hook so `shot.live`/`shot.stage` can feed ticks into the renderer's plank tracker. */
   observe?: { current: (() => void) | null };
 }) {
-  const renderer = useMemo(() => new GameRenderer(textures, cast), [textures, cast]);
+  const renderer = useMemo(
+    () => new GameRenderer(textures, cast, loadOriginalPage),
+    [textures, cast, loadOriginalPage],
+  );
   const fingerprint = useRef('');
   const director = useMemo(() => new MusicDirector(game), [game]);
   useEffect(() => {
@@ -84,7 +104,7 @@ function Scene({
     renderer.tutorialVariant = still?.tutorialVariant ?? inputDevice.current;
     renderer.render(gl, game);
     if (still) {
-      still.ready ??= renderer.ready;
+      still.ready = renderer.ready;
       still.drawn++;
     }
     const next = [
@@ -131,6 +151,7 @@ export default function App() {
   );
   const [textures, setTextures] = useState<THREE.Texture[] | null>(null);
   const castRef = useRef<Promise<CastLibrary> | null>(null);
+  const loadOriginalPageRef = useRef<OriginalPageLoader | null>(null);
   const [, refresh] = useState(0);
   const update = useCallback(() => refresh((n) => n + 1), []);
   const [menuState, setMenuState] = useState<MenuState>(() => deriveMenuState(snapshotEngine(game)));
@@ -211,9 +232,28 @@ export default function App() {
   }, [game]);
   useEffect(() => {
     let cancelled = false;
-    let loaded: THREE.Texture[] = [];
+    const loaded = new Set<THREE.Texture>();
     let loadedCast: CastLibrary | null = null;
     const loader = new THREE.TextureLoader();
+    const pendingPages = new Map<number, Promise<THREE.Texture>>();
+    loadOriginalPageRef.current = (page: number) => {
+      const existing = pendingPages.get(page);
+      if (existing) return existing;
+      const p = loader.loadAsync(assetUrl(assets.pages[page]!)).then((texture) => {
+        configureOriginalPage(texture);
+        if (cancelled) {
+          texture.dispose();
+          throw new Error('Disposed');
+        }
+        loaded.add(texture);
+        return texture;
+      });
+      pendingPages.set(page, p);
+      p.catch(() => {
+        if (!cancelled) pendingPages.delete(page);
+      });
+      return p;
+    };
     const castPromise = loadCastLibrary();
     castRef.current = castPromise;
     void castPromise
@@ -222,9 +262,10 @@ export default function App() {
         else loadedCast = library;
       })
       .catch((error) => console.error('Unable to load the 3D cast models', error));
-    // the Original's atlas pages, the painted Stage's layers, the logo, new-style 2D sprite art
-    // pages, remade 2D UI sprite pages, then the colour pictures and the normal maps of the lit
-    // material, in the order the batch numbers them
+    // the Original's atlas pages (only page 1 up front; the rest load on demand over 1x1
+    // placeholders), the painted Stage's layers, the logo, new-style 2D sprite art pages, remade
+    // 2D UI sprite pages, then the colour pictures and the normal maps of the lit material, in the
+    // order the batch numbers them
     const paths = [
       ...assets.pages,
       ...stageNames.map((name) => paintedStage.layers[name]!.file),
@@ -235,17 +276,30 @@ export default function App() {
       ...normalPages,
     ];
     const normalsAt = paths.length - normalPages.length;
-    Promise.all([Promise.all(paths.map((path) => loader.loadAsync(assetUrl(path)))), audio.preload()])
+    Promise.all([
+      Promise.all(
+        paths.map((path, i) =>
+          i < assets.pages.length && i !== EAGER_ORIGINAL_PAGE
+            ? Promise.resolve(placeholderTexture())
+            : loader.loadAsync(assetUrl(path)),
+        ),
+      ),
+      audio.preload(),
+    ])
       .then(([maps]) => {
-        loaded = maps;
         maps.forEach((texture, i) => {
+          loaded.add(texture);
+          if (i < assets.pages.length) {
+            configureOriginalPage(texture);
+            return;
+          }
           texture.colorSpace = THREE.NoColorSpace;
           texture.minFilter = texture.magFilter = THREE.LinearFilter;
           // a Stage layer or the logo is drawn at about half its size on a small screen: mipmaps
           // keep it smooth; new-style 2D sprite art is 4x and adds anisotropy + negative LOD bias
           // in Batch so thin 1-game-px drips never blur outward from coarse mip levels
-          texture.generateMipmaps = i >= assets.pages.length;
-          if (texture.generateMipmaps) texture.minFilter = THREE.LinearMipmapLinearFilter;
+          texture.generateMipmaps = true;
+          texture.minFilter = THREE.LinearMipmapLinearFilter;
           if (i >= assets.pages.length + stageNames.length + 1) texture.anisotropy = 4;
           // a normal is a direction: it is read as it is stored, without mipmaps to average it away
           if (i >= normalsAt) {
@@ -254,13 +308,14 @@ export default function App() {
             texture.anisotropy = 1;
           }
         });
-        if (cancelled) maps.forEach((t) => t.dispose());
+        if (cancelled) loaded.forEach((t) => t.dispose());
         else setTextures(maps);
       })
       .catch((error) => console.error('Unable to load the original game assets', error));
     return () => {
       cancelled = true;
       loaded.forEach((t) => t.dispose());
+      loaded.clear();
       loadedCast?.dispose();
       audio.dispose();
     };
@@ -417,7 +472,7 @@ export default function App() {
         onLostPointerCapture={endGesture}
         onContextMenu={(event) => event.preventDefault()}
       >
-        {textures && castRef.current && (
+        {textures && castRef.current && loadOriginalPageRef.current && (
           <Canvas
             orthographic
             camera={{ position: [0, 0, 10] }}
@@ -433,6 +488,7 @@ export default function App() {
               game={game}
               textures={textures}
               cast={castRef.current}
+              loadOriginalPage={loadOriginalPageRef.current}
               audio={audio}
               inputDevice={inputDevice}
               update={update}

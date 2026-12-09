@@ -93,6 +93,10 @@ const UI_PAGE_OFFSET = art.pages.length;
 const LOGO_PAGE = assets.pages.length + stageNames.length;
 const TEXTURES = LOGO_PAGE + 1;
 const MAX_ART_TEXTURES = 16;
+/** The one Original atlas page loaded up front (the four overlay sprites the 3D game samples). */
+export const EAGER_ORIGINAL_PAGE = 1;
+/** Loads an Original atlas page (`assets.pages[page]`) on demand. */
+export type OriginalPageLoader = (page: number) => Promise<THREE.Texture>;
 
 /**
  * The colour pictures only the lit material draws, loaded after the art and UI pages: the wheel
@@ -282,6 +286,7 @@ export class Batch {
   lit = false;
   /** The lit material's place among the materials, or -1 when the normal maps are not loaded. */
   private litMaterial = -1;
+  private onPageNeeded?: (page: number) => void;
   geometry = new THREE.BufferGeometry();
   material: THREE.ShaderMaterial;
   private materials: THREE.ShaderMaterial[];
@@ -294,7 +299,8 @@ export class Batch {
   uv = new Float32Array(this.capacity * 2);
   page = new Float32Array(this.capacity);
   tint = new Float32Array(this.capacity * 4);
-  constructor(textures: THREE.Texture[]) {
+  constructor(textures: THREE.Texture[], onPageNeeded?: (page: number) => void) {
+    this.onPageNeeded = onPageNeeded;
     for (const [name, data, itemSize] of [
       ['position', this.position, 3],
       ['uv', this.uv, 2],
@@ -393,6 +399,12 @@ export class Batch {
   setSilhouette(on: boolean) {
     this.material.uniforms.silhouette!.value = on ? 1 : 0;
   }
+  /** Replace a base-atlas texture (e.g. a lazily loaded Original page) and mark the material for rebind. */
+  setTexture(page: number, texture: THREE.Texture) {
+    if (page < 0 || page >= TEXTURES) return;
+    (this.material.uniforms.atlas!.value as THREE.Texture[])[page] = texture;
+    this.material.uniformsNeedUpdate = true;
+  }
   end() {
     if (this.groupMaterial !== -1 && this.count > this.groupStart) {
       this.geometry.addGroup(this.groupStart, this.count - this.groupStart, this.groupMaterial);
@@ -420,6 +432,7 @@ export class Batch {
   ) {
     if (alpha <= 0 || sx === 0 || sy === 0) return;
     if (this.count + 6 > this.capacity) throw new Error('Sprite batch capacity exceeded');
+    if (region && this.onPageNeeded) this.onPageNeeded(region.page);
     this.useMaterial(region ? 0 : this.groupMaterial === -1 ? 0 : this.groupMaterial);
     const c = Math.cos((angle * Math.PI) / 180),
       s = Math.sin((angle * Math.PI) / 180),
@@ -1064,6 +1077,8 @@ export class GameRenderer {
   tutorialVariant: TutorialVariant = 'touch';
   /** Resolves when everything the renderer draws with is loaded; a frame drawn before may lack models. */
   ready: Promise<void> = Promise.resolve();
+  /** Counts changes to what the renderer draws with that the Game state does not show (a model or a page arriving). */
+  revision = 0;
   batchScene = new THREE.Scene();
   groundScene = new THREE.Scene();
   screen = new THREE.Scene();
@@ -1087,16 +1102,24 @@ export class GameRenderer {
   private treesTexture: THREE.Texture | null;
   private drawSize = new THREE.Vector2();
   private disposed = false;
-  constructor(textures: THREE.Texture[], cast?: Promise<CastLibrary>) {
+  private loadOriginalPage?: OriginalPageLoader;
+  private originalPages = new Set<number>([EAGER_ORIGINAL_PAGE]);
+  private castPending = false;
+  private batches: Batch[];
+  constructor(textures: THREE.Texture[], cast?: Promise<CastLibrary>, loadOriginalPage?: OriginalPageLoader) {
     this.camera.position.z = 10;
+    this.loadOriginalPage = loadOriginalPage;
+    const onPageNeeded = loadOriginalPage ? (page: number) => this.requestOriginalPage(page) : undefined;
     const groundTexture = textures[assets.pages.length + stageNames.indexOf('ground')];
     this.shadowRenderer = new ShadowRenderer(groundTexture);
     this.mudRenderer = new MudSplashRenderer(groundTexture);
     this.treesTexture = textures[assets.pages.length + stageNames.indexOf('trees')] ?? null;
-    this.lightRenderer = new LightRenderer(new Batch(textures), groundTexture);
-    this.worldBatch = new Batch(textures);
-    this.groundBatch = new Batch(textures);
-    this.uiBatch = new Batch(textures);
+    const lightBatch = new Batch(textures);
+    this.lightRenderer = new LightRenderer(lightBatch, groundTexture);
+    this.worldBatch = new Batch(textures, onPageNeeded);
+    this.groundBatch = new Batch(textures, onPageNeeded);
+    this.uiBatch = new Batch(textures, onPageNeeded);
+    this.batches = [this.worldBatch, this.groundBatch, this.uiBatch, lightBatch];
     this.uiBatch.useUI = true;
     this.batchScene.add(this.worldBatch.mesh);
     this.groundScene.add(this.groundBatch.mesh);
@@ -1113,12 +1136,45 @@ export class GameRenderer {
     this.uiBatch.mesh.renderOrder = 0;
     this.screen.add(display, this.uiBatch.mesh);
     if (cast) {
+      this.castPending = true;
       this.ready = cast.then((library) => {
-        if (!this.disposed) this.cast = library;
+        this.castPending = false;
+        if (!this.disposed) {
+          this.cast = library;
+          this.revision++;
+        }
       });
       // Without the models the game plays on with the sprites. `ready` still rejects for game:shot.
-      this.ready.catch(() => {});
+      this.ready.catch(() => {
+        this.castPending = false;
+        this.requestAllOriginalPages();
+      });
     }
+  }
+  private requestOriginalPage(page: number) {
+    if (!this.loadOriginalPage || this.disposed) return;
+    if (this.castPending && !this.sprites) return;
+    if (page < 0 || page >= assets.pages.length || this.originalPages.has(page)) return;
+    this.originalPages.add(page);
+    const p = this.loadOriginalPage(page).then(
+      (texture) => {
+        if (this.disposed) return;
+        for (const batch of this.batches) batch.setTexture(page, texture);
+        this.revision++;
+      },
+      (error) => {
+        if (!this.disposed) {
+          this.originalPages.delete(page);
+          console.error(`Unable to load original atlas page ${page}`, error);
+        }
+        throw error;
+      },
+    );
+    this.ready = Promise.all([this.ready, p]).then(() => undefined);
+    this.ready.catch(() => {});
+  }
+  private requestAllOriginalPages() {
+    for (let i = 0; i < assets.pages.length; i++) this.requestOriginalPage(i);
   }
   private planWorld(g: Game, library: CastLibrary): WorldStep[] {
     const b = this.worldBatch;
@@ -1215,6 +1271,7 @@ export class GameRenderer {
     if (this.worldTarget.width !== this.drawSize.x || this.worldTarget.height !== this.drawSize.y) {
       this.worldTarget.setSize(this.drawSize.x, this.drawSize.y);
     }
+    if (this.sprites) this.requestAllOriginalPages();
     const use3D = !this.sprites && !!this.cast;
     this.worldBatch.original = this.sprites;
     this.uiBatch.original = this.sprites;
