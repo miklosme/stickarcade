@@ -1,6 +1,6 @@
 // The GitHub half of the performance gate: it says which pull requests need no performance check,
 // and measures nothing. .github/workflows/performance.yml runs it on every pull request, from the
-// base branch: a pull request cannot change the rules it is judged by.
+// base commit: a pull request cannot change the script or the paths it is judged by.
 //
 //   bun scripts/perf-gate.ts <pull request number> <head sha>      (needs GH_TOKEN, GITHUB_REPOSITORY, DEFAULT_BRANCH)
 //   bun scripts/perf-gate.ts <pull request number> <head sha> --dry-run     say it, post nothing
