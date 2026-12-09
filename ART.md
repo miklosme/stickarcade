@@ -57,7 +57,8 @@ Adding a sprite is adding `art/<sprite>/0.png` (and any further frames) and runn
   other five start as 1×1 transparent placeholders in the same array slots so page indices never
   shift, and load on demand the first time `Batch.quad` needs them (or all at once when
   `GameRenderer.sprites` turns on or the 3D Cast fails to load), swapping into every `Batch`'s
-  `atlas` uniform and incrementing `GameRenderer.revision`.
+  `atlas` uniform and incrementing `GameRenderer.revision`. A page that fails to load is not asked
+  for again (`Batch.quad` would ask on every tick); its sprites stay invisible until a reload.
 - `Batch` in `src/game/render.ts` binds the new-art pages to separate `ShaderMaterial`s of at most
   16 samplers each (so no fragment shader exceeds WebGL's 16-texture guarantee) and switches
   materials in exact draw order using `BufferGeometry` groups.

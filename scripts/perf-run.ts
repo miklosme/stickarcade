@@ -403,7 +403,8 @@ function summarize(frames: Frame[], durationS: number) {
     /** The work of one second: it compares two builds that draw a different share of the frames. */
     seconds: durationS,
     jsPerS: frames.reduce((s, f) => s + f.js, 0) / durationS,
-    gpuPerS: gpu.length ? gpu.reduce((s, g) => s + g, 0) / durationS : NaN,
+    // a drawn frame whose timer query gave no result counts with the mean of the others
+    gpuPerS: gpu.length ? ((gpu.reduce((s, g) => s + g, 0) / gpu.length) * drawn.length) / durationS : NaN,
     drawsPerS: frames.reduce((s, f) => s + f.draws, 0) / durationS,
   };
 }
@@ -544,7 +545,13 @@ async function measure(name: string, p: Profile) {
     const play = frames.filter((f) => f.phase === 'play');
     const fight = fightFrames(play);
     const fightS = fight.length ? (fight.at(-1)!.t - (play[0]!.t - play[0]!.dt)) / 1000 : 0;
-    phases.fight = { ...summarize(fight, fightS || 1), longtasks: 0 };
+    const fightEnd = fight.at(-1)?.t ?? 0;
+    phases.fight = {
+      ...summarize(fight, fightS || 1),
+      longtasks: (data.longtasks as { phase: string; start: number }[]).filter(
+        (l) => l.phase === 'play' && l.start <= fightEnd,
+      ).length,
+    };
     const drawnCount = (data.frames as Frame[]).filter((f) => f.draws > 0).length || 1;
     const passTable = Object.entries(
       data.passes as Record<string, { gpu: number; segments: number; draws: number }>,

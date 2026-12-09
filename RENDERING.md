@@ -100,6 +100,9 @@ the bean's hidden ink spheres) so no unused programs are linked:
   field, stain and wet-highlight passes), `displayMaterial` (death-fade grayscale blit) and
   `uiBatch` (base and art materials, without the unused lit material).
 
+A restored WebGL context (`webglcontextrestored`) has lost every program, so the warm-up starts
+again behind the next drawn frame, which has rebuilt the Cast's environment.
+
 Any new material, shader pass, render-target format or material variant (for example, a new model
 feature flag, clipping state or overlay shader) must be added to the warm-up; otherwise it will
 link mid-play on first use.

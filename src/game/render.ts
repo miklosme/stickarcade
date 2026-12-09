@@ -1199,10 +1199,9 @@ export class GameRenderer {
         this.revision++;
       },
       (error) => {
-        if (!this.disposed) {
-          this.originalPages.delete(page);
-          console.error(`Unable to load original atlas page ${page}`, error);
-        }
+        // The page stays in `originalPages`: it is not asked for again. `Batch.quad` asks on every
+        // tick, so a retry here would be a request per tick for as long as the page is unreachable.
+        if (!this.disposed) console.error(`Unable to load original atlas page ${page}`, error);
         throw error;
       },
     );
@@ -1371,9 +1370,18 @@ export class GameRenderer {
 
     if (!this.gl) {
       this.gl = gl;
-      if (this.cast) this.startWarmup();
+      gl.domElement.addEventListener('webglcontextrestored', this.restartWarmup);
     }
+    // a no-op once the warm-up has started; after a restored context it starts here again, behind
+    // the frame that has rebuilt the Cast's environment
+    if (this.cast) this.startWarmup();
   }
+  /** A restored context has lost every program: the next drawn frame starts the warm-up again. */
+  private restartWarmup = () => {
+    if (this.warmupHandle !== null) cancelAnimationFrame(this.warmupHandle);
+    this.warmupHandle = null;
+    this.warmupStarted = false;
+  };
   /**
    * Precompile every shader program used in play, one small step per animation frame via
    * `compileAsync` (`KHR_parallel_shader_compile`), without relying on `render` being called again.
@@ -1427,6 +1435,7 @@ export class GameRenderer {
       cancelAnimationFrame(this.warmupHandle);
       this.warmupHandle = null;
     }
+    this.gl?.domElement.removeEventListener('webglcontextrestored', this.restartWarmup);
     this.gl = null;
     this.castRenderer.dispose();
     this.shadowRenderer.dispose();
@@ -1475,6 +1484,8 @@ export interface RenderFrameInput {
  * Key over every input that can change the rendered canvas. Two consecutive animation frames with
  * the same key produce an identical picture, so the frame loop can skip `GameRenderer.render`.
  * Kept in one place so new non-tick inputs (or a `GameRenderer.revision` bump) are easy to add.
+ * The player's `sx`, `sprite`, `frame` and `action` are in it because input changes them between
+ * two ticks (a turn, a punch): they are not redundant with `tickCount`.
  */
 export function renderFrameKey({
   game,

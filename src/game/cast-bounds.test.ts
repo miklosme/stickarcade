@@ -1,12 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import * as THREE from 'three';
-import {
-  expandRect,
-  isEmptyRect,
-  measureModelBounds,
-  projectBoundsToScissor,
-  rotateBoxAround,
-} from './cast-bounds';
+import { isEmptyRect, measureModelBounds, projectBoundsToScissor, rotateBoxAround } from './cast-bounds';
 
 describe('cast-bounds', () => {
   test('projects world bounds to bottom-left render-target pixels with DPR and margins', () => {

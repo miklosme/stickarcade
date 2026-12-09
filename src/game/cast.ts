@@ -157,7 +157,8 @@ const TEMP_COLOR = new THREE.Color();
 const TEMP_NORMAL = new THREE.Vector3();
 const TEMP_POINT = new THREE.Vector3();
 const TEMP_EULER = new THREE.Euler();
-const TEMP_QUAT = new THREE.Quaternion();
+/** The falling crate's tumble: set when it is posed, read again for its bounds. */
+const TEMP_TUMBLE_QUAT = new THREE.Quaternion();
 const TEMP_SAVED_QUAT = new THREE.Quaternion();
 const TEMP_LOCAL_BOX = new THREE.Box3();
 const TEMP_PREV_SCISSOR = new THREE.Vector4();
@@ -1243,7 +1244,8 @@ export class CastRenderer {
     const pos = anim ? Math.max(0, draw.frame) % anim.count : 0;
     const loop = anim ? this.loopOf(draw.loopSource, draw.sprite, pos) : 0;
 
-    // An actor wholly off the screen (a sheepball kicked away) would still cost a full-screen pass.
+    // An actor far off the screen (a sheepball kicked away) is not posed at all. One nearer the
+    // edge is posed, and skipped below when its scissor rectangle is empty.
     const reach = OFFSCREEN_REACH * Math.max(Math.abs(draw.sx), Math.abs(draw.sy));
     if (draw.x < -reach || draw.x > logicalWidth + reach || draw.y < -reach || draw.y > HEIGHT + reach)
       return;
@@ -1346,8 +1348,8 @@ export class CastRenderer {
           const tumbleYaw = Math.sin(fallT * Math.PI * 1.5 + phase) * 0.2 * ease;
           const tumblePitch = Math.cos(fallT * Math.PI * 1.2 + phase * 0.7) * 0.1 * ease;
           TEMP_EULER.set(tumblePitch, tumbleYaw, 0, 'XYZ');
-          TEMP_QUAT.setFromEuler(TEMP_EULER);
-          crateNode.quaternion.premultiply(TEMP_QUAT);
+          TEMP_TUMBLE_QUAT.setFromEuler(TEMP_EULER);
+          crateNode.quaternion.premultiply(TEMP_TUMBLE_QUAT);
         }
       }
     }
@@ -1369,7 +1371,7 @@ export class CastRenderer {
 
     // Project the posed 3D bounds to render-target pixels; skip draws wholly outside the viewport.
     const drawBox = tumbledCrate
-      ? rotateBoxAround(localBox, tumbledCrate.position, TEMP_QUAT, TEMP_LOCAL_BOX)
+      ? rotateBoxAround(localBox, tumbledCrate.position, TEMP_TUMBLE_QUAT, TEMP_LOCAL_BOX)
       : localBox;
     const worldMargin = inst.contour.length > 0 ? CONTOUR_PX : 0;
     const bodyRect = projectBoundsToScissor(

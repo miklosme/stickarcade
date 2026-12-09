@@ -8,7 +8,7 @@
 //   bytes, gzip    the file as the game downloads it, and gzip-compressed (as GitHub Pages serves it)
 //   tris, verts    summed over the mesh nodes of the scene, as drawn (a mesh used by two nodes counts twice)
 //   draws          primitives of the scene's mesh nodes: one draw call each, per instance on screen
-//   nodes          scene nodes the animation moves (no skinning: the rigs move rigid parts)
+//   nodes          scene nodes the animation moves (the rigs move rigid parts; only the octopus's tentacle is skinned)
 //   materials      materials, and the images embedded in the GLB (with their pixel size)
 //   size           the model's height in game px (one model unit is one game px), its height on a
 //                  2x-DPR screen, and the triangles per screen pixel of its bounding box there

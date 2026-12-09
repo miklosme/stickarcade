@@ -28,9 +28,15 @@ function makeInput(game = new Game(853, new Scoreboard())): RenderFrameInput {
 }
 
 describe('renderFrameKey', () => {
-  test('stays identical when nothing rendered changed between display refreshes', () => {
-    const input = makeInput();
-    expect(renderFrameKey(input)).toBe(renderFrameKey(input));
+  test('stays identical on a display refresh between two ticks, and changes with the tick', () => {
+    const game = new Game(853, new Scoreboard());
+    applyMenuEffects(game, [{ type: 'start', tutorial: false }]);
+    const input = makeInput(game);
+    const key = renderFrameKey(input);
+    game.advance(1 / 60); // half a tick: the simulation's clock moves, the picture does not
+    expect(renderFrameKey(input)).toBe(key);
+    game.advance(1 / 60);
+    expect(renderFrameKey(input)).not.toBe(key);
   });
 
   test('changes on tick, pause fade-in, resume, menu transitions, resize, and between-tick player input', () => {

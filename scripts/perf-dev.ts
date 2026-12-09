@@ -9,8 +9,8 @@
 //    counts animation frames that issued draw calls while the tick (stickarcadeSnapshot().tick)
 //    was the same as at the previous drawn frame.
 // 2. Atlas use. Which parts of the Original's six 2048x2048 atlas pages (public/assets/atlas-*.png)
-//    the 3D game still draws; the game loads all six before its first frame and keeps them on the
-//    GPU (96 MB). It imports the game's own render module in the page (the same module instance the
+//    the 3D game still draws; the game loads only atlas-1 before its first frame and the others
+//    when a sprite on them is drawn (each is 16 MB on the GPU). It imports the game's own render module in the page (the same module instance the
 //    game uses) and wraps Batch.quad, the one method that draws from an Original atlas page, then
 //    shows every UI screen and the scripted run of src/shot.ts at many ticks in the 3D look, and
 //    lists each atlas page with the sprites drawn from it and the share of the page they cover.

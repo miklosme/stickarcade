@@ -245,7 +245,7 @@ atlases, of which 80 MB are never sampled. The Cast's render target adds about 6
 | stickman       | 14,968     | 28     | 28    | 135 KB     | 172       | triangles 1.5x, draws                                     |
 
 102,684 triangles and 1.27 MB gzip for all ten models. No GLB uses mesh compression or quantization
-(the only extension is `KHR_materials_clearcoat`). The rigs move rigid parts (no skinning), so the
+(the only extension is `KHR_materials_clearcoat`). The rigs move rigid parts (only the octopus's tentacle is skinned), so the
 node counts are the animation's CPU cost, and that is small.
 
 ### Recommendations, in order
@@ -292,18 +292,18 @@ are open. What each one changed is in `RENDERING.md` (redraws, warm-up, scissor 
 
 ### What changed, measured
 
-| Recommendation                | Before                                        | After                                                                                        |
-| ----------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 2. Draw only on a new tick    | 150 of 301 frames drew a tick again           | 0 of 151 drawn frames; 50% of the frames draw at 60 Hz                                       |
-| 3. Compile shaders at load    | 8 programs linked in play, stalls of 53–90 ms | 0 programs linked in play in every profile, no stall over 50 ms in a fight                   |
-| 4. Actor pass sized to actor  | full-screen clear, resolve and composite      | GPU per actor 0.52–0.58 → 0.22–0.26 ms (RTX); SwiftShader actor passes 117 → 25 ms per frame |
-| 5. Only `atlas-1` up front    | 6 pages, 2.44 MB, 96 MB of texture memory     | 1 page, 0.73 MB, 16 MB; the other five load when the Original's sprites show                 |
-| 6. Compress the models        | 14 GLB, 2.61 MB (1.25 MB gzip)                | 0.95 MB (0.54 MB gzip) as served, with the Skeleton change                                   |
-| 7. The Skeleton within budget | 28,384 triangles, 447 KB gzip, 512² textures  | 9,802 triangles, 176 KB gzip (about 120 KB as served), 256² textures, 24 draws               |
+| Recommendation                | Before                                        | After                                                                                                                        |
+| ----------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 2. Draw only on a new tick    | 150 of 301 frames drew a tick again           | 0 of 151 drawn frames; 50% of the frames draw at 60 Hz                                                                       |
+| 3. Compile shaders at load    | 8 programs linked in play, stalls of 53–90 ms | 0 programs linked in play in every profile, no stall over 50 ms in a fight                                                   |
+| 4. Actor pass sized to actor  | full-screen clear, resolve and composite      | GPU per actor 0.52–0.58 → 0.22–0.26 ms on the RTX (0.54 → 0.45 ms at 4x CPU); SwiftShader actor passes 117 → 25 ms per frame |
+| 5. Only `atlas-1` up front    | 6 pages, 2.44 MB, 96 MB of texture memory     | 1 page, 0.73 MB, 16 MB; the other five load when the Original's sprites show                                                 |
+| 6. Compress the models        | 14 GLB, 2.61 MB (1.25 MB gzip)                | 0.95 MB (0.54 MB gzip) as served, with the Skeleton change                                                                   |
+| 7. The Skeleton within budget | 28,384 triangles, 447 KB gzip, 512² textures  | 9,802 triangles, 176 KB gzip (about 120 KB as served), 256² textures, 24 draws                                               |
 
-The picture did not change. `bun run game:shot` views before and after: recommendations 2 to 5
-together gave the same pixels in 32 views (3D and 2D). With 6 and 7 the differences are single
-levels of colour and single edge pixels, plus the Skeleton's new mesh.
+The picture, in `bun run game:shot` views before and after: recommendations 2 to 5 together gave
+the same pixels in 32 views (3D and 2D). Recommendations 6 and 7 change it slightly: single levels
+of colour and single edge pixels from the quantized normals and colours, and the Skeleton's new mesh.
 
 ### Measurements
 
@@ -334,7 +334,8 @@ How to read it against the review:
 - **JS per drawn frame is not lower** (0.7 ms against 0.5 ms). The review's median mixed frames
   with a new tick and cheaper frames that drew the old tick again; only the first kind is left.
   The work per second is what fell, by about a third.
-- **The scissor rectangle halves an actor's GPU cost**, measured on the same build and the same
+- **The scissor rectangle halves an actor's GPU cost at full CPU speed** (17% less at 4x CPU
+  slowdown), measured on the same build and the same
   fight with the rectangle switched off by hand (table below). The fit against the review's runs
   does not show it (0.22 to 0.45 ms per actor now, 0.16 to 0.26 ms then): a GPU that works on half
   the frames takes longer for the same commands, so GPU times of a drawn frame cannot be compared
@@ -369,6 +370,10 @@ frames is not the same as in the review):
 | canvas (grayscale blit, UI)           | 0.11 → 0.19           | 6.7 → 5.9          |
 | mud band, 1386x78                     | 0.11 → 0.06           | - → 1.6            |
 | light-system targets (two small ones) | 0.17 → 0.30           | 11.7 → 12.2        |
+
+On the RTX the resolve is what the scissor rectangle saves. The other rows rise a little (the
+Cast's MSAA target 0.30 → 0.42 ms): a GPU that works on half the frames takes longer for the same
+commands, as said above, so only the software column shows the pixels saved.
 
 `bun run perf:dev`: 0 of 151 drawn frames drew a tick again (301 animation frames in 5 s, 30.2
 ticks per second). The Original's atlases are sampled as before: four sprites, all on `atlas-1.png`.

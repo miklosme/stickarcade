@@ -9,8 +9,11 @@
 //   - Positions stay untouched FLOAT32 in object-space game pixels (0.00000 px error). Quantizing
 //     positions would inject node transforms or wrapper nodes, breaking rigs, direct object-space
 //     reads in cast-crate.ts / octopus.ts / cast.ts, and near-coplanar bevel depth on crate-body.
-//   - Material names, mesh/primitive order, vertex colours, UVs, skins and embedded textures stay
-//     intact. No scene-restructuring transforms (flatten, join, dedup across names, node prune).
+//   - Material names, mesh/primitive order, skins (joints, inverse bind matrices) and embedded
+//     textures stay intact. No scene-restructuring transforms (flatten, join, dedup across names,
+//     node prune).
+// Quantized, as the only lossy step: normals and tangents to 8 bits, UVs to 12 bits (UVs outside
+// 0..1 are left alone by gltf-transform), vertex colours and skin weights to 8 bits.
 import { readFile, stat } from 'node:fs/promises';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
@@ -88,6 +91,10 @@ export function meshoptGlbPlugin(): Plugin {
       compressGlb(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)),
     );
     cache.set(absPath, { key, data });
+    // a failed read (a request racing a Blender export) must not stay cached
+    data.catch(() => {
+      if (cache.get(absPath)?.data === data) cache.delete(absPath);
+    });
     return data;
   };
 
@@ -139,7 +146,12 @@ export function meshoptGlbPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use(DEV_ROUTE, async (req, res, next) => {
         if (!req.url || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
-        const urlPath = decodeURIComponent(req.url.split('?')[0]!.replace(/^\/+/, ''));
+        let urlPath: string;
+        try {
+          urlPath = decodeURIComponent(req.url.split('?')[0]!.replace(/^\/+/, ''));
+        } catch {
+          return next();
+        }
         if (!urlPath.endsWith('.glb')) return next();
         const absPath = resolve(root, urlPath);
         const rootWithSep = root.endsWith(sep) ? root : root + sep;

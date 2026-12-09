@@ -522,9 +522,13 @@ The plugin must never change anything the rigs or renderer address:
 - **Positions stay exact `FLOAT32`** in object-space game pixels — never quantize `POSITION`
   (quantizing positions injects node transforms or wrapper nodes, breaks direct object-space reads
   in `cast-crate.ts`, `octopus.ts` and `cast.ts`, and flips near-coplanar bevel depth on the crate).
-- **Material names, mesh/primitive order, vertex colours, UVs, skins and embedded textures** stay
-  intact. Never run scene-restructuring transforms (`flatten`, `join`, `instance`, cross-name
-  material `dedup`, or node `prune`).
+- **Material names, mesh/primitive order, skins (joints, inverse bind matrices) and embedded
+  textures** stay intact. Never run scene-restructuring transforms (`flatten`, `join`, `instance`,
+  cross-name material `dedup`, or node `prune`).
+
+The only lossy step is quantization of what the eye does not resolve: normals and tangents to 8
+bits, UVs to 12 bits (gltf-transform leaves UVs outside 0..1 alone), vertex colours and skin
+weights to 8 bits. In `game:shot` views that shows as single levels of colour.
 
 To check the compressed download sizes that ship, run `bun run build` and inspect the emitted
 `dist/assets/*.glb` files (and their gzip/brotli sizes), or run `bun run perf:models` for the raw
