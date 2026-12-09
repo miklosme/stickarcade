@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { SHARE_CARDS, SITE_URL, shareIntentUrl } from './share';
+import { SHARE_CARDS, SITE_URL, shareIntentUrl, shareLandingQuery } from './share';
 
 const parse = (url: string) => new URL(url).searchParams;
 
@@ -16,6 +16,8 @@ test('each Share page and its picture are built', async () => {
   for (let n = 1; n <= SHARE_CARDS.length; n++) {
     const page = await Bun.file(`public/s/${n}/index.html`).text();
     expect(page).toContain(`content="${SITE_URL}share/${n}.jpg"`);
+    expect(page).toContain(`location.replace('../../${shareLandingQuery(n)}')`);
+    expect(page).toContain(`url=../../${shareLandingQuery(n).replace(/&/g, '&amp;')}"`);
     expect(await Bun.file(`public/share/${n}.jpg`).exists()).toBe(true);
   }
 });

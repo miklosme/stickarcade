@@ -73,6 +73,11 @@ and ask the user.
   `src/share.ts` holds the published address and the post's text; `bun run share:build` writes the
   pages and cards from `concept-art/renders/09-share/`. The game is published by the
   manually-started `Deploy to GitHub Pages` action.
+- **Outside the game, the analytics:** PostHog, cookieless, in the published build only
+  (`src/analytics.ts`). Its events are read from the `Game` state (`src/game/run-events.ts`) and
+  from the UI buttons; it changes no gameplay. The deploy passes the project token from the
+  repository variable `POSTHOG_PROJECT_TOKEN`; the Share pages add `utm_*` parameters to the game's
+  address, so a visit shows which post brought it.
 - **Stays 2D, as in the original:** the single-colour alpha-gradient overlays (`s_pause_fade`,
   `s_tutorial_fade`, `s_glow_immortal`, `s_hero_highlight`), and unused sprites.
 

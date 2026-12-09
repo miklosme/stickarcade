@@ -28,6 +28,8 @@ import { GameMusic } from './game/music';
 import { MusicDirector } from './game/music-director';
 import { song, songName } from './game/music-song';
 import { shareIntentUrl } from './share';
+import { analyticsEnabled, track } from './analytics';
+import { RunTracker } from './game/run-events';
 import {
   art,
   buttons,
@@ -98,6 +100,7 @@ function Scene({
   const drawEpoch = useRef(0);
   const drawSize = useMemo(() => new THREE.Vector2(), []);
   const director = useMemo(() => new MusicDirector(game), [game]);
+  const runs = useMemo(() => new RunTracker(), [game]);
   useEffect(() => {
     lastFrameKey.current = null;
     if (observe) observe.current = () => renderer.observe(game);
@@ -125,6 +128,10 @@ function Scene({
     const still = shot?.current;
     if (!still && !document.hidden && shouldAdvanceSimulation(menuStateRef.current)) game.advance(delta);
     audio.play(game.sounds.splice(0));
+    if (analyticsEnabled && !still) {
+      const run = runs.update(game);
+      if (run) track(run.name, run.props);
+    }
     if (audio.music && !still) audio.music.update(director.update(game, delta, audio.music.bar));
     renderer.hideUI = still ? !still.hud : false;
     renderer.promptOpen = isPromptState(menuStateRef.current);
@@ -178,6 +185,8 @@ export default function App() {
   // of the screen, and only where the browser can put a page in fullscreen.
   const [fullscreenOffered, setFullscreenOffered] = useState(false);
   const [fullscreen, setFullscreen] = useState(() => isFullscreen(document));
+  // Set by the fullscreen button, so the change it asked for is tracked once the browser makes it.
+  const fullscreenAsked = useRef(false);
   const game = useMemo(() => {
     let board: Scoreboard;
     try {
@@ -383,7 +392,13 @@ export default function App() {
     };
     resize();
     window.addEventListener('resize', resize);
-    const fullscreenChange = () => setFullscreen(isFullscreen(document));
+    const fullscreenChange = () => {
+      setFullscreen(isFullscreen(document));
+      if (fullscreenAsked.current) {
+        fullscreenAsked.current = false;
+        track('fullscreen_toggled', { enabled: isFullscreen(document) });
+      }
+    };
     for (const type of FULLSCREEN_EVENTS) document.addEventListener(type, fullscreenChange);
     media.addEventListener('change', resize);
     fineMedia.addEventListener('change', resize);
@@ -449,15 +464,18 @@ export default function App() {
     audio.unlock();
     if (id === 'sound') {
       audio.setEnabled(!audio.enabled);
+      track('sound_toggled', { enabled: audio.enabled });
       update();
       return;
     }
     if (id === 'fullscreen') {
       const orientation = (screen as { orientation?: { lock?: (o: 'landscape') => Promise<void> } })
         .orientation;
-      toggleFullscreen(document, orientation).catch((error) =>
-        console.warn('Unable to toggle fullscreen', error),
-      );
+      fullscreenAsked.current = true;
+      toggleFullscreen(document, orientation).catch((error) => {
+        fullscreenAsked.current = false;
+        console.warn('Unable to toggle fullscreen', error);
+      });
       return;
     }
     if (id === 'play') dispatch({ type: 'PLAY', tutorial: false });
@@ -470,12 +488,11 @@ export default function App() {
     else if (id === 'punch' || id === 'kick') {
       game.attack(id);
       update();
-    } else if (id === 'x')
-      window.open(
-        shareIntentUrl(game.score || game.board.entries[0]!.score),
-        '_blank',
-        'noopener,noreferrer',
-      );
+    } else if (id === 'x') {
+      const score = game.score || game.board.entries[0]!.score;
+      track('share_clicked', { score });
+      window.open(shareIntentUrl(score), '_blank', 'noopener,noreferrer');
+    }
   };
   const point = (event: React.PointerEvent) => {
     const rect = stage.current!.getBoundingClientRect();
