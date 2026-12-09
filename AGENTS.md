@@ -189,15 +189,22 @@ When asked to commit, commit on `master`. Make a branch only when the user asks 
 
 ## Performance gate
 
-A pull request is merged only with the commit status `performance` on its head commit. For a pull
-request that changes no file in `paths` of `performance.json` (documentation, concept art), GitHub
-sets it. For every other one, you set it:
+The commit status `performance` says that a commit passed `bun run perf:check`. A pull request
+shows it among its checks, and the `Deploy to GitHub Pages` action fails for a commit that nothing
+signed off. Nothing else enforces it: there is no branch protection and no required check, by the
+user's decision (2026-12-09). Don't propose them. So every pull request you open gets the status.
+For one that changes no file in `paths` of `performance.json` (documentation, concept art),
+GitHub sets it. For every other one, you set it:
 
 1. Commit, and push the branch. The work tree must be clean.
 2. Run `bun run perf:check` (about 6 minutes; Chrome, a GPU and `gh`). Run nothing heavy beside it:
    it measures times. It compares the game with the limits in `performance.json` and, when the
    work tree is clean, posts the status on `HEAD`.
 3. Run it again after every new commit or rebase: the status belongs to one commit.
+
+A commit made straight on `master` needs no run of its own. The deploy needs the sign-off of what
+it ships, so run the check on `master` before a deploy, when a commit since the last sign-off
+changed a file in `paths` (`bun scripts/perf-deploy.ts` says so; `PERFORMANCE.md`, "The deploy").
 
 When it fails, fix the regression. Never raise a limit (`bun run perf:check --update`) without the
 user's approval: say what the change costs and ask. `PERFORMANCE.md`, "The gate", has the rest.

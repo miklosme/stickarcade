@@ -2,7 +2,7 @@
 
 Read this before a release, before changing how a frame is drawn (`src/game/render.ts`,
 `src/game/cast.ts`), and before adding or growing a 3D model or a texture. It holds the performance
-gate that every pull request passes, the budgets, the tools that measure the game against them, how
+gate that every deployed commit passes, the budgets, the tools that measure the game against them, how
 to read what they print, and the results of each review.
 
 ## The gate
@@ -20,11 +20,15 @@ bun run perf:check --update        # measure three times and write the limits an
 
 It prints every metric with its limit and exits with 1 when one fails.
 
-**A pull request needs the sign-off.** The sign-off is the commit status `performance` on the pull
-request's head commit, and `master` requires it. `perf:check` posts it, as `success` or `failure`,
-only when the work tree is clean before and after the run and GitHub has the commit: then the
-status says what that commit measures. So commit, push, then run it. A new commit needs a new run,
-because the status belongs to one commit.
+**The sign-off** is the commit status `performance` on a commit. A pull request shows it among its
+checks, and the deploy needs it (below). `perf:check` posts it, as `success` or `failure`, only
+when the work tree is clean before and after the run and GitHub has the commit: then the status
+says what that commit measures. So commit, push, then run it. A new commit needs a new run, because
+the status belongs to one commit.
+
+Nothing on GitHub stops a merge or a push without it: `master` has no branch protection and no
+required check, and a commit may go straight to `master` (the user's decision, 2026-12-09). The
+gate that holds is the deploy's.
 
 The check does not run on GitHub: it needs a GPU and times that repeat, and GitHub's runners have
 neither. What runs there is the `Performance gate` workflow (`.github/workflows/performance.yml`,
@@ -33,11 +37,36 @@ neither. What runs there is the `Performance gate` workflow (`.github/workflows/
 - None matches `paths` in `performance.json` (documentation, concept art, sources of the art):
   it posts `performance` = `success` itself. Such a pull request needs no run.
 - One matches (the game's code, what it ships, its dependencies, the perf tools): it posts
-  nothing, and the pull request waits for the sign-off of `perf:check`.
+  nothing, and the pull request shows no `performance` check until `perf:check` signs it off.
 
 The workflow runs from the base branch (`pull_request_target`) and reads `paths` there, so a pull
 request cannot change the rules it is judged by. It never runs the pull request's code. It speaks
 only for pull requests into `master`; one into another branch needs the sign-off of `perf:check`.
+
+### The deploy
+
+The `Deploy to GitHub Pages` workflow fails in its first step, before it builds, when nothing
+signed off what the commit ships (`scripts/perf-deploy.ts`). A commit may be deployed when a
+`performance` = `success` of `perf:check` is on one of these:
+
+- the commit itself;
+- the head of the pull request it merged, when both hold the same files: a squash, or a merge of a
+  branch that was up to date with `master`;
+- a commit before it, when no commit since changed a file in `paths`.
+
+So a commit that changes only the documentation deploys on the sign-off before it, with no new
+run. A pull request merged while it was behind `master` does not carry its sign-off over: what
+`master` holds then was never measured. The same goes for a commit made straight on `master`
+that changes the game. In both cases check out `master`, run `bun run perf:check`, and start the
+deploy again. The check is needed on the commit that is deployed, not on each one before it.
+
+The workflow's own `Not needed` success on a pull request is no measurement and does not count.
+The step looks back 50 commits along `master`. To see its verdict without deploying:
+
+```sh
+GITHUB_REPOSITORY=miklosme/stickarcade bun scripts/perf-deploy.ts            # HEAD
+GITHUB_REPOSITORY=miklosme/stickarcade bun scripts/perf-deploy.ts origin/master
+```
 
 ### What it measures
 

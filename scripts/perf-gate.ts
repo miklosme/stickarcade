@@ -6,14 +6,15 @@
 //   bun scripts/perf-gate.ts <pull request number> <head sha> --dry-run     say it, post nothing
 //
 // The check itself, `bun run perf:check`, needs a GPU and repeatable timings, so it runs on the
-// developer's machine and signs the commit off with the commit status `performance`. That status
-// is the required check of the default branch. This script posts it as `success` when no changed
-// file matches `paths` in performance.json: there is nothing to measure. Otherwise it posts
-// nothing, and the pull request waits for the sign-off. It speaks only for pull requests into the
+// developer's machine and signs the commit off with the commit status `performance`. A pull
+// request shows that status among its checks, and the deploy needs it (perf-deploy.ts). This
+// script posts it as `success` when no changed file matches `paths` in performance.json: there is
+// nothing to measure. Otherwise it posts nothing, and the pull request shows no `performance`
+// check until the sign-off. It speaks only for pull requests into the
 // default branch: a status stays on its commit, and a pull request into another branch can be
 // pointed at the default branch later, where the same commit changes other files.
 import { $ } from 'bun';
-import { STATUS_CONTEXT, loadConfig, performanceFiles, postStatus } from './perf-status';
+import { NOT_NEEDED, STATUS_CONTEXT, loadConfig, performanceFiles, postStatus } from './perf-status';
 
 if (import.meta.main) {
   const [pr, sha, flag] = process.argv.slice(2);
@@ -52,8 +53,7 @@ if (import.meta.main) {
   if (hits.length) {
     console.log(`${STATUS_CONTEXT} is not set here: run \`bun run perf:check\` on ${sha} to sign it off`);
   } else {
-    if (flag !== '--dry-run')
-      await postStatus(repo, sha, 'success', 'Not needed: no changed file can change performance');
+    if (flag !== '--dry-run') await postStatus(repo, sha, 'success', NOT_NEEDED);
     console.log(`${STATUS_CONTEXT} = success: nothing to measure`);
   }
 }

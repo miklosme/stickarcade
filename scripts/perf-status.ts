@@ -1,10 +1,11 @@
-// What the performance gate's two halves share: `bun run perf:check` (the measurement, on the
-// developer's machine) and scripts/perf-gate.ts (the GitHub Action that says which pull requests
-// need none). Both write one commit status, `performance`, with the `gh` CLI. PERFORMANCE.md, "The
-// gate", explains the whole.
+// What the performance gate's parts share: `bun run perf:check` (the measurement, on the
+// developer's machine), scripts/perf-gate.ts (the GitHub Action that says which pull requests need
+// none) and scripts/perf-deploy.ts (the deploy's check that a commit was signed off). The first
+// two write one commit status, `performance`, with the `gh` CLI, and the third reads it.
+// PERFORMANCE.md, "The gate", explains the whole.
 import { $ } from 'bun';
 
-/** The commit status a pull request needs before it is merged (the name of the required check). */
+/** The commit status that signs a commit off: a pull request shows it, and the deploy needs it. */
 export const STATUS_CONTEXT = 'performance';
 
 /** A group of limits: a number, or a group of them by name. */
@@ -38,6 +39,12 @@ export function performanceFiles(files: string[], paths: string[]): string[] {
 }
 
 export type State = 'success' | 'failure';
+
+/**
+ * What the gate's workflow says of a pull request that needs no measurement. It is a success, and
+ * no sign-off of a measurement: the deploy does not count it (perf-deploy.ts).
+ */
+export const NOT_NEEDED = 'Not needed: no changed file can change performance';
 
 /** GitHub cuts a status's description at 140 characters; cut it here, with a mark. */
 export const shortDescription = (text: string) => (text.length > 140 ? `${text.slice(0, 139)}…` : text);

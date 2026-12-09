@@ -92,7 +92,8 @@ bun run preview
 ## Publish
 
 The game is published to GitHub Pages at <https://miklosme.github.io/stickarcade/> by the "Deploy
-to GitHub Pages" action, which only runs when started by hand (Actions, "Run workflow").
+to GitHub Pages" action, which only runs when started by hand (Actions, "Run workflow"). It
+deploys only a commit that passed the performance gate (`PERFORMANCE.md`, "The gate").
 
 The X button on the score screen opens a post with the score and a link to one of four Share
 pages, picked at random. Each page shows one of the illustrations at the top of this file as the

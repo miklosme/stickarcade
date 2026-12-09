@@ -322,14 +322,14 @@ A comparison photograph of the game rendered in headless Chrome (`bun run game:s
 What a part of the game may cost on a mid-range phone, such as 4 ms of JavaScript per frame. A goal; the game is over some.
 
 **Limit**:
-What a Metric measured when its limit was last set, kept in `performance.json`. No pull request may go over it.
+What a Metric measured when its limit was last set, kept in `performance.json`. No deployed commit may go over it.
 _Avoid_: threshold, baseline
 
 **Metric**:
 One number the Performance gate measures, such as the draw calls of the Fixed fight.
 
 **Performance gate**:
-The check that compares the game with its Limits (`bun run perf:check`). A pull request needs its Sign-off.
+The check that compares the game with its Limits (`bun run perf:check`). A pull request shows its Sign-off, and the deploy fails without it.
 _Avoid_: perf test, benchmark
 
 **Sign-off**:
