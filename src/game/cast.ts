@@ -17,7 +17,6 @@ import {
   FACE_SLACK,
   isEmptyRect,
   measureModelBounds,
-  planAuraRects,
   projectBoundsToScissor,
   RASTER_MARGIN_PX,
   rotateBoxAround,
@@ -1390,21 +1389,10 @@ export class CastRenderer {
       return;
     }
 
+    // The aura's blurs read the whole target and reach far beyond the body, so the one actor that
+    // carries an aura keeps full-screen passes.
     const hasAura = !!draw.aura && (draw.aura.immortal > 0 || draw.aura.bonus > 0);
-    const auraPlan = hasAura
-      ? planAuraRects(
-          bodyRect,
-          target.width,
-          target.height,
-          logicalWidth,
-          HEIGHT,
-          draw.aura!.immortal,
-          draw.aura!.bonus,
-        )
-      : null;
-    const clearRect = auraPlan
-      ? auraPlan.castClear
-      : expandRect(bodyRect, 1, 1, 1, 1, target.width, target.height, TEMP_CLEAR_RECT);
+    const clearRect = expandRect(bodyRect, 1, 1, 1, 1, target.width, target.height, TEMP_CLEAR_RECT);
 
     // Move the ground clipping plane with the actor (used by the octopus).
     if (model.groundClip) {
@@ -1422,7 +1410,7 @@ export class CastRenderer {
     // Render this actor alone into the MSAA HDR target (exact self-occlusion, zero interpenetration).
     // Scissoring `target` limits the clear, mesh draw, and WebGL 2 MSAA resolve (`blitFramebuffer`).
     this.scene.add(inst.wrapper);
-    setTargetScissor(target, clearRect);
+    if (!hasAura) setTargetScissor(target, clearRect);
     gl.setRenderTarget(target);
     gl.setClearColor(0x000000, 0);
     gl.clear(true, true, false);
@@ -1433,7 +1421,7 @@ export class CastRenderer {
     if (inst.face) releaseFace(inst.face);
 
     // The aura goes behind him, before he is laid over it.
-    if (auraPlan) this.aura.render(gl, target, worldTarget, draw.aura!, logicalWidth, HEIGHT, auraPlan);
+    if (hasAura) this.aura.render(gl, target, worldTarget, draw.aura!, logicalWidth, HEIGHT);
 
     // Composite onto worldTarget with NeutralToneMapping, linear -> sRGB, and actor alpha.
     this.compositeScissored(gl, worldTarget, bodyRect, alpha);

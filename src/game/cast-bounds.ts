@@ -8,7 +8,6 @@
 // All scissor rectangles are in integer WebGL render-target pixels with origin at the bottom left:
 // (x, y, w, h) covers pixels [x, x + w) x [y, y + h), clamped to [0, targetWidth] x [0, targetHeight].
 import * as THREE from 'three';
-import { AURA } from './cast-aura';
 
 export interface ScissorRect {
   x: number;
@@ -16,9 +15,6 @@ export interface ScissorRect {
   w: number;
   h: number;
 }
-
-/** Downsample factor of the aura's blur targets (must match `DOWN` in `cast-aura.ts`). */
-export const AURA_DOWN = 4;
 
 /**
  * Extra model-space margin (game px) for the Stickman's animated face parts (`cast-face.ts`),
@@ -81,27 +77,6 @@ export function expandRect(
     return out;
   }
   return clampRect(r.x - left, r.y - bottom, r.x + r.w + right, r.y + r.h + top, maxW, maxH, out);
-}
-
-/** Union of two rects, clamped to [0, maxW] x [0, maxH]. */
-export function unionRect(
-  a: ScissorRect,
-  b: ScissorRect,
-  maxW: number,
-  maxH: number,
-  out: ScissorRect = { x: 0, y: 0, w: 0, h: 0 },
-): ScissorRect {
-  if (isEmptyRect(a)) return clampRect(b.x, b.y, b.x + b.w, b.y + b.h, maxW, maxH, out);
-  if (isEmptyRect(b)) return clampRect(a.x, a.y, a.x + a.w, a.y + a.h, maxW, maxH, out);
-  return clampRect(
-    Math.min(a.x, b.x),
-    Math.min(a.y, b.y),
-    Math.max(a.x + a.w, b.x + b.w),
-    Math.max(a.y + a.h, b.y + b.h),
-    maxW,
-    maxH,
-    out,
-  );
 }
 
 /**
@@ -223,156 +198,4 @@ export function projectBoundsToScissor(
     targetHeight,
     out,
   );
-}
-
-/**
- * Per-pass scissor rectangles for `CastAura` (all in integer target pixels, bottom-left origin).
- * Every pass clears the full read domain of the pass(es) that sample it, so stale pixels from
- * previous frames or earlier actors can never leak into a blur tap or the aura composite.
- */
-export interface AuraScissorPlan {
-  /** Small target size (`round(cast / AURA_DOWN)`). */
-  smallW: number;
-  smallH: number;
-  /** Cleared/drawn/resolved rect in `castTarget` (covers `bodyRect` + 1 px + all `gather` taps). */
-  castClear: ScissorRect;
-  /** `gather` write rect in `mask` (all small texels whose 4 taps touch `bodyRect`). */
-  gather: ScissorRect;
-  /** `mask` clear rect (covers all taps of the narrow horizontal blur). */
-  maskClear: ScissorRect;
-  /** Narrow horizontal blur write rect in `temp`. */
-  narrowH: ScissorRect;
-  /** `temp` clear rect before narrow horizontal blur (covers all taps of narrow vertical blur). */
-  tempClearN: ScissorRect;
-  /** Narrow vertical blur write rect in `narrow`. */
-  narrow: ScissorRect;
-  /** `narrow` clear rect (covers all taps of wide horizontal blur and final aura pass). */
-  narrowClear: ScissorRect;
-  /** Wide horizontal blur write rect in `temp`. */
-  wideH: ScissorRect;
-  /** `temp` clear rect before wide horizontal blur (covers all taps of wide vertical blur). */
-  tempClearW: ScissorRect;
-  /** Wide vertical blur write rect in `wide`. */
-  wide: ScissorRect;
-  /** `wide` clear rect (covers all taps of final aura pass including bonus flame offset). */
-  wideClear: ScissorRect;
-  /** Final aura composite scissor rect on `worldTarget`. */
-  world: ScissorRect;
-  /** Normalized UV bounds `(minU, minV, maxU, maxV)` of `bodyRect` inside `castTarget`. */
-  bodyUv: [number, number, number, number];
-}
-
-/**
- * Computes exact, conservative scissor rectangles for every pass of `CastAura`, plus the slightly
- * expanded `castClear` rect needed so `gather` never taps outside the cleared region of `castTarget`.
- */
-export function planAuraRects(
-  bodyRect: ScissorRect,
-  castW: number,
-  castH: number,
-  logicalWidth: number,
-  logicalHeight: number,
-  immortalStrength: number,
-  bonusStrength: number,
-): AuraScissorPlan {
-  const immortal = Math.max(0, Math.min(1, immortalStrength));
-  const bonus = Math.max(0, Math.min(1, bonusStrength));
-  const smallW = Math.max(4, Math.round(castW / AURA_DOWN));
-  const smallH = Math.max(4, Math.round(castH / AURA_DOWN));
-
-  // Small texels whose 4 gather taps (at ±1 cast texel with bilinear filtering) can touch `bodyRect`.
-  const gather = clampRect(
-    Math.floor(((bodyRect.x - 2) / castW) * smallW),
-    Math.floor(((bodyRect.y - 2) / castH) * smallH),
-    Math.ceil(((bodyRect.x + bodyRect.w + 2) / castW) * smallW),
-    Math.ceil(((bodyRect.y + bodyRect.h + 2) / castH) * smallH),
-    smallW,
-    smallH,
-  );
-
-  // Every cast texel tapped by `gather` plus a 1 px guard around `bodyRect` for bilinear sampling.
-  const bodyGuard = expandRect(bodyRect, 1, 1, 1, 1, castW, castH);
-  const gatherCast = isEmptyRect(gather)
-    ? { x: 0, y: 0, w: 0, h: 0 }
-    : clampRect(
-        Math.floor(((gather.x + 0.5) / smallW) * castW - 2),
-        Math.floor(((gather.y + 0.5) / smallH) * castH - 2),
-        Math.ceil(((gather.x + gather.w - 0.5) / smallW) * castW + 2),
-        Math.ceil(((gather.y + gather.h - 0.5) / smallH) * castH + 2),
-        castW,
-        castH,
-      );
-  const castClear = unionRect(bodyGuard, gatherCast, castW, castH);
-
-  // Blur sigmas and tap reach (must match `cast-aura.ts` `blurFragment` and `render`).
-  const scale = smallW / logicalWidth;
-  const sum = immortal + bonus;
-  const k = sum > 0 ? immortal / sum : 0;
-  const lookNarrow = AURA.bonus.narrow + (AURA.immortal.narrow - AURA.bonus.narrow) * k;
-  const lookWide = AURA.bonus.wide + (AURA.immortal.wide - AURA.bonus.wide) * k;
-  const sigmaN = Math.max(lookNarrow * scale, 0.5);
-  const sigmaW = Math.max(Math.sqrt(lookWide ** 2 - lookNarrow ** 2) * scale, 0.5);
-  const padN = Math.ceil(8 * Math.max(sigmaN / 3.5, 0.5)) + 2;
-  const padW = Math.ceil(8 * Math.max(sigmaW / 3.5, 0.5)) + 2;
-
-  // Bonus aura reads `wide` at `at + off` where off.x in [-2.5, +2.5]/game.x and off.y in [-rise, 0]/game.y.
-  const padOffX = bonus > 0 ? Math.ceil(2.5 * (smallW / logicalWidth)) + 2 : 1;
-  const padOffUp = bonus > 0 ? Math.ceil(AURA.bonus.rise * (smallH / logicalHeight)) + 2 : 1;
-  const padOffDown = 1;
-
-  const narrowH = expandRect(gather, padN, padN, 0, 0, smallW, smallH);
-  const maskClear = expandRect(narrowH, padN, padN, 0, 0, smallW, smallH);
-  const narrow = expandRect(gather, padN, padN, padN, padN, smallW, smallH);
-  const tempClearN = expandRect(narrow, 0, 0, padN, padN, smallW, smallH);
-
-  const wideH = expandRect(narrow, padW, padW, 0, 0, smallW, smallH);
-  const wide = expandRect(narrow, padW, padW, padW, padW, smallW, smallH);
-  const tempClearW = expandRect(wide, 0, 0, padW, padW, smallW, smallH);
-
-  const auraSmall = expandRect(wide, padOffX, padOffX, padOffDown, padOffUp, smallW, smallH);
-  const auraSampleSmall = expandRect(auraSmall, 1, 1, 1, 1, smallW, smallH);
-  const narrowClear = unionRect(
-    expandRect(wideH, padW, padW, 0, 0, smallW, smallH),
-    auraSampleSmall,
-    smallW,
-    smallH,
-  );
-  // Final aura pass samples `wide` at `at` and (when bonus > 0) at `at + off` (which looks down by rise).
-  const wideClear = expandRect(auraSampleSmall, padOffX, padOffX, padOffUp, padOffDown, smallW, smallH);
-
-  const world = isEmptyRect(auraSmall)
-    ? { x: 0, y: 0, w: 0, h: 0 }
-    : clampRect(
-        Math.floor((auraSmall.x / smallW) * castW) - 2,
-        Math.floor((auraSmall.y / smallH) * castH) - 2,
-        Math.ceil(((auraSmall.x + auraSmall.w) / smallW) * castW) + 2,
-        Math.ceil(((auraSmall.y + auraSmall.h) / smallH) * castH) + 2,
-        castW,
-        castH,
-      );
-
-  const bodyUv: [number, number, number, number] = [
-    bodyRect.x / castW,
-    bodyRect.y / castH,
-    (bodyRect.x + bodyRect.w) / castW,
-    (bodyRect.y + bodyRect.h) / castH,
-  ];
-
-  return {
-    smallW,
-    smallH,
-    castClear,
-    gather,
-    maskClear,
-    narrowH,
-    tempClearN,
-    narrow,
-    narrowClear,
-    wideH,
-    tempClearW,
-    wide,
-    wideClear,
-    world,
-    bodyUv,
-  };
 }

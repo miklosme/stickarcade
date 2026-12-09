@@ -1,11 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import * as THREE from 'three';
 import {
-  AURA_DOWN,
   expandRect,
   isEmptyRect,
   measureModelBounds,
-  planAuraRects,
   projectBoundsToScissor,
   rotateBoxAround,
 } from './cast-bounds';
@@ -90,34 +88,5 @@ describe('cast-bounds', () => {
           const p = new THREE.Vector3(x, y, z).sub(pivot).applyQuaternion(q).add(pivot);
           expect(padded.containsPoint(p)).toBe(true);
         }
-  });
-
-  test('planAuraRects covers every gather, blur, and bonus flame tap inside cleared domains', () => {
-    const castW = 1386;
-    const castH = 780;
-    const body = { x: 500, y: 80, w: 160, h: 320 };
-    const plan = planAuraRects(body, castW, castH, 693, 390, 1, 1);
-
-    expect(plan.smallW).toBe(Math.round(castW / AURA_DOWN));
-    expect(plan.smallH).toBe(Math.round(castH / AURA_DOWN));
-
-    // castClear must strictly enclose body (+1 px guard) and every gather bilinear tap.
-    const guard = expandRect(body, 1, 1, 1, 1, castW, castH);
-    expect(plan.castClear.x).toBeLessThanOrEqual(guard.x);
-    expect(plan.castClear.y).toBeLessThanOrEqual(guard.y);
-    expect(plan.castClear.x + plan.castClear.w).toBeGreaterThanOrEqual(guard.x + guard.w);
-    expect(plan.castClear.y + plan.castClear.h).toBeGreaterThanOrEqual(guard.y + guard.h);
-
-    const minTapX = Math.floor(((plan.gather.x + 0.5) / plan.smallW) * castW - 1.5);
-    const maxTapX = Math.ceil(((plan.gather.x + plan.gather.w - 0.5) / plan.smallW) * castW + 1.5);
-    expect(plan.castClear.x).toBeLessThanOrEqual(minTapX);
-    expect(plan.castClear.x + plan.castClear.w).toBeGreaterThanOrEqual(maxTapX);
-
-    // Bonus flames reach higher above the Stickman (+Y in WebGL) than below.
-    const topReach = plan.world.y + plan.world.h - (body.y + body.h);
-    const bottomReach = body.y - plan.world.y;
-    expect(topReach).toBeGreaterThan(bottomReach);
-    // Still far smaller than the full screen.
-    expect((plan.world.w * plan.world.h) / (castW * castH)).toBeLessThan(0.35);
   });
 });

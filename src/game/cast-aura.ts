@@ -17,7 +17,6 @@
 //
 // Everything moves with the game's tick, so it stands still when the game does.
 import * as THREE from 'three';
-import { isEmptyRect, type AuraScissorPlan, type ScissorRect } from './cast-bounds';
 
 /** What the Stickman gives off this frame. Each strength runs 0 (none) to 1. */
 export interface Aura {
@@ -90,7 +89,6 @@ const auraFragment = `
 uniform sampler2D narrow;
 uniform sampler2D wide;
 uniform sampler2D body;  // the Cast's target: the Stickman himself
-uniform vec4 bodyUv;     // normalized UV bounds (minU, minV, maxU, maxV) cleared in body
 uniform float immortal;
 uniform float bonus;
 uniform float time;      // seconds of game time
@@ -107,7 +105,7 @@ float noise(vec2 p){
 }
 
 void main(){
-  float inside=(at.x>=bodyUv.x&&at.x<=bodyUv.z&&at.y>=bodyUv.y&&at.y<=bodyUv.w)?texture2D(body,at).a:0.;
+  float inside=texture2D(body,at).a;
   vec3 add=vec3(0.);
   vec4 paint=vec4(0.);
   if(bonus>0.){
@@ -179,7 +177,6 @@ export class CastAura {
         narrow: { value: this.narrow.texture },
         wide: { value: this.wide.texture },
         body: { value: null },
-        bodyUv: { value: new THREE.Vector4(0, 0, 1, 1) },
         immortal: { value: 0 },
         bonus: { value: 0 },
         time: { value: 0 },
@@ -217,33 +214,10 @@ export class CastAura {
     });
   }
 
-  private prevScissor = new THREE.Vector4();
-
-  private pass(
-    gl: THREE.WebGLRenderer,
-    material: THREE.ShaderMaterial,
-    to: THREE.WebGLRenderTarget,
-    scissor?: ScissorRect,
-  ) {
-    if (scissor) {
-      if (isEmptyRect(scissor)) return;
-      to.scissor.set(scissor.x, scissor.y, scissor.w, scissor.h);
-      to.scissorTest = true;
-    } else {
-      to.scissorTest = false;
-    }
+  private pass(gl: THREE.WebGLRenderer, material: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget) {
     this.mesh.material = material;
     gl.setRenderTarget(to);
     gl.render(this.scene, this.camera);
-  }
-
-  private clearRect(gl: THREE.WebGLRenderer, to: THREE.WebGLRenderTarget, scissor: ScissorRect) {
-    if (isEmptyRect(scissor)) return;
-    to.scissor.set(scissor.x, scissor.y, scissor.w, scissor.h);
-    to.scissorTest = true;
-    gl.setRenderTarget(to);
-    gl.setClearColor(0x000000, 0);
-    gl.clear(true, false, false);
   }
 
   private blurInto(
@@ -251,27 +225,20 @@ export class CastAura {
     from: THREE.WebGLRenderTarget,
     to: THREE.WebGLRenderTarget,
     sigma: number,
-    tempClear?: ScissorRect,
-    horiz?: ScissorRect,
-    toClear?: ScissorRect,
-    vert?: ScissorRect,
   ) {
     const u = this.blur.uniforms;
     u.sigma!.value = Math.max(sigma, 0.5);
-    if (tempClear) this.clearRect(gl, this.temp, tempClear);
     u.map!.value = from.texture;
     (u.dir!.value as THREE.Vector2).set(1 / from.width, 0);
-    this.pass(gl, this.blur, this.temp, horiz);
-    if (toClear) this.clearRect(gl, to, toClear);
+    this.pass(gl, this.blur, this.temp);
     u.map!.value = this.temp.texture;
     (u.dir!.value as THREE.Vector2).set(0, 1 / from.height);
-    this.pass(gl, this.blur, to, vert);
+    this.pass(gl, this.blur, to);
   }
 
   /**
    * Draw the aura of the actor in `cast` (the Cast's target, holding him alone) onto `world`, before
-   * he is laid over it. `logicalWidth`: the view's width in game px. When `plan` is given, every
-   * gather, blur, and composite pass is limited to its conservative scissor rectangle.
+   * he is laid over it. `logicalWidth`: the view's width in game px.
    */
   render(
     gl: THREE.WebGLRenderer,
@@ -280,12 +247,10 @@ export class CastAura {
     aura: Aura,
     logicalWidth: number,
     logicalHeight: number,
-    plan?: AuraScissorPlan,
   ) {
     const immortal = Math.max(0, Math.min(1, aura.immortal)),
       bonus = Math.max(0, Math.min(1, aura.bonus));
     if (immortal <= 0 && bonus <= 0) return;
-    if (plan && isEmptyRect(plan.world)) return;
     const w = Math.max(4, Math.round(cast.width / DOWN)),
       h = Math.max(4, Math.round(cast.height / DOWN));
     for (const t of [this.mask, this.temp, this.narrow, this.wide])
@@ -293,10 +258,9 @@ export class CastAura {
     // small texels per game px
     const scale = w / logicalWidth;
 
-    if (plan) this.clearRect(gl, this.mask, plan.maskClear);
     this.gather.uniforms.map!.value = cast.texture;
     (this.gather.uniforms.texel!.value as THREE.Vector2).set(1 / cast.width, 1 / cast.height);
-    this.pass(gl, this.gather, this.mask, plan?.gather);
+    this.pass(gl, this.gather, this.mask);
     // Both auras share the blurs: their sizes are blended by strength, so neither jumps as the
     // other fades out.
     const k = immortal / (immortal + bonus);
@@ -304,44 +268,17 @@ export class CastAura {
       narrow: AURA.bonus.narrow + (AURA.immortal.narrow - AURA.bonus.narrow) * k,
       wide: AURA.bonus.wide + (AURA.immortal.wide - AURA.bonus.wide) * k,
     };
-    this.blurInto(
-      gl,
-      this.mask,
-      this.narrow,
-      look.narrow * scale,
-      plan?.tempClearN,
-      plan?.narrowH,
-      plan?.narrowClear,
-      plan?.narrow,
-    );
+    this.blurInto(gl, this.mask, this.narrow, look.narrow * scale);
     // the wide blur on top of the narrow one: their sigmas add as squares
-    this.blurInto(
-      gl,
-      this.narrow,
-      this.wide,
-      Math.sqrt(look.wide ** 2 - look.narrow ** 2) * scale,
-      plan?.tempClearW,
-      plan?.wideH,
-      plan?.wideClear,
-      plan?.wide,
-    );
+    this.blurInto(gl, this.narrow, this.wide, Math.sqrt(look.wide ** 2 - look.narrow ** 2) * scale);
 
     const u = this.aura.uniforms;
     u.body!.value = cast.texture;
-    if (plan) (u.bodyUv!.value as THREE.Vector4).set(...plan.bodyUv);
-    else (u.bodyUv!.value as THREE.Vector4).set(0, 0, 1, 1);
     u.immortal!.value = immortal;
     u.bonus!.value = bonus;
     u.time!.value = aura.tick / 30;
     (u.game!.value as THREE.Vector2).set(logicalWidth, logicalHeight);
-
-    this.prevScissor.copy(world.scissor);
-    const prevScissorTest = world.scissorTest;
-    this.pass(gl, this.aura, world, plan?.world);
-    world.scissor.copy(this.prevScissor);
-    world.scissorTest = prevScissorTest;
-    gl.setRenderTarget(world);
-    for (const t of [this.mask, this.temp, this.narrow, this.wide]) t.scissorTest = false;
+    this.pass(gl, this.aura, world);
   }
 
   /** Precompile the gather, blur and aura programs against their real render targets. */

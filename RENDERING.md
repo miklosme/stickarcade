@@ -113,8 +113,8 @@ link mid-play on first use.
   self-occlusion, zero 3D interpenetration between actors, and clean silhouette edges with no dark
   halo.
   - Every stage of an actor's pass — clearing `castTarget`, drawing the actor, Three.js's WebGL 2
-    MSAA resolve (`blitFramebuffer` respects `SCISSOR_TEST`), the aura's gather/blur/composite
-    passes, and compositing onto `worldTarget` — is restricted via `target.scissor` /
+    MSAA resolve (`blitFramebuffer` respects `SCISSOR_TEST`), and compositing onto `worldTarget` —
+    is restricted via `target.scissor` /
     `target.scissorTest` (in render-target pixels, bottom-left origin) to a conservative rectangle
     around the actor, then restored so later passes are unaffected. Because only the rectangle is
     cleared in `castTarget`, the rest of the target holds stale pixels from earlier actors: any pass
@@ -127,10 +127,10 @@ link mid-play on first use.
     deformations applied after posing (the Stickman's face gaze/marks via `FACE_SLACK`, the falling
     Crate's 3D tumble rotated around its pivot); mirroring and scaling (`sx`, `sy`, `zScale`); the
     view-space silhouette contour (`CONTOUR_PX`); and a `RASTER_MARGIN_PX` (2 px) MSAA/rounding
-    margin. For the Stickman's aura, `planAuraRects` widens `castTarget`'s clear rect to cover all
-    `gather` taps, clears each blur target over the full read domain of its consumer(s) (narrow blur,
-    wide blur, and bonus flame upward `rise` + horizontal noise offset), and bounds the `body` alpha
-    lookup inside `auraFragment` to `bodyUv` so stale pixels outside the body never leak in.
+    margin.
+  - **The actor that carries an aura is the exception.** The aura's blurs read the whole
+    `castTarget` and reach far beyond the body, so for that one actor (the Stickman while Immortal
+    or in the bonus) the clear, the draw and the resolve stay full-screen, as do the aura's passes.
   - **Rule for new effects:** any new vertex extrusion, screen-space halo, blur, offset sample, or
     procedural draw added to `CastRenderer` that can paint beyond the model's body must widen the
     actor's scissor rectangle (and the cleared domain of every intermediate target it reads) to
