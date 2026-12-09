@@ -9,7 +9,9 @@
 # public repositories by default. It checks out the base commit, so the script and the paths are
 # the base branch's, and it never checks out or runs the pull request's code; it only reads the
 # list of its files. A pull request from a fork gets a read-only token and could not post the
-# status, so the job runs only for branches of this repository.
+# status, so the job runs only for branches of this repository. This file itself is the pull
+# request's: one could change it to post the status. Only people who can push here open such a
+# pull request, and they can push to master too, so this is accepted.
 name: Performance gate
 
 on:

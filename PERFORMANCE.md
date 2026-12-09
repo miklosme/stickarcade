@@ -42,7 +42,8 @@ neither. What runs there is the `Performance gate` workflow (`.github/workflows/
 The workflow runs on `pull_request` (GitHub blocks `pull_request_target` in public repositories by
 default). It checks out the base commit and runs the script and reads `paths` there, so a pull
 request cannot change the script or the paths it is judged by. It never runs the pull request's
-code. It speaks only for pull requests into `master`; one into another branch, or one from a fork
+code, except the workflow file itself, which GitHub reads from the pull request: only people who
+can push to the repository open a pull request that runs it, and they could push to `master` too. It speaks only for pull requests into `master`; one into another branch, or one from a fork
 (whose token cannot post a status), needs the sign-off of `perf:check`.
 
 ### The deploy
