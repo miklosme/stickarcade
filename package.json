@@ -49,6 +49,10 @@
     "art:build": "bun scripts/art-build.ts",
     "texture": "bun scripts/texture.ts",
     "music:widget": "bun scripts/music-widget.ts",
-    "music:stems": "bun scripts/music-stems.ts"
+    "music:stems": "bun scripts/music-stems.ts",
+    "perf:models": "bun scripts/perf-models.ts",
+    "perf:run": "bun scripts/perf-run.ts",
+    "perf:dev": "bun scripts/perf-dev.ts",
+    "perf:profile": "bun scripts/perf-profile.ts"
   }
 }
