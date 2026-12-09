@@ -1,0 +1,11 @@
+model: google/gemini-nano-banana-3
+aspect: 16:9
+size2k: true
+refs:
+  - brag-output/work/art/candidates/review/c3.png
+  - brag-output/work/art/robot-sheet.png
+
+Make ONLY two tiny polish edits to Image 1 while keeping the exact farm stage, huge open top-band blue sky, wooden pedestal, exact Sheep model, Stickman pose, and robot positions completely identical:
+1. Change the small round antenna tip on top of the purple robot's head from orange to matching purple (matching Image 2's purple robot).
+2. Slightly clarify the separation between the Stickman's extended pointing hand and the blue robot's chest so the blue robot's dark visor and both arms holding the silver wrench to the sheep's wool read cleanly with zero awkward overlap.
+Strictly zero text, zero logos, keep the entire top third completely open blue sky.

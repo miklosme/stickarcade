@@ -1,0 +1,22 @@
+model: google/gemini-nano-banana-3
+aspect: 16:9
+size2k: true
+refs:
+  - concept-art/renders/02-cast/cast--hero-ring-head.webp
+  - concept-art/renders/06-charsheets/charsheet-warrior-skeleton-armed.webp
+  - concept-art/renders/06-charsheets/charsheet-octopus-attack.webp
+  - concept-art/renders/04-scenes/scene-action.webp
+  - concept-art/renders/04-scenes/scene-foliage.webp
+  - public/share/1.jpg
+  - brag-output/work/art/robot-sheet.png
+
+STYLE: polished stylized 3D mobile-game poster art matching Images 1–6 (ignore Image 6's logo—strictly zero text, zero letters, zero logos, zero watermarks). Clean smooth toy surfaces, warm upper-right sunlight, bright rim lights, soft shadows, no ink outlines, no gore.
+
+CHARACTERS: Hero Stickman strictly matches Image 1 (EXACTLY two thin black rubber arms calmly folded across his chest, EXACTLY two legs, big round cream head inside thick black ring, deadpan half-lidded eyes, no mouth). Cheering robots strictly match Image 7 (rounded cream body, orange/blue/green/purple cap + matching backpack, centred bead antenna, black glossy visor with glowing warm eyes, black C-clamp arms, black feet).
+
+SCENE: Sunny StickArcade farm meadow (yellow-green grass strip over orange-red soil along the bottom). Exact centre: the calm Stickman stands victorious with arms crossed. Directly behind him on the grass, a wide cheering crowd of ~15 robots from Image 7 waves arms and leaps in triumph. Spread cleanly across the lower foreground on left and right lie the defeated cartoon enemies looking dazed and dizzy:
+- Left foreground: broken planks of a smashed wooden crate, a tiny dizzy black Bean flat on its back with stars/spirals, and the fluffy white Sheep lying sideways looking dazed with thin black legs sticking out.
+- Right foreground: the Skeleton tumbled into a neat cartoon pile of bone-white pieces (skull resting on top of ribs and bones, steel sword and shield beside it), and the glossy blue Octopus knocked onto its side with its curled blue tentacle out and dizzy spiral eyes.
+Softly hazed farm backdrop (windmill on left, red barn on right, golden trees and olive bushes) sits low in the middle third.
+
+TITLE SPACE: The ENTIRE TOP THIRD across the full 16:9 width MUST be clean, calm, empty pale-blue sunny sky ready for a logo—keep the Stickman's head and windmill sails well below the top third! Strictly zero text.

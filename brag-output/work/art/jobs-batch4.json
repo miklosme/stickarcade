@@ -1,0 +1,94 @@
+[
+  {
+    "id": "finale",
+    "variant": "c1",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/06-charsheets/charsheet-warrior-skeleton-armed.webp",
+      "concept-art/renders/06-charsheets/charsheet-octopus-attack.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: polished stylized 3D mobile-game victory key art matching Image 1 (cast), Image 2 (bone Skeleton), Image 3 (glossy blue octopus with tentacle), Image 4 and Image 5 (farm stage), and Image 6 (finished render polish—IGNORE Image 6's title logo; strictly NO text, NO letters, NO numbers, NO logo anywhere!). Smooth toy-like materials, warm upper-right sunlight, bright sunlit rim lights, soft grounded contact shadows, no ink outlines, no gore.\n\nCHARACTERS:\n- The Stickman strictly matches Image 1: thin round satin charcoal-black rubber limbs (STRICTLY EXACTLY TWO arms folded cleanly across his chest and EXACTLY TWO legs standing upright), big round cream ball head inside thick black ring, calm deadpan half-lidded eyes, no mouth.\n- The cheering crowd of robots strictly matches Image 7: palm-sized rounded cream pill bodies, orange/blue/green/purple helmet caps with ear nubs and matching backpacks, centred bead antennae, dark glossy visors with warm glowing eyes, black rubber C-clamp arms, black feet.\n- Defeated enemies strictly match Images 1, 2, and 3: glossy black Bean, matte ivory wool Sheep with black wedge head and four thin black legs, solid glossy blue dome Octopus with its blue tentacle, matte ivory cartoon bone Skeleton with steel sword and steel shield, and wooden X-braced crate.\n\nSCENE (triumphant victory tableau on the StickArcade farm stage): Bright yellow-green scalloped grass over orange-red soil runs across the bottom edge. Standing upright in the exact CENTRE of the frame is the Stickman with his arms crossed calmly across his chest, completely unfazed and deadpan. Directly behind him in a wide cheerful arc on the grass, a big lively crowd of 14 cute toy robots from Image 7 (orange, blue, green, purple) cheers wildly, raising both arms up and jumping with joy! Scattered comically across the foreground grass on both sides around the Stickman lie ALL FIVE defeated enemies looking cartoony and dizzy (no gore):\n- Far lower-left: a broken wooden crate smashed apart into chunky wooden planks.\n- Lower-left: a tiny black Bean lying flat on its back with little legs in the air and tiny dizzy spiral eyes, beside the fluffy white Sheep rolled over onto its back/side with its four thin black legs sticking awkwardly upward.\n- Lower-right: the glossy blue Octopus tipped sideways on the grass with its curled blue tentacle flopped beside it and dizzy spiral eyes.\n- Mid-right foreground: the Skeleton collapsed into a comical neat cartoon pile of matte-ivory bones (its round skull sitting crookedly on top of its ribcage and limb bones, with its broad steel sword and steel shield lying flat beside the pile).\nIn the background, softly hazed and kept LOW below the top third: the wooden windmill with pink sails on the far left, the red barn on the far right, low olive bushes, and small golden trees.\n\nTITLE SPACE: The ENTIRE TOP THIRD (top 33–38% across the full 16:9 width) MUST be completely calm, open, uninterrupted pale-blue sunny sky so a big logo sits cleanly over the top third! Keep the Stickman's head, the windmill top, trees, and barn strictly below the top third. Zero text, zero logos."
+  },
+  {
+    "id": "finale",
+    "variant": "c2",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/06-charsheets/charsheet-warrior-skeleton-armed.webp",
+      "concept-art/renders/06-charsheets/charsheet-octopus-attack.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: premium stylized 3D game key art matching Image 1, Image 2, Image 3, Image 4, Image 5, and Image 6 (do NOT copy Image 6's logo—strictly NO text, NO letters, NO numbers, NO logos anywhere). Clean smooth toy materials, warm sunlight from upper right, soft shadows, crisp silhouettes, no gore.\n\nCHARACTERS: Stickman matches Image 1 (EXACTLY two black rubber arms neatly crossed over his chest, EXACTLY two black rubber legs, round cream head inside thick black ring, calm unimpressed half-lidded eyes, no mouth). Robots match Image 7 (rounded cream body, orange/blue/green/purple cap + matching backpack, centred bead antenna, black glossy visor with warm glowing eyes, black rubber C-clamp arms, black feet). Defeated enemies match Images 1, 2, 3.\n\nSCENE: Wide sunny StickArcade farm stage (bright yellow-green scalloped grass over red-orange soil cross-section along the bottom). Standing dead-centre is the Stickman, calm and upright with arms folded across his chest, facing the camera. Behind him stretches a joyful cheering crowd of 12–16 colourful-capped robots from Image 7 raising both arms in celebration. Lying dizzily around his feet across the lower foreground grass are all five defeated foes (pure playful cartoon comedy, zero gore):\n- Left side: a smashed wooden crate in broken planks, a glossy black Bean sprawled on its back with dizzy X eyes, and the ivory-wool Sheep tipped onto its back with four black legs in the air.\n- Right side: a comical cartoon pile of matte-ivory Skeleton bones with the skull perched crookedly on top beside its dropped steel sword and steel shield, and the glossy blue Octopus slumped sideways with its curled blue tentacle flopped on the grass and dizzy spiral eyes.\nKeep the distant windmill (left), red barn (right), golden trees, and olive bushes soft and LOW in the lower two-thirds.\n\nTITLE SPACE: Keep the ENTIRE TOP THIRD (full width across the top 35% of the frame) 100% calm, open, clear pale-blue sky for a big logo—nothing tall enters the top third. Zero text, zero logos."
+  },
+  {
+    "id": "finale",
+    "variant": "c3",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/06-charsheets/charsheet-warrior-skeleton-armed.webp",
+      "concept-art/renders/06-charsheets/charsheet-octopus-attack.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: polished stylized 3D mobile-game poster art matching Images 1–6 (ignore Image 6's logo—strictly zero text, zero letters, zero logos, zero watermarks). Clean smooth toy surfaces, warm upper-right sunlight, bright rim lights, soft shadows, no ink outlines, no gore.\n\nCHARACTERS: Hero Stickman strictly matches Image 1 (EXACTLY two thin black rubber arms calmly folded across his chest, EXACTLY two legs, big round cream head inside thick black ring, deadpan half-lidded eyes, no mouth). Cheering robots strictly match Image 7 (rounded cream body, orange/blue/green/purple cap + matching backpack, centred bead antenna, black glossy visor with glowing warm eyes, black C-clamp arms, black feet).\n\nSCENE: Sunny StickArcade farm meadow (yellow-green grass strip over orange-red soil along the bottom). Exact centre: the calm Stickman stands victorious with arms crossed. Directly behind him on the grass, a wide cheering crowd of ~15 robots from Image 7 waves arms and leaps in triumph. Spread cleanly across the lower foreground on left and right lie the defeated cartoon enemies looking dazed and dizzy:\n- Left foreground: broken planks of a smashed wooden crate, a tiny dizzy black Bean flat on its back with stars/spirals, and the fluffy white Sheep lying sideways looking dazed with thin black legs sticking out.\n- Right foreground: the Skeleton tumbled into a neat cartoon pile of bone-white pieces (skull resting on top of ribs and bones, steel sword and shield beside it), and the glossy blue Octopus knocked onto its side with its curled blue tentacle out and dizzy spiral eyes.\nSoftly hazed farm backdrop (windmill on left, red barn on right, golden trees and olive bushes) sits low in the middle third.\n\nTITLE SPACE: The ENTIRE TOP THIRD across the full 16:9 width MUST be clean, calm, empty pale-blue sunny sky ready for a logo—keep the Stickman's head and windmill sails well below the top third! Strictly zero text."
+  },
+  {
+    "id": "finale",
+    "variant": "c4",
+    "refs": [
+      "concept-art/renders/02-cast/cast--hero-ring-head.webp",
+      "concept-art/renders/06-charsheets/charsheet-warrior-skeleton-armed.webp",
+      "concept-art/renders/06-charsheets/charsheet-octopus-attack.webp",
+      "concept-art/renders/04-scenes/scene-action.webp",
+      "concept-art/renders/04-scenes/scene-foliage.webp",
+      "public/share/1.jpg",
+      "brag-output/work/art/robot-sheet.png"
+    ],
+    "prompt": "STYLE: stylized 3D game key art matching Images 1–6 (ignore Image 6's logo—NO text, NO letters, NO numbers, NO logos anywhere). Smooth satin toy materials, chunky bevelled shapes, warm sunlight, soft shadows, no gore.\n\nCHARACTERS: Stickman matches Image 1 (two thin black rubber arms crossed calmly over his chest, two legs, round cream head inside thick black ring, deadpan half-lidded eyes, no mouth). Robots match Image 7 (cream pill body, orange/blue/green/purple helmet cap + matching backpack, centred bead antenna, dark visor with warm glowing eyes, black rubber C-clamp arms, black feet).\n\nSCENE: Triumphant sunny scene on the StickArcade farm stage (yellow-green scalloped grass over red-orange soil at bottom). Right in the centre, the Stickman stands cool and calm with arms folded. Behind him across the meadow, a big jubilant crowd of cute robots from Image 7 cheers with raised arms. Around him on the foreground grass lie the five defeated enemies looking comically dizzy (no gore): on the left, broken wooden planks from a smashed crate, a small black Bean flat on its back with dizzy eyes, and the white woolly Sheep rolled onto its back with four black legs up; on the right, the glossy blue Octopus tipped sideways with its blue tentacle flopped out and dizzy eyes, plus the bone-white Skeleton collapsed in a funny pile of clean ivory bones with its skull resting on top beside its steel sword and shield. Background windmill (left), red barn (right), golden trees, and bushes stay low and pale.\n\nTITLE SPACE: The ENTIRE TOP THIRD (top 35% full width) is completely serene, open, uninterrupted pale-blue sky so a big logo sits cleanly at top centre. Strictly zero text or logos."
+  },
+  {
+    "id": "backdrop-dark",
+    "variant": "c1",
+    "refs": [
+      "brag-output/work/art/robot-sheet.png",
+      "brag-output/work/art/sculpt.png"
+    ],
+    "prompt": "STYLE: clean stylized 3D dark atmospheric background render matching the smooth toy-workshop world of Image 2 and the warm glowing robot eyes of Image 1. Strictly NO text, NO letters, NO numbers, NO logos, NO UI, NO bright highlights, NO sharp objects.\n\nSUBJECT: An abstract, very dark, calm, near-black background designed for white text overlays in a video: the stylized 3D workshop from Image 2 late at night with the lights turned off, heavily and smoothly out of focus (very shallow depth of field, soft velvety cinematic bokeh). Deep near-black charcoal and subtle midnight-indigo tones with VERY LOW CONTRAST across the entire frame. The ENTIRE MIDDLE of the frame is completely empty, smooth, dark near-black space with NOTHING readable in it. Far away in the deep blurred darkness near the lower-left and far-right edges, just 3 or 4 tiny, distant, softly blurred pairs of warm amber-cream glowing oval robot eye lights (echoing the warm eyes in Image 1) glow faintly in the night—small, subtle, calm, never bright or distracting. Barely-there dark blurred suggestion of a wooden workbench edge at the very bottom margin. Ultra-clean, moody, calm, zero clutter, zero sharp edges, strictly zero text."
+  },
+  {
+    "id": "backdrop-dark",
+    "variant": "c2",
+    "refs": [
+      "brag-output/work/art/robot-sheet.png",
+      "brag-output/work/art/sculpt.png"
+    ],
+    "prompt": "STYLE: stylized 3D night-time ambient backdrop matching the smooth workshop aesthetic of Image 2 and the warm cream-amber eye glow of Image 1. Strictly NO text, NO letters, NO numbers, NO logos, NO sharp silhouettes.\n\nSUBJECT: A very dark, serene, near-black abstract background meant for crisp text slides: a quiet 3D toy workshop at night, heavily blurred and softly out of focus from edge to edge, very low contrast, rich deep midnight-charcoal and dark warm slate shadows. Keep the ENTIRE CENTRE of the image completely calm, dark, and unreadable (smooth soft dark air with no distinct objects). Tucked far back in the heavily blurred nocturnal background (mostly off toward the left and right lower thirds), just 4 tiny distant pairs of soft warm-glowing cream-gold robot eyes (like the tiny paired glowing eyes of Image 1 seen from far away in the dark) emit a subtle gentle bokeh glow, along with faint near-black blurred outlines of workshop shelves and a dark bench surface far off. No bright spots, no glare, very low contrast, deeply calm and readable behind overlaid text. Zero text."
+  },
+  {
+    "id": "backdrop-dark",
+    "variant": "c3",
+    "refs": [
+      "brag-output/work/art/robot-sheet.png",
+      "brag-output/work/art/sculpt.png"
+    ],
+    "prompt": "STYLE: minimal dark stylized 3D bokeh background from the world of Image 2 and Image 1. Strictly NO text, NO logos, NO bright light sources, NO readable shapes in the centre.\n\nSUBJECT: Near-black calm abstract night workshop background for video title cards. Looking deep into a pitch-dark stylized 3D workshop at midnight, completely out of focus with dreamy smooth bokeh and very low contrast—deep near-black warm charcoal and dark ink-blue tones throughout. Nothing readable in the centre half of the frame; only soft dark gradients and velvety shadow. Far in the distance near the outer edges, 3 tiny dim pairs of warm golden-white glowing pill-shaped robot eyes (matching Image 1's tiny paired eyes) shimmer faintly out of focus, plus a whisper-faint dark cool moonlit haze near one distant corner. Extremely calm, dark, smooth, low-contrast, zero visual noise, zero text."
+  },
+  {
+    "id": "backdrop-dark",
+    "variant": "c4",
+    "refs": [
+      "brag-output/work/art/robot-sheet.png",
+      "brag-output/work/art/sculpt.png"
+    ],
+    "prompt": "STYLE: moody stylized 3D out-of-focus dark backdrop in the visual world of Image 2 and Image 1. Strictly NO text, NO numbers, NO logos, NO bright areas.\n\nSUBJECT: A calm, near-black, very low-contrast abstract background for dark text scenes: a sleeping toy-maker's workshop at night, softly out of focus everywhere. Rich deep near-black charcoal and subtle dark slate-blue tones; smooth dark vignette; completely empty and unreadable across the entire middle of the frame. Far away in the soft dark distance along the left and right sides, 4 tiny faint pairs of warm amber-cream glowing robot eyes (matching the paired warm eye lights of Image 1) twinkle gently through the blur, casting only the faintest soft warm halo onto dark blurred shapes nearby. Nothing sharp, nothing bright, nothing competing with centre text. Strictly zero text."
+  }
+]

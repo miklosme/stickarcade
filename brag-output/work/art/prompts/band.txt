@@ -1,0 +1,21 @@
+model: google/gemini-nano-banana-3
+aspect: 16:9
+size2k: true
+refs:
+  - concept-art/renders/02-cast/cast--hero-ring-head.webp
+  - concept-art/renders/04-scenes/scene-action.webp
+  - concept-art/renders/04-scenes/scene-foliage.webp
+  - public/share/1.jpg
+  - brag-output/work/art/robot-sheet.png
+
+STYLE: premium stylized 3D game key art matching the toy-like smooth materials, wide bevels, and character designs of Image 1, Image 2, Image 3, and Image 4 (do NOT copy Image 4's logo—strictly NO text, NO letters, NO logos, NO drumhead lettering anywhere). Clean stylized 3D render, vibrant dusk stage lighting, no ink outlines.
+
+CHARACTERS: Band robots strictly copy Image 5 (cream rounded pill body, orange/blue/green/purple smooth helmet cap + matching backpack, centred ball-tip antenna, dark glossy visor with glowing oval eyes, black rubber C-clamp arms, black feet). Audience Beans strictly copy Image 1 (small glossy charcoal-black bean bodies with thin black stick arms & legs).
+
+SCENE: Sunset-into-dusk concert on the StickArcade farm stage (yellow-green grass over orange-red soil along the bottom edge, bathed in magenta and cyan glow). Centre-stage sits a low chunky wooden concert deck with plain black guitar amps and glowing neon-pink and electric-cyan floor spotlights shooting soft colourful light cones upward behind the band. Three fierce, adorable robots from Image 5 perform a heavy synth-metal show:
+- Left: an orange robot mid-riff shredding a spiky stylized black-and-pink electric guitar.
+- Centre: a purple robot hammering a chunky stylized rock drum kit (completely plain unprinted bass drumhead, cymbals gleaming with pink and cyan reflections).
+- Right: a blue robot jamming furiously on a double-tier retro synthesizer with glowing cyan light strips.
+In the foreground on the grass in front of the stage, 6 little black Beans from Image 1 jump and head-bang wildly with ecstatic wide eyes and raised little stick arms. Behind the stage, softly hazed in twilight purple, stands the StickArcade wooden windmill with torn sails (kept low enough that its sails stay well below the top third of the frame), flanked by dusk-tinted olive bushes and a distant golden tree.
+
+TITLE SPACE: Leave the ENTIRE TOP BAND (top 32% across the full width) completely calm, smooth, open twilight dusk sky (deep indigo-blue smoothly blending to warm violet-rose) with NOTHING tall entering the top band. High contrast, joyful energy, strictly zero text.

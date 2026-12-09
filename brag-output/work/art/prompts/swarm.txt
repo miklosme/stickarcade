@@ -1,0 +1,12 @@
+model: google/gemini-nano-banana-3
+aspect: 16:9
+size2k: true
+refs:
+  - brag-output/work/art/candidates/swarm/c2.png
+  - brag-output/work/art/robot-sheet.png
+
+Keep the entire composition, lighting, farm stage, giant Stickman, wooden scaffolding, ropes, crate-carrying robots, and huge open pale-blue sky in the upper-left third of Image 1 almost identical, making only these targeted polish fixes:
+1. Match every robot's backpack colour to its own helmet cap colour (just like Image 2: orange cap gets an orange backpack, blue cap gets a blue backpack, green cap gets a green backpack, purple cap gets a purple backpack—fix the mismatched backpacks on the bottom-center orange robot, the bottom-right blue robot, and the bottom-center-left green robot).
+2. Add a small crisp white four-point sparkle glint on the giant Stickman's cream head right where the top-right orange robot is polishing it with the white cloth.
+3. Add 5 more tiny robots from Image 2 climbing the ladders and working on the scaffolding planks so the swarm feels even busier (still keeping every robot strictly matching Image 2, and keeping the entire upper-left third completely open calm blue sky).
+4. Keep the giant Stickman with EXACTLY two smooth black rubber arms and two legs, exact deadpan half-lidded eyes, no mouth. Strictly NO text, NO letters, NO numbers, NO logos anywhere.

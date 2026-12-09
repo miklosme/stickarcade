@@ -1,0 +1,12 @@
+model: google/gemini-nano-banana-3
+aspect: 16:9
+size2k: true
+refs:
+  - concept-art/renders/02-cast/cast--hero-ring-head.webp
+  - concept-art/renders/04-scenes/scene-foliage.webp
+
+STYLE: clean stylized 3D character turnaround sheet matching the exact toy-like materials, soft warm upper-right sunlight, smooth surfaces, wide bevels, and warm lighting of Image 1 (the cast). No ink outlines, no cel lines, no photo textures, no scratches, no rust, no text, no letters, no numbers, no logos, no brand marks anywhere.
+
+SUBJECT: Character sheet for ONE original, palm-sized, ultra-cute stylized toy helper robot designed to live in the same world as the characters in Image 1. The robot has a single chunky, softly rounded cube-like body (wider and plump at the base with very soft rounded edges, like a smooth vinyl desk toy) in warm satin cream-white, topped with a smooth colourful rounded cap/helmet shell and a matching coloured backpack nub on the back, plus one tiny short stub antenna with a little glowing round bead on top. On the front of the body is a recessed glossy charcoal-black rounded-rectangle visor face showing two simple, bright, warm-white glowing oval eyes (friendly and expressive, no mouth). Its arms and legs are short, sturdy, smooth satin charcoal-black rubber rods (matching the black rubber material of the stickman and bean in Image 1) with simple rounded pebble feet and cute chunky rounded C-clamp mitten hands. Distinctly original silhouette—does not resemble any famous movie or video-game robot. Ultra-simple shapes that read clearly even at tiny size.
+
+LAYOUT on a clean pale warm studio cyclorama (matching Image 1's pale sky-to-cream studio floor): Top row shows the orange-accent robot in three clean views: front view, three-quarter view, and back-three-quarter view. Bottom row shows four colour variants of the exact same robot design standing side by side (tangerine orange, bright sky blue, fresh grass green, and warm violet purple), standing beside the small black bean from Image 1 on the far left for scale (the robot is roughly the same height as the black bean). Soft contact shadows under every foot. Absolutely zero text, zero labels, zero grid lines, zero numbers.

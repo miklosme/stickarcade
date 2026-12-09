@@ -1,0 +1,17 @@
+model: google/gemini-nano-banana-3
+aspect: 16:9
+size2k: true
+refs:
+  - concept-art/renders/02-cast/cast--hero-ring-head.webp
+  - concept-art/renders/04-scenes/scene-action.webp
+  - concept-art/renders/04-scenes/scene-foliage.webp
+  - public/share/1.jpg
+  - brag-output/work/art/robot-sheet.png
+
+STYLE: clean stylized 3D game key art matching Image 1, Image 2, Image 3, and Image 4 (do NOT include Image 4's logo—strictly zero text, letters, numbers, or UI anywhere). Chunky bevelled toy materials, warm sunlight, soft shadows, no ink outlines.
+
+CHARACTERS: Stickman matches Image 1 exactly (two black rubber arms, two legs, round cream head inside thick black ring, half-lidded deadpan eyes, no mouth). Robots match Image 5 exactly (cream rounded body, orange/blue/green/purple cap + matching backpack, centred bead antenna, black visor with two warm glowing eyes, black rubber C-clamp arms, black feet).
+
+SCENE: Wide sunny shot on the StickArcade farm stage. On the left, seated sideways-three-quarter in a sturdy wooden folding director's chair (plain red canvas, NO text), the Stickman holds a bright red-and-cream megaphone in one hand and extends his other arm pointing straight toward the right. A blank black film clapperboard with black-and-white striped top clapper lies on the grass in front of the chair (zero writing or grid lines). In the centre and lower-right, a row of four small miniature posed Stickman figures stands on the grass showing consecutive frames of a flying kick, while four tiny robots from Image 5 stand right beside them holding and adjusting their arms and legs to match the director's orders. Soft hazed windmill and golden tree sit behind the left side of the stage; the right side stays low.
+
+TITLE SPACE: Leave the ENTIRE UPPER-RIGHT THIRD completely calm, empty, smooth pale-blue sky so a big title fits cleanly there. No clutter, strictly zero text.

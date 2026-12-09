@@ -1,0 +1,36 @@
+# The render. `bun brag-output/work/comp/render.ts --video` makes it again (work/README.md).
+/brag.mp4
+
+# Frames, written by the capture scripts beside them
+/work/gameplay/*/*.jpg
+/work/gameplay/*/events.json
+/work/gameplay/scout.mp4
+/work/blender/ui/
+/work/blender/turntable/
+/work/rig/layers/
+/work/rig/review/
+/work/widgets/anim-*/
+/work/widgets/model-*/
+
+# The soundtrack and what else the audio scripts write
+/work/audio/mix.f32
+/work/audio/soundtrack.wav
+/work/audio/meters.json
+/work/audio/sfx.json
+/work/audio/wave.png
+
+# Test renders, and the first cut of the video
+/work/comp/stills/
+/work/comp/check/
+/work/comp/*.mp4
+/work/comp/brag-v1.jpg
+/work/comp/stage-layout.json
+
+# Contact sheets and check pictures of the captures
+/work/*/contact*.jpg
+/work/rig/check-*.png
+
+# Nano Banana: the candidates that were not picked, and the PNG originals of the picks.
+# The picks are checked in as WebP, as concept-art/ does it.
+/work/art/candidates/
+/work/art/*.png
