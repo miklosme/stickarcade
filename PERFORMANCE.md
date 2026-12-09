@@ -46,22 +46,23 @@ only for pull requests into `master`; one into another branch needs the sign-off
 ### The deploy
 
 The `Deploy to GitHub Pages` workflow fails in its first step, before it builds, when nothing
-signed off what the commit ships (`scripts/perf-deploy.ts`). A commit may be deployed when a
-`performance` = `success` of `perf:check` is on one of these:
+signed off what the commit ships (`scripts/perf-deploy.ts`). A commit may be deployed when a commit
+with `performance` = `success` from `perf:check` holds the same files in `paths` as it does. The
+step looks for such a commit among:
 
-- the commit itself;
-- the head of the pull request it merged, when both hold the same files: a squash, or a merge of a
-  branch that was up to date with `master`;
-- a commit before it, when no commit since changed a file in `paths`.
+- the commit itself and the 49 before it on `master`;
+- the head of the pull request that each of those merged. A squash puts a new commit on `master`,
+  and the sign-off stays on the head.
 
 So a commit that changes only the documentation deploys on the sign-off before it, with no new
-run. A pull request merged while it was behind `master` does not carry its sign-off over: what
-`master` holds then was never measured. The same goes for a commit made straight on `master`
-that changes the game. In both cases check out `master`, run `bun run perf:check`, and start the
-deploy again. The check is needed on the commit that is deployed, not on each one before it.
+run, and so does a change that was taken back. A pull request merged while it was behind `master`
+keeps its sign-off only when what it missed changed no file in `paths`: otherwise nobody measured
+the two changes together. A commit made straight on `master` that changes the game has no
+sign-off either. In both cases check out `master`, run `bun run perf:check`, and start the deploy
+again. The check is needed on the commit that is deployed, not on each one before it.
 
 The workflow's own `Not needed` success on a pull request is no measurement and does not count.
-The step looks back 50 commits along `master`. To see its verdict without deploying:
+To see the step's verdict without deploying:
 
 ```sh
 GITHUB_REPOSITORY=miklosme/stickarcade bun scripts/perf-deploy.ts            # HEAD
