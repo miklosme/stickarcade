@@ -316,6 +316,28 @@ A still picture of the Stage alone, at the size of the Concept frame.
 **Game shot**:
 A comparison photograph of the game rendered in headless Chrome (`bun run game:shot`) beside the Original's 2D art or a Concept frame.
 
+## Performance
+
+**Budget**:
+What a part of the game may cost on a mid-range phone, such as 4 ms of JavaScript per frame. A goal; the game is over some.
+
+**Limit**:
+What a Metric measured when its limit was last set, kept in `performance.json`. No pull request may go over it.
+_Avoid_: threshold, baseline
+
+**Metric**:
+One number the Performance gate measures, such as the draw calls of the Fixed fight.
+
+**Performance gate**:
+The check that compares the game with its Limits (`bun run perf:check`). A pull request needs its Sign-off.
+_Avoid_: perf test, benchmark
+
+**Sign-off**:
+The commit status `performance` on a commit, posted by the Performance gate from the developer's machine.
+
+**Fixed fight**:
+The fight the Performance gate measures: the same seed, the same bot and a clock that moves 1/60 s per frame, so its frames are the same on every run.
+
 ## Music
 
 **Background music**:

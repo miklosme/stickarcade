@@ -54,6 +54,7 @@
     "texture": "bun scripts/texture.ts",
     "music:widget": "bun scripts/music-widget.ts",
     "music:stems": "bun scripts/music-stems.ts",
+    "perf:check": "bun scripts/perf-check.ts",
     "perf:models": "bun scripts/perf-models.ts",
     "perf:run": "bun scripts/perf-run.ts",
     "perf:dev": "bun scripts/perf-dev.ts",

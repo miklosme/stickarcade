@@ -1,0 +1,106 @@
+{
+  "about": "The limits of the performance gate (bun run perf:check). PERFORMANCE.md, \"The gate\", explains each one. `bun run perf:check --update` writes `machine`, `scenario` and `limits`; a limit goes up only with the user's approval.",
+  "paths": [
+    "src/**",
+    "public/**",
+    "blender/models/**/*.glb",
+    "index.html",
+    "package.json",
+    "bun.lock",
+    "tsconfig.json",
+    "vite.config.ts",
+    "vite-meshopt-glb.ts",
+    "performance.json",
+    "scripts/perf-*.ts",
+    ".github/workflows/performance.yml"
+  ],
+  "machine": {
+    "cpu": "Intel(R) Core(TM) i7-14700KF",
+    "gpu": "ANGLE (NVIDIA, Vulkan (NVIDIA NVIDIA GeForce RTX 4070 Ti (0x00002782)), NVIDIA)"
+  },
+  "scenario": {
+    "phone": {
+      "fight frames": 3585
+    },
+    "phone-cpu4x": {
+      "fight frames": 3585
+    },
+    "software": {
+      "fight frames": 1181
+    }
+  },
+  "limits": {
+    "models": {
+      "bean": {
+        "triangles": 9132,
+        "draw calls": 18
+      },
+      "crate": {
+        "triangles": 6564,
+        "draw calls": 1
+      },
+      "octopus": {
+        "triangles": 8336,
+        "draw calls": 6
+      },
+      "powerup-bonus": {
+        "triangles": 4036,
+        "draw calls": 2
+      },
+      "powerup-hp": {
+        "triangles": 5512,
+        "draw calls": 3
+      },
+      "powerup-shield": {
+        "triangles": 8108,
+        "draw calls": 4
+      },
+      "powerup-wheel": {
+        "triangles": 7328,
+        "draw calls": 4
+      },
+      "sheep": {
+        "triangles": 10316,
+        "draw calls": 17
+      },
+      "skeleton": {
+        "triangles": 9802,
+        "draw calls": 24
+      },
+      "stickman": {
+        "triangles": 14968,
+        "draw calls": 28
+      }
+    },
+    "download": {
+      "first frame KB": 3880,
+      "models KB": 927.6,
+      "music KB": 3512.2
+    },
+    "phone": {
+      "frames drawn": 1793,
+      "draw calls": 217384,
+      "triangles": 104833906,
+      "3D actor passes": 7763,
+      "clears": 13142,
+      "framebuffer binds": 63306,
+      "texture uploads": 1288,
+      "shader programs linked": 0,
+      "draw calls in the busiest frame": 266,
+      "triangles in the busiest frame": 134228,
+      "title screen draw calls per frame": 11,
+      "GPU memory MB": 187,
+      "stalls over 50 ms": 0,
+      "GPU ms per tick": 4.32,
+      "JS ms per tick": 1.01
+    },
+    "phone-cpu4x": {
+      "JS ms per tick": 3.43,
+      "JS ms p95": 5.64,
+      "first frame ms": 1090
+    },
+    "software": {
+      "GPU ms per tick": 215
+    }
+  }
+}

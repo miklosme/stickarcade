@@ -2,11 +2,17 @@
 // under several devices. Prints a table and writes every frame to JSON. PERFORMANCE.md explains
 // the profiles, the metrics and how to read them.
 //
-//   bun run perf:run [--seconds N] [--seed N] [--out DIR] [--no-build] [--profile] [--passes] [profile ...]
+//   bun run perf:run [--seconds N] [--seed N] [--out DIR] [--no-build] [--realtime] [--profile] [--passes] [profile ...]
 //   bun run perf:run --cdp http://127.0.0.1:9222 --port 4173 [--seconds N]   (a real phone)
 //
 // Options:
-//   --seed N      the seed of Math.random (default 12345): another seed brings other enemies
+//   --seconds N   the longest play phase, in seconds of game time (default 60); a fixed-step run
+//                 ends earlier, 5 s of game time after the picture stops changing
+//   --seed N      the seed of the engine's random numbers (default 12345): another seed brings
+//                 other enemies
+//   --realtime    play in real time, as a player's browser does, with the bot's keys sent from
+//                 outside. No two such runs play the same fight. The default is a fixed step: the
+//                 same fight on every run, every profile of one size and every machine
 //   --passes      time each render target the frame draws into, not the frame as one (GPU only)
 //   --profile     record a CPU profile of the play phase, on an unminified build
 //   --cdp URL     do not start Chrome: open a tab in the browser whose DevTools endpoint is URL, and
@@ -18,7 +24,6 @@
 //   phone         GPU, 844x390 landscape at 3x (the game caps the canvas at 2x), touch device
 //   phone-cpu4x   phone, with the CPU slowed 4x (a mid-range phone's JavaScript speed)
 //   phone-cpu6x   phone, with the CPU slowed 6x (a low-end phone's JavaScript speed)
-//   uncapped      GPU, 1280x720, vsync and the frame-rate limit off: frames per second show headroom
 //   software      phone size on SwiftShader (no GPU): a fill-rate-bound worst case, CPU-rendered
 //
 // Each run:
@@ -30,10 +35,12 @@
 //      (PAGE_PROBE): every WebGL draw, clear, framebuffer blit, program link and texture upload is
 //      counted per animation frame, and the GPU time of each frame is read with
 //      EXT_disjoint_timer_query_webgl2 where the GPU offers it
-//   4. Math.random is seeded and a high score is put in localStorage, so the tutorial is skipped
-//      and the run plays the same way each time (as far as frame timing allows)
-//   5. records the title screen for 5 s, presses Enter, waits through the intro, then lets a bot
-//      play for N seconds (default 60): it turns every 2 s and alternates punch and kick
+//   4. the engine's random numbers are seeded and a high score is put in localStorage, so the
+//      tutorial is skipped and the same enemies come
+//   5. records the title screen for 5 s, waits until the shaders are compiled, presses Enter,
+//      waits through the intro, then lets a bot play: it turns every 2 s and alternates punch and
+//      kick. With the fixed step the page's clock moves 1/60 s per animation frame and the bot
+//      presses its keys on set frames, so the fight is the same one every time
 // Written to DIR (default .cache/perf): <profile>.json (load timings and every frame) and
 // <profile>.cpuprofile with --profile (open it in Chrome DevTools, Performance panel).
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -51,6 +58,7 @@ const opt = (name: string) => {
 const out = resolve(opt('--out') ?? `${root}/.cache/perf`);
 const seconds = Number(opt('--seconds') ?? 60);
 const seed = Number(opt('--seed') ?? 12345) | 0;
+const fixed = !args.includes('--realtime');
 const profileCpu = args.includes('--profile');
 const passes = args.includes('--passes');
 const cdpUrl = opt('--cdp');
@@ -75,7 +83,6 @@ export const PROFILES: Record<string, Profile> = {
   phone: { ...PHONE, cpu: 1, flags: GPU },
   'phone-cpu4x': { ...PHONE, cpu: 4, flags: GPU },
   'phone-cpu6x': { ...PHONE, cpu: 6, flags: GPU },
-  uncapped: { ...DESKTOP, cpu: 1, flags: [...GPU, '--disable-gpu-vsync', '--disable-frame-rate-limit'] },
   software: { ...PHONE, cpu: 1, flags: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   /** --cdp: the device as it is, with no emulation. */
   device: { width: 0, height: 0, dpr: 0, mobile: true, cpu: 1, flags: [] },
@@ -94,13 +101,26 @@ for (const name of chosen)
  */
 const PAGE_PROBE = (passes: boolean) =>
   `(() => {
-  // a seeded Math.random (mulberry32), so every run meets the same enemies
-  let seed = ${seed};
-  Math.random = () => { let t = (seed += 0x6d2b79f5); t = Math.imul(t ^ (t >>> 15), t | 1);
+  // The page's clock. With the fixed step it moves 1/60 s per animation frame once the run
+  // starts, however long the frame took; the probe's own measurements read the real clock.
+  const realNow = performance.now.bind(performance);
+  const STEP_MS = 1000 / 60;
+  let virtual = null;
+  performance.now = () => (virtual ? virtual.base + virtual.frame * STEP_MS : realNow());
+  // Seeded random numbers (mulberry32), so every run meets the same enemies. The engine keeps the
+  // function it finds in Math.random when the game is made (engine.ts, Game's constructor), and
+  // three.js looks Math.random up on every call for the ids of its objects. So a fixed-step run
+  // gives three.js a stream of its own at the start of the fight: a commit that makes other
+  // three.js objects then does not bring other enemies.
+  const mulberry = (seed) => () => { let t = (seed += 0x6d2b79f5); t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  let engineStream = mulberry(${seed}), engineCalls = 0;
+  Math.random = () => { engineCalls++; return engineStream(); };
   // a high score of 5000 skips the tutorial (engine.ts start())
   try { localStorage.setItem('stickarcade.highscores.v1', JSON.stringify([{ name: 'perf', score: 5000 }])); } catch {}
-  const P = window.__perf = { frames: [], recording: false, phase: '', info: {}, longtasks: [], firstDraw: 0 };
+  try { performance.setResourceTimingBufferSize(4000); } catch {}
+  const P = window.__perf = { frames: [], recording: false, phase: '', info: {}, longtasks: [], firstDraw: 0,
+    lastLink: 0, done: false, failed: '', engineCalls: 0, gpu: { textures: 0, renderbuffers: 0, peak: 0 }, now: realNow };
   const blank = () => ({ draws: 0, tris: 0, clears: 0, blits: 0, fbBinds: 0, programs: 0, uploads: 0, js: 0, gpu: null });
   let cur = blank();
   const proto = WebGL2RenderingContext.prototype;
@@ -133,7 +153,7 @@ const PAGE_PROBE = (passes: boolean) =>
   }
   const TRI = (mode, count) => mode === 4 ? count / 3 : (mode === 5 || mode === 6) ? Math.max(0, count - 2) : 0;
   const wrap = (name, fn) => { const orig = proto[name]; proto[name] = function (...a) { fn(a); return orig.apply(this, a); }; };
-  const firstDraw = () => { if (!P.firstDraw) P.firstDraw = performance.now(); };
+  const firstDraw = () => { if (!P.firstDraw) P.firstDraw = realNow(); };
   wrap('drawElements', (a) => { cur.draws++; cur.tris += TRI(a[0], a[1]); firstDraw(); });
   wrap('drawArrays', (a) => { cur.draws++; cur.tris += TRI(a[0], a[2]); firstDraw(); });
   wrap('drawElementsInstanced', (a) => { cur.draws++; cur.tris += TRI(a[0], a[1]) * a[4]; firstDraw(); });
@@ -141,10 +161,50 @@ const PAGE_PROBE = (passes: boolean) =>
   wrap('clear', () => cur.clears++);
   wrap('blitFramebuffer', () => cur.blits++);
   wrap('bindFramebuffer', () => cur.fbBinds++);
-  wrap('linkProgram', () => cur.programs++);
+  wrap('linkProgram', () => { cur.programs++; P.lastLink = realNow(); });
   wrap('texImage2D', () => cur.uploads++);
   wrap('texSubImage2D', () => cur.uploads++);
   wrap('texStorage2D', () => cur.uploads++);
+  // GPU memory: the bytes of every live texture and renderbuffer, from their sizes and formats
+  // (an estimate: a driver may pad or compress). A format that is not listed counts 4 bytes.
+  const BYTES = { 0x1908: 4, 0x8058: 4, 0x8c43: 4, 0x1907: 4, 0x8051: 4, 0x8c41: 4, 0x8059: 4, 0x881a: 8,
+    0x881b: 8, 0x8814: 16, 0x8815: 16, 0x8229: 1, 0x822b: 2, 0x822d: 2, 0x822f: 4, 0x822e: 4, 0x8230: 8,
+    0x8c3a: 4, 0x81a5: 2, 0x81a6: 4, 0x8cac: 4, 0x88f0: 4, 0x8cad: 8, 0x1902: 4, 0x84f9: 4, 0x1909: 1,
+    0x1906: 1, 0x190a: 2, 0x8d48: 1, 0x8056: 2, 0x8057: 2, 0x8d62: 2 };
+  const bytesOf = (format) => BYTES[format] || 4;
+  const textures = new Map(), renderbuffers = new Map(), boundTex = {};
+  let unit = 0, gpuRb = null;
+  const account = () => { P.gpu.peak = Math.max(P.gpu.peak, P.gpu.textures + P.gpu.renderbuffers); };
+  const texSize = (t) => { let b = 0; for (const k in t.faces) b += t.faces[k]; return t.mips ? b * 4 / 3 : b; };
+  const texEdit = (target, fn) => {
+    const cube = target >= 0x8515 && target <= 0x851a;
+    const tex = boundTex[unit + ':' + (cube ? 0x8513 : target)];
+    if (!tex) return;
+    const t = textures.get(tex) || { faces: {}, mips: false };
+    P.gpu.textures -= texSize(t);
+    fn(t, cube ? target : 0);
+    textures.set(tex, t);
+    P.gpu.textures += texSize(t);
+    account();
+  };
+  const sourceSize = (s) => [s.naturalWidth || s.videoWidth || s.displayWidth || s.width || 0, s.naturalHeight || s.videoHeight || s.displayHeight || s.height || 0];
+  wrap('activeTexture', (a) => { unit = a[0]; });
+  wrap('bindTexture', (a) => { boundTex[unit + ':' + a[0]] = a[1]; });
+  wrap('texImage2D', (a) => {
+    const [w, h] = a.length >= 8 ? [a[3], a[4]] : sourceSize(a[5] || {});
+    texEdit(a[0], (t, face) => { if (a[1] === 0) t.faces[face] = w * h * bytesOf(a[2]); else t.mips = true; });
+  });
+  wrap('texStorage2D', (a) => texEdit(a[0], (t) => {
+    t.faces = { 0: a[3] * a[4] * bytesOf(a[2]) * (a[0] === 0x8513 ? 6 : 1) }; t.mips = a[1] > 1; }));
+  wrap('texImage3D', (a) => texEdit(a[0], (t) => { if (a[1] === 0) t.faces[0] = a[3] * a[4] * a[5] * bytesOf(a[2]); else t.mips = true; }));
+  wrap('texStorage3D', (a) => texEdit(a[0], (t) => { t.faces = { 0: a[3] * a[4] * a[5] * bytesOf(a[2]) }; t.mips = a[1] > 1; }));
+  wrap('generateMipmap', (a) => texEdit(a[0], (t) => { t.mips = true; }));
+  wrap('deleteTexture', (a) => { const t = textures.get(a[0]); if (t) { P.gpu.textures -= texSize(t); textures.delete(a[0]); } });
+  const rbSet = (bytes) => { if (!gpuRb) return; P.gpu.renderbuffers += bytes - (renderbuffers.get(gpuRb) || 0); renderbuffers.set(gpuRb, bytes); account(); };
+  wrap('bindRenderbuffer', (a) => { gpuRb = a[1]; });
+  wrap('renderbufferStorage', (a) => rbSet(a[2] * a[3] * bytesOf(a[1])));
+  wrap('renderbufferStorageMultisample', (a) => rbSet(a[3] * a[4] * bytesOf(a[2]) * Math.max(1, a[1])));
+  wrap('deleteRenderbuffer', (a) => { P.gpu.renderbuffers -= renderbuffers.get(a[0]) || 0; renderbuffers.delete(a[0]); });
   // the game's context, for the GPU timer and the renderer's name
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
@@ -166,17 +226,53 @@ const PAGE_PROBE = (passes: boolean) =>
     const q = !PASSES && gl && timer && pending.length < 32 ? gl.createQuery() : null;
     if (q) gl.beginQuery(timer.TIME_ELAPSED_EXT, q);
     if (PASSES && gl) segBegin(drawFb);
-    const s = performance.now();
-    try { cb(t); } finally {
-      cur.js += performance.now() - s;
+    const s = realNow();
+    try { cb(virtual ? performance.now() : t); } finally {
+      cur.js += realNow() - s;
       if (q) { gl.endQuery(timer.TIME_ELAPSED_EXT); pending.push({ q, counters: cur }); }
       if (PASSES && gl) segEnd();
     }
   });
+  // The fixed-step run: P.play() starts it on the next animation frame. From then on the page's
+  // clock moves one step per frame. Frames are counted from the first one that draws a 3D actor,
+  // which is the same moment of the game in every run (React starts the game a frame or two
+  // after Enter, as it finds the time), and the bot presses its keys on set frames.
+  const CODES = { Enter: 'Enter', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', s: 'KeyS', d: 'KeyD' };
+  const press = (type, key) => window.dispatchEvent(new KeyboardEvent(type, { key, code: CODES[key], bubbles: true, cancelable: true }));
+  let run = null, beforeDrawn = null, still = 0;
+  P.play = (options) => { run = { ...options, frame: -2, waited: 0, facing: 'ArrowRight', punch: true }; };
+  const stepRun = (ended) => {
+    if (run.frame === -2) {
+      virtual = { base: realNow(), frame: 0 };
+      engineStream = mulberry(${seed}); engineCalls = 0;
+      Math.random = mulberry(${seed} ^ 0x5bd1e995);
+      press('keydown', 'Enter'); press('keyup', 'Enter');
+      run.frame = -1;
+      return;
+    }
+    if (run.frame === -1) {
+      if (ended.blits > 0) run.frame = 0;
+      else {
+        if (++run.waited > 600) { P.failed = 'The fight did not start: no 3D actor was drawn in 600 frames after Enter'; P.done = true; run = null; }
+        return;
+      }
+    }
+    run.frame++;
+    const f = run.frame - run.intro; // the intro: the run onto the stage
+    if (f < 0) return;
+    if (f === 0) { P.phase = 'play'; P.recording = true; beforeDrawn = null; still = 0; }
+    if (f >= run.max || still >= run.still) {
+      P.recording = false; P.engineCalls = engineCalls; P.done = true; run = null;
+      return;
+    }
+    if (f % 120 === 0) { run.facing = run.facing === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight'; press('keydown', run.facing); }
+    if (f % 120 === 10) press('keyup', run.facing);
+    if (f % 18 === 0) { const k = run.punch ? 's' : 'd'; press('keydown', k); press('keyup', k); run.punch = !run.punch; }
+  };
   // Frames are cut by this loop. A frame's GPU time is the sum of its callbacks' queries.
   let last = 0;
   const loop = () => {
-    const now = performance.now();
+    const now = realNow();
     if (gl && timer) {
       const disjoint = gl.getParameter(timer.GPU_DISJOINT_EXT);
       for (let i = pending.length - 1; i >= 0; i--) {
@@ -198,8 +294,16 @@ const PAGE_PROBE = (passes: boolean) =>
       }
     }
     if (P.recording && last) { cur.phase = P.phase; cur.t = now; cur.dt = now - last; P.frames.push(cur); }
+    // the picture stands still: the frames since a drawn frame did other work than the one before
+    // (frames, not drawn frames: a game that draws a tick twice must not end the run sooner)
+    if (cur.draws > 0 && !(beforeDrawn && beforeDrawn.draws === cur.draws && beforeDrawn.tris === cur.tris)) still = 0;
+    else still++;
+    if (cur.draws > 0) beforeDrawn = cur;
     last = now;
+    const ended = cur;
     cur = blank();
+    if (virtual) virtual.frame++;
+    if (run) stepRun(ended);
     raf(loop);
   };
   raf(loop);
@@ -400,10 +504,18 @@ function summarize(frames: Frame[], durationS: number) {
     ),
     programsLinked: frames.reduce((s, f) => s + f.programs, 0),
     uploads: frames.reduce((s, f) => s + f.uploads, 0),
+    /** Totals. A fixed-step run plays the same fight every time, so these repeat exactly. */
+    drawsTotal: frames.reduce((s, f) => s + f.draws, 0),
+    trisTotal: Math.round(frames.reduce((s, f) => s + f.tris, 0)),
+    blitsTotal: frames.reduce((s, f) => s + f.blits, 0),
+    clearsTotal: frames.reduce((s, f) => s + f.clears, 0),
+    fbBindsTotal: frames.reduce((s, f) => s + f.fbBinds, 0),
+    jsTotal: frames.reduce((s, f) => s + f.js, 0),
+    // a drawn frame whose timer query gave no result counts with the mean of the others
+    gpuTotal: gpu.length ? (gpu.reduce((s, g) => s + g, 0) / gpu.length) * drawn.length : NaN,
     /** The work of one second: it compares two builds that draw a different share of the frames. */
     seconds: durationS,
     jsPerS: frames.reduce((s, f) => s + f.js, 0) / durationS,
-    // a drawn frame whose timer query gave no result counts with the mean of the others
     gpuPerS: gpu.length ? ((gpu.reduce((s, g) => s + g, 0) / gpu.length) * drawn.length) / durationS : NaN,
     drawsPerS: frames.reduce((s, f) => s + f.draws, 0) / durationS,
   };
@@ -501,33 +613,60 @@ async function measure(name: string, p: Profile) {
     };
     const durations: Record<string, number> = {};
     durations.menu = await record('menu', 5000);
-    await tap('Enter');
-    await Bun.sleep(3000); // the intro run onto the stage
-    let facing = 'ArrowRight';
-    let nextTurn = 0;
-    let nextHit = 0;
-    let punch = true;
-    durations.play = await record('play', seconds * 1000, async (elapsed) => {
-      if (elapsed >= nextTurn) {
-        facing = facing === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight';
-        await key('keyDown', facing);
-        await Bun.sleep(150);
-        await key('keyUp', facing);
-        nextTurn = elapsed + 2000;
+    // the shaders compile in the background after the first frame: wait until none has for 2 s
+    for (let i = 0; !(await page.run(`__perf.now() - __perf.lastLink > 2000`)); i++) {
+      if (i > 1200) throw new Error('The shaders did not finish compiling');
+      await Bun.sleep(100);
+    }
+    if (fixed) {
+      // the page plays by itself (PAGE_PROBE, stepRun): 3 s of intro, then the bot
+      await page.run(`__perf.play({ intro: 180, max: ${Math.round(seconds * 60)}, still: 300 })`);
+      const start = performance.now();
+      while (!(await page.run(`__perf.done`))) {
+        if (performance.now() - start > 30 * 60_000) throw new Error('The run did not end in 30 min');
+        await Bun.sleep(200);
       }
-      if (elapsed >= nextHit) {
-        await tap(punch ? 's' : 'd');
-        punch = !punch;
-        nextHit = elapsed + 300;
-      }
-    });
+      const failed = await page.run(`__perf.failed`);
+      if (failed) throw new Error(failed);
+      durations.play = await page.run(
+        `(() => { const f = __perf.frames.filter((f) => f.phase === 'play'); return f.length ? (f.at(-1).t - f[0].t + f[0].dt) / 1000 : 0; })()`,
+      );
+      if (!(await page.run(`__perf.engineCalls`)))
+        throw new Error(
+          'The engine asked for no random number in the fight: it no longer keeps the Math.random ' +
+            'of the time the game was made (engine.ts, Game), so the fight is not seeded.',
+        );
+    } else {
+      await tap('Enter');
+      await Bun.sleep(3000); // the intro run onto the stage
+      let facing = 'ArrowRight';
+      let nextTurn = 0;
+      let nextHit = 0;
+      let punch = true;
+      durations.play = await record('play', seconds * 1000, async (elapsed) => {
+        if (elapsed >= nextTurn) {
+          facing = facing === 'ArrowRight' ? 'ArrowLeft' : 'ArrowRight';
+          await key('keyDown', facing);
+          await Bun.sleep(150);
+          await key('keyUp', facing);
+          nextTurn = elapsed + 2000;
+        }
+        if (elapsed >= nextHit) {
+          await tap(punch ? 's' : 'd');
+          punch = !punch;
+          nextHit = elapsed + 300;
+        }
+      });
+    }
     if (profileCpu) {
       const { profile } = await page.send('Profiler.stop');
       await Bun.write(`${out}/${name}.cpuprofile`, JSON.stringify(profile));
     }
     await Bun.sleep(300); // the last queries' results
     const data = await page.run(`({ frames: __perf.frames, longtasks: __perf.longtasks, passes: __perf.passes,
-      heapMB: performance.memory ? performance.memory.usedJSHeapSize / 1048576 : null })`);
+      heapMB: performance.memory ? performance.memory.usedJSHeapSize / 1048576 : null, gpu: __perf.gpu,
+      resources: [performance.getEntriesByType('navigation')[0], ...performance.getEntriesByType('resource')]
+        .map((e) => ({ url: e.name, bytes: e.encodedBodySize, end: e.responseEnd })) })`);
     const frames = data.frames as Frame[];
     const phases = Object.fromEntries(
       Object.entries(durations).map(([phase, s]) => [
@@ -566,8 +705,18 @@ async function measure(name: string, p: Profile) {
     const result = {
       profile: name,
       settings: p,
+      /** Fixed step: the same fight every run, so the totals of 'fight' repeat exactly. */
+      fixed,
+      seed,
       load,
       heapEndMB: data.heapMB,
+      /** Live textures and renderbuffers at the end, and the most at any time, in bytes. */
+      gpuMemory: data.gpu as { textures: number; renderbuffers: number; peak: number },
+      /** Everything the page fetched, with the time its response ended (ms from navigation). */
+      resources: (data.resources as { url: string; bytes: number; end: number }[]).map((r) => ({
+        ...r,
+        url: r.url.replace(url, ''),
+      })),
       phases,
       passes: passTable,
       errors: page.errors,
@@ -604,6 +753,7 @@ console.table(
     'total MB': (r.load.bytes / 1048576).toFixed(2),
     'GLB MB': (r.load.glbBytes / 1048576).toFixed(2),
     'heap MB load/end': `${f1(r.load.heapMB)} / ${f1(r.heapEndMB)}`,
+    'GPU memory MB (textures + renderbuffers)': `${f0(r.gpuMemory.textures / 1048576)} + ${f0(r.gpuMemory.renderbuffers / 1048576)}`,
   })),
 );
 for (const phase of ['menu', 'play']) {
@@ -630,7 +780,8 @@ for (const phase of ['menu', 'play']) {
   );
 }
 console.log(
-  '\nfight (the play phase until the picture stands still: the bot has lost; work per second of it)',
+  '\nfight (the play phase until the picture stands still: the bot has lost; work per second of it)' +
+    (fixed ? '\nfixed step: the same fight on every run, so frames and totals repeat exactly' : ''),
 );
 console.table(
   results.map((r) => {
@@ -638,11 +789,13 @@ console.table(
     return {
       profile: r.profile,
       seconds: f1(s.seconds),
+      'frames (drawn)': `${s.frames} (${s.drawnFrames})`,
       'drew %': f1(s.drawnShare * 100),
       'frame ms p95/max': `${f1(s.dtP95)} / ${f1(s.dtMax)}`,
       'JS ms per s': f1(s.jsPerS),
       'GPU ms per s': f1(s.gpuPerS),
       'draw calls per s': f0(s.drawsPerS),
+      'draw calls / triangles / actor passes, total': `${s.drawsTotal} / ${s.trisTotal} / ${s.blitsTotal}`,
       'JS ms p50/p95': `${f1(s.jsP50)} / ${f1(s.jsP95)}`,
       'GPU ms p50/p95': `${f1(s.gpuP50)} / ${f1(s.gpuP95)}`,
       'actor passes p50/max': `${f0(s.blitsP50)} / ${s.blitsMax}`,

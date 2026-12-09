@@ -1,0 +1,31 @@
+# The GitHub half of the performance gate (PERFORMANCE.md, "The gate"). It measures nothing: the
+# check needs a GPU and runs on the developer's machine (`bun run perf:check`), which signs the
+# commit off with the commit status `performance`. That status is the required check of `master`.
+# This workflow writes it for pull requests that need no measurement, because none of their files
+# can change the game's performance (`paths` in performance.json), and sets it to pending for the
+# others until the sign-off comes.
+name: Performance gate
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: performance-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun scripts/perf-gate.ts "$PR" "$SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}

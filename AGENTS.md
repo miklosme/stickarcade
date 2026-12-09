@@ -175,16 +175,32 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
 - `ANIMATION.md`: read it before touching `src/anim/`, giving a model a pose solver, changing how a
   model is posed from its rig, or showing an animation to the user. It holds the solver's rules, the
   animation controls of the viewer and the widget that plays an animation inline in a T3 Code thread.
-- `PERFORMANCE.md`: read it before a release, before changing how a frame is drawn, and before adding
-  or growing a 3D model or a texture. It holds the budgets, the tools that measure the game against
-  them (`bun run perf:models`, `perf:run`, `perf:dev`, `perf:profile`), how to run them on a real
-  phone, and the results of each review.
+- `PERFORMANCE.md`: read it before a release, before changing how a frame is drawn, before adding
+  or growing a 3D model or a texture, and when `bun run perf:check` fails. It holds the performance
+  gate and its limits (`performance.json`), the budgets, the tools that measure the game against
+  them (`bun run perf:check`, `perf:models`, `perf:run`, `perf:dev`, `perf:profile`), how to run
+  them on a real phone, and the results of each review.
 - `docs/3D_PIPELINE.md` is a proposal that is not being followed yet. Ignore it when making
   decisions; use it for inspiration only.
 
 ## Git
 
 When asked to commit, commit on `master`. Make a branch only when the user asks for a pull request.
+
+## Performance gate
+
+A pull request is merged only with the commit status `performance` on its head commit. For a pull
+request that changes no file in `paths` of `performance.json` (documentation, concept art), GitHub
+sets it. For every other one, you set it:
+
+1. Commit, and push the branch. The work tree must be clean.
+2. Run `bun run perf:check` (about 6 minutes; Chrome, a GPU and `gh`). Run nothing heavy beside it:
+   it measures times. It compares the game with the limits in `performance.json` and, when the
+   work tree is clean, posts the status on `HEAD`.
+3. Run it again after every new commit or rebase: the status belongs to one commit.
+
+When it fails, fix the regression. Never raise a limit (`bun run perf:check --update`) without the
+user's approval: say what the change costs and ask. `PERFORMANCE.md`, "The gate", has the rest.
 
 ## Tooling
 

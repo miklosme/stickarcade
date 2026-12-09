@@ -1,28 +1,102 @@
 # Performance
 
 Read this before a release, before changing how a frame is drawn (`src/game/render.ts`,
-`src/game/cast.ts`), and before adding or growing a 3D model or a texture. It holds the budgets, the
-tools that measure the game against them, how to read what they print, and the last review's
-results.
+`src/game/cast.ts`), and before adding or growing a 3D model or a texture. It holds the performance
+gate that every pull request passes, the budgets, the tools that measure the game against them, how
+to read what they print, and the results of each review.
+
+## The gate
+
+`bun run perf:check` measures the game and compares the result with the limits in
+`performance.json`. It takes about 6 minutes and needs Chrome, a GPU and the `gh` CLI. It uses no
+language model: the same commit gives the same verdict.
+
+```sh
+bun run perf:check                 # measure, compare, sign the commit off on GitHub
+bun run perf:check --no-sign-off   # measure and compare only
+bun run perf:check --sign-off      # post the last result, for a commit pushed after it was checked
+bun run perf:check --update        # measure three times and write the limits anew (about 15 min)
+```
+
+It prints every metric with its limit and exits with 1 when one fails.
+
+**A pull request needs the sign-off.** The sign-off is the commit status `performance` on the pull
+request's head commit, and `master` requires it. `perf:check` posts it, as `success` or `failure`,
+only when the work tree is clean before and after the run and GitHub has the commit: then the
+status says what that commit measures. So commit, push, then run it. A new commit needs a new run,
+because the status belongs to one commit.
+
+The check does not run on GitHub: it needs a GPU and times that repeat, and GitHub's runners have
+neither. What runs there is the `Performance gate` workflow (`.github/workflows/performance.yml`,
+`scripts/perf-gate.ts`), which measures nothing. It looks at the files a pull request changes:
+
+- None matches `paths` in `performance.json` (documentation, concept art, sources of the art):
+  it posts `performance` = `success` itself. Such a pull request needs no run.
+- One matches (the game's code, what it ships, its dependencies, the perf tools): it posts
+  `pending` until `perf:check` signs the commit off.
+
+### What it measures
+
+| Group in `performance.json`        | Metrics                                                                                                                                                                                                                    | How exact                       |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `models`                           | each model's triangles and draw calls (`perf:models`)                                                                                                                                                                      | exact                           |
+| `download`                         | KB of what the page fetches, from the build: before the first frame (text as gzip), the models, the music                                                                                                                  | exact                           |
+| `phone`                            | the fixed fight: frames drawn, draw calls, triangles, 3D actor passes, clears, framebuffer binds, texture uploads, shader programs linked, the busiest frame, the title screen's draw calls; GPU memory; stalls over 50 ms | exact                           |
+| `phone`, `phone-cpu4x`, `software` | JS ms and GPU ms per tick, JS ms p95 and the time to the first frame at 4x CPU slowdown                                                                                                                                    | within a few percent, see below |
+| `scenario`                         | the frames of the fight in each profile                                                                                                                                                                                    | must be equal                   |
+
+The three profiles play the fixed-step fight of `perf:run` (below): 60 s of it on `phone` and
+`phone-cpu4x`, and the first 20 s on `software`, where a tick takes a quarter of a second to draw.
+The fight is the same on every run, so every count repeats to the last triangle, and its limit is
+the measured value. One more draw call in one frame fails the gate.
+
+Times do not repeat exactly. Their limits are 10% over the median of three runs (15% for the GPU
+time on `phone` and for the JS p95). A time over its limit is measured again, up to three runs, and the best counts: a
+busy machine only makes a time longer, never shorter. Still, run nothing heavy beside the check.
+The time limits hold for the machine in `machine`; on another one `perf:check` says so, and
+`--update` on `master` sets them for it.
+
+`scenario` guards the fight itself. If the fight has other frames than the limits were set on (the
+bot, the seed or the engine changed), no count can be compared, and the check fails with CHANGED.
+
+### When it fails
+
+- **OVER:** the change made the game slower, heavier or bigger. Fix that. `perf:run` and
+  `perf:models` (below) show where.
+- **A limit must go up** because the change is worth its cost (a new enemy, a new effect): that is
+  the user's decision. Ask, then run `bun run perf:check --update` and commit `performance.json`
+  with the change. The diff of that file shows the cost.
+- **Under a limit:** the check passes and says which limits can come down. Run `--update` to hold
+  the gain; a limit that stays loose lets the next regression through.
+- **NO LIMIT / NOT MEASURED:** a model was added or removed. `--update` adds or drops its limits.
+
+`--update` keeps a time limit that still fits (the new median is under it and within 10% of it), so
+limits that did not move stay out of the diff.
+
+The limits are where the game is, not where it should be: several are over the budgets below (the
+first download, the Stickman's triangles). The gate stops things getting worse; the budgets say
+what is left to do.
 
 ## Tools
 
-All four scripts write to `.cache/perf/` (git-ignored). None changes the game.
+All the scripts write to `.cache/perf/` (git-ignored). None changes the game.
 
-| Command                | What it measures                                                                                                                                                                                                                                                    | Needs         |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `bun run perf:models`  | Every GLB in `blender/models/`: triangles, vertices, draw calls, nodes, download size (raw and gzip), embedded textures, height in game px, triangle density, and which budget it is over. Static, no browser.                                                      | nothing       |
-| `bun run perf:run`     | The production build (`vite build`, served by `vite preview`) played by a bot in headless Chrome under six device profiles: load timings, frame times, the game's JS and GPU time per frame, draw calls, triangles, 3D actor passes, shader compiles, stalls, heap. | Chrome, a GPU |
-| `bun run perf:dev`     | Two checks that need the dev build's hooks: redundant redraws (frames that draw the same game tick again) and which parts of the Original's atlas pages the 3D game still draws.                                                                                    | Chrome, a GPU |
-| `bun run perf:profile` | Summarizes the CPU profile that `perf:run --profile` writes: the slowest functions, by their own time and with their callees.                                                                                                                                       | a profile     |
+| Command                | What it measures                                                                                                                                                                                                                                                                 | Needs         |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `bun run perf:models`  | Every GLB in `blender/models/`: triangles, vertices, draw calls, nodes, download size (raw and gzip), embedded textures, height in game px, triangle density, and which budget it is over. Static, no browser.                                                                   | nothing       |
+| `bun run perf:check`   | The gate, above: the models, the download and three profiles of `perf:run` against the limits in `performance.json`.                                                                                                                                                             | Chrome, a GPU |
+| `bun run perf:run`     | The production build (`vite build`, served by `vite preview`) played by a bot in headless Chrome under five device profiles: load timings, frame times, the game's JS and GPU time per frame, draw calls, triangles, 3D actor passes, shader compiles, stalls, heap, GPU memory. | Chrome, a GPU |
+| `bun run perf:dev`     | Two checks that need the dev build's hooks: redundant redraws (frames that draw the same game tick again) and which parts of the Original's atlas pages the 3D game still draws.                                                                                                 | Chrome, a GPU |
+| `bun run perf:profile` | Summarizes the CPU profile that `perf:run --profile` writes: the slowest functions, by their own time and with their callees.                                                                                                                                                    | a profile     |
 
 ### `perf:run` in detail
 
 ```sh
-bun run perf:run                                   # all six profiles, 60 s of play each (~9 min)
+bun run perf:run                                   # all five profiles, 60 s of the fight each
 bun run perf:run --seconds 30 phone phone-cpu4x    # some profiles, shorter
 bun run perf:run --no-build ...                    # reuse .cache/perf/dist
 bun run perf:run --seed 3 phone-cpu4x              # other enemies (the default seed is 12345)
+bun run perf:run --realtime phone                  # in real time, not with the fixed step
 bun run perf:run --passes phone software           # GPU time per render target
 bun run perf:run --profile phone-cpu4x             # + CPU profile, unminified build
 bun run perf:run --cdp http://127.0.0.1:9222 --port 4173   # a real phone, see below
@@ -33,8 +107,9 @@ page loads. It wraps `WebGL2RenderingContext` methods to count, per animation fr
 triangles, clears, framebuffer binds, MSAA resolves (`blitFramebuffer`), shader program links and
 texture uploads. It wraps `requestAnimationFrame` to time the game's frame callback (the "JS"
 column) and brackets the callback with an `EXT_disjoint_timer_query_webgl2` query (the "GPU"
-column: GPU time spent on the game's commands, not the vsync wait). Its own rAF loop cuts frames,
-so "frame ms" is the time between two displayed frames. Because the game skips rendering on display
+column: GPU time spent on the game's commands, not the vsync wait). It follows the size and format
+of every texture and renderbuffer, which gives the GPU memory (an estimate: a driver may pad). Its
+own rAF loop cuts frames, so "frame ms" is the time between two displayed frames. Because the game skips rendering on display
 frames whose state has not changed, the summary reports the share of animation frames that drew
 (`drew %`) and computes the draw-related columns (JS ms, GPU ms, draw calls, triangles and 3D actor
 passes) over frames that drew (`draws > 0`) rather than letting skipped frames distort the medians.
@@ -46,18 +121,36 @@ With `--passes` it times each render target instead of the whole frame (`fbN WxH
 Cast's multisampled target, `resolve` for its MSAA resolve, `canvas` for the screen) and averages
 over drawn frames.
 
-**Why runs repeat.** The probe seeds `Math.random` (`--seed`) and sets a 5000 high score in
-`localStorage`, so the tutorial is skipped and the same enemies come. The bot only presses keys
-(Enter, then turns every 2 s and alternates punch and kick every 300 ms), so it plays the shipped
-game without any hook. How well it plays depends on frame timing, and the bot plays badly: it
-usually loses within 20 s, and the rest of the play phase shows a picture that stands still. Compare
-a profile with itself across commits, not two profiles with each other.
+**The fixed step: every run plays the same fight.** The bot only presses keys (Enter, then it turns
+every 2 s and alternates punch and kick every 0.3 s), so it plays the shipped game without any
+hook. Three things make the fight the same one on every run, every machine and every profile of one
+screen size:
 
-**When runs stop repeating.** three.js takes the ids of its objects from the same `Math.random`. A
-commit that changes how many three.js objects are made before or during play therefore brings other
-enemies, and the fight is another one. The commits after the first review did that (the warm-up
-makes objects while loading). Then compare what does not depend on the fight: the work per second
-in the `fight` table at a like number of actors, and the fit of GPU time against actors.
+- _The clock._ From the Enter key on, the probe gives the page a clock that moves 1/60 s per
+  animation frame, however long the frame took. The game ticks on every second frame and draws
+  each tick once, also at 4x CPU slowdown and on SwiftShader, where it plays in slow motion. The
+  probe times the frames with the real clock.
+- _The keys._ The probe presses them inside the page on set frames, counted from the first frame
+  that draws a 3D actor. That frame is the same moment of the game in every run; React starts the
+  game a frame or two after Enter, as it finds the time.
+- _The random numbers._ The engine gets a seeded stream (`--seed`) of its own. three.js takes the
+  ids of its objects from `Math.random` too, and gets another stream, so a commit that makes other
+  three.js objects does not bring other enemies. (The engine keeps the `Math.random` it finds when
+  the game is made; three.js looks it up on every call. The probe swaps it in between. If the
+  engine stops asking the seeded stream, the run fails and says so.)
+
+A 5000 high score in `localStorage` skips the tutorial. With the default seed the bot is alive
+after 60 s, with up to 8 actors on screen. A fixed-step run ends before `--seconds` when the
+picture has stood still for 5 s of game time (the bot's Stickman has died).
+
+So the counts of a fight (frames, draw calls, triangles, actor passes) are equal from run to run,
+and a difference between two commits is the commit's. Times differ by a few percent. The fight
+changes only with the bot, the seed, the screen size or the engine.
+
+**`--realtime`** plays as a player's browser does: the page keeps the real clock, and the keys come
+from outside. A slow frame then makes the game catch up with two ticks in one frame, which the
+fixed step never shows. No two such runs play the same fight, and the bot usually loses within
+20 s. The reviews below up to "After recommendations 2–7" were measured this way.
 
 **Profiles.**
 
@@ -67,12 +160,12 @@ in the `fight` table at a like number of actors, and the fit of GPU time against
 | `phone`       | GPU, 844x390 landscape at 3x DPR (the game caps the canvas at 2x: 1386x780 px), touch             |
 | `phone-cpu4x` | `phone` with the CPU slowed 4x by DevTools: a mid-range phone's JS speed                          |
 | `phone-cpu6x` | `phone` with the CPU slowed 6x: a low-end phone's JS speed                                        |
-| `uncapped`    | `desktop` with vsync and the frame-rate limit off (see below)                                     |
 | `software`    | `phone` on SwiftShader (no GPU). Shader and fill-rate cost, magnified; a worst case, not a device |
 
-`uncapped` showed the headroom as its fps while the game drew on every animation frame. The game now
-draws once per tick, 30 times a second, so this profile's fps says nothing. The headroom is the JS
-plus GPU time of a drawn frame against the 33.3 ms between two ticks.
+The reviews below also list `uncapped` (`desktop` with vsync and the frame-rate limit off). It
+showed the headroom as its fps while the game drew on every animation frame. The game now draws
+once per tick, so the profile said nothing and is gone. The headroom is the JS plus GPU time of a
+drawn frame against the 33.3 ms between two ticks.
 
 CPU throttling slows JS only. **No profile slows the GPU**, so the GPU column is the development
 machine's GPU. A phone's GPU must be measured on the phone.
@@ -85,7 +178,9 @@ adb reverse tcp:4173 tcp:4173                               # the phone's localh
 bun run perf:run --cdp http://127.0.0.1:9222 --port 4173 --seconds 60
 ```
 
-It opens a tab in the phone's Chrome and measures it as it is (profile `device`, no emulation). Keep
+It opens a tab in the phone's Chrome and measures it as it is (profile `device`, no emulation). On a
+display that is not 60 Hz the fixed step plays the fight faster or slower than a player sees it
+(the work of a tick is right, the work of a second is not); add `--realtime` for that. Keep
 the phone on the charger and the screen on. The GPU column needs `EXT_disjoint_timer_query_webgl2`,
 which many Android GPUs offer; where it is missing the column shows `-` and the frame times still
 hold. iPhones cannot be driven this way; use Safari's Web Inspector (Timelines) by hand.
@@ -420,3 +515,26 @@ moves them one by one and the renderer finds materials by name, so merging them 
 4. Models over their budgets: the Stickman (14,968 triangles, 28 draws), the Skeleton's draws, the
    sheep by 3%, and the triangles of the crate and the four props.
 5. `public/music/brazilian-phonk/` is still deployed and unused (recommendation 8).
+
+## The gate's first limits (2026-12-09)
+
+Same machine. The limits in `performance.json` are the game after recommendations 2 to 7, measured
+by `bun run perf:check --update` on the fixed fight (default seed, 60 s, the bot alive at the end).
+The fixed fight is busier than the fights above: 4 3D actors at the median and 9 at most.
+
+| Budget                                   | The fixed fight                                                     |
+| ---------------------------------------- | ------------------------------------------------------------------- |
+| Game JS, 4 ms p95 at `phone-cpu4x`       | **4.9 ms** (3.1 ms per tick): over, with up to 9 actors on screen   |
+| Stall, none over 50 ms in play           | none on `phone`                                                     |
+| Triangles, 300k in the busiest scene     | 134k in the busiest frame (266 draw calls)                          |
+| Download before the first frame, 3 MB    | **3,835 KB**: over                                                  |
+| GPU memory, 256 MB                       | 184 MB: 128 MB of textures and 57 MB of renderbuffers, by the probe |
+| GPU, 8 ms p95 (on a phone: not measured) | 3.8 ms per tick on the RTX; 195 ms per tick on SwiftShader          |
+
+This answers "Still open", 3: a busy fight at 4x CPU slowdown is over the JS budget by a fifth.
+
+The gate was tried on a build with two of the optimizations taken out by hand. With every animation
+frame drawn again (recommendation 2 undone), `phone` failed on frames drawn (3,585 against 1,793),
+draw calls, triangles, 3D actor passes, clears, framebuffer binds and texture uploads, each about
+twice its limit. With the scissor rectangle off (recommendation 4 undone), `software` failed on GPU
+time per tick (280 ms against a limit of 215 ms).
