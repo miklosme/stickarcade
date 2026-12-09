@@ -1,7 +1,7 @@
 # StickArcade 3D
 
 This repo is the **3D graphics version** of
-[`miklosme/stickarcade`](https://github.com/miklosme/stickarcade), the faithful browser port of a
+[`miklosme/stickarcade-legacy`](https://github.com/miklosme/stickarcade-legacy), the faithful browser port of a
 2009 GameMaker arcade game. It started as a copy of that port. The goal is the same 2D game, with
 3D models in place of the character and prop sprites, in front of a repainted 2D stage.
 
