@@ -22,6 +22,7 @@ All four scripts write to `.cache/perf/` (git-ignored). None changes the game.
 bun run perf:run                                   # all six profiles, 60 s of play each (~9 min)
 bun run perf:run --seconds 30 phone phone-cpu4x    # some profiles, shorter
 bun run perf:run --no-build ...                    # reuse .cache/perf/dist
+bun run perf:run --seed 3 phone-cpu4x              # other enemies (the default seed is 12345)
 bun run perf:run --passes phone software           # GPU time per render target
 bun run perf:run --profile phone-cpu4x             # + CPU profile, unminified build
 bun run perf:run --cdp http://127.0.0.1:9222 --port 4173   # a real phone, see below
@@ -37,16 +38,26 @@ so "frame ms" is the time between two displayed frames. Because the game skips r
 frames whose state has not changed, the summary reports the share of animation frames that drew
 (`drew %`) and computes the draw-related columns (JS ms, GPU ms, draw calls, triangles and 3D actor
 passes) over frames that drew (`draws > 0`) rather than letting skipped frames distort the medians.
+The `fight` table is the play phase cut where the picture stops changing, which is where the bot's
+Stickman has died. It gives the work of one second of play (`JS ms per s`, `GPU ms per s`,
+`draw calls per s`). Use it to compare two builds that draw a different share of the frames: a
+per-frame median hides that one of them draws half as often.
 With `--passes` it times each render target instead of the whole frame (`fbN WxH`, `msaa` for the
 Cast's multisampled target, `resolve` for its MSAA resolve, `canvas` for the screen) and averages
 over drawn frames.
 
-**Why runs repeat.** The probe seeds `Math.random` and sets a 5000 high score in `localStorage`, so
-the tutorial is skipped and the same enemies come. The bot only presses keys (Enter, then turns
-every 2 s and alternates punch and kick every 300 ms), so it plays the shipped game without any
-hook. How well it plays depends on frame timing: slower profiles let more enemies pile up (the
-4x/6x CPU runs reach 17 actors on screen). Compare a profile with itself across commits, not two
-profiles with each other.
+**Why runs repeat.** The probe seeds `Math.random` (`--seed`) and sets a 5000 high score in
+`localStorage`, so the tutorial is skipped and the same enemies come. The bot only presses keys
+(Enter, then turns every 2 s and alternates punch and kick every 300 ms), so it plays the shipped
+game without any hook. How well it plays depends on frame timing, and the bot plays badly: it
+usually loses within 20 s, and the rest of the play phase shows a picture that stands still. Compare
+a profile with itself across commits, not two profiles with each other.
+
+**When runs stop repeating.** three.js takes the ids of its objects from the same `Math.random`. A
+commit that changes how many three.js objects are made before or during play therefore brings other
+enemies, and the fight is another one. The commits after the first review did that (the warm-up
+makes objects while loading). Then compare what does not depend on the fight: the work per second
+in the `fight` table at a like number of actors, and the fit of GPU time against actors.
 
 **Profiles.**
 
@@ -56,8 +67,12 @@ profiles with each other.
 | `phone`       | GPU, 844x390 landscape at 3x DPR (the game caps the canvas at 2x: 1386x780 px), touch             |
 | `phone-cpu4x` | `phone` with the CPU slowed 4x by DevTools: a mid-range phone's JS speed                          |
 | `phone-cpu6x` | `phone` with the CPU slowed 6x: a low-end phone's JS speed                                        |
-| `uncapped`    | `desktop` with vsync and the frame-rate limit off: the fps is the headroom                        |
+| `uncapped`    | `desktop` with vsync and the frame-rate limit off (see below)                                     |
 | `software`    | `phone` on SwiftShader (no GPU). Shader and fill-rate cost, magnified; a worst case, not a device |
+
+`uncapped` showed the headroom as its fps while the game drew on every animation frame. The game now
+draws once per tick, 30 times a second, so this profile's fps says nothing. The headroom is the JS
+plus GPU time of a drawn frame against the 33.3 ms between two ticks.
 
 CPU throttling slows JS only. **No profile slows the GPU**, so the GPU column is the development
 machine's GPU. A phone's GPU must be measured on the phone.
@@ -78,7 +93,9 @@ hold. iPhones cannot be driven this way; use Safari's Web Inspector (Timelines) 
 **Reading a run.** `.cache/perf/<profile>.json` holds every frame. Useful checks:
 
 - _Stalls:_ frames with `dt > 50`. If `programs > 0` in that frame or the one before, it was a
-  shader compile. If `js` and `gpu` are both small, the stall was outside the game's frame.
+  shader compile. If `js` and `gpu` are both small, the stall was outside the game's frame. One such
+  stall of 70–170 ms comes in every run on the frame after the game's last drawn frame, when the
+  fight is over and the end screen opens over the canvas. The `fight` table leaves it out.
 - _GPU per 3D actor:_ fit `gpu` against `blits` (one MSAA resolve per 3D actor drawn); the slope is
   the cost of one actor's pass.
 
@@ -266,3 +283,135 @@ node counts are the animation's CPU cost, and that is small.
 
 Measure again with `bun run perf:run` after each of 2–4, with the same profiles, and add the new
 results below the old ones rather than replacing them.
+
+## After recommendations 2–7 (2026-12-09)
+
+Same machine and tools as the review above. Recommendations 2 to 7 are done; 1 (a real phone) and 8
+are open. What each one changed is in `RENDERING.md` (redraws, warm-up, scissor rectangle), `ART.md`
+(atlas pages) and `MODELS.md` (compression, the Skeleton).
+
+### What changed, measured
+
+| Recommendation                | Before                                        | After                                                                                        |
+| ----------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 2. Draw only on a new tick    | 150 of 301 frames drew a tick again           | 0 of 151 drawn frames; 50% of the frames draw at 60 Hz                                       |
+| 3. Compile shaders at load    | 8 programs linked in play, stalls of 53–90 ms | 0 programs linked in play in every profile, no stall over 50 ms in a fight                   |
+| 4. Actor pass sized to actor  | full-screen clear, resolve and composite      | GPU per actor 0.52–0.58 → 0.22–0.26 ms (RTX); SwiftShader actor passes 117 → 25 ms per frame |
+| 5. Only `atlas-1` up front    | 6 pages, 2.44 MB, 96 MB of texture memory     | 1 page, 0.73 MB, 16 MB; the other five load when the Original's sprites show                 |
+| 6. Compress the models        | 14 GLB, 2.61 MB (1.25 MB gzip)                | 0.95 MB (0.54 MB gzip) as served, with the Skeleton change                                   |
+| 7. The Skeleton within budget | 28,384 triangles, 447 KB gzip, 512² textures  | 9,802 triangles, 176 KB gzip (about 120 KB as served), 256² textures, 24 draws               |
+
+The picture did not change. `bun run game:shot` views before and after: recommendations 2 to 5
+together gave the same pixels in 32 views (3D and 2D). With 6 and 7 the differences are single
+levels of colour and single edge pixels, plus the Skeleton's new mesh.
+
+### Measurements
+
+The bot's fight is not the review's fight (Tools, "When runs stop repeating"), and it is short: the
+bot loses after 10 to 13 s. So the first table is the work of one second of the fight, where the
+review's runs and these have a like number of 3D actors (`desktop`, `phone`: 3 at the median, 5 at
+most in both). The "before" numbers are the review's frames, cut the same way.
+
+| Profile | JS ms per s | GPU ms per s | draw calls per s | programs linked |
+| ------- | ----------- | ------------ | ---------------- | --------------- |
+| desktop | 35.4 → 23.5 | 144 → 67     | 4,390 → 2,550    | 8 → 0           |
+| phone   | 35.5 → 22.2 | 123 → 82     | 4,170 → 2,560    | 8 → 0           |
+
+`bun run perf:run`, the `fight` table (60 s of play asked for; JS, GPU and actors are over frames
+that drew):
+
+| Profile     | fight s | drew % | frame ms p95 / max | JS ms p50 / p95 | GPU ms p50 / p95 | 3D actors p50 / max | stalls > 50 ms (shader) | programs linked |
+| ----------- | ------- | ------ | ------------------ | --------------- | ---------------- | ------------------- | ----------------------- | --------------- |
+| desktop     | 13.4    | 50.3   | 16.8 / 17.6        | 0.7 / 1.1       | 2.1 / 3.8        | 3 / 5               | 0 (0)                   | 0               |
+| phone       | 13.4    | 50.4   | 16.8 / 23.6        | 0.7 / 0.9       | 2.5 / 4.3        | 3 / 5               | 0 (0)                   | 0               |
+| phone-cpu4x | 12.3    | 50.5   | 17.3 / 29.8        | 2.3 / 3.3       | 2.6 / 4.6        | 3 / 5               | 0 (0)                   | 0               |
+| phone-cpu6x | 9.8     | 50.1   | 18.6 / 33.8        | 3.0 / 4.7       | 2.3 / 4.0        | 3 / 3               | 0 (0)                   | 0               |
+| uncapped    | 13.4    | 41.8   | 17.3 / 17.9        | 0.7 / 1.1       | 2.1 / 4.0        | 3 / 5               | 0 (0)                   | 0               |
+| software    | 59.7    | 97.5   | 455 / 523          | 1.7 / 3.2       | 227 / 452        | 3 / 11              | 234 (0)                 | 0               |
+
+How to read it against the review:
+
+- **JS per drawn frame is not lower** (0.7 ms against 0.5 ms). The review's median mixed frames
+  with a new tick and cheaper frames that drew the old tick again; only the first kind is left.
+  The work per second is what fell, by about a third.
+- **The scissor rectangle halves an actor's GPU cost**, measured on the same build and the same
+  fight with the rectangle switched off by hand (table below). The fit against the review's runs
+  does not show it (0.22 to 0.45 ms per actor now, 0.16 to 0.26 ms then): a GPU that works on half
+  the frames takes longer for the same commands, so GPU times of a drawn frame cannot be compared
+  across the redraw change. A phone's tile GPU is limited by the pixels it fills more than an RTX
+  4070 Ti is, so it is expected to gain more, as SwiftShader does, but this is not measured.
+
+  | Profile     | GPU ms per actor, off → on | GPU ms per s of fight, off → on |
+  | ----------- | -------------------------- | ------------------------------- |
+  | desktop     | 0.52 → 0.22                | 100 → 67                        |
+  | phone       | 0.58 → 0.26                | 124 → 82                        |
+  | phone-cpu4x | 0.54 → 0.45                | 119 → 86                        |
+
+- **The busy fight was not measured again.** In the review the 4x and 6x runs reached 17 actors
+  and 4.4 ms and 7.9 ms of JS at p95. These fights stop at 5 actors (four other seeds at 4x: the
+  same). JS per actor on a drawn frame is about as before (0.31 ms against 0.30 ms at 4x, 0.66 ms
+  against 0.52 ms at 6x), so the JS budget of 4 ms p95 at `phone-cpu4x` is probably still missed
+  with 17 actors on screen, on half as many frames.
+- **One stall per run is left**, 70 to 150 ms, on the frame after the fight's last drawn frame (the
+  end screen opens over the canvas). The review saw the same stall and could not place it. The game
+  is not being played at that moment.
+- `software`: 4.0 fps with up to 11 actors against 3.2 fps with up to 7. Its title screen is as
+  slow as before (13 fps): at that speed every frame has a new tick to draw.
+
+GPU time by render target (`perf:run --passes`, 30 s, per drawn frame; the share of menu and play
+frames is not the same as in the review):
+
+| Render target                         | phone (RTX), ms/frame | software, ms/frame |
+| ------------------------------------- | --------------------- | ------------------ |
+| worldTarget, 1386x780                 | 1.23 → 1.21           | 67.8 → 64.6        |
+| Cast MSAA resolve                     | 0.41 → 0.12           | 57.4 → 1.4         |
+| Cast MSAA target (the actors' meshes) | 0.30 → 0.42           | 60.1 → 23.3        |
+| canvas (grayscale blit, UI)           | 0.11 → 0.19           | 6.7 → 5.9          |
+| mud band, 1386x78                     | 0.11 → 0.06           | - → 1.6            |
+| light-system targets (two small ones) | 0.17 → 0.30           | 11.7 → 12.2        |
+
+`bun run perf:dev`: 0 of 151 drawn frames drew a tick again (301 animation frames in 5 s, 30.2
+ticks per second). The Original's atlases are sampled as before: four sprites, all on `atlas-1.png`.
+
+Download and memory (static, from `.cache/perf/dist`):
+
+| Before the first frame             | Bytes                                   |
+| ---------------------------------- | --------------------------------------- |
+| JS + CSS                           | 1.60 MB (0.44 MB gzip), +8 KB gzip      |
+| the Original's atlases (`atlas-1`) | 0.73 MB (was 2.44 MB for six pages)     |
+| remade UI, new-style art, logo     | 1.35 MB                                 |
+| painted stage                      | 0.92 MB                                 |
+| sound effects                      | 0.48 MB                                 |
+| **total**                          | **about 4.0 MB (gzip JS), was 5.7 MB**  |
+| after it: 3D models (14 GLB)       | 0.95 MB (0.54 MB gzip), was 2.61 (1.25) |
+
+The JS grew by the meshopt decoder. Texture memory is about 100 MB (was 186 MB): the five pages
+that are not sampled are 1x1 placeholders, and the Skeleton's four textures are 256². With the
+Cast's render target that is about 160 MB of GPU memory against the budget of 256 MB.
+
+Load: the first frame is drawn 350 to 410 ms after navigation on the GPU profiles at full CPU
+speed, 1.0 s at 4x and 1.4 s at 6x CPU slowdown (local server, so no download time). The shaders
+compile after that, in the background, one step per animation frame.
+
+### Models
+
+`bun run perf:models` reads the source GLBs in `blender/models/`. Only the Skeleton changed:
+
+| Model    | Triangles      | Draws | gzip (source)   | Over budget   |
+| -------- | -------------- | ----- | --------------- | ------------- |
+| skeleton | 28,384 → 9,802 | 24    | 447 KB → 176 KB | draws 24 > 20 |
+
+84,102 triangles and 999 KB gzip for all ten models as sources; the game downloads them compressed
+(0.54 MB gzip). The Skeleton's 24 draw calls stay: its parts are separate meshes because the rig
+moves them one by one and the renderer finds materials by name, so merging them would change both.
+
+### Still open
+
+1. **Measure on a phone** (recommendation 1). It also shows how much the scissor rectangle
+   gains on a tile GPU.
+2. **The first download is 4.0 MB**, 1 MB over the budget. The four overlay sprites on `atlas-1`
+   would fit a small page (0.7 MB less); the rest is the remade UI and the stage.
+3. **A busy fight at 4x CPU** was not reached by the bot. Measure one before trusting the JS budget.
+4. Models over their budgets: the Stickman (14,968 triangles, 28 draws), the Skeleton's draws, the
+   sheep by 3%, and the triangles of the crate and the four props.
+5. `public/music/brazilian-phonk/` is still deployed and unused (recommendation 8).

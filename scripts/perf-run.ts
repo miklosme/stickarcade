@@ -2,10 +2,11 @@
 // under several devices. Prints a table and writes every frame to JSON. PERFORMANCE.md explains
 // the profiles, the metrics and how to read them.
 //
-//   bun run perf:run [--seconds N] [--out DIR] [--no-build] [--profile] [--passes] [profile ...]
+//   bun run perf:run [--seconds N] [--seed N] [--out DIR] [--no-build] [--profile] [--passes] [profile ...]
 //   bun run perf:run --cdp http://127.0.0.1:9222 --port 4173 [--seconds N]   (a real phone)
 //
 // Options:
+//   --seed N      the seed of Math.random (default 12345): another seed brings other enemies
 //   --passes      time each render target the frame draws into, not the frame as one (GPU only)
 //   --profile     record a CPU profile of the play phase, on an unminified build
 //   --cdp URL     do not start Chrome: open a tab in the browser whose DevTools endpoint is URL, and
@@ -49,11 +50,13 @@ const opt = (name: string) => {
 };
 const out = resolve(opt('--out') ?? `${root}/.cache/perf`);
 const seconds = Number(opt('--seconds') ?? 60);
+const seed = Number(opt('--seed') ?? 12345) | 0;
 const profileCpu = args.includes('--profile');
 const passes = args.includes('--passes');
 const cdpUrl = opt('--cdp');
 const asked = args.filter(
-  (a, i) => !a.startsWith('--') && !['--out', '--seconds', '--cdp', '--port'].includes(args[i - 1]!),
+  (a, i) =>
+    !a.startsWith('--') && !['--out', '--seconds', '--seed', '--cdp', '--port'].includes(args[i - 1]!),
 );
 
 interface Profile {
@@ -92,7 +95,7 @@ for (const name of chosen)
 const PAGE_PROBE = (passes: boolean) =>
   `(() => {
   // a seeded Math.random (mulberry32), so every run meets the same enemies
-  let seed = 12345;
+  let seed = ${seed};
   Math.random = () => { let t = (seed += 0x6d2b79f5); t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   // a high score of 5000 skips the tutorial (engine.ts start())
@@ -397,7 +400,28 @@ function summarize(frames: Frame[], durationS: number) {
     ),
     programsLinked: frames.reduce((s, f) => s + f.programs, 0),
     uploads: frames.reduce((s, f) => s + f.uploads, 0),
+    /** The work of one second: it compares two builds that draw a different share of the frames. */
+    seconds: durationS,
+    jsPerS: frames.reduce((s, f) => s + f.js, 0) / durationS,
+    gpuPerS: gpu.length ? gpu.reduce((s, g) => s + g, 0) / durationS : NaN,
+    drawsPerS: frames.reduce((s, f) => s + f.draws, 0) / durationS,
   };
+}
+
+/**
+ * The play frames of the fight: up to the last drawn frame whose work differs from the drawn frame
+ * before it. When the bot's Stickman dies the picture stands still for the rest of the play phase,
+ * and those frames say nothing about a fight.
+ */
+function fightFrames(play: Frame[]) {
+  let end = 0;
+  let before: Frame | undefined;
+  play.forEach((f, i) => {
+    if (f.draws === 0) return;
+    if (before && (f.draws !== before.draws || f.tris !== before.tris)) end = i + 1;
+    before = f;
+  });
+  return play.slice(0, end);
 }
 
 // --- one profile ----------------------------------------------------------------------------------
@@ -517,6 +541,10 @@ async function measure(name: string, p: Profile) {
         },
       ]),
     );
+    const play = frames.filter((f) => f.phase === 'play');
+    const fight = fightFrames(play);
+    const fightS = fight.length ? (fight.at(-1)!.t - (play[0]!.t - play[0]!.dt)) / 1000 : 0;
+    phases.fight = { ...summarize(fight, fightS || 1), longtasks: 0 };
     const drawnCount = (data.frames as Frame[]).filter((f) => f.draws > 0).length || 1;
     const passTable = Object.entries(
       data.passes as Record<string, { gpu: number; segments: number; draws: number }>,
@@ -594,6 +622,28 @@ for (const phase of ['menu', 'play']) {
     }),
   );
 }
+console.log(
+  '\nfight (the play phase until the picture stands still: the bot has lost; work per second of it)',
+);
+console.table(
+  results.map((r) => {
+    const s = r.phases.fight!;
+    return {
+      profile: r.profile,
+      seconds: f1(s.seconds),
+      'drew %': f1(s.drawnShare * 100),
+      'frame ms p95/max': `${f1(s.dtP95)} / ${f1(s.dtMax)}`,
+      'JS ms per s': f1(s.jsPerS),
+      'GPU ms per s': f1(s.gpuPerS),
+      'draw calls per s': f0(s.drawsPerS),
+      'JS ms p50/p95': `${f1(s.jsP50)} / ${f1(s.jsP95)}`,
+      'GPU ms p50/p95': `${f1(s.gpuP50)} / ${f1(s.gpuP95)}`,
+      'actor passes p50/max': `${f0(s.blitsP50)} / ${s.blitsMax}`,
+      'hitches >50ms (with shader link)': `${s.hitches} (${s.hitchesWithLink})`,
+      'programs linked': s.programsLinked,
+    };
+  }),
+);
 if (passes)
   for (const r of results) {
     console.log(`\nGPU time by render target, ${r.profile} (per drawn frame, menu and play together)`);
