@@ -2,31 +2,43 @@
 // and measures nothing. .github/workflows/performance.yml runs it on every pull request, from the
 // base branch: a pull request cannot change the rules it is judged by.
 //
-//   bun scripts/perf-gate.ts <pull request number> <head sha>      (needs GH_TOKEN, GITHUB_REPOSITORY)
+//   bun scripts/perf-gate.ts <pull request number> <head sha>      (needs GH_TOKEN, GITHUB_REPOSITORY, DEFAULT_BRANCH)
 //   bun scripts/perf-gate.ts <pull request number> <head sha> --dry-run     say it, post nothing
 //
 // The check itself, `bun run perf:check`, needs a GPU and repeatable timings, so it runs on the
 // developer's machine and signs the commit off with the commit status `performance`. That status
 // is the required check of the default branch. This script posts it as `success` when no changed
 // file matches `paths` in performance.json: there is nothing to measure. Otherwise it posts
-// nothing, and the pull request waits for the sign-off.
+// nothing, and the pull request waits for the sign-off. It speaks only for pull requests into the
+// default branch: a status stays on its commit, and a pull request into another branch can be
+// pointed at the default branch later, where the same commit changes other files.
 import { $ } from 'bun';
 import { STATUS_CONTEXT, loadConfig, performanceFiles, postStatus } from './perf-status';
 
 if (import.meta.main) {
   const [pr, sha, flag] = process.argv.slice(2);
   const repo = process.env.GITHUB_REPOSITORY;
-  if (!pr || !sha || !repo)
+  const defaultBranch = process.env.DEFAULT_BRANCH;
+  if (!pr || !sha || !repo || !defaultBranch)
     throw new Error('usage: bun scripts/perf-gate.ts <pull request number> <head sha> [--dry-run]');
   const changed = (
     await $`gh api repos/${repo}/pulls/${pr}/files --paginate --jq ${'.[] | .filename, (.previous_filename // empty)'}`.text()
   )
     .split('\n')
     .filter(Boolean);
-  // the file list is the pull request's as it is now: say nothing about a commit it has left behind
-  const head = (await $`gh api repos/${repo}/pulls/${pr} --jq .head.sha`.text()).trim();
+  // the file list is the pull request's as it is now: say nothing about a commit it has left
+  // behind, or when it does not go into the default branch
+  const [head, base] = (await $`gh api repos/${repo}/pulls/${pr} --jq ${'.head.sha, .base.ref'}`.text())
+    .trim()
+    .split('\n');
   if (head !== sha) {
     console.log(`The pull request has moved on to ${head}: nothing to say about ${sha}`);
+    process.exit(0);
+  }
+  if (base !== defaultBranch) {
+    console.log(
+      `The pull request goes into ${base}, not ${defaultBranch}: ${STATUS_CONTEXT} is not set here`,
+    );
     process.exit(0);
   }
   const hits = performanceFiles(changed, (await loadConfig()).paths);

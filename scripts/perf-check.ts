@@ -435,7 +435,8 @@ if (import.meta.main) {
       const seconds = RUNS.find((r) => r.profile === profile)!.seconds;
       for (const again of profileMetrics(profile, await runProfile(profile, seconds, false))) {
         const m = metrics.find((x) => x.id === again.id && !x.scenario === !again.scenario)!;
-        if (m.time) m.value = Math.min(m.value, again.value);
+        // the best run that measured it: a run without a GPU sample gives NaN
+        if (m.time) m.value = Math.min(...[m.value, again.value].filter(Number.isFinite), Infinity);
         else if (m.value !== again.value)
           throw new Error(
             `${m.id} was ${m.value} and is ${again.value} in the next run: the fight does not repeat`,

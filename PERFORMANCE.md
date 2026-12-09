@@ -36,7 +36,8 @@ neither. What runs there is the `Performance gate` workflow (`.github/workflows/
   nothing, and the pull request waits for the sign-off of `perf:check`.
 
 The workflow runs from the base branch (`pull_request_target`) and reads `paths` there, so a pull
-request cannot change the rules it is judged by. It never runs the pull request's code.
+request cannot change the rules it is judged by. It never runs the pull request's code. It speaks
+only for pull requests into `master`; one into another branch needs the sign-off of `perf:check`.
 
 ### What it measures
 
