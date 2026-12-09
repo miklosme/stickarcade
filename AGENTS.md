@@ -1,7 +1,7 @@
 # StickArcade 3D
 
 This repo is the **3D graphics version** of
-[`miklosme/stickarcade`](https://github.com/miklosme/stickarcade), the faithful browser port of a
+[`miklosme/stickarcade-legacy`](https://github.com/miklosme/stickarcade-legacy), the faithful browser port of a
 2009 GameMaker arcade game. It started as a copy of that port. The goal is the same 2D game, with
 3D models in place of the character and prop sprites, in front of a repainted 2D stage.
 
@@ -175,16 +175,39 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
 - `ANIMATION.md`: read it before touching `src/anim/`, giving a model a pose solver, changing how a
   model is posed from its rig, or showing an animation to the user. It holds the solver's rules, the
   animation controls of the viewer and the widget that plays an animation inline in a T3 Code thread.
-- `PERFORMANCE.md`: read it before a release, before changing how a frame is drawn, and before adding
-  or growing a 3D model or a texture. It holds the budgets, the tools that measure the game against
-  them (`bun run perf:models`, `perf:run`, `perf:dev`, `perf:profile`), how to run them on a real
-  phone, and the results of each review.
+- `PERFORMANCE.md`: read it before a release, before changing how a frame is drawn, before adding
+  or growing a 3D model or a texture, and when `bun run perf:check` fails. It holds the performance
+  gate and its limits (`performance.json`), the budgets, the tools that measure the game against
+  them (`bun run perf:check`, `perf:models`, `perf:run`, `perf:dev`, `perf:profile`), how to run
+  them on a real phone, and the results of each review.
 - `docs/3D_PIPELINE.md` is a proposal that is not being followed yet. Ignore it when making
   decisions; use it for inspiration only.
 
 ## Git
 
 When asked to commit, commit on `master`. Make a branch only when the user asks for a pull request.
+
+## Performance gate
+
+The commit status `performance` says that a commit passed `bun run perf:check`. A pull request
+shows it among its checks, and the `Deploy to GitHub Pages` action fails for a commit that nothing
+signed off. Nothing else enforces it: there is no branch protection and no required check, by the
+user's decision (2026-12-09). Don't propose them. So every pull request you open gets the status.
+For one that changes no file in `paths` of `performance.json` (documentation, concept art),
+GitHub sets it. For every other one, you set it:
+
+1. Commit, and push the branch. The work tree must be clean.
+2. Run `bun run perf:check` (about 6 minutes; Chrome, a GPU and `gh`). Run nothing heavy beside it:
+   it measures times. It compares the game with the limits in `performance.json` and, when the
+   work tree is clean, posts the status on `HEAD`.
+3. Run it again after every new commit or rebase: the status belongs to one commit.
+
+A commit made straight on `master` needs no run of its own. The deploy needs the sign-off of what
+it ships, so run the check on `master` before a deploy, when a commit since the last sign-off
+changed a file in `paths` (`bun scripts/perf-deploy.ts` says so; `PERFORMANCE.md`, "The deploy").
+
+When it fails, fix the regression. Never raise a limit (`bun run perf:check --update`) without the
+user's approval: say what the change costs and ask. `PERFORMANCE.md`, "The gate", has the rest.
 
 ## Tooling
 

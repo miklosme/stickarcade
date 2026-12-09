@@ -1,0 +1,36 @@
+# The GitHub half of the performance gate (PERFORMANCE.md, "The gate"). It measures nothing: the
+# check needs a GPU and runs on the developer's machine (`bun run perf:check`), which signs the
+# commit off with the commit status `performance`. A pull request shows that status among its
+# checks; nothing requires it there. The deploy does (deploy.yml). This workflow sets it for the
+# pull requests that need no measurement, because none of their files can change the game's
+# performance (`paths` in performance.json).
+#
+# It runs on `pull_request_target`, so the workflow, the script and the paths are the base
+# branch's: a pull request cannot change the rules it is judged by. It never checks out or runs
+# the pull request's code; it only reads the list of its files.
+name: Performance gate
+
+on:
+  pull_request_target:
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: performance-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+      - run: bun scripts/perf-gate.ts "$PR" "$SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}

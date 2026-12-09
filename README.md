@@ -2,14 +2,17 @@
   <img src="public/share/1.jpg" alt="StickArcade: a stick figure kicks a bean into the sky while four more charge at him across a farm" width="100%" />
 </h1>
 
-<p align="center">
-  <b>A 2009 stick-figure arcade game, rebuilt with 3D graphics.</b><br />
-  The gameplay stays frame-for-frame the original's. Everything you see is new.
-</p>
+<h1 align="center">
+  <b>StickArcade</b>
+</h1>
 
 <p align="center">
-  <a href="https://miklosme.github.io/stickarcade/"><b>▶ Play it in your browser</b></a>
+  <b>Stick-figure arcade game in 3D.</b><br />
 </p>
+
+<h2 align="center">
+  <a href="https://miklosme.github.io/stickarcade/"><b>▶ Play it in your browser ◀</b></a>
+</h2>
 
 <p align="center">
   <img src="public/share/2.jpg" alt="The stickman punches the Skeleton's shield in front of the windmill" width="32%" />
@@ -17,9 +20,9 @@
   <img src="public/share/4.jpg" alt="The stickman stands surrounded by the Skeleton, beans, a sheep and an octopus" width="32%" />
 </p>
 
-[StickArcade](https://github.com/miklosme/stickarcade) is an arcade game I made in highschool. The
-original was a GameMaker project. [`miklosme/stickarcade`](https://github.com/miklosme/stickarcade)
-is its faithful browser port, built with `GPT-6 Astra`; play it at <https://stickarcade.miklos.dev>.
+[StickArcade](https://github.com/miklosme/stickarcade-legacy) is an arcade game I made in highschool. The
+original was a GameMaker project. [`miklosme/stickarcade-legacy`](https://github.com/miklosme/stickarcade-legacy)
+is its faithful browser port, built with `GPT-6 Astra`.
 This repo started as a copy of that port and gives it 3D graphics.
 
 **Why:** I use this project to learn how to make state-of-the-art 3D graphics with coding agents.
@@ -66,23 +69,6 @@ It stays the same 2D game. Only the graphics change.
   overlays stay the original's.
 - **Target look:** the polished 3D look of a top-earning mobile game.
 
-## Roadmap
-
-Turning 2D drawings straight into 3D animation tends to come out unfaithful, so the animations go
-through rigs that a human checks first.
-
-1. **Rigs: done.** Every animated sprite (400 frames across the five characters and the crates)
-   has a rig: one pose per original frame.
-2. **Review: done.** I checked each pose over the original art in the rig review page and reported
-   problems in words; an AI agent fixed the data. See [RIGGING.md](RIGGING.md).
-3. **Concept art: done.** Image-model pictures of every object set the look. See
-   [concept-art/](concept-art/README.md).
-4. **3D models: in the game.** Models for all five characters and the crate are built in Blender through
-   the Blender MCP server (`blender/models/`). See [MODELS.md](MODELS.md).
-5. **Rigged 3D in the game: playable.** All six models are posed from their reviewed rigs, lit by the
-   stage's sun, and drawn in the game with contact shadows, alongside new-style 2D sprites for
-   pick-ups and particles. See [ANIMATION.md](ANIMATION.md) and [RENDERING.md](RENDERING.md).
-
 ## Run
 
 ```sh
@@ -106,7 +92,8 @@ bun run preview
 ## Publish
 
 The game is published to GitHub Pages at <https://miklosme.github.io/stickarcade/> by the "Deploy
-to GitHub Pages" action, which only runs when started by hand (Actions, "Run workflow").
+to GitHub Pages" action, which only runs when started by hand (Actions, "Run workflow"). It
+deploys only a commit that passed the performance gate (`PERFORMANCE.md`, "The gate").
 
 The X button on the score screen opens a post with the score and a link to one of four Share
 pages, picked at random. Each page shows one of the illustrations at the top of this file as the
