@@ -11,7 +11,14 @@
 // index.html carries the tags of the first card by hand. Needs ImageMagick.
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { SHARE_CARDS, SITE_DESCRIPTION, SITE_TITLE, shareImageUrl, sharePageUrl } from '../src/share';
+import {
+  SHARE_CARDS,
+  SITE_DESCRIPTION,
+  SITE_TITLE,
+  shareImageUrl,
+  shareLandingQuery,
+  sharePageUrl,
+} from '../src/share';
 
 const W = 1200,
   H = 630; // the size X and Open Graph ask for a large card
@@ -28,6 +35,7 @@ const LOGO_AT: Record<string, string> = {
 const root = resolve(import.meta.dir, '..');
 const renders = `${root}/concept-art/renders/09-share`;
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const landing = (n: number) => esc(shareLandingQuery(n));
 
 await mkdir(`${root}/public/share`, { recursive: true });
 for (const [i, card] of SHARE_CARDS.entries()) {
@@ -76,13 +84,13 @@ for (const [i, card] of SHARE_CARDS.entries()) {
     <meta name="twitter:description" content="${esc(SITE_DESCRIPTION)}" />
     <meta name="twitter:image" content="${image}" />
     <meta name="twitter:image:alt" content="${esc(card.alt)}" />
-    <meta http-equiv="refresh" content="0; url=../../" />
+    <meta http-equiv="refresh" content="0; url=../../${landing(n)}" />
     <script>
-      location.replace('../../');
+      location.replace('../../${shareLandingQuery(n)}');
     </script>
   </head>
   <body>
-    <a href="../../">Play ${SITE_TITLE}</a>
+    <a href="../../${landing(n)}">Play ${SITE_TITLE}</a>
   </body>
 </html>
 `,

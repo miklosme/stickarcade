@@ -32,6 +32,9 @@ export const SHARE_CARDS = [
 ] as const;
 
 export const sharePageUrl = (card: number) => `${SITE_URL}s/${card}/`;
+/** The query a Share page adds when it sends a visitor on, so analytics sees which post brought them. */
+export const shareLandingQuery = (card: number) =>
+  `?utm_source=x&utm_medium=social&utm_content=share-${card}`;
 export const shareImageUrl = (card: number) => `${SITE_URL}share/${card}.jpg`;
 
 /** The address that opens X's composer with the score and a Share page picked at random. */
