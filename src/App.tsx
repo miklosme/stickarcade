@@ -15,6 +15,13 @@ import {
   type MenuState,
 } from './game/menu';
 import { InputDeviceTracker, KEYBOARD_MEDIA_QUERY } from './game/input-device';
+import {
+  FULLSCREEN_EVENTS,
+  fullscreenSupported,
+  isFullscreen,
+  isSmallTouchScreen,
+  toggleFullscreen,
+} from './game/fullscreen';
 import { Scoreboard } from './game/scores';
 import { GameAudio } from './game/audio';
 import { GameMusic } from './game/music';
@@ -167,6 +174,10 @@ function Scene({
 }
 export default function App() {
   const [size, setSize] = useState(() => layout(window.innerWidth, window.innerHeight));
+  // The fullscreen toggle is offered on phones only, where the browser chrome takes a large share
+  // of the screen, and only where the browser can put a page in fullscreen.
+  const [fullscreenOffered, setFullscreenOffered] = useState(false);
+  const [fullscreen, setFullscreen] = useState(() => isFullscreen(document));
   const game = useMemo(() => {
     let board: Scoreboard;
     try {
@@ -362,6 +373,7 @@ export default function App() {
     const media = window.matchMedia('(pointer: coarse)');
     const fineMedia = window.matchMedia(KEYBOARD_MEDIA_QUERY);
     const resize = () => {
+      setFullscreenOffered(fullscreenSupported(document) && isSmallTouchScreen(window));
       const next = layout(window.innerWidth, window.innerHeight);
       game.resize(next.logicalWidth);
       game.mobile = media.matches || navigator.maxTouchPoints > 0;
@@ -371,6 +383,8 @@ export default function App() {
     };
     resize();
     window.addEventListener('resize', resize);
+    const fullscreenChange = () => setFullscreen(isFullscreen(document));
+    for (const type of FULLSCREEN_EVENTS) document.addEventListener(type, fullscreenChange);
     media.addEventListener('change', resize);
     fineMedia.addEventListener('change', resize);
     const handled = (key: string) =>
@@ -422,6 +436,7 @@ export default function App() {
     document.addEventListener('visibilitychange', visibility);
     return () => {
       window.removeEventListener('resize', resize);
+      for (const type of FULLSCREEN_EVENTS) document.removeEventListener(type, fullscreenChange);
       media.removeEventListener('change', resize);
       fineMedia.removeEventListener('change', resize);
       window.removeEventListener('keydown', down);
@@ -435,6 +450,14 @@ export default function App() {
     if (id === 'sound') {
       audio.setEnabled(!audio.enabled);
       update();
+      return;
+    }
+    if (id === 'fullscreen') {
+      const orientation = (screen as { orientation?: { lock?: (o: 'landscape') => Promise<void> } })
+        .orientation;
+      toggleFullscreen(document, orientation).catch((error) =>
+        console.warn('Unable to toggle fullscreen', error),
+      );
       return;
     }
     if (id === 'play') dispatch({ type: 'PLAY', tutorial: false });
@@ -461,7 +484,7 @@ export default function App() {
       y: ((event.clientY - rect.top) * HEIGHT) / rect.height,
     };
   };
-  const startGesture = (event: React.PointerEvent<HTMLDivElement>) => {
+  const startGesture = (event: React.PointerEvent<HTMLElement>) => {
     if (event.button !== 0 || menuStateRef.current !== 'playing') return;
     audio.unlock();
     if (event.pointerType === 'touch') {
@@ -475,7 +498,7 @@ export default function App() {
     gestures.current.set(event.pointerId, { anchor: p.x, movement });
     if (!movement) game.attack(p.y < GROUND_LINE ? 'punch' : 'kick');
   };
-  const moveGesture = (event: React.PointerEvent<HTMLDivElement>) => {
+  const moveGesture = (event: React.PointerEvent<HTMLElement>) => {
     const gesture = gestures.current.get(event.pointerId);
     if (!gesture?.movement) return;
     const p = point(event),
@@ -486,29 +509,32 @@ export default function App() {
       game.touchMove(direction);
     }
   };
-  const endGesture = (event: React.PointerEvent<HTMLDivElement>) => {
+  const endGesture = (event: React.PointerEvent<HTMLElement>) => {
     const wasMoving = gestures.current.get(event.pointerId)?.movement;
     gestures.current.delete(event.pointerId);
     if (wasMoving && !Array.from(gestures.current.values()).some((g) => g.movement)) game.touchMove(0);
   };
   const promptOpen = isPromptState(menuState);
   return (
-    <main>
+    // Gestures are read on the whole viewport, not just the game: a touch in the black margins
+    // around the 16:9 view counts as a touch at that point beyond the view's edge.
+    <main
+      onPointerDownCapture={(event) => {
+        if (event.pointerType === 'touch') inputDevice.onTouch();
+      }}
+      onPointerDown={startGesture}
+      onPointerMove={moveGesture}
+      onPointerUp={endGesture}
+      onPointerCancel={endGesture}
+      onLostPointerCapture={endGesture}
+      onContextMenu={(event) => event.preventDefault()}
+    >
       <div
         ref={stage}
         className="game"
         role="application"
         aria-label="StickArcade. Left and right arrows to move, S to punch, D to kick. On touch screens, swipe the left side to move; tap the right side above the ground line to punch or below it to kick."
         style={{ width: size.width, height: size.height }}
-        onPointerDownCapture={(event) => {
-          if (event.pointerType === 'touch') inputDevice.onTouch();
-        }}
-        onPointerDown={startGesture}
-        onPointerMove={moveGesture}
-        onPointerUp={endGesture}
-        onPointerCancel={endGesture}
-        onLostPointerCapture={endGesture}
-        onContextMenu={(event) => event.preventDefault()}
       >
         {textures && castRef.current && loadOriginalPageRef.current && (
           <Canvas
@@ -576,6 +602,47 @@ export default function App() {
                       backgroundImage: `url(${assetUrl(soundSprite.file)})`,
                       backgroundSize: soundSprite.backgroundSize,
                       backgroundPosition: soundSprite.backgroundPosition,
+                    }}
+                  />
+                )}
+              </button>
+            );
+          })()}
+        {textures &&
+          fullscreenOffered &&
+          (menuState === 'menu' || menuState === 'paused') &&
+          (() => {
+            const sprite = uiSpriteStyle('s_button_fullscreen', fullscreen ? 1 : 0, size.scale);
+            return (
+              <button
+                type="button"
+                className="sound-button"
+                aria-label="Full screen"
+                aria-pressed={fullscreen}
+                title={fullscreen ? 'Exit full screen' : 'Full screen'}
+                style={{
+                  right: (16 + 48 + 12) * size.scale,
+                  bottom: 16 * size.scale,
+                  width: 48 * size.scale,
+                  height: 48 * size.scale,
+                }}
+                onPointerDown={(event) => event.stopPropagation()}
+                onPointerUp={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  action('fullscreen');
+                }}
+              >
+                {sprite && (
+                  <span
+                    className="sound-button-sprite"
+                    aria-hidden="true"
+                    style={{
+                      width: sprite.width,
+                      height: sprite.height,
+                      backgroundImage: `url(${assetUrl(sprite.file)})`,
+                      backgroundSize: sprite.backgroundSize,
+                      backgroundPosition: sprite.backgroundPosition,
                     }}
                   />
                 )}

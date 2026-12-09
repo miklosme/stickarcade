@@ -71,9 +71,9 @@ Adding a sprite is adding `art/<sprite>/0.png` (and any further frames) and runn
 
 ## Remade 2D UI sprites (`src/game/ui.json`)
 
-The 41 drawn UI sprites (55 frames: 24 remade Original UI sprites across buttons, HUD panels, HUD
+The 42 drawn UI sprites (57 frames: 24 remade Original UI sprites across buttons, HUD panels, HUD
 icons, score digits `s_font_score`, text banners and tutorial gesture hands, plus the 2-frame
-sound-toggle button `s_button_sound`, 4 two-frame keyboard tutorial keycaps `s_key_{left,right,s,d}`,
+sound-toggle button `s_button_sound`, the 2-frame fullscreen toggle `s_button_fullscreen`, 4 two-frame keyboard tutorial keycaps `s_key_{left,right,s,d}`,
 3 keyboard tutorial text banners `s_text_{move_keys,punch_key,kick_key}`, the wooden scoreboard
 pieces `s_scoreboard_panel` and `s_scoreboard_badge`, and the 7 in-game prompt sprites
 `s_prompt_panel`, `s_button_{leave,ok,cancel}`, `s_text_{leave_title,leave_body,your_name}`) and
@@ -84,12 +84,12 @@ each Original sprite's exact size and origin (or explicit `customSize` for custo
 exact Original glyph `shift` / baseline metrics for bitmap fonts), and packed into
 `public/assets/ui-*.webp` with manifest `src/game/ui.json`.
 
-- **Source sheets:** `concept-art/prompts/jobs-ui.ts` defines thirteen 16:9 layout-card jobs
-  (`ui-buttons-main`, `ui-icons`, `ui-tiles`, `ui-hud-panels`, `ui-digits`, `ui-texts`,
+- **Source sheets:** `concept-art/prompts/jobs-ui.ts` defines fourteen 16:9 layout-card jobs
+  (`ui-buttons-main`, `ui-icons`, `ui-tiles`, `ui-tiles-fullscreen`, `ui-hud-panels`, `ui-digits`, `ui-texts`,
   `ui-banners`, `ui-hands`, `ui-keys`, `ui-texts-keyboard`, `ui-scoreboard`, `ui-prompts-board`,
   `ui-prompts-texts`) on flat chroma-key green (`#00ff00`). `bun run ui:art [name ...] [--force]`
   (`scripts/ui-art.ts`) draws each layout card from `src/game/original.json` (or a procedural
-  `cardGuide` for replaced/custom pieces: the X share tile, sound-toggle frames, keycaps, keyboard
+  `cardGuide` for replaced/custom pieces: the X share tile, sound-toggle and fullscreen-toggle frames, keycaps, keyboard
   banners and the wooden scoreboard pieces), invokes the Google image model
   (`google/gemini-nano-banana-2.1`) with the wood logo as style reference, and saves lossless WebP
   copies + `.prompt.txt` under `concept-art/renders/08-ui/`. A slot can space its card's glyphs
@@ -121,7 +121,8 @@ exact Original glyph `shift` / baseline metrics for bitmap fonts), and packed in
   `Batch.text(..., 'font_highscore' | 'font_bigscore', ...)` resolves `ui.fonts` when
   `Batch.original` is `false`. Setting `GameRenderer.sprites = true` restores the Original's UI
   sprites and bitmap fonts everywhere. HTML overlay controls like the sound toggle
-  (`s_button_sound`, frames 0 = on, 1 = off) slice their frame from `ui.pages` via `uiSpriteStyle()`
+  (`s_button_sound`, frames 0 = on, 1 = off) and the fullscreen toggle (`s_button_fullscreen`,
+  frames 0 = enter, 1 = exit; shown on phones only, `src/game/fullscreen.ts`) slice their frame from `ui.pages` via `uiSpriteStyle()`
   in `src/game/render.ts`.
 - **Left as the Original's:** single-colour alpha-gradient overlays (`s_pause_fade`,
   `s_tutorial_fade`, `s_glow_immortal`, `s_hero_highlight`), and sprites the game never draws

@@ -128,8 +128,32 @@ async function renderCardGuide(
       <circle cx="92" cy="178" r="24"/>
       <circle cx="172" cy="162" r="24"/>
     </g>`;
+    // Four L-shaped corner brackets (each two rects), mirrored into the four corners of the tile.
+    const brackets = (corner: number, armLength: number, inward: boolean) => {
+      const t = 22;
+      const parts: string[] = [];
+      for (const [fx, fy] of [
+        [false, false],
+        [true, false],
+        [false, true],
+        [true, true],
+      ] as const) {
+        const mx = (x: number, w: number) => (fx ? 256 - x - w : x);
+        const my = (y: number, h: number) => (fy ? 256 - y - h : y);
+        // Outward: the bracket's corner sits at (corner, corner) and its arms run toward the centre.
+        // Inward: the corner sits at (corner + armLength - t, ...) and its arms run back toward the tile edge.
+        const c = inward ? corner + armLength - t : corner;
+        parts.push(`<rect x="${mx(corner, armLength)}" y="${my(c, t)}" width="${armLength}" height="${t}"/>`);
+        parts.push(`<rect x="${mx(c, t)}" y="${my(corner, armLength)}" width="${t}" height="${armLength}"/>`);
+      }
+      return `<g fill="#f3ebd8">${parts.join('')}</g>`;
+    };
     let inner = '';
-    if (guide === 'x-tile') {
+    if (guide === 'fullscreen-enter') {
+      inner = brackets(52, 66, false);
+    } else if (guide === 'fullscreen-exit') {
+      inner = brackets(52, 66, true);
+    } else if (guide === 'x-tile') {
       inner = `<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" transform="translate(41.3 41.6) scale(7.2)" fill="#f3ebd8"/>`;
     } else if (guide === 'sound-on') {
       inner = notes('#f3ebd8');

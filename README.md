@@ -109,6 +109,11 @@ their pictures from `concept-art/renders/09-share/`; the address and the post's 
 - **Touch:** drag/swipe the left half to move; lift to stop. Tap the right
   playfield above the ground line to punch or below it to kick (the split is
   `GROUND_LEVEL - 70`). Movement and attacks support simultaneous touches.
+  The whole screen takes touches: the black margins beside the game count as
+  the side they are on.
+- **Full screen:** on phones, the menu and the pause screen have a full-screen
+  button next to the sound button where the browser supports it. On iPhone,
+  whose Safari has none, add the game to the Home Screen to play it full screen.
 
 The original tutorial automatically plays when the best score is below 3,000.
 Move more than 400 game pixels in both directions to complete the movement

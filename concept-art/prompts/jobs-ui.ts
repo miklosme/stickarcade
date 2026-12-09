@@ -38,6 +38,8 @@ export interface CardSlot {
     | 'x-tile'
     | 'sound-on'
     | 'sound-off'
+    | 'fullscreen-enter'
+    | 'fullscreen-exit'
     | 'key-left-up'
     | 'key-right-up'
     | 'key-s-up'
@@ -188,6 +190,43 @@ Remake all three square icon tiles of Image 2 in their EXACT positions, EXACT id
 1. Left (X share tile): centered on the charcoal painted-wood tile is the iconic bold X (x.com) logo mark, carved as raised chunky bevelled warm cream-white painted wood (matching the cream-white letters of Image 3): specifically the distinctive two-stroke X mark of Image 2 — a wider hollow diagonal band from top-left to bottom-right (two parallel cream-white diagonal bars joined by flat top and bottom caps with dark charcoal tile showing clearly inside the narrow diagonal opening) crossed by a crisp solid cream-white diagonal bar from bottom-left to top-right. Keep the X bold, clean, centered, and unmistakable at small game size.
 2. Middle (Music ON tile): centered on the identical charcoal painted-wood tile is a bold, chunky, raised warm cream-white painted-wood double eighth-note music icon (matching Image 2: two solid rounded note heads at the bottom connected by two thick vertical stems joined across the top by a chunky slanted beam, softly bevelled in warm cream-white wood with warm upper-right light). Clean, cheerful, and crisp at 48px game size.
 3. Right (Music OFF / muted tile): on the identical charcoal painted-wood tile, the exact same double eighth-note music icon in the exact same position, painted in a visibly muted, dimmer warm stone-grey/taupe wood (#8e8478, clearly lower contrast than the bright cream-white notes on the middle tile), crossed cleanly from upper-left to lower-right by ONE single bold, chunky, raised crimson-red painted-wood diagonal slash bar (matching Image 2: a single diagonal slash bar — NOT an X! — painted rich crimson red with a raised warm cream-white bevel rim matching "PLAY" and Image 1) so both the musical notes and the mute slash read clearly at a glance on a phone screen.
+
+${KEY_RULE}`,
+  },
+  {
+    name: 'ui-tiles-fullscreen',
+    extraRefs: ['concept-art/renders/08-ui/ui-tiles.webp'],
+    slots: [
+      {
+        sprite: 's_button_fullscreen',
+        frame: 0,
+        cell: [268, 164, 400, 440],
+        cardScale: 4.0,
+        customSize: [48, 48],
+        cardGuide: 'fullscreen-enter',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_button_fullscreen',
+        frame: 1,
+        cell: [708, 164, 400, 440],
+        cardScale: 4.0,
+        customSize: [48, 48],
+        cardGuide: 'fullscreen-exit',
+        fit: 'painted',
+      },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing two square icon-button tiles side by side on a flat green backdrop: left is the ENTER FULL SCREEN button (four corner brackets in the four corners of the tile, each bracket's corner pointing outward), right is the EXIT FULL SCREEN button (four corner brackets gathered around the centre of the tile, each bracket's corner pointing inward toward the centre).
+Image 3 shows the game's other remade square icon tiles (X share, music on, music off). Both new tiles must be the exact same tile as those: same satin charcoal-black painted-wood plaque material, same size, same soft rounded-square silhouette, same bevel width, same subtle broad wood grain, same warm worn top-right bevel rim, and the same raised warm cream-white painted-wood icon style as the music notes.
+
+Remake both square icon tiles of Image 2 in their EXACT positions, EXACT identical square size, and EXACT soft rounded-square silhouette:
+- SHARED TILE BASE (identical across both tiles, and identical to the tiles of Image 3): a chunky rounded-square bevelled tile sawn from thick wood and painted rich satin charcoal-black (deep satin charcoal #282625 with faint horizontal broad wood grain, soft slightly hand-cut rounded corners, a warm worn tan-gold bevelled edge highlight along the upper-right catching the warm sun, and deep charcoal-brown thickness along the bottom-left). No bolts, no nails, no extra borders, no glow and no drop shadows onto the green backdrop.
+1. Left (ENTER FULL SCREEN tile): four chunky raised warm cream-white painted-wood L-shaped corner brackets, one in each corner of the tile face, each bracket's right-angle corner pointing OUTWARD toward the tile's own corner, with the open dark charcoal tile face clearly visible in the middle. Exactly four separate brackets, identical in size and thickness, arranged symmetrically.
+2. Right (EXIT FULL SCREEN tile): the same four chunky raised warm cream-white painted-wood L-shaped brackets, now gathered close around the centre of the tile, each bracket's right-angle corner pointing INWARD toward the centre of the tile (the mirror of the left tile's arrangement), with a small clear gap of dark charcoal between them. Exactly four separate brackets, identical in size and thickness, arranged symmetrically.
+Both icons must be bold, clean, centred and unmistakable at 48px game size on a phone screen.
 
 ${KEY_RULE}`,
   },
