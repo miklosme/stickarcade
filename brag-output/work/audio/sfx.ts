@@ -2,12 +2,10 @@
 // for every stretch of gameplay the video shows, plus a few accents on the cuts.
 //
 //   bun brag-output/work/audio/sfx.ts && bun brag-output/work/audio/build.ts
-import { BPM, CLIPS, CUT, FPS } from '../comp/config.js';
+import { T } from '../comp/clock.js';
+import { CLIPS, CUT, FPS } from '../comp/config.js';
 
 const here = import.meta.dir;
-const BEAT = 60 / BPM;
-/** Seconds at a beat counted from the start. */
-const T = (beat: number) => beat * BEAT;
 
 interface Tick {
   tick: number;
@@ -20,6 +18,8 @@ const byTick = new Map(run.map((e) => [e.tick, e]));
 
 // where each clip is on screen: [clip, its first frame's time, until, level]
 type Clip = { from: number; len: number };
+const musicShown = Math.round((T(CUT.numbers) - T(CUT.musicGame)) * FPS);
+const musicOn: Clip = { from: CLIPS.music.from + musicShown, len: CLIPS.music.len - musicShown };
 const shown: [Clip, number, number, number][] = [
   [CLIPS.hook, T(CUT.hook), T(CUT.revealA), 1],
   [CLIPS.revealA, T(CUT.revealA), T(CUT.revealB), 1],
@@ -29,7 +29,7 @@ const shown: [Clip, number, number, number][] = [
   [CLIPS.light, T(CUT.light), T(CUT.face), 0.9],
   [CLIPS.face, T(CUT.face), T(CUT.music), 0.9],
   [CLIPS.music, T(CUT.musicGame), T(CUT.numbers), 0.8], // an illustration covers the first bar
-  [CLIPS.numbers, T(CUT.numbers), T(CUT.outro), 0.5],
+  [musicOn, T(CUT.musicGame) + musicShown / FPS, T(CUT.outro), 0.5], // the same take, behind the numbers
 ];
 const GAIN: [RegExp, number][] = [
   [/^snd_hit/, 0.5],

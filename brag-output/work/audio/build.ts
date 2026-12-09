@@ -3,20 +3,32 @@
 //
 //   bun brag-output/work/audio/build.ts
 //
-// The video is 200 beats (50 bars) at 136 BPM: 88.2 s. Everything sits on that grid, counted from
-// sample 0; the length is the video's whole number of frames.
+// The song plays as the game plays it (MUSIC.md, "In the game"): every stem starts at the same
+// instant and loops for good, and a change is a gain moving on the running loop. Nothing is cut to
+// the picture. The intensity rises at the video's key points (comp/config.js: INTENSITY) and the
+// game's own `stemLevels` turns it into a level per stem. The bonus state of the music feature is
+// the game's too: the full mix, the bonus drums, and the whole song a semitone up and that much
+// faster (comp/clock.js keeps the video's cuts on the song's beats through it). At the outro it
+// switches into the game's immortal mode: drums & guitars mute, halo comes in unfiltered, and the
+// low end sweeps away through a 20 -> 420 Hz high-pass (src/game/music.ts).
+//
 // Reads  sfx.json (optional): [{ t: seconds, name: 'snd_hit1', gain: 0.5, pan: -1..1 }]
-// Writes soundtrack.wav (48 kHz stereo, limited, about -14 LUFS after ffmpeg loudnorm).
+// Writes soundtrack.wav (48 kHz stereo, limited, about -14 LUFS after two-pass linear loudnorm)
+//        and meters.json (the level of each stem on every video frame, as the video's meters show it).
 import { resolve } from 'node:path';
+import { stemLevels, type Song } from '../../../src/music/levels';
+import { BONUS_OFF, BONUS_ON, DURATION, FRAMES, songPos, T } from '../comp/clock.js';
+import { CUT, FPS, INTENSITY } from '../comp/config.js';
 
 const here = import.meta.dir;
 const root = resolve(here, '../../..');
-import { BEATS, BPM, CUT, FPS } from '../comp/config.js';
-
 const SR = 48000,
-  BEAT = 60 / BPM,
-  FRAMES = Math.round(BEATS * BEAT * FPS),
   LENGTH = Math.round((FRAMES / FPS) * SR);
+
+// The song file is a script that ends by defining `song` (MUSIC.md, "Songs").
+const song = new Function(
+  `${await Bun.file(`${root}/src/music/songs/neon-chainsaw.js`).text()}\nreturn song;`,
+)() as Song;
 
 async function decode(file: string): Promise<[Float32Array, Float32Array]> {
   const p = Bun.spawn(['ffmpeg', '-v', 'error', '-i', file, '-f', 'f32le', '-ac', '2', '-ar', String(SR), '-'], {
@@ -32,136 +44,138 @@ async function decode(file: string): Promise<[Float32Array, Float32Array]> {
   return [l, r];
 }
 
-// --- the arrangement: one level per stem per beat -------------------------------------------------
-// It follows the song's own design (MUSIC.md): synths alone, then drums and bass, then the rhythm
-// guitars, then the lead. The chapter cards are the song's "immortal" breakdown: no drums, no
-// guitars, no low end, the halo on top. A card starts on the third beat of a bar and the groove
-// slams back on the next bar line but one.
-type Stem = 'drums' | 'drums-bonus' | 'bass' | 'guitars' | 'synths' | 'lead' | 'halo';
-const stems: Stem[] = ['drums', 'drums-bonus', 'bass', 'guitars', 'synths', 'lead', 'halo'];
-interface Part {
-  levels: Partial<Record<Stem, number>>;
-  /** Breakdown: the stems lose their low end. */
-  thin?: boolean;
+// --- the intensity ------------------------------------------------------------------------------
+// It moves at the game's speed (music-director.ts: SLEW, intensity per second). In the game a rise
+// starts on a bar line; here it starts early enough to be complete on its bar line, so a stem is
+// fully in on the downbeat it is cut to.
+const SLEW = 0.25;
+const steps = INTENSITY.map(([beat, value]) => ({ at: T(beat!), value: value! }));
+const outroAt = T(CUT.outro);
+function intensity(t: number) {
+  let v = steps[0]!.value;
+  for (let n = 1; n < steps.length; n++) {
+    const { at, value } = steps[n]!;
+    const from = steps[n - 1]!.value;
+    const start = at - (value - from) / SLEW;
+    if (t >= at) v = value;
+    else if (t > start) v = from + (t - start) * SLEW;
+  }
+  return v;
 }
-const pulse = { synths: 0.9, drums: 1, bass: 1 };
-const metal = { ...pulse, guitars: 0.85 };
-const full = { ...metal, lead: 0.8 };
-const breakdown: Part = { levels: { synths: 1, halo: 1, bass: 0.5 }, thin: true };
-/** [first beat, what plays from there] */
-const parts: [number, Part][] = [
-  [CUT.hook, { levels: pulse }],
-  [CUT.revealA, { levels: metal }], // the guitars come in with the logo
-  [CUT.ch1, breakdown],
-  [CUT.swarm, { levels: pulse }],
-  [CUT.swarm + 8, { levels: metal }],
-  [CUT.ch2, breakdown],
-  [CUT.wall, { levels: pulse }],
-  [CUT.stage, { levels: metal }],
-  [CUT.ch3, breakdown],
-  [CUT.blender, { levels: pulse }],
-  [CUT.blender + 4, { levels: metal }],
-  [CUT.ch4, breakdown],
-  [CUT.rig, { levels: pulse }],
-  [CUT.review, { levels: { ...pulse, lead: 0.55 } }], // the lead comes in quietly
-  [CUT.ch5, breakdown],
-  [CUT.t3, { levels: { ...pulse, lead: 0.55 } }],
-  [CUT.previews, { levels: { ...metal, lead: 0.6 } }],
-  [CUT.light, { levels: full }], // features: the full mix
-  [CUT.music, { levels: { ...full, drums: 0, 'drums-bonus': 1 } }], // the bonus state's overdrive drums
-  [CUT.numbers, { levels: full }],
-  [CUT.outro, { levels: { synths: 1, halo: 1, bass: 0.8 } }], // the mix opens up
-  [CUT.outro + 4, { levels: { synths: 1, halo: 1, bass: 0.6 }, thin: true }],
-  [CUT.outro + 8, { levels: { synths: 0.9, halo: 0.9 }, thin: true }],
-];
-const beats: Part[] = [];
-for (let b = 0; b < BEATS; b++) beats.push(parts.filter(([from]) => from <= b).pop()![1]);
+const bonus = (t: number) => t >= BONUS_ON && t < BONUS_OFF;
+const immortal = (t: number) => t >= outroAt;
 
 // --- mix ------------------------------------------------------------------------------------------
+const MUSIC = 0.8; // one level for the whole song; the stems keep the balance of the REAPER mix
+const mainL = new Float32Array(LENGTH),
+  mainR = new Float32Array(LENGTH);
+const overlayL = new Float32Array(LENGTH),
+  overlayR = new Float32Array(LENGTH);
+const BLOCK = 64; // the levels are worked out once per block and smoothed per sample
+const SMOOTH = 1 - Math.exp(-1 / (0.02 * SR)); // 20 ms: no clicks when a stem moves
+const IMMORTAL_SMOOTH = 1 - Math.exp(-1 / (0.06 * SR)); // 60 ms: exact src/game/music.ts stem swap
+const win = SR / FPS;
+const meters: Record<string, number[]> = {};
+
+for (const stem of song.stems) {
+  const [l, r] = await decode(`${root}/public/music/neon-chainsaw/${stem.id}.ogg`);
+  const loop = l.length; // 16 bars
+  const isOverlay = stem.state !== undefined && stem.replaces === undefined;
+  const dstL = isOverlay ? overlayL : mainL;
+  const dstR = isOverlay ? overlayR : mainR;
+  let gain = stemLevels(song, intensity(0), { bonus: bonus(0), immortal: immortal(0) })[stem.id] ?? 0,
+    target = gain;
+  const sums = new Float64Array(FRAMES);
+  for (let i = 0; i < LENGTH; i++) {
+    const t = i / SR;
+    if (i % BLOCK === 0)
+      target = stemLevels(song, intensity(t), { bonus: bonus(t), immortal: immortal(t) })[stem.id] ?? 0;
+    const k = t >= outroAt ? IMMORTAL_SMOOTH : SMOOTH;
+    gain += (target - gain) * k;
+    if (gain < 1e-5 && target === 0) continue;
+    // where the song is: the bonus state plays it faster, on every stem alike
+    const p = (songPos(t) * SR) % loop;
+    const s0 = Math.floor(p),
+      f = p - s0,
+      s1 = s0 + 1 === loop ? 0 : s0 + 1;
+    const a = (l[s0]! * (1 - f) + l[s1]! * f) * gain,
+      b = (r[s0]! * (1 - f) + r[s1]! * f) * gain;
+    dstL[i] = dstL[i]! + a * MUSIC;
+    dstR[i] = dstR[i]! + b * MUSIC;
+    const frame = Math.min(FRAMES - 1, Math.floor(i / win));
+    sums[frame] = sums[frame]! + a * a + b * b;
+  }
+  // the stem's level on every video frame: fast up, slow down, as a meter falls
+  const v: number[] = [];
+  let hold = 0;
+  for (let f = 0; f < FRAMES; f++) {
+    const db = 20 * Math.log10(Math.max(1e-5, Math.sqrt(sums[f]! / (2 * win))));
+    const x = Math.min(1, Math.max(0, (db + 42) / 36));
+    hold = Math.max(x, hold * 0.82);
+    v.push(Math.round(hold * 1000) / 1000);
+  }
+  meters[stem.id] = v;
+}
+await Bun.write(`${here}/meters.json`, JSON.stringify(meters));
+
+// Combine main bus + overlay bus, sweeping a 2nd-order Butterworth high-pass (20 -> 420 Hz,
+// tau = 0.35 s, exact src/game/music.ts) on the main bus once the outro's immortal mode starts.
 const outL = new Float32Array(LENGTH),
   outR = new Float32Array(LENGTH);
-const beatLen = BEAT * SR;
-const RAMP = Math.round(0.012 * SR); // level changes take 12 ms, from the beat
-
-/** One-pole high-pass, in place on a copy. */
-function highpass(x: Float32Array, hz: number) {
-  const y = new Float32Array(x.length);
-  const a = 1 / (1 + (2 * Math.PI * hz) / SR);
-  let py = 0,
-    px = 0;
-  for (let i = 0; i < x.length; i++) {
-    py = a * (py + x[i]! - px);
-    px = x[i]!;
-    y[i] = py;
-  }
-  return y;
+const outroSample = Math.round(outroAt * SR);
+const hpWarmStart = Math.max(0, outroSample - Math.round(0.5 * SR));
+const hpBlendStart = Math.max(0, outroSample - Math.round(0.08 * SR));
+const hpTarget = song.immortal?.highpass ?? 420;
+for (let i = 0; i < hpBlendStart; i++) {
+  outL[i] = mainL[i]! + overlayL[i]!;
+  outR[i] = mainR[i]! + overlayR[i]!;
 }
-
-const stemGain: Record<Stem, number> = {
-  drums: 0.92,
-  'drums-bonus': 0.92,
-  bass: 0.85,
-  guitars: 0.8,
-  synths: 0.8,
-  lead: 0.7,
-  halo: 0.8,
-};
-
-for (const stem of stems) {
-  const [l, r] = await decode(`${root}/public/music/neon-chainsaw/${stem}.ogg`);
-  const loop = l.length; // 16 bars
-  // two passes of the high-pass make the breakdown properly weightless (about 12 dB/octave)
-  const thinL = highpass(highpass(l, 420), 420),
-    thinR = highpass(highpass(r, 420), 420);
-  const level = (b: number) => (b < 0 ? 0 : (beats[Math.min(BEATS - 1, b)]!.levels[stem] ?? 0));
-  const thin = (b: number) => (b >= 0 && beats[Math.min(BEATS - 1, b)]!.thin ? 1 : 0);
-  for (let i = 0; i < LENGTH; i++) {
-    const bar = Math.floor(i / beatLen);
-    const into = i - bar * beatLen;
-    // ramp from the beat before over the first RAMP samples of this beat
-    const k = into < RAMP ? into / RAMP : 1;
-    const g = (level(bar - 1) * (1 - k) + level(bar) * k) * stemGain[stem];
-    if (g === 0) continue;
-    const th = thin(bar - 1) * (1 - k) + thin(bar) * k;
-    const s = i % loop;
-    outL[i] = outL[i]! + g * (l[s]! * (1 - th) + thinL[s]! * th);
-    outR[i] = outR[i]! + g * (r[s]! * (1 - th) + thinR[s]! * th);
-  }
-}
-
-// The level of each stem on every video frame, as the video's meters show it (0..1).
 {
-  const frames = FRAMES;
-  const meters: Record<string, number[]> = {};
-  for (const stem of stems) {
-    const [l, r] = await decode(`${root}/public/music/neon-chainsaw/${stem}.ogg`);
-    const win = Math.round(SR / FPS);
-    const v: number[] = [];
-    let hold = 0;
-    for (let f = 0; f < frames; f++) {
-      const beat = Math.min(BEATS - 1, Math.floor((f * win) / beatLen));
-      const g = (beats[beat]!.levels[stem] ?? 0) * stemGain[stem];
-      let sum = 0;
-      for (let i = 0; i < win; i++) {
-        const s = (f * win + i) % l.length;
-        sum += l[s]! * l[s]! + r[s]! * r[s]!;
-      }
-      const rms = Math.sqrt(sum / (2 * win)) * g;
-      const db = 20 * Math.log10(Math.max(1e-5, rms));
-      const x = Math.min(1, Math.max(0, (db + 42) / 36));
-      hold = Math.max(x, hold * 0.82); // fast up, slow down, as a meter falls
-      v.push(Math.round(hold * 1000) / 1000);
+  const Q = Math.SQRT1_2;
+  let z1L = 0,
+    z2L = 0,
+    z1R = 0,
+    z2R = 0;
+  for (let i = hpWarmStart; i < LENGTH; i++) {
+    const dt = Math.max(0, (i - outroSample) / SR);
+    const fc = i < outroSample ? 20 : hpTarget + (20 - hpTarget) * Math.exp(-dt / 0.35);
+    const w0 = (2 * Math.PI * fc) / SR;
+    const cosw = Math.cos(w0);
+    const alpha = Math.sin(w0) / (2 * Q);
+    const a0 = 1 + alpha;
+    const b0 = ((1 + cosw) / 2) / a0;
+    const b1 = -(1 + cosw) / a0;
+    const b2 = b0;
+    const a1 = (-2 * cosw) / a0;
+    const a2 = (1 - alpha) / a0;
+
+    const xL = mainL[i]!;
+    const yL = b0 * xL + z1L;
+    z1L = b1 * xL - a1 * yL + z2L;
+    z2L = b2 * xL - a2 * yL;
+
+    const xR = mainR[i]!;
+    const yR = b0 * xR + z1R;
+    z1R = b1 * xR - a1 * yR + z2R;
+    z2R = b2 * xR - a2 * yR;
+
+    if (i >= hpBlendStart && i < outroSample) {
+      const k = (i - hpBlendStart) / (outroSample - hpBlendStart);
+      outL[i] = xL * (1 - k) + yL * k + overlayL[i]!;
+      outR[i] = xR * (1 - k) + yR * k + overlayR[i]!;
+    } else if (i >= outroSample) {
+      outL[i] = yL + overlayL[i]!;
+      outR[i] = yR + overlayR[i]!;
     }
-    meters[stem] = v;
   }
-  await Bun.write(`${here}/meters.json`, JSON.stringify(meters));
 }
 
-// The ending: fade the last bar and a half out, so the video ends in silence, not on a cut.
-const fadeFrom = Math.round((BEATS - 6) * beatLen);
+// The ending: gentle raised-cosine fade over the last five beats so the video ends in silence, not a click.
+const fadeFrom = Math.round(T(CUT.end - 5) * SR),
+  fadeTo = Math.round(DURATION * SR);
 for (let i = fadeFrom; i < LENGTH; i++) {
-  const k = 1 - (i - fadeFrom) / (LENGTH - fadeFrom);
-  const g = k * k;
+  const u = Math.min(1, (i - fadeFrom) / (fadeTo - fadeFrom));
+  const g = 0.5 * (1 + Math.cos(Math.PI * u));
   outL[i] = outL[i]! * g;
   outR[i] = outR[i]! * g;
 }
@@ -214,7 +228,7 @@ for (const e of sfx) {
   let lpL = 0,
     lpR = 0;
   for (let i = 0; i < LENGTH; i++) {
-    let a = wetL[i]!,
+    const a = wetL[i]!,
       b = wetR[i]!;
     let ra = 0,
       rb = 0;
@@ -262,15 +276,35 @@ for (let i = 0; i < LENGTH; i++) {
   pcm[2 * i + 1] = outR[i]!;
 }
 await Bun.write(`${here}/mix.f32`, pcm);
-// loudness to -14 LUFS (two-pass loudnorm would be finer; the limiter above already holds peaks)
+// Two-pass linear loudnorm to -14 LUFS: pure constant gain with zero dynamic pumping on the outro.
+const pass1 = Bun.spawnSync(
+  [
+    'ffmpeg', '-v', 'info', '-y',
+    '-f', 'f32le', '-ar', String(SR), '-ac', '2', '-i', `${here}/mix.f32`,
+    '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json',
+    '-f', 'null', '-',
+  ],
+  { stderr: 'pipe' },
+);
+if (pass1.exitCode !== 0) throw new Error(pass1.stderr.toString());
+const errText = pass1.stderr.toString();
+const jsonMatch = errText.match(/\{[\s\S]*?"input_i"[\s\S]*?\}/);
+if (!jsonMatch) throw new Error('loudnorm pass 1 did not emit JSON stats');
+const m = JSON.parse(jsonMatch[0]);
 const p = Bun.spawnSync(
   [
     'ffmpeg', '-v', 'error', '-y',
     '-f', 'f32le', '-ar', String(SR), '-ac', '2', '-i', `${here}/mix.f32`,
-    '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11:linear=true',
+    '-af',
+    `loudnorm=I=-14:TP=-1.5:LRA=11:linear=true:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}`,
     '-ar', String(SR), '-c:a', 'pcm_s16le', `${here}/soundtrack.wav`,
   ],
   { stderr: 'pipe' },
 );
 if (p.exitCode !== 0) throw new Error(p.stderr.toString());
-console.log(`soundtrack.wav  ${(LENGTH / SR).toFixed(3)} s, ${sfx.length} effects`);
+const shown = [0, ...INTENSITY.map(([b]) => b!), CUT.musicGame + 2, CUT.outro].map(
+  (b) => `${b}:${intensity(T(b) + 0.01).toFixed(2)}`,
+);
+console.log(
+  `soundtrack.wav  ${(LENGTH / SR).toFixed(3)} s, ${sfx.length} effects; intensity at beat ${shown.join(' ')}  (linear gain=${m.target_offset} dB)`,
+);

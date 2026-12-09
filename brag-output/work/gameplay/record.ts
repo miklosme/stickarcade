@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { createServer, type Plugin } from 'vite';
+import { meshoptGlbPlugin } from '../../../vite-meshopt-glb';
 import type { TickEvent } from './page-driver';
 
 const root = resolve(import.meta.dir, '../../..');
@@ -316,7 +317,7 @@ const scratch = await mkdtemp(join(tmpdir(), 'stickarcade-rec-'));
 const server = await createServer({
   root,
   configFile: false,
-  plugins: [react(), recorderPlugin()],
+  plugins: [react(), meshoptGlbPlugin(), recorderPlugin()],
   cacheDir: `${scratch}/vite`,
   logLevel: 'error',
   resolve: fallbackRepoRoot

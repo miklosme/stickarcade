@@ -114,8 +114,8 @@ try {
     await Bun.sleep(100);
   }
   const total = (await page.run('window.FRAMES')) as number;
-  const shot = async (frame: number) => {
-    await page.run(`window.render(${frame})`);
+  const shot = async (frame: number | string) => {
+    await page.run(`window.render(${JSON.stringify(frame)})`);
     const { data } = await page.send('Page.captureScreenshot', { format: 'jpeg', quality: 95 });
     return Buffer.from(data, 'base64');
   };
@@ -124,8 +124,10 @@ try {
   if (stills !== undefined) {
     const dir = opt('dir') ?? `${here}/stills`;
     await mkdir(dir, { recursive: true });
-    for (const f of stills.split(',').map(Number)) {
-      const file = `${dir}/f_${String(f).padStart(4, '0')}.jpg`;
+    for (const raw of stills.split(',')) {
+      const f = raw === 'poster' ? 'poster' : Number(raw);
+      const name = typeof f === 'string' ? f : `f_${String(f).padStart(4, '0')}`;
+      const file = `${dir}/${name}.jpg`;
       await Bun.write(file, await shot(f));
       console.log(file);
     }
@@ -135,6 +137,7 @@ try {
     const out = resolve(opt('out') ?? `${here}/video.mp4`);
     const whole = from === 0 && to === total;
     const poster = opt('poster');
+    const posterArg = poster === undefined ? undefined : poster === 'poster' ? 'poster' : Number(poster);
     const audio = `${work}/audio/soundtrack.wav`;
     const ff = Bun.spawn(
       [
@@ -153,8 +156,8 @@ try {
     const started = Date.now();
     for (let f = from; f < to; f++) {
       // the poster stands in for frame 0, so a player that shows the first frame shows the poster
-      const jpeg = await shot(f === 0 && poster !== undefined ? Number(poster) : f);
-      if (f === 0 && poster !== undefined) await Bun.write(resolve(opt('poster-out') ?? `${here}/poster.jpg`), jpeg);
+      const jpeg = await shot(f === 0 && posterArg !== undefined ? posterArg : f);
+      if (f === 0 && posterArg !== undefined) await Bun.write(resolve(opt('poster-out') ?? `${here}/poster.jpg`), jpeg);
       ff.stdin.write(jpeg);
       if ((f - from) % 150 === 0)
         console.log(`frame ${f}/${to}  ${(((Date.now() - started) / 1000) | 0)} s`);

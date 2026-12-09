@@ -33,12 +33,14 @@ body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: an
 .cap .line { font-family: var(--display); font-size: 84px; line-height: 1.02; color: #fff; }
 .cap .sub { font-family: var(--sans); font-weight: 500; font-size: 38px; color: #e7e2d6; margin-top: 16px; }
 
-/* hook */
+/* hook & poster */
 /* the hook's gameplay is recorded larger and anchored left, so the fight sits right of the line */
 #hook img.gp { inset: -300px auto auto 0; width: 2688px; height: 1512px; }
+#poster img.gp { inset: -280px auto auto 0; width: 2688px; height: 1512px; }
 #hook .words { position: absolute; left: 96px; top: 250px; }
-#hook .w { font-family: var(--display); font-size: 168px; line-height: 1.04; color: #fff; display: block; transform-origin: 0 60%; white-space: nowrap; }
-#hook .w.hot { display: inline-block; background: var(--red); padding: 0 34px 10px; margin: 8px 0 8px -34px; border-radius: 26px; transform-origin: 20% 60%; box-shadow: 0 12px 0 rgba(0,0,0,.35); }
+#poster .words { position: absolute; left: 72px; top: 250px; }
+#hook .w, #poster .w { font-family: var(--display); font-size: 168px; line-height: 1.04; color: #fff; display: block; transform-origin: 0 60%; white-space: nowrap; }
+#hook .w.hot, #poster .w.hot { display: inline-block; background: var(--red); padding: 0 34px 10px; margin: 8px 0 8px -34px; border-radius: 26px; transform-origin: 20% 60%; box-shadow: 0 12px 0 rgba(0,0,0,.35); transform: rotate(-2.5deg); }
 
 /* logo */
 .logo { position: absolute; left: 50%; top: 50%; width: 951px; height: 364px; margin: -182px 0 0 -475px; filter: drop-shadow(0 18px 30px rgba(0,0,0,.55)); }
@@ -55,29 +57,215 @@ body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: an
 .chapter .sub { font-family: var(--sans); font-weight: 600; font-size: 44px; color: #fff; margin-top: 22px; }
 .chapter .block { position: absolute; }
 
-/* swarm wall */
-#swarm { background: linear-gradient(rgba(12,13,17,.55), rgba(12,13,17,.78)), url(backdrop.jpg) center/cover; }
-#swarm .head { position: absolute; left: 60px; top: 44px; right: 60px; display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 26px; color: var(--dim); }
-#swarm .legend { display: flex; gap: 34px; }
-#swarm .legend b { font-weight: 600; color: var(--cream); }
 .dot { display: inline-block; width: 16px; height: 16px; border-radius: 50%; margin-right: 12px; vertical-align: -1px; }
-#prompt { position: absolute; left: 50%; top: 112px; transform: translateX(-50%); background: #262b36; border: 2px solid #3a4150; border-radius: 22px; padding: 18px 30px; font-family: var(--mono); font-size: 34px; color: #fff; white-space: nowrap; }
-#prompt .caret { display: inline-block; width: 16px; height: 36px; background: var(--cream); vertical-align: -6px; margin-left: 4px; }
-#wires { position: absolute; inset: 0; }
-#tiles { position: absolute; left: 60px; top: 300px; width: 1800px; }
-.tile { position: absolute; width: 432px; height: 92px; background: var(--panel); border: 2px solid var(--line); border-radius: 16px; padding: 14px 18px 0 26px; overflow: hidden; }
-.tile::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: var(--c); }
-.tile .m { font-family: var(--mono); font-size: 18px; letter-spacing: .06em; color: var(--c); text-transform: uppercase; display: flex; justify-content: space-between; }
-.tile .t { font-family: var(--sans); font-weight: 600; font-size: 25px; color: var(--cream); margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tile .s { font-family: var(--mono); color: var(--dim); }
-.tile.done .s { color: var(--gpt); }
-#orch { position: absolute; left: 50%; top: 196px; width: 520px; margin-left: -260px; height: 84px; background: #2a2019; border: 2px solid var(--claude); border-radius: 16px; padding: 12px 22px; }
-#orch .m { font-family: var(--mono); font-size: 18px; letter-spacing: .06em; color: var(--claude); text-transform: uppercase; }
-#orch .t { font-family: var(--sans); font-weight: 600; font-size: 26px; color: var(--cream); margin-top: 4px; }
-#swarm .veil { position: absolute; inset: 0; background: rgba(10,11,15,.9); opacity: 0; }
-#roles { position: absolute; left: 0; right: 0; top: 232px; text-align: center; }
-#roles .r { font-family: var(--display); font-size: 132px; line-height: 1.12; color: #fff; }
+
+/* swarm orchestration canvas */
+#swarm { background: linear-gradient(180deg, rgba(10,12,17,.80), rgba(8,10,14,.92)), url(backdrop.jpg) center/cover; }
+#swarm .sw-grid {
+  position: absolute; inset: 0;
+  background-image: radial-gradient(rgba(255,255,255,.07) 1.25px, transparent 1.25px);
+  background-size: 32px 32px;
+  -webkit-mask-image: radial-gradient(ellipse 84% 78% at 50% 52%, #000 42%, transparent 100%);
+  mask-image: radial-gradient(ellipse 84% 78% at 50% 52%, #000 42%, transparent 100%);
+}
+#swarm-cam { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+#swarm-bg { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; pointer-events: none; }
+
+/* top prompt capsule & quiet model key */
+#sw-prompt {
+  position: absolute; left: 72px; top: 44px; width: 744px; height: 68px;
+  display: flex; align-items: center; gap: 18px; padding: 0 12px 0 20px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(30,35,46,.94), rgba(18,21,29,.96));
+  border: 1px solid rgba(255,255,255,.14);
+  box-shadow: 0 24px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.16);
+}
+#sw-prompt .p-tag {
+  font-family: var(--mono); font-weight: 700; font-size: 13px; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--gold);
+  background: rgba(244,182,60,.11); border: 1px solid rgba(244,182,60,.28);
+  padding: 5px 11px; border-radius: 8px; flex: none;
+}
+#sw-prompt .p-field {
+  flex: 1; font-family: var(--sans); font-weight: 600; font-size: 27px; letter-spacing: -.01em;
+  color: #fff; white-space: nowrap; overflow: hidden;
+}
+#sw-prompt .p-caret {
+  display: inline-block; width: 3px; height: 29px; border-radius: 2px;
+  background: var(--claude); vertical-align: -5px; margin-left: 3px;
+  box-shadow: 0 0 12px rgba(240,138,93,.75);
+}
+#sw-prompt .p-send {
+  position: relative; width: 44px; height: 44px; border-radius: 12px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1);
+  color: rgba(255,255,255,.55);
+}
+#sw-prompt .p-send.sent {
+  background: linear-gradient(180deg, #f59c72, #df7447);
+  border-color: rgba(255,220,200,.45);
+  color: #16110e;
+  box-shadow: 0 0 28px rgba(240,138,93,.65);
+}
+#sw-prompt .p-ring {
+  position: absolute; inset: -4px; border-radius: 16px;
+  border: 2px solid var(--claude); opacity: 0; pointer-events: none;
+}
+
+#sw-legend {
+  position: absolute; right: 72px; top: 58px; height: 40px;
+  display: flex; align-items: center; gap: 30px;
+  font-family: var(--sans); font-size: 19px; color: #8c95a8;
+}
+#sw-legend .lg { display: flex; align-items: center; gap: 10px; }
+#sw-legend .lg b { font-weight: 700; color: #f3efe6; }
+#sw-legend .lg svg { width: 18px; height: 18px; flex: none; }
+
+/* column stage headers */
+.sw-ch {
+  position: absolute; top: 148px; height: 34px;
+  display: flex; align-items: center; gap: 12px;
+  font-family: var(--mono); font-size: 15px; letter-spacing: .16em; text-transform: uppercase;
+  color: #7c8598;
+}
+.sw-ch .n { font-weight: 700; }
+.sw-ch .lbl { font-weight: 700; color: #d7dce8; letter-spacing: .14em; }
+.sw-ch .rule { flex: 1; height: 1px; background: linear-gradient(to right, rgba(255,255,255,.12), rgba(255,255,255,0)); }
+.sw-ch .meta { font-size: 13px; letter-spacing: .08em; color: #677085; text-transform: none; }
+
+/* shared satin glass node base */
+.sw-node {
+  position: absolute;
+  border-radius: 15px;
+  background: linear-gradient(180deg, rgba(27,31,41,.90), rgba(17,20,27,.94));
+  border: 1px solid rgba(255,255,255,.09);
+  box-shadow: 0 16px 36px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.10);
+  overflow: hidden;
+}
+.sw-node::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(240px 96px at 0% 0%, rgba(var(--rgb), .13), transparent 72%);
+  opacity: .85;
+}
+.sw-node.lit {
+  border-color: rgba(var(--rgb), .42);
+  box-shadow: 0 14px 40px rgba(0,0,0,.46), 0 0 28px rgba(var(--rgb), .15), inset 0 1px 0 rgba(var(--rgb), .24);
+}
+.sw-node.spot {
+  border-color: rgba(var(--rgb), .72);
+  box-shadow: 0 16px 46px rgba(0,0,0,.5), 0 0 42px rgba(var(--rgb), .32), inset 0 1px 0 rgba(var(--rgb), .4);
+}
+
+/* column 1: claude orchestrator card */
+.sw-orch {
+  width: 410px; height: 132px; padding: 18px 22px 16px;
+  display: flex; flex-direction: column; justify-content: space-between;
+  --rgb: 240, 138, 93;
+}
+.sw-orch .top { display: flex; align-items: center; gap: 9px; }
+.sw-orch .top svg { width: 17px; height: 17px; color: var(--claude); flex: none; }
+.sw-orch .mod { font-family: var(--mono); font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--claude); }
+.sw-orch .cnt {
+  margin-left: auto; font-family: var(--mono); font-size: 12.5px; color: #959eb2;
+  background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.07);
+  padding: 3px 9px; border-radius: 999px;
+}
+.sw-orch .ttl {
+  font-family: var(--sans); font-weight: 600; font-size: 20.5px; line-height: 1.24;
+  color: #f6f2ea; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sw-orch .foot { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12.5px; color: #7a8396; }
+.sw-orch .pulse-dot {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--claude);
+  box-shadow: 0 0 10px rgba(240,138,93,.9);
+}
+
+/* column 2: gemini parallel builder bars */
+.sw-build {
+  width: 640px; height: 52px; border-radius: 12px; padding: 0 16px 0 18px;
+  display: flex; align-items: center; gap: 13px;
+  --rgb: 106, 168, 255;
+}
+.sw-build svg.ico { width: 16px; height: 16px; color: var(--gemini); flex: none; }
+.sw-build .ttl {
+  flex: 1; font-family: var(--sans); font-weight: 500; font-size: 20px; color: #edf1fa;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.005em;
+}
+.sw-build .steps { font-family: var(--mono); font-size: 13px; color: #747e94; flex: none; font-variant-numeric: tabular-nums; }
+.sw-build .st {
+  width: 22px; height: 22px; border-radius: 50%; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  border: 1.5px solid rgba(106,168,255,.35); background: rgba(106,168,255,.08);
+  color: transparent;
+}
+.sw-build .st .spin {
+  width: 7px; height: 7px; border-radius: 50%; background: var(--gemini);
+  box-shadow: 0 0 8px rgba(106,168,255,.9);
+}
+.sw-build.done .st {
+  border-color: rgba(70,199,154,.65); background: rgba(70,199,154,.16); color: var(--gpt);
+}
+.sw-build.done .st .spin { display: none; }
+.sw-build .st svg { width: 12px; height: 12px; display: none; }
+.sw-build.done .st svg { display: block; }
+.sw-build .bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px; background: rgba(255,255,255,.04);
+}
+.sw-build .bar i {
+  display: block; height: 100%; width: 0%;
+  background: linear-gradient(90deg, rgba(106,168,255,.45), var(--gemini) 75%, #b8d8ff);
+  box-shadow: 0 0 10px rgba(106,168,255,.65);
+}
+.sw-build.done .bar i {
+  background: linear-gradient(90deg, rgba(106,168,255,.35), rgba(70,199,154,.85));
+  box-shadow: none;
+}
+
+/* column 3: gpt reviewer card */
+.sw-rev {
+  width: 438px; height: 132px; padding: 18px 22px 16px;
+  display: flex; flex-direction: column; justify-content: space-between;
+  --rgb: 70, 199, 154;
+}
+.sw-rev .top { display: flex; align-items: center; gap: 9px; }
+.sw-rev .top svg { width: 17px; height: 17px; color: var(--gpt); flex: none; }
+.sw-rev .mod { font-family: var(--mono); font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--gpt); }
+.sw-rev .pass {
+  margin-left: auto; font-family: var(--mono); font-weight: 700; font-size: 12px; letter-spacing: .1em;
+  color: #0e1e18; background: var(--gpt); padding: 3px 10px; border-radius: 999px;
+  box-shadow: 0 0 18px rgba(70,199,154,.45); opacity: 0;
+}
+.sw-rev .ttl {
+  font-family: var(--sans); font-weight: 600; font-size: 20.5px; line-height: 1.24;
+  color: #f6f2ea; letter-spacing: -.012em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sw-rev .rounds { display: flex; align-items: center; gap: 8px; }
+.sw-rev .rd {
+  font-family: var(--mono); font-weight: 700; font-size: 12px; letter-spacing: .06em;
+  padding: 3px 9px; border-radius: 7px;
+  color: #6a7386; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07);
+}
+.sw-rev .rd.on {
+  color: var(--gpt); background: rgba(70,199,154,.13); border-color: rgba(70,199,154,.42);
+}
+
+/* beat 8-14 editorial spotlight scrim & 3-line lockup */
+#sw-scrim {
+  position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: radial-gradient(ellipse 62% 54% at 50% 50%, rgba(8,10,15,.94) 0%, rgba(8,10,15,.82) 38%, rgba(8,10,15,.52) 66%, rgba(8,10,15,.16) 100%);
+}
+#roles {
+  position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%);
+  text-align: center; pointer-events: none;
+}
+#roles .r {
+  font-family: var(--display); font-size: 130px; line-height: 1.15; color: #fff;
+  text-shadow: 0 10px 36px rgba(0,0,0,.72), 0 4px 0 rgba(0,0,0,.45);
+}
 #roles .r b { font-weight: 700; }
+#roles .r.rc b { color: var(--claude); text-shadow: 0 0 48px rgba(240,138,93,.35), 0 4px 0 rgba(0,0,0,.45); }
+#roles .r.rg b { color: var(--gemini); text-shadow: 0 0 48px rgba(106,168,255,.35), 0 4px 0 rgba(0,0,0,.45); }
+#roles .r.rs b { color: var(--gpt); text-shadow: 0 0 48px rgba(70,199,154,.35), 0 4px 0 rgba(0,0,0,.45); }
 #stats { position: absolute; left: 0; right: 0; bottom: 96px; display: flex; justify-content: center; gap: 90px; }
 .stat { text-align: center; }
 .stat .n { font-family: var(--display); font-size: 120px; line-height: 1; color: var(--gold); font-variant-numeric: tabular-nums; }
@@ -180,6 +368,8 @@ body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: an
 .loupe img { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
 #meters { position: absolute; right: 96px; bottom: 96px; width: 560px; background: rgba(14,16,20,.9); border: 2px solid #3a4150; border-radius: 18px; padding: 20px 24px; }
 #meters .h { font-family: var(--mono); font-weight: 700; font-size: 20px; letter-spacing: .12em; color: var(--dim); text-transform: uppercase; margin-bottom: 10px; }
+#meters .st { font-family: var(--mono); font-weight: 700; font-size: 22px; color: var(--gpt); margin: 0 0 10px; white-space: nowrap; }
+#meters .st.over { color: #ff6b6b; }
 .meter { display: flex; align-items: center; gap: 14px; height: 34px; font-family: var(--mono); font-size: 21px; color: #cfd6e4; }
 .meter span { width: 178px; white-space: nowrap; }
 .meter i { flex: 1; height: 14px; border-radius: 7px; background: #262a33; overflow: hidden; position: relative; }
@@ -205,6 +395,18 @@ body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: an
 </head>
 <body>
 <div id="stage">
+
+  <!-- poster (brag.jpg + frame 0 thumbnail: Stickman punching a Skeleton) -->
+  <section class="scene" id="poster">
+    <img class="fill gp" src="/gameplay/poster/t_003628.jpg">
+    <div class="scrim-l"></div>
+    <div class="words">
+      <span class="w shadow">I asked an</span>
+      <span class="w hot">agent swarm</span>
+      <span class="w shadow">to make me</span>
+      <span class="w shadow">a game.</span>
+    </div>
+  </section>
 
   <!-- 1 hook -->
   <section class="scene" id="hook">
@@ -236,23 +438,32 @@ body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: an
   </section>
 
   <section class="scene" id="swarm">
-    <div class="head">
-      <div>stickarcade-3D · agent threads</div>
-      <div class="legend">
-        <span><i class="dot" style="background:var(--claude)"></i><b>Claude</b> Fable 5.2 · Opus 5.5</span>
-        <span><i class="dot" style="background:var(--gemini)"></i><b>Gemini</b> 4 Neon</span>
-        <span><i class="dot" style="background:var(--gpt)"></i><b>GPT</b>-6.2 Sol</span>
+    <div class="sw-grid"></div>
+    <div id="swarm-cam">
+      <canvas id="swarm-bg" width="1920" height="1080"></canvas>
+      <div id="sw-prompt">
+        <span class="p-tag">prompt</span>
+        <div class="p-field"><span class="p-txt"></span><span class="p-caret"></span></div>
+        <div class="p-send">
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none"><path d="M4 10h11m0 0-4.2-4.2M15 10l-4.2 4.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="p-ring"></span>
+        </div>
       </div>
+      <div id="sw-legend">
+        <span class="lg"><svg viewBox="0 0 20 20" fill="none" style="color:var(--claude)"><path d="M10 1.8v16.4M1.8 10h16.4M4.2 4.2l11.6 11.6M15.8 4.2L4.2 15.8" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg><span><b>Claude</b> Opus 5.5 · Fable 5.2</span></span>
+        <span class="lg"><svg viewBox="0 0 20 20" fill="currentColor" style="color:var(--gemini)"><path d="M10 1.5c.8 4.9 3.6 7.7 8.5 8.5-4.9.8-7.7 3.6-8.5 8.5-.8-4.9-3.6-7.7-8.5-8.5 4.9-.8 7.7-3.6 8.5-8.5z"/></svg><span><b>Gemini</b> 4 Neon</span></span>
+        <span class="lg"><svg viewBox="0 0 20 20" fill="none" style="color:var(--gpt)"><polygon points="10,2 17,6 17,14 10,18 3,14 3,6" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="10" cy="10" r="2.6" fill="currentColor"/></svg><span><b>GPT</b>-6.2 Sol</span></span>
+      </div>
+      <div class="sw-ch" id="sw-ch1" style="left:72px; width:410px"><span class="n" style="color:var(--claude)">01</span><span class="lbl">Orchestrate</span><span class="rule"></span></div>
+      <div class="sw-ch" id="sw-ch2" style="left:626px; width:640px"><span class="n" style="color:var(--gemini)">02</span><span class="lbl">Build in parallel</span><span class="rule"></span><span class="meta">12 concurrent threads</span></div>
+      <div class="sw-ch" id="sw-ch3" style="left:1410px; width:438px"><span class="n" style="color:var(--gpt)">03</span><span class="lbl">Review &amp; verify</span><span class="rule"></span></div>
+      <div id="sw-nodes"></div>
     </div>
-    <svg id="wires" viewBox="0 0 1920 1080"></svg>
-    <div id="prompt"><span class="txt"></span><span class="caret"></span></div>
-    <div id="orch"><div class="m">Claude · orchestrator</div><div class="t">Integrate 3D Graphics Into Gameplay</div></div>
-    <div id="tiles"></div>
-    <div class="veil"></div>
+    <div id="sw-scrim"></div>
     <div id="roles">
-      <div class="r shadow"><b style="color:var(--claude)">Claude</b> orchestrates.</div>
-      <div class="r shadow"><b style="color:var(--gemini)">Gemini</b> builds.</div>
-      <div class="r shadow"><b style="color:var(--gpt)">GPT</b> reviews.</div>
+      <div class="r rc"><b>Claude</b> orchestrates.</div>
+      <div class="r rg"><b>Gemini</b> builds.</div>
+      <div class="r rs"><b>GPT</b> reviews.</div>
     </div>
   </section>
 
@@ -395,7 +606,7 @@ body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: an
     <img class="fill gp">
     <img class="fill ins" src="/art/band.webp">
     <div class="scrim-b"></div>
-    <div id="meters"><div class="h">Neon Chainsaw · stems</div></div>
+    <div id="meters"><div class="h">Neon Chainsaw · stems</div><div class="st"></div></div>
     <div class="feat"><div class="k">also built by the swarm</div><div class="line shadow">Music that follows the fight</div><div class="sub shadow">Composed by agents in REAPER</div></div>
   </section>
   <section class="scene" id="numbers">
