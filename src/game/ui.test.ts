@@ -80,6 +80,7 @@ const EXPECTED_ORIGINAL_UI_SPRITES = [
 
 const EXPECTED_CUSTOM_UI_SPRITES: Record<string, { frames: number; width: number; height: number }> = {
   s_button_cancel: { frames: 1, width: 194, height: 84 },
+  s_button_fullscreen: { frames: 2, width: 48, height: 48 },
   s_button_leave: { frames: 1, width: 194, height: 84 },
   s_button_ok: { frames: 1, width: 194, height: 84 },
   s_button_sound: { frames: 2, width: 48, height: 48 },
@@ -104,7 +105,7 @@ const EXPECTED_UI_SPRITES = [
 ].sort();
 
 describe('remade 2D UI atlas (src/game/ui.json)', () => {
-  test('covers all 41 remade UI sprites (55 frames) without Facebook', () => {
+  test('covers all 42 remade UI sprites (57 frames) without Facebook', () => {
     expect(Object.keys(ui.sprites).sort()).toEqual(EXPECTED_UI_SPRITES);
     expect(ui.sprites['s_btn_facebook']).toBeUndefined();
     let totalFrames = 0;
@@ -121,7 +122,7 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
       expect(frames.length).toBe(custom.frames);
       totalFrames += frames.length;
     }
-    expect(totalFrames).toBe(55);
+    expect(totalFrames).toBe(57);
   });
 
   test('covers remade 2x bitmap fonts with exact Original metrics and all printable ASCII glyphs', () => {

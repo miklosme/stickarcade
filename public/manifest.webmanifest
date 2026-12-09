@@ -1,0 +1,11 @@
+{
+  "name": "StickArcade",
+  "short_name": "StickArcade",
+  "description": "A stick-figure arcade brawler from 2009, rebuilt in 3D.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#000000",
+  "theme_color": "#000000"
+}

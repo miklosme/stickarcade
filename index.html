@@ -7,6 +7,13 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1"
     />
     <meta name="theme-color" content="#000000" />
+    <!-- Added to the Home Screen, the game opens without the browser's bars. This is the full
+         screen of iPhone, whose Safari has no Fullscreen API for pages (src/game/fullscreen.ts). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="StickArcade" />
     <title>StickArcade</title>
     <!-- The card a link to the game shows on X and elsewhere. Keep in step with src/share.ts. -->
     <meta
