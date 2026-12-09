@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="public/share/1.jpg" alt="StickArcade: a stick figure kicks a bean into the sky while four more charge at him across a farm" width="100%" />
+  <a href="https://www.youtube.com/watch?v=xacehCHnFrA"><img src="https://img.youtube.com/vi/xacehCHnFrA/maxresdefault.jpg" alt="Watch on YouTube: I asked an agent swarm to make me a game" width="100%" /></a>
 </h1>
 
 <h1 align="center">
