@@ -506,3 +506,26 @@ and with the armature's parent cleared; in the `.blend` the armature is a child 
 
 The sheep's body is exported like the bean's, with the `body` and `socket_fleece` empties selected
 too. Its fleece is exported like a gear object.
+
+### Compression for the game
+
+The GLBs checked into `blender/models/` stay uncompressed, as Blender exports them: the viewer,
+inline widgets, tests and `perf:models` read them directly. When the game loads models through
+`src/game/cast-load.ts` (`?meshopt` imports), the Vite plugin in `vite-meshopt-glb.ts` (wired into
+`vite.config.ts`, `scripts/game-shot.ts` and `scripts/perf-dev.ts`) compresses each GLB on the fly
+with `EXT_meshopt_compression`, and `cast-load.ts` decodes them with three's `MeshoptDecoder`.
+
+The plugin must never change anything the rigs or renderer address:
+
+- **Every node's name, parent and local TRS** (the mesh nodes are the rig bones, plus `socket_*`,
+  the stickman's eye marks at scale `0.001`, `crate`, `dome`, `tentacle` and `inkSphere`).
+- **Positions stay exact `FLOAT32`** in object-space game pixels — never quantize `POSITION`
+  (quantizing positions injects node transforms or wrapper nodes, breaks direct object-space reads
+  in `cast-crate.ts`, `octopus.ts` and `cast.ts`, and flips near-coplanar bevel depth on the crate).
+- **Material names, mesh/primitive order, vertex colours, UVs, skins and embedded textures** stay
+  intact. Never run scene-restructuring transforms (`flatten`, `join`, `instance`, cross-name
+  material `dedup`, or node `prune`).
+
+To check the compressed download sizes that ship, run `bun run build` and inspect the emitted
+`dist/assets/*.glb` files (and their gzip/brotli sizes), or run `bun run perf:models` for the raw
+source budgets.

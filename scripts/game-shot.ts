@@ -43,6 +43,7 @@ import { join, resolve } from 'node:path';
 import { PNG } from 'pngjs';
 import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
+import { meshoptGlbPlugin } from '../vite-meshopt-glb';
 import { assets, GROUND, HEIGHT, VIEW_WIDTH, WORLD_WIDTH } from '../src/game/assets';
 import { CRATE_VARIANTS, crateVariantIndex } from '../src/game/cast-crate';
 import { EXPRESSIONS, poseOf, type Expression, type FacePose } from '../src/game/face';
@@ -586,7 +587,7 @@ const scratch = await mkdtemp(join(tmpdir(), 'game-shot-'));
 const server = await createServer({
   root,
   configFile: false,
-  plugins: [react()],
+  plugins: [react(), meshoptGlbPlugin()],
   cacheDir: `${scratch}/vite`,
   logLevel: 'error',
   server: { host: '127.0.0.1', port: 20000 + Math.floor(Math.random() * 20000), hmr: false, watch: null },

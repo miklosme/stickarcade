@@ -19,13 +19,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
+import { meshoptGlbPlugin } from '../vite-meshopt-glb';
 
 const root = resolve(import.meta.dir, '..');
 const scratch = await mkdtemp(join(tmpdir(), 'perf-atlas-'));
 const server = await createServer({
   root,
   configFile: false,
-  plugins: [react()],
+  plugins: [react(), meshoptGlbPlugin()],
   cacheDir: `${scratch}/vite`,
   logLevel: 'error',
   server: { host: '127.0.0.1', port: 20000 + Math.floor(Math.random() * 20000), hmr: false, watch: null },
