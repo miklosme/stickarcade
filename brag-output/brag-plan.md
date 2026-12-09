@@ -81,12 +81,12 @@ bar line.
 | 64–74 | 28.2–32.6 | Stage | The concept frame, then the game's eight layers pulled apart in depth, back together, and gameplay on that stage. "A painted stage" |
 | 74–80 | 32.6–35.3 | Chapter | "PART 3: 3D MODELS, built by agents, in Blender" |
 | 80–92 | 35.3–40.6 | Blender | Blender's real window, the Skeleton in wireframe, solid, material. "No hands on Blender. Agents drive it over MCP." |
-| 92–102 | 40.6–45.0 | Line-up | The 10 models turning. "10 models. I modelled none of them." |
+| 92–102 | 40.6–45.0 | Line-up | The 10 models turning. "10 models, from hero to pick-ups." |
 | 102–108 | 45.0–47.6 | Chapter | "PART 4: ANIMATION, rigged by agents, from 2D sprites" |
-| 108–122 | 47.6–53.8 | Rig | 2D sprite → rig pose → 3D model (the stickman's kick, the Skeleton's attack), then the real rig review page. "400 frames. Rigged by agents, from 2D sprites." |
-| 122–128 | 53.8–56.5 | Chapter | "PART 5: T3 CODE, the only creative tool you need" |
-| 128–144 | 56.5–63.5 | T3 Code | A thread: "show me the skeleton", and the repo's real animation preview opens inside it. A cursor turns the model, plays the run, puts the 2D sprite beside it, plays the attack. "T3 Code is the only creative tool you need." |
-| 144–152 | 63.5–67.1 | Previews | Six cards, one a beat: concept art, 3D models, animation, stage, lighting, music |
+| 108–122 | 47.6–53.8 | Rig | 2D sprite → rig pose → 3D model (the stickman's kick, the Skeleton's attack), then the real rig review page. "400 frames, matched to the 2D original." |
+| 122–128 | 53.8–56.5 | Chapter | "PART 5: T3 CODE, the only creative tool you need" (with T3 Code logo top-right) |
+| 128–144 | 56.5–63.5 | T3 Code | A thread: "show me the skeleton", and the repo's real animation preview opens inside it. A cursor turns the model, plays the run, puts the 2D sprite beside it, plays the attack. "Ask for a skeleton, inspect it right in chat." |
+| 144–152 | 63.5–67.1 | Previews | Six cards, one a beat: concept art, 3D models, animation, stage, lighting, music. "One workspace for the whole game." |
 | 152–162 | 67.1–71.5 | Feature | Gameplay with the Skeleton. "A light system" |
 | 162–170 | 71.5–75.0 | Feature | Gameplay with a loupe on the stickman's head. "A face with a temper" |
 | 170–180 | 75.0–79.4 | Feature | Illustration for a bar, then gameplay in the bonus state with the stems' meters. "Music that follows the fight" |

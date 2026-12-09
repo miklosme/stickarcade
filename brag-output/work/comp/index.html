@@ -324,6 +324,8 @@ body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: an
 #app .bar b { color: var(--cream); font-weight: 700; }
 #app .bar .lights { display: flex; gap: 10px; margin-right: 10px; }
 #app .bar .lights i { width: 16px; height: 16px; border-radius: 50%; background: #343843; }
+#app .bar .t3-mark { width: 35px; height: 35px; margin-right: -8px; }
+#ch5 .t3-corner { position: absolute; right: 36px; top: 28px; width: 210px; height: 210px; filter: drop-shadow(0 14px 32px rgba(0,0,0,.55)); }
 #side { position: absolute; left: 0; top: 58px; bottom: 0; width: 400px; background: #101115; border-right: 2px solid #23262e; padding: 22px 18px; }
 #side .lab { font-family: var(--mono); font-size: 18px; letter-spacing: .14em; text-transform: uppercase; color: #606775; margin: 0 8px 14px; }
 #side .th { font-family: var(--sans); font-weight: 500; font-size: 22px; color: #a6adbb; padding: 11px 12px; border-radius: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -489,7 +491,7 @@ body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: an
     <img class="fill gp">
     <div class="scrim-b"></div>
     <div class="chip"></div>
-    <div class="feat"><div class="k">painted by Nano Banana</div><div class="line shadow">A painted stage</div><div class="sub shadow">The concept frame, cut into parallax layers</div></div>
+    <div class="feat"><div class="k">from concept to stage</div><div class="line shadow">A painted stage</div><div class="sub shadow">The concept frame, cut into parallax layers</div></div>
   </section>
 
   <section class="scene chapter" id="ch3">
@@ -516,7 +518,7 @@ body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: an
 
   <section class="scene" id="lineup">
     <div id="grid"></div>
-    <div class="band" style="text-align:center"><div class="line shadow">10 models. <em>I modelled none of them.</em></div></div>
+    <div class="band" style="text-align:center"><div class="line shadow"><em>10 models</em>, from hero to pick-ups.</div></div>
   </section>
 
   <section class="scene chapter" id="ch4">
@@ -538,12 +540,13 @@ body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: an
       <div class="pane" style="left:1290px; background:linear-gradient(#8fcdf3,#cfeaf7 76%,#a5cf3f 76%,#86b232)"><img class="m"><div class="tag" style="color:var(--gold)">3D model</div></div>
     </div>
     <div class="window" id="review" style="left:270px; top:36px; width:1380px; height:776px"><img class="rv"></div>
-    <div class="band" style="text-align:center"><div class="line shadow">400 frames. <em>Rigged by agents, from 2D sprites.</em></div></div>
+    <div class="band" style="text-align:center"><div class="line shadow">400 frames, <em>matched to the 2D original.</em></div></div>
   </section>
 
   <section class="scene chapter" id="ch5">
     <img class="fill art" src="/art/review.webp">
     <div class="shade" style="background: linear-gradient(to bottom, rgba(8,9,12,.76), rgba(8,9,12,.34) 34%, rgba(8,9,12,0) 54%)"></div>
+    <img class="t3-corner" src="t3-logo.png">
     <div class="block" style="left:0; right:0; top:46px; text-align:center">
       <div class="num">PART 5</div>
       <div class="title shadow" style="font-size:132px"><span><i>T3 CODE</i></span></div>
@@ -553,7 +556,7 @@ body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: an
 
   <section class="scene" id="t3">
     <div id="app">
-      <div class="bar"><div class="lights"><i></i><i></i><i></i></div><b>T3 Code</b><span>stickarcade-3D</span><span style="margin-left:auto">Claude Opus 5.5 · full access</span></div>
+      <div class="bar"><div class="lights"><i></i><i></i><i></i></div><img class="t3-mark" src="t3-logo.png"><b>T3 Code</b><span>stickarcade-3D</span><span style="margin-left:auto">Claude Opus 5.5 · full access</span></div>
       <div id="side">
         <div class="lab">Threads</div>
         <div class="th sel"><i class="dot" style="background:var(--claude)"></i>Preview Skeleton Animation</div>
@@ -575,7 +578,7 @@ body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: an
         <div id="frame"><img class="wa"><svg id="cursor" viewBox="0 0 34 34"><path d="M5 3l22 13-10 2.5L12 29z" fill="#fff" stroke="#14161b" stroke-width="2.5" stroke-linejoin="round"/></svg></div>
       </div></div>
     </div>
-    <div class="tagline"><div class="kick">The agent shows its work inside the thread</div><div class="line shadow">T3 Code is the only <em>creative tool</em> you need.</div></div>
+    <div class="tagline"><div class="kick">Live previews inside the thread</div><div class="line shadow">Ask for a skeleton, <em>inspect it right in chat.</em></div></div>
   </section>
 
   <section class="scene" id="previews">
@@ -587,27 +590,27 @@ body { font-family: var(--sans); color: var(--cream); -webkit-font-smoothing: an
       <div class="pv"><div class="h"><b>Lighting</b><span>sun, shade, shine</span></div><img src="/gameplay/light/t_003628.jpg"></div>
       <div class="pv"><div class="h"><b>Music</b><span>REAPER MCP</span></div><img src="/widgets/stills/music.png"></div>
     </div>
-    <div class="tagline"><div class="kick">All of it previewed inside the thread</div><div class="line shadow">T3 Code is the only <em>creative tool</em> you need.</div></div>
+    <div class="tagline"><div class="kick">Every discipline, one thread</div><div class="line shadow">One workspace for <em>the whole game.</em></div></div>
   </section>
 
   <!-- features -->
   <section class="scene" id="f1">
     <img class="fill gp">
     <div class="scrim-b"></div>
-    <div class="feat"><div class="k">also built by the swarm</div><div class="line shadow">A light system</div><div class="sub shadow">Sun flare, tree shade, shine on metal</div></div>
+    <div class="feat"><div class="k">rendering</div><div class="line shadow">A light system</div><div class="sub shadow">Sun flare, tree shade, shine on metal</div></div>
   </section>
   <section class="scene" id="f2">
     <img class="fill gp">
     <div class="loupe"><img class="gpz"></div>
     <div class="scrim-b"></div>
-    <div class="feat"><div class="k">also built by the swarm</div><div class="line shadow">A face with a temper</div><div class="sub shadow">He glares at whoever is closest</div></div>
+    <div class="feat"><div class="k">character detail</div><div class="line shadow">A face with a temper</div><div class="sub shadow">He glares at whoever is closest</div></div>
   </section>
   <section class="scene" id="f3">
     <img class="fill gp">
     <img class="fill ins" src="/art/band.webp">
     <div class="scrim-b"></div>
     <div id="meters"><div class="h">Neon Chainsaw · stems</div><div class="st"></div></div>
-    <div class="feat"><div class="k">also built by the swarm</div><div class="line shadow">Music that follows the fight</div><div class="sub shadow">Composed by agents in REAPER</div></div>
+    <div class="feat"><div class="k">adaptive audio</div><div class="line shadow">Music that follows the fight</div><div class="sub shadow">Composed by agents in REAPER</div></div>
   </section>
   <section class="scene" id="numbers">
     <img class="fill gp">
