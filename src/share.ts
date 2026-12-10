@@ -9,7 +9,7 @@
 export const SITE_URL = 'https://miklosme.github.io/stickarcade/';
 export const SITE_TITLE = 'StickArcade';
 export const SITE_DESCRIPTION =
-  'A stick-figure arcade brawler from 2009, rebuilt in 3D. Punch, kick, and see how long you last. Free in your browser.';
+  'Old-school arcade brawler. Free to play in your browser.';
 
 /** The Share illustrations, in the order of their pages: s/1/ shows the first. */
 export const SHARE_CARDS = [
