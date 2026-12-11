@@ -137,7 +137,11 @@ function Scene({
       : stickFrame(
           stick,
           performance.now() / 1000,
-          game.inTutorial && menuStateRef.current === 'playing' && game.player.alive,
+          // A switch to the keyboard ends the Nag: it would hide the keyboard lesson.
+          game.inTutorial &&
+            inputDevice.current === 'touch' &&
+            menuStateRef.current === 'playing' &&
+            game.player.alive,
           game.player.visible && game.player.alive && !game.paused && game.touchDirection !== 0,
         );
     // While the tutorial run's Nag shows, the stickman's attacks hit nothing (Game.harmless).

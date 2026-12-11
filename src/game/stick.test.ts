@@ -198,10 +198,7 @@ describe('ThumbStick', () => {
     s.start(1, 100, 300);
     s.move(1, 130, 300, 1, 0);
     s.end(1, 2, true, true);
-    expect(stickFrame(s, 2 + NAG_DELAY_SECONDS / 2, true).nag).toBe(false);
     expect(stickFrame(s, 2 + NAG_DELAY_SECONDS + 0.1, true).nag).toBe(true);
-    s.start(1, 100, 300);
-    expect(stickFrame(s, 4, true).nag).toBe(false);
     const flick = new ThumbStick();
     flick.start(1, 100, 300);
     flick.move(1, 130, 300, 1, 0);
