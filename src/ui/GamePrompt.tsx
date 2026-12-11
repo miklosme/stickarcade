@@ -151,7 +151,6 @@ export function GamePrompt({ kind, defaultName, scale, onConfirm, onCancel }: Ga
                     autoComplete="nickname"
                     spellCheck={false}
                     placeholder="Player"
-                    aria-describedby="prompt-name-note"
                   />
                 </div>
               ) : (
@@ -162,14 +161,6 @@ export function GamePrompt({ kind, defaultName, scale, onConfirm, onCancel }: Ga
               )}
             </div>
           </div>
-
-          {/* Names go to the analytics with the score, for the hand-approved global board
-              (SCOREBOARD.md): the player is told before typing one. */}
-          {isName && (
-            <p id="prompt-name-note" className="prompt-note">
-              Top scores may be shown on the global scoreboard.
-            </p>
-          )}
 
           <div className="prompt-actions">
             <button

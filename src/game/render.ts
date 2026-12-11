@@ -887,7 +887,9 @@ function drawHud(
     }
   }
   const t = g.tutorial;
-  if (t && t.alpha > 0 && g.player.alive) {
+  // The tutorial run's Nag takes the banner's place: one message at a time.
+  const nag = !!stick?.nag && !b.original && !promptOpen;
+  if (t && t.alpha > 0 && g.player.alive && !nag) {
     b.sprite('s_tutorial_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, t.alpha);
     const useKeyboard = tutorialVariant === 'keyboard' && !b.original;
     const promptAlpha = Math.min(0.95, t.alpha);
@@ -968,8 +970,13 @@ function drawHud(
   }
   if (stick && !b.original && g.mode === 'playing' && g.player.alive && !g.paused && !promptOpen) {
     if (stick.alpha > 0) drawStick(b, g, stick.baseX, stick.baseY, stick.knobX, 0.85 * stick.alpha);
+    if (nag) {
+      // The Nag stands where the tutorial banner stood, on the tutorial's fade.
+      b.sprite('s_tutorial_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, stick.hint);
+      b.sprite('s_text_hold_thumb', 0, half, 85, 1, 1, 0, 0xffffff, stick.hint);
+    }
     // The reminder after a flick: below the score signboard and below a tutorial banner.
-    if (stick.hint > 0) b.sprite('s_text_hold_thumb', 0, half, 165, 1, 1, 0, 0xffffff, stick.hint);
+    else if (stick.hint > 0) b.sprite('s_text_hold_thumb', 0, half, 165, 1, 1, 0, 0xffffff, stick.hint);
   }
 }
 /** hideUI: leave out the in-game HUD and pause button (used by `bun run game:shot` for staged stills). */

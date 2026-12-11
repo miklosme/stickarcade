@@ -499,6 +499,26 @@ describe('End-of-game local storage', () => {
     replay.start();
     expect(replay.tutorial).not.toBeNull();
   });
+  test('while the Nag shows in a tutorial run, the stickman hits nothing; once the tutorial is done, he does', () => {
+    const g = new Game(853, new Scoreboard(new MemoryStorage()), () => 0.5);
+    g.start();
+    const bean = g.spawnEnemy('bean', g.player.x + 42);
+    bean.y = g.player.y;
+    g.harmless = true;
+    g.hit('kick');
+    expect(bean.alive).toBe(true);
+    expect(g.score).toBe(0);
+    g.harmless = false;
+    g.hit('kick');
+    expect(bean.alive).toBe(false);
+    // After the tutorial is done (the rest of this run included), the flag changes nothing.
+    g.board.setTutorialDone(true);
+    const next = g.spawnEnemy('bean', g.player.x + 42);
+    next.y = g.player.y;
+    g.harmless = true;
+    g.hit('kick');
+    expect(next.alive).toBe(false);
+  });
 });
 
 describe('After death and other step-order contracts', () => {

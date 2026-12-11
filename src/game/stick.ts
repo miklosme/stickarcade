@@ -15,7 +15,9 @@
 // stop, and FLICKS_TO_FORGET flicks within FLICK_WINDOW_SECONDS show the reminder.
 //
 // A tutorial run is stricter: any running thumb let go of and not back within NAG_DELAY_SECONDS
-// brings the reminder, and it stays until the thumb is down again.
+// brings the reminder, and it stays until the thumb is down again. This is the Nag: it takes the
+// tutorial banner's place, and the stickman's punches and kicks hit nothing while it shows
+// (`Game.harmless`), so the tutorial goes on only with the thumb back down.
 //
 // Whenever the reminder shows, the stick comes back with it: it shows where the thumb let go, with
 // the knob in the middle, until the thumb is down again, and the count that hides it starts again.
@@ -171,10 +173,14 @@ export class ThumbStick {
     return Math.max(0, 1 - (now - this.learnedAt) / STICK_FADE_SECONDS);
   }
 
+  /** The tutorial run's reminder (the Nag) shows at time `now`. */
+  nagging(now: number) {
+    return this.nagAt !== null && !this.active && now >= this.nagAt;
+  }
+
   /** The reminder's opacity at time `now`. */
   hintAlpha(now: number) {
-    if (this.nagAt !== null && !this.active && now >= this.nagAt)
-      return Math.min(1, (now - this.nagAt) / HINT_FADE_IN);
+    if (this.nagging(now)) return Math.min(1, (now - this.nagAt!) / HINT_FADE_IN);
     const t = now - this.hintAt;
     if (t < 0 || t >= HINT_SECONDS) return 0;
     return Math.min(1, t / HINT_FADE_IN, (HINT_SECONDS - t) / HINT_FADE_OUT);
@@ -192,6 +198,8 @@ export interface StickFrame {
   alpha: number;
   /** The reminder's opacity; 0 hides it. */
   hint: number;
+  /** The reminder is the tutorial run's Nag: it replaces the tutorial banner. */
+  nag: boolean;
 }
 
 /** `tutorial`, `running`: see `ThumbStick.update`. */
@@ -204,6 +212,7 @@ export function stickFrame(stick: ThumbStick, now: number, tutorial = false, run
     knobX: stick.knobX,
     alpha: stick.alpha(now),
     hint: stick.hintAlpha(now),
+    nag: stick.nagging(now),
   };
 }
 
@@ -211,7 +220,15 @@ export function stickFrame(stick: ThumbStick, now: number, tutorial = false, run
 export function stickFrameKey(frame: StickFrame | null) {
   if (!frame || (!frame.active && !frame.alpha && !frame.hint)) return '';
   const r = (v: number) => v.toFixed(2);
-  return [frame.active ? 1 : 0, frame.baseX, frame.baseY, frame.knobX, frame.alpha, frame.hint]
+  return [
+    frame.active ? 1 : 0,
+    frame.nag ? 1 : 0,
+    frame.baseX,
+    frame.baseY,
+    frame.knobX,
+    frame.alpha,
+    frame.hint,
+  ]
     .map(r)
     .join(',');
 }
