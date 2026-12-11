@@ -22,6 +22,7 @@ import { PlankVariantTracker } from './cast-crate';
 import { ShadowRenderer } from './shadow';
 import { isSmokeSprite, SmokeRenderer } from './smoke';
 import { isMudSprite, MudSplashRenderer } from './mud';
+import { STICK_REACH, stickFrameKey, type StickFrame } from './stick';
 import logo from './logo.json';
 import artManifest from './art.json';
 import uiManifest from './ui.json';
@@ -840,7 +841,24 @@ export function drawGround(b: Batch, g: Game, painted = true, shade = false) {
 }
 // In-game HUD and prompts: score, lives, shield/bonus timers, the immortal
 // glow, flashes, the logo and the tutorial. Staged stills (`hideUI`) omit them.
-function drawHud(b: Batch, g: Game, half: number, tutorialVariant: TutorialVariant, promptOpen = false) {
+/** Where the tutorial's thumbstick picture stands, in game pixels (the left half, above the bottom edge). */
+const STICK_DEMO_X = 150;
+const STICK_DEMO_Y = 300;
+/** The track and the knob, with the track kept on screen (a thumb in the margin around the view still steers). */
+function drawStick(b: Batch, g: Game, baseX: number, baseY: number, knobX: number, alpha: number) {
+  const dx = clamp(baseX, 81, g.width - 81) - baseX;
+  const y = clamp(baseY, 32, HEIGHT - 32);
+  b.sprite('s_stick_base', 0, baseX + dx, y, 1, 1, 0, 0xffffff, alpha * 0.9);
+  b.sprite('s_stick_knob', 0, knobX + dx, y, 1, 1, 0, 0xffffff, alpha);
+}
+function drawHud(
+  b: Batch,
+  g: Game,
+  half: number,
+  tutorialVariant: TutorialVariant,
+  promptOpen = false,
+  stick: StickFrame | null = null,
+) {
   if (!g.shield) {
     b.sprite('s_hud_score', 0, 0, g.guiShift);
     b.sprite('s_hud_monsters', 0, g.width, g.guiShift);
@@ -901,6 +919,16 @@ function drawHud(b: Batch, g: Game, half: number, tutorialVariant: TutorialVaria
           0xffffff,
           promptAlpha,
         );
+      } else if (!b.original) {
+        // Slide and hold: the knob slides to one end, stays there while the hand holds it, and
+        // slides back. It hides while the player holds the real stick.
+        b.sprite('s_text_slide_hold', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
+        if (!stick?.active) {
+          const swing = clamp(Math.sin((t.pulse * Math.PI) / 180) * 1.8, -1, 1);
+          const knobX = STICK_DEMO_X + swing * STICK_REACH;
+          drawStick(b, g, STICK_DEMO_X, STICK_DEMO_Y, knobX, promptAlpha);
+          b.sprite('s_hand_hold', 0, knobX, STICK_DEMO_Y, 0.8, 0.8, 0, 0xffffff, Math.min(0.9, t.alpha));
+        }
       } else {
         b.sprite('s_text_swipe', 0, half, 85, 1, 1, 0, 0xffffff, t.alpha);
         b.sprite(
@@ -938,6 +966,11 @@ function drawHud(b: Batch, g: Game, half: number, tutorialVariant: TutorialVaria
       }
     }
   }
+  if (stick && !b.original && g.mode === 'playing' && g.player.alive && !g.paused && !promptOpen) {
+    if (stick.alpha > 0) drawStick(b, g, stick.baseX, stick.baseY, stick.knobX, 0.85 * stick.alpha);
+    // The reminder after a flick: below the score signboard and below a tutorial banner.
+    if (stick.hint > 0) b.sprite('s_text_hold_thumb', 0, half, 165, 1, 1, 0, 0xffffff, stick.hint);
+  }
 }
 /** hideUI: leave out the in-game HUD and pause button (used by `bun run game:shot` for staged stills). */
 export function drawUI(
@@ -947,11 +980,12 @@ export function drawUI(
   skipMud = false,
   tutorialVariant: TutorialVariant = 'touch',
   promptOpen = false,
+  stick: StickFrame | null = null,
 ) {
   b.begin();
   const half = Math.floor(g.width / 2);
   if (!skipMud) for (const e of g.actors) if (e.kind === 'mud') drawActor(b, e, g);
-  if (!hideUI) drawHud(b, g, half, tutorialVariant, promptOpen);
+  if (!hideUI) drawHud(b, g, half, tutorialVariant, promptOpen, stick);
   if (g.paused) {
     b.sprite('s_pause_fade', 0, 0, 0, g.width / 853, 1, 0, 0xffffff, g.pauseOpaque);
     if (!promptOpen) b.sprite('s_text_paused', 0, half, 110);
@@ -1112,6 +1146,8 @@ export class GameRenderer {
   sprites = false;
   /** Which tutorial prompt style to draw ('keyboard' on fine-pointer/keyboard devices, 'touch' on touch devices). */
   tutorialVariant: TutorialVariant = 'touch';
+  /** The touch Thumbstick and its reminder in this frame (`stickFrame`), or null. */
+  stick: StickFrame | null = null;
   /** Resolves when everything the renderer draws with is loaded; a frame drawn before may lack models. */
   ready: Promise<void> = Promise.resolve();
   /** Counts changes to what the renderer draws with that the Game state does not show (a model or a page arriving). */
@@ -1315,7 +1351,7 @@ export class GameRenderer {
     const sun = sunAt(g.width);
     this.worldBatch.setSun(sun.x, sun.y);
     drawGround(this.groundBatch, g, true, use3D);
-    drawUI(this.uiBatch, g, this.hideUI, use3D, this.tutorialVariant, this.promptOpen);
+    drawUI(this.uiBatch, g, this.hideUI, use3D, this.tutorialVariant, this.promptOpen, this.stick);
     this.displayMaterial.uniforms.rate!.value = g.grayscale;
 
     const prevAutoClear = gl.autoClear;
@@ -1468,7 +1504,9 @@ export interface RenderFrameInput {
     | 'board'
     | 'player'
   >;
-  renderer: Pick<GameRenderer, 'revision' | 'hideUI' | 'promptOpen' | 'sprites' | 'tutorialVariant'>;
+  renderer: Pick<GameRenderer, 'revision' | 'hideUI' | 'promptOpen' | 'sprites' | 'tutorialVariant'> & {
+    stick?: StickFrame | null;
+  };
   /** Drawing buffer size in physical pixels (`gl.getDrawingBufferSize`). */
   bufferWidth: number;
   bufferHeight: number;
@@ -1524,6 +1562,7 @@ export function renderFrameKey({
     renderer.promptOpen ? 1 : 0,
     renderer.sprites ? 1 : 0,
     renderer.tutorialVariant,
+    stickFrameKey(renderer.stick ?? null),
     bufferWidth,
     bufferHeight,
     canvasWidth,

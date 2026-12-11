@@ -105,7 +105,9 @@ their pictures from `concept-art/renders/09-share/`; the address and the post's 
 - **Left/right arrows:** move.
 - **S:** punch; **D:** kick.
 - **Escape:** pause/resume. The original pause/continue/back buttons also work.
-- **Touch:** drag/swipe the left half to move; lift to stop. Tap the right
+- **Touch:** slide on the left half and hold the thumb down to move; lift to
+  stop. A thumbstick appears under the thumb while it moves the stickman, until
+  the player has the hang of holding it. Tap the right
   playfield above the ground line to punch or below it to kick (the split is
   `GROUND_LEVEL - 70`). Movement and attacks support simultaneous touches.
   The whole screen takes touches: the black margins beside the game count as
@@ -114,10 +116,15 @@ their pictures from `concept-art/renders/09-share/`; the address and the post's 
   button next to the sound button where the browser supports it. On iPhone,
   whose Safari has none, add the game to the Home Screen to play it full screen.
 
-The original tutorial automatically plays when the best score is below 3,000.
+The tutorial plays automatically until a run has scored 3,000, the Original's
+threshold, and met all four enemies, each with its lesson. That is remembered in `localStorage` as
+`stickarcade.tutorial-done.v1`; a new tutorial bumps the key's version, so
+everyone plays it again.
 Move more than 400 game pixels in both directions to complete the movement
-lesson. The original tutorial artwork says “swipe”; keyboard players use the
-arrow keys. The separate tutorial button always starts the tutorial.
+lesson. The original tutorial artwork says “swipe”; this port's touch lesson
+says “slide and hold” and shows the thumbstick; keyboard players use the
+arrow keys. The separate tutorial button clears the flag and starts the game,
+so runs are tutorial runs again until that happens once more.
 
 The ten-entry scoreboard is saved to `localStorage` at death, before the death
 animation finishes. The original name prompt then updates that entry. Reloading

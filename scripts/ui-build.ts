@@ -473,8 +473,8 @@ for (const job of jobs) {
       : {
           width: slot.customSize![0],
           height: slot.customSize![1],
-          originX: slot.customSize![0] / 2,
-          originY: slot.customSize![1] / 2,
+          originX: slot.customOrigin?.[0] ?? slot.customSize![0] / 2,
+          originY: slot.customOrigin?.[1] ?? slot.customSize![1] / 2,
         };
     if (!spriteFrames[slot.sprite]) {
       spriteFrames[slot.sprite] = new Array<UiFrame | undefined>(expectedCount.get(slot.sprite)!);

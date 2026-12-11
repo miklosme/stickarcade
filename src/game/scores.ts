@@ -1,5 +1,11 @@
 export const SCORE_KEY = 'stickarcade.highscores.v1',
-  NAME_KEY = 'stickarcade.player-name';
+  NAME_KEY = 'stickarcade.player-name',
+  /**
+   * Set once a tutorial run has scored 3,000 (the Original's tutorial threshold) and taught all four
+   * enemies; while it is missing, every run is a tutorial run. Bump its version to make every player
+   * play a new tutorial.
+   */
+  TUTORIAL_KEY = 'stickarcade.tutorial-done.v1';
 /**
  * The longest name the global board takes: the name prompt's own limit (`maxLength` of its input),
  * so a published name is the player's name as typed and matches their local entry.
@@ -12,6 +18,7 @@ export interface Score {
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
+  removeItem(key: string): void;
 }
 export class Scoreboard {
   entries: Score[];
@@ -20,15 +27,18 @@ export class Scoreboard {
   latest: Score | null = null;
   /**
    * The global top 10, as approved by hand and published in a Gist (`src/global-scores.ts`,
-   * `SCOREBOARD.md`). It is only shown: `entries` stays this browser's own board, which the
-   * engine reads (the tutorial plays while its best is below 3000) and which is saved.
+   * `SCOREBOARD.md`). It is only shown: `entries` stays this browser's own board, which is saved.
    */
   global: Score[] = [];
   /** Bumped when `global` changes, so the frame loop redraws an open score screen. */
   revision = 0;
+  /** The player needs no tutorial any more (TUTORIAL_KEY). */
+  tutorialDone = false;
   constructor(private storage?: StorageLike) {
     let entries: Score[] = [];
     try {
+      this.name = storage?.getItem(NAME_KEY) || '';
+      this.tutorialDone = storage?.getItem(TUTORIAL_KEY) === '1';
       const raw: unknown = JSON.parse(storage?.getItem(SCORE_KEY) || '[]');
       if (Array.isArray(raw))
         entries = raw
@@ -37,7 +47,6 @@ export class Scoreboard {
               s && typeof s.name === 'string' && Number.isSafeInteger(s.score) && s.score >= 0,
           )
           .slice(0, 10);
-      this.name = storage?.getItem(NAME_KEY) || '';
     } catch {
       /* Corrupt or unavailable storage must not prevent play. */
     }
@@ -73,6 +82,16 @@ export class Scoreboard {
       .slice(0, 10);
     for (const s of this.entries) if (merged.length < 10 && s.score === 0) merged.push(s);
     return merged;
+  }
+  /** Records that the player needs no tutorial, or clears it so the next run is a tutorial run. */
+  setTutorialDone(done: boolean) {
+    this.tutorialDone = done;
+    try {
+      if (done) this.storage?.setItem(TUTORIAL_KEY, '1');
+      else this.storage?.removeItem(TUTORIAL_KEY);
+    } catch {
+      /* The flag lives on in memory for this visit. */
+    }
   }
   persist() {
     try {

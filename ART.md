@@ -71,8 +71,10 @@ Adding a sprite is adding `art/<sprite>/0.png` (and any further frames) and runn
 
 ## Remade 2D UI sprites (`src/game/ui.json`)
 
-The 42 drawn UI sprites (57 frames: 24 remade Original UI sprites across buttons, HUD panels, HUD
-icons, score digits `s_font_score`, text banners and tutorial gesture hands, plus the 2-frame
+The 47 drawn UI sprites (62 frames: 24 remade Original UI sprites across buttons, HUD panels, HUD
+icons, score digits `s_font_score`, text banners and tutorial gesture hands, the 5 touch Thumbstick
+sprites `s_stick_base`, `s_stick_knob`, `s_hand_hold` (the tap hand without its ring, origin on
+the fingertip), `s_text_slide_hold` and the reminder `s_text_hold_thumb`, plus the 2-frame
 sound-toggle button `s_button_sound`, the 2-frame fullscreen toggle `s_button_fullscreen`, 4 two-frame keyboard tutorial keycaps `s_key_{left,right,s,d}`,
 3 keyboard tutorial text banners `s_text_{move_keys,punch_key,kick_key}`, the wooden scoreboard
 pieces `s_scoreboard_panel` and `s_scoreboard_badge`, and the 7 in-game prompt sprites
@@ -84,13 +86,15 @@ each Original sprite's exact size and origin (or explicit `customSize` for custo
 exact Original glyph `shift` / baseline metrics for bitmap fonts), and packed into
 `public/assets/ui-*.webp` with manifest `src/game/ui.json`.
 
-- **Source sheets:** `concept-art/prompts/jobs-ui.ts` defines fourteen 16:9 layout-card jobs
+- **Source sheets:** `concept-art/prompts/jobs-ui.ts` defines sixteen 16:9 layout-card jobs
   (`ui-buttons-main`, `ui-icons`, `ui-tiles`, `ui-tiles-fullscreen`, `ui-hud-panels`, `ui-digits`, `ui-texts`,
-  `ui-banners`, `ui-hands`, `ui-keys`, `ui-texts-keyboard`, `ui-scoreboard`, `ui-prompts-board`,
+  `ui-banners`, `ui-hands`, `ui-stick`, `ui-stick-hint`, `ui-keys`, `ui-texts-keyboard`, `ui-scoreboard`, `ui-prompts-board`,
   `ui-prompts-texts`) on flat chroma-key green (`#00ff00`). `bun run ui:art [name ...] [--force]`
   (`scripts/ui-art.ts`) draws each layout card from `src/game/original.json` (or a procedural
   `cardGuide` for replaced/custom pieces: the X share tile, sound-toggle and fullscreen-toggle frames, keycaps, keyboard
-  banners and the wooden scoreboard pieces), invokes the Google image model
+  banners, the Thumbstick's track, knob and banners, and the wooden scoreboard pieces; a custom
+  sprite can also be drawn from an Original one with `cardSprite`, as `s_hand_hold` is from
+  `s_hand_tap`, and place its origin with `customOrigin`), invokes the Google image model
   (`google/gemini-nano-banana-2.1`) with the wood logo as style reference, and saves lossless WebP
   copies + `.prompt.txt` under `concept-art/renders/08-ui/`. A slot can space its card's glyphs
   wider without stretching them (`cardGlyphScale`) or thicken a faint guide bar (`cardBarScaleY`),

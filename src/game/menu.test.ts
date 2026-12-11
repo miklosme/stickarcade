@@ -209,9 +209,19 @@ describe('menu state machine (src/game/menu.ts)', () => {
     expect(deriveMenuState(snap({ mode: 'scores' }))).toBe('scores');
   });
 
+  test('"Play with tutorial" clears the no-more-tutorial flag and starts a tutorial run', () => {
+    const board = new Scoreboard();
+    board.setTutorialDone(true);
+    const game = new Game(853, board);
+    applyMenuEffects(game, transition('menu', { type: 'PLAY', tutorial: true }).effects);
+    expect(board.tutorialDone).toBe(false);
+    expect(game.tutorial).not.toBeNull();
+  });
+
   test('end-to-end integration with Game: play -> pause -> leave-confirm -> cancel -> confirm', () => {
     const board = new Scoreboard();
     board.add('Veteran', 5000);
+    board.setTutorialDone(true);
     const game = new Game(853, board);
     let state: MenuState = deriveMenuState(snapshotEngine(game));
     const dispatch = (event: MenuEvent) => {
@@ -249,6 +259,7 @@ describe('menu state machine (src/game/menu.ts)', () => {
   test('end-to-end integration with Game: death with score -> name-entry -> submit -> scores -> menu', () => {
     const board = new Scoreboard();
     board.add('Veteran', 5000);
+    board.setTutorialDone(true);
     const game = new Game(853, board);
     let state: MenuState = deriveMenuState(snapshotEngine(game));
     const dispatch = (event: MenuEvent) => {
@@ -286,6 +297,7 @@ describe('menu state machine (src/game/menu.ts)', () => {
     const board = new Scoreboard({
       getItem: (k) => stored.get(k) ?? null,
       setItem: (k, v) => stored.set(k, v),
+      removeItem: (k) => stored.delete(k),
     });
     const game = new Game(853, board);
     let state: MenuState = deriveMenuState(snapshotEngine(game));

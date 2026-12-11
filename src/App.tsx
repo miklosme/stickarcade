@@ -31,6 +31,7 @@ import { shareIntentUrl } from './share';
 import { analyticsEnabled, track } from './analytics';
 import { RunTracker } from './game/run-events';
 import { loadGlobalScores } from './global-scores';
+import { stickFrame, ThumbStick } from './game/stick';
 import {
   art,
   buttons,
@@ -71,6 +72,7 @@ function Scene({
   loadOriginalPage,
   audio,
   inputDevice,
+  stick,
   update,
   menuStateRef,
   syncMenu,
@@ -84,6 +86,7 @@ function Scene({
   loadOriginalPage: OriginalPageLoader;
   audio: GameAudio;
   inputDevice: InputDeviceTracker;
+  stick: ThumbStick;
   update: () => void;
   menuStateRef: { current: MenuState };
   syncMenu: () => void;
@@ -140,6 +143,14 @@ function Scene({
     renderer.promptOpen = isPromptState(menuStateRef.current);
     renderer.sprites = still?.sprites ?? false;
     renderer.tutorialVariant = still?.tutorialVariant ?? inputDevice.current;
+    renderer.stick = still
+      ? (still.stick ?? null)
+      : stickFrame(
+          stick,
+          performance.now() / 1000,
+          !!game.tutorial && menuStateRef.current === 'playing' && game.player.alive,
+          game.player.visible && game.player.alive && !game.paused && game.touchDirection !== 0,
+        );
     if (still) {
       lastFrameKey.current = null;
       renderer.render(gl, game);
@@ -258,6 +269,7 @@ export default function App() {
     }
   }, [game]);
   const gestures = useRef(new Map<number, { anchor: number; movement: boolean }>());
+  const stick = useMemo(() => new ThumbStick(), []);
   useEffect(() => {
     // Read-only diagnostics for checking this port against the GMX source.
     // Vite removes this branch from production builds.
@@ -450,6 +462,7 @@ export default function App() {
       game.clearInput();
       game.move(0);
       gestures.current.clear();
+      stick.clear();
       dispatch({ type: 'BLUR', canPause: snapshotEngine(game).canPause });
       update();
     };
@@ -472,7 +485,7 @@ export default function App() {
       window.removeEventListener('blur', blur);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [game, audio, inputDevice, dispatch, update]);
+  }, [game, audio, inputDevice, stick, dispatch, update]);
   const action = (id: string) => {
     audio.unlock();
     if (id === 'sound') {
@@ -527,6 +540,8 @@ export default function App() {
     const movement = p.x < game.width / 2;
     gestures.current.set(event.pointerId, { anchor: p.x, movement });
     if (!movement) game.attack(p.y < GROUND_LINE ? 'punch' : 'kick');
+    // The Thumbstick teaches thumbs: a mouse drag moves the same way but shows no stick.
+    else if (event.pointerType === 'touch') stick.start(event.pointerId, p.x, p.y);
   };
   const moveGesture = (event: React.PointerEvent<HTMLElement>) => {
     const gesture = gestures.current.get(event.pointerId);
@@ -538,10 +553,20 @@ export default function App() {
       gesture.anchor = p.x - direction * TOUCH_THRESHOLD;
       game.touchMove(direction);
     }
+    // While the stickman is not on screen yet (the opening run-in), a slide moves nothing.
+    const running = game.player.visible ? game.touchDirection : 0;
+    stick.move(event.pointerId, p.x, p.y, running, performance.now() / 1000);
   };
   const endGesture = (event: React.PointerEvent<HTMLElement>) => {
     const wasMoving = gestures.current.get(event.pointerId)?.movement;
     gestures.current.delete(event.pointerId);
+    // A run that ends with the game not being played teaches the Thumbstick nothing.
+    stick.end(
+      event.pointerId,
+      performance.now() / 1000,
+      menuStateRef.current === 'playing' && game.player.alive && !game.paused,
+      !!game.tutorial,
+    );
     if (wasMoving && !Array.from(gestures.current.values()).some((g) => g.movement)) game.touchMove(0);
   };
   const promptOpen = isPromptState(menuState);
@@ -585,6 +610,7 @@ export default function App() {
               loadOriginalPage={loadOriginalPageRef.current}
               audio={audio}
               inputDevice={inputDevice}
+              stick={stick}
               update={update}
               menuStateRef={menuStateRef}
               syncMenu={syncMenu}

@@ -172,7 +172,10 @@ export function applyMenuEffects(game: Game, effects: readonly MenuEffect[]): vo
   for (const effect of effects) {
     switch (effect.type) {
       case 'start':
-        game.start(effect.tutorial);
+        // "Play with tutorial" clears the no-more-tutorial flag, so this run, and every run until
+        // a tutorial run finishes the tutorial again (Game.finishTutorial), is a tutorial run.
+        if (effect.tutorial) game.board.setTutorialDone(false);
+        game.start();
         break;
       case 'showScores':
         game.showScores();

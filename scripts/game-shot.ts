@@ -27,6 +27,7 @@
 //                    roof crossing the sun; the wheel at four angles
 //   live-<tick>      (group "live") the scripted run of src/shot.ts at that tick, with the HUD
 //   ui-<screen>      (group "ui") fixed UI screens (menu, pause, scores, hud, tutorial-swipe,
+//                    stick (the touch Thumbstick held down, then its reminder after a flick),
 //                    tutorial-attack)
 //
 // Written to DIR (default .cache/shot), per view:
@@ -545,6 +546,14 @@ views.push(
     states: [
       { ui: 'tutorial-swipe-left', variant: 'touch' },
       { ui: 'tutorial-swipe-right', variant: 'touch' },
+    ],
+  },
+  {
+    name: 'ui-stick',
+    group: 'ui',
+    states: [
+      { ui: 'stick-held', variant: 'touch' },
+      { ui: 'stick-hint', variant: 'touch' },
     ],
   },
   {

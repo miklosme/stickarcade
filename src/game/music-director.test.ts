@@ -44,7 +44,7 @@ test('the menu and the movement tutorial stay at intensity 0', () => {
   const game = new Game(853, new Scoreboard(), () => 0.5);
   const director = new MusicDirector(game);
   expect(run(director, game, 5).intensity).toBe(0);
-  game.start(true); // the tutorial: nothing spawns until the player has moved
+  game.start(); // the tutorial: nothing spawns until the player has moved
   expect(game.canSpawn).toBe(false);
   expect(run(director, game, 5).intensity).toBe(0);
 });
@@ -172,7 +172,7 @@ test('the heat of one run does not reach the tutorial of the next', () => {
   run(director, game, 6);
   game.reset(); // left through the pause menu: no death, no high scores
   director.update(game, FRAME, 0);
-  game.start(true);
+  game.start();
   expect(run(director, game, 5).intensity).toBe(0);
 });
 

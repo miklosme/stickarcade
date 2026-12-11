@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { assets, bounds, contains, intersectsLine, layout, overlaps } from './assets';
 import { Game, isEnemy } from './engine';
-import { NAME_KEY, SCORE_KEY, Scoreboard, type StorageLike } from './scores';
+import { NAME_KEY, SCORE_KEY, Scoreboard, TUTORIAL_KEY, type StorageLike } from './scores';
 
 class MemoryStorage implements StorageLike {
   values = new Map<string, string>();
@@ -10,6 +10,9 @@ class MemoryStorage implements StorageLike {
   }
   setItem(key: string, value: string) {
     this.values.set(key, value);
+  }
+  removeItem(key: string) {
+    this.values.delete(key);
   }
 }
 function ready(random = () => 0.5) {
@@ -456,10 +459,45 @@ describe('End-of-game local storage', () => {
       setItem() {
         throw Error('denied');
       },
+      removeItem() {
+        throw Error('denied');
+      },
     };
     const board = new Scoreboard(blocked);
     expect(() => board.add('Player', 100)).not.toThrow();
     expect(board.entries[0]!.score).toBe(100);
+    expect(() => board.setTutorialDone(true)).not.toThrow();
+    expect(board.tutorialDone).toBe(true);
+  });
+  test('the tutorial plays until a run reaches 3,000 points and taught all four enemies', () => {
+    const storage = new MemoryStorage();
+    const g = new Game(853, new Scoreboard(storage), () => 0.5);
+    g.start();
+    expect(g.tutorial).not.toBeNull();
+    g.tutorial!.taught = new Set(['bean', 'sheep', 'oct']);
+    g.score = 2900;
+    g.kill(g.spawnEnemy('bean', 600));
+    expect(g.score).toBe(3000);
+    // 3,000 points before the first Skeleton: its lesson is still to come, so no flag yet.
+    expect(storage.getItem(TUTORIAL_KEY)).toBeNull();
+    const skeleton = g.spawnEnemy('warrior', 600);
+    g.tutorial!.teaching = skeleton;
+    g.kill(skeleton);
+    expect(storage.getItem(TUTORIAL_KEY)).toBeNull();
+    g.updateTutorial(g.player.x);
+    expect(g.tutorial!.taught.has('warrior')).toBe(true);
+    expect(storage.getItem(TUTORIAL_KEY)).toBe('1');
+    // The next visit needs no tutorial; a new tutorial version (a new key) would.
+    const next = new Game(853, new Scoreboard(storage));
+    next.start();
+    expect(next.tutorial).toBeNull();
+    expect(next.guiVisible).toBe(true);
+    // A best score alone no longer decides it: only the flag does.
+    const veteran = new Scoreboard(new MemoryStorage());
+    veteran.add('Veteran', 9000);
+    const replay = new Game(853, veteran);
+    replay.start();
+    expect(replay.tutorial).not.toBeNull();
   });
 });
 
