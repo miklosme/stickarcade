@@ -259,7 +259,7 @@ The top 10 the score screen shows. It is the Local board merged with the Global 
 _Avoid_: leaderboard, high-score table
 
 **Local board**:
-This browser's own top 10, saved in `localStorage`, as in the Original. The engine reads it (the tutorial plays while its best is below 3000), and the Global board never changes it.
+This browser's own top 10, saved in `localStorage`, as in the Original. The Global board never changes it. It no longer decides the tutorial: a flag does (`Scoreboard.tutorialDone`).
 
 **Global board**:
 The top 10 of all players, approved by hand from the `score_submitted` events and published as a JSON file in a Gist (`SCOREBOARD.md`). The game only shows it.

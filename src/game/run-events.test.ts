@@ -49,7 +49,7 @@ test('leaving a run reports its last score, not the reset one', () => {
 
 test('a name given to a score is reported once, with the numbers of its game_over', () => {
   const { game, runs } = setup();
-  game.start(true);
+  game.start();
   runs.update(game);
   for (let i = 0; i < HZ * 2; i++) game.advance(1 / HZ);
   game.score = 700;
@@ -68,7 +68,7 @@ test('a name given to a score is reported once, with the numbers of its game_ove
 test('no name is reported for a run without a score, or before any run ended', () => {
   const { game, runs } = setup();
   expect(runs.submitted('Ada')).toBeNull();
-  game.start(true);
+  game.start();
   runs.update(game);
   game.die();
   runs.update(game);

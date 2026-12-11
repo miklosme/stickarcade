@@ -10,6 +10,9 @@ class MemoryStorage implements StorageLike {
   setItem(key: string, value: string) {
     this.data.set(key, value);
   }
+  removeItem(key: string) {
+    this.data.delete(key);
+  }
 }
 const URL = 'https://gist.githubusercontent.com/u/abc/raw/scoreboard.json';
 const respond = (body: unknown, ok = true) =>
@@ -70,6 +73,9 @@ test('corrupt or blocked storage never stops the board', async () => {
       throw new Error('blocked');
     },
     setItem: () => {
+      throw new Error('blocked');
+    },
+    removeItem: () => {
       throw new Error('blocked');
     },
   };
