@@ -2,7 +2,7 @@
 
 Read this before a release, before changing how a frame is drawn (`src/game/render.ts`,
 `src/game/cast.ts`), and before adding or growing a 3D model or a texture. It holds the performance
-gate that every pull request passes, the budgets, the tools that measure the game against them, how
+gate whose status pull requests show, the budgets, the tools that measure the game against them, how
 to read what they print, and the results of each review.
 
 ## The gate
