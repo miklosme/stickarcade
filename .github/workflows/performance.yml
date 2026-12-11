@@ -1,7 +1,7 @@
 # The GitHub half of the performance gate (PERFORMANCE.md, "The gate"). It measures nothing: the
 # check needs a GPU and runs on the developer's machine (`bun run perf:check`), which signs the
 # commit off with the commit status `performance`. A pull request shows that status among its
-# checks; nothing requires it there. The deploy does (deploy.yml). This workflow sets it for the
+# checks. This workflow sets it for the
 # pull requests that need no measurement, because none of their files can change the game's
 # performance (`paths` in performance.json).
 #

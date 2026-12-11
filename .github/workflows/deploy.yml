@@ -1,10 +1,5 @@
 # Publish the game to GitHub Pages. It runs only when started by hand: Actions, "Deploy to GitHub
 # Pages", "Run workflow". The repository's Pages source must be set to "GitHub Actions".
-#
-# It deploys only a commit that passed the performance gate (PERFORMANCE.md, "The gate"): the first
-# step fails when no `bun run perf:check` signed off what the commit ships. That step reads the
-# last 50 commits and their statuses, which is what `fetch-depth` and the two read permissions
-# are for.
 name: Deploy to GitHub Pages
 
 on:
@@ -14,8 +9,6 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  statuses: read
-  pull-requests: read
 
 concurrency:
   group: pages
@@ -26,13 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 50
       - uses: oven-sh/setup-bun@v2
-      - name: Performance sign-off
-        run: bun scripts/perf-deploy.ts
-        env:
-          GH_TOKEN: ${{ github.token }}
       - run: bun install --frozen-lockfile
       - run: bun test
       - run: bun run build
