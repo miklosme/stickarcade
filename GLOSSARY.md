@@ -247,6 +247,16 @@ Key art of the fight that a Share shows as its picture (`concept-art/renders/09-
 **Share page**:
 A page that only carries one Share illustration's card tags and sends the visitor on to the game (`public/s/<n>/`). There is one per Share illustration, because X reads one picture per address.
 
+**Scoreboard**:
+The top 10 the score screen shows. It is the Local board merged with the Global board (`Scoreboard.shown`, `src/game/scores.ts`).
+_Avoid_: leaderboard, high-score table
+
+**Local board**:
+This browser's own top 10, saved in `localStorage`, as in the Original. The engine reads it (the tutorial plays while its best is below 3000), and the Global board never changes it.
+
+**Global board**:
+The top 10 of all players, approved by hand from the `score_submitted` events and published as a JSON file in a Gist (`SCOREBOARD.md`). The game only shows it.
+
 ## Rendering
 
 **Cast layer**:

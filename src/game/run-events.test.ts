@@ -46,3 +46,31 @@ test('leaving a run reports its last score, not the reset one', () => {
     props: { score: 120, kills: 3, seconds: 0, tutorial: true },
   });
 });
+
+test('a name given to a score is reported once, with the numbers of its game_over', () => {
+  const { game, runs } = setup();
+  game.start(true);
+  runs.update(game);
+  for (let i = 0; i < HZ * 2; i++) game.advance(1 / HZ);
+  game.score = 700;
+  game.killed = 5;
+  game.die();
+  // a kill during the death animation does not change the submitted score
+  game.score = 900;
+  runs.update(game);
+  expect(runs.submitted('Ada')).toEqual({
+    name: 'score_submitted',
+    props: { name: 'Ada', score: 700, kills: 5, seconds: 2, tutorial: true },
+  });
+  expect(runs.submitted('Ada')).toBeNull();
+});
+
+test('no name is reported for a run without a score, or before any run ended', () => {
+  const { game, runs } = setup();
+  expect(runs.submitted('Ada')).toBeNull();
+  game.start(true);
+  runs.update(game);
+  game.die();
+  runs.update(game);
+  expect(runs.submitted('Ada')).toBeNull();
+});

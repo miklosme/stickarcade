@@ -962,7 +962,7 @@ export function drawUI(
       b.rect(16, 32, half - 24, GROUND - 64, 0, 0.9);
       b.rect(half + 8, 32, half - 24, GROUND - 64, 0, 0.9);
       let highlighted = false;
-      g.board.entries.forEach((entry, i) => {
+      g.board.shown.forEach((entry, i) => {
         const right = i >= 5,
           x = right ? half + 16 : 24,
           y = 56 + (i % 5) * 60;
@@ -1005,7 +1005,7 @@ export function drawUI(
       b.sprite('s_scoreboard_panel', 0, half, panelCy);
 
       let highlighted = false;
-      g.board.entries.forEach((entry, i) => {
+      g.board.shown.forEach((entry, i) => {
         const right = i >= 5;
         const row = i % 5;
         const colLeft = right ? half + 14 : half - 380;
@@ -1511,6 +1511,7 @@ export function renderFrameKey({
     game.needsName ? 1 : 0,
     game.scoreName,
     latest ? `${latest.name}\x1f${latest.score}` : '',
+    game.board.revision,
     game.nextId,
     p.visible ? 1 : 0,
     p.alive ? 1 : 0,
