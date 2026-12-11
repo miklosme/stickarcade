@@ -78,8 +78,11 @@ bun run rig      # the rig review page (/rig.html)
 bun run viewer   # the viewer for the models made in Blender (/viewer.html)
 ```
 
-Open the local URL printed by Vite. To play on a phone on the same Wi-Fi, open
-the Network URL printed by Vite. The server listens on all interfaces for this.
+The dev server runs behind [portless](https://portless.sh), at
+`https://stickarcade.localhost`. In a git worktree the branch name comes first, as in
+`https://my-branch.stickarcade.localhost`, so several checkouts run side by side. To play on a
+phone on the same Wi-Fi, run `PORTLESS=0 bun run dev` and open the Network URL printed by Vite.
+The server listens on all interfaces for this.
 
 ```sh
 bun test

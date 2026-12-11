@@ -269,6 +269,11 @@ bun run build    # tsc --noEmit && vite build
 bun run preview
 ```
 
+- The dev scripts run Vite behind [portless](https://portless.sh): the server is at
+  `https://stickarcade.localhost`, with the branch name in front in a git worktree
+  (`https://<branch>.stickarcade.localhost`). `bun run portless get stickarcade` prints it.
+  `PORTLESS=0 bun run dev` runs plain Vite on port 5173, listening on all interfaces for a phone on
+  the same Wi-Fi.
 - Pages are HTML entry points in the project root (`index.html`, `rig.html`, `viewer.html`) that
   load `src/**/main.tsx`. `rig.html` and `viewer.html` are dev-only tools and are not part of
   `vite build`.

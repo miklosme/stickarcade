@@ -68,7 +68,7 @@ folder under `blender/` that holds GLBs, such as `experiments/sheep-mcp`).
 For the user's own longer review sessions there is a full page:
 
 ```sh
-bun run viewer     # opens http://localhost:5173/viewer.html
+bun run viewer     # opens https://stickarcade.localhost/viewer.html
 ```
 
 The viewer lists every folder under `blender/` that holds a `.glb` and shows one folder as one model,

@@ -8,7 +8,7 @@ frame.
 ## Review
 
 ```sh
-bun run rig        # opens http://localhost:5173/rig.html
+bun run rig        # opens https://stickarcade.localhost/rig.html
 ```
 
 The page plays each animation at true game speed (30 steps/s × the original `image_speed`) with the
