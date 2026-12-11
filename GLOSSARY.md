@@ -242,8 +242,12 @@ The 2D UI sprites (buttons, sound toggle, fullscreen toggle, HUD panels, HUD ico
 The track and red knob drawn under the thumb while it moves the stickman on a touch screen (`src/game/stick.ts`). It follows the thumb sideways and up and down, and only shows the movement gesture: he runs while the thumb stays down and stops when it lifts. Not in the Original. The touch tutorial's movement lesson shows a hand holding it, under "SLIDE AND HOLD TO MOVE". It hides once the player has run with the thumb held down for a few seconds, and comes back after Flicks.
 
 **Flick**:
-A run let go of within half a second of starting: the mistake playtesters made, lifting the thumb as if a swipe kept the stickman running. A Flick shows the reminder "HOLD YOUR THUMB DOWN / TO KEEP RUNNING" while the Thumbstick is still being learned; once it is hidden, two Flicks in a row bring the reminder, and a single short run counts as a deliberate stop. With the reminder the Thumbstick comes back: it shows where the thumb let go, its knob in the middle, and the count that hides it starts again. A tutorial run is stricter than Flicks: any running thumb let go of and not back within a second brings the reminder, and it stays until the thumb is down again.
+A run let go of within half a second of starting: the mistake playtesters made, lifting the thumb as if a swipe kept the stickman running. A Flick shows the reminder "HOLD YOUR THUMB DOWN / TO KEEP RUNNING" while the Thumbstick is still being learned; once it is hidden, two Flicks in a row bring the reminder, and a single short run counts as a deliberate stop. With the reminder the Thumbstick comes back: it shows where the thumb let go, its knob in the middle, and the count that hides it starts again. A tutorial run is stricter than Flicks: see Nag.
 _Avoid_: joystick, swipe (the gesture is a slide that is held, not a flick)
+
+**Nag**:
+The reminder "HOLD YOUR THUMB DOWN / TO KEEP RUNNING" in a tutorial run that has not finished the tutorial: any running thumb let go of and not back within a second brings it, and it stays until the thumb is down again. It takes the tutorial banner's place, and while it shows the stickman's punches and kicks hit nothing (`Game.harmless`), so the tutorial goes on only with the thumb down. Not in the Original.
+_Avoid_: hint (the reminder after a Flick, outside the tutorial)
 
 **Share**:
 The post on X that the score screen's X button opens: the score, a challenge and a link to a Share page (`src/share.ts`).

@@ -12,8 +12,8 @@ game fetches the Gist ◀── Gist scoreboard.json ◀── bun run scoreboar
 
 ## In the game
 
-- **The name prompt** says that top scores may be shown on the Global board, so a player knows
-  before typing a name. When the player presses OK, the game sends `score_submitted` with
+- **The name prompt** says nothing about the Global board (the user's decision, 2026-12-11). When
+  the player presses OK, the game sends `score_submitted` with
   `name`, `score`, `kills`, `seconds` and `tutorial` (`RunTracker.submitted`,
   `src/game/run-events.ts`). The numbers are the ones `game_over` sent for the same run. An empty
   field keeps the generated name (`Player1234`), which is sent. Escape sends nothing.

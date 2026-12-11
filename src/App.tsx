@@ -132,6 +132,20 @@ function Scene({
   }, [gl]);
   useFrame(({ gl, size, viewport }, delta) => {
     const still = shot?.current;
+    const stickNow = still
+      ? (still.stick ?? null)
+      : stickFrame(
+          stick,
+          performance.now() / 1000,
+          // A switch to the keyboard ends the Nag: it would hide the keyboard lesson.
+          game.inTutorial &&
+            inputDevice.current === 'touch' &&
+            menuStateRef.current === 'playing' &&
+            game.player.alive,
+          game.player.visible && game.player.alive && !game.paused && game.touchDirection !== 0,
+        );
+    // While the tutorial run's Nag shows, the stickman's attacks hit nothing (Game.harmless).
+    if (!still) game.harmless = !!stickNow?.nag;
     if (!still && !document.hidden && shouldAdvanceSimulation(menuStateRef.current)) game.advance(delta);
     audio.play(game.sounds.splice(0));
     if (analyticsEnabled && !still) {
@@ -143,14 +157,7 @@ function Scene({
     renderer.promptOpen = isPromptState(menuStateRef.current);
     renderer.sprites = still?.sprites ?? false;
     renderer.tutorialVariant = still?.tutorialVariant ?? inputDevice.current;
-    renderer.stick = still
-      ? (still.stick ?? null)
-      : stickFrame(
-          stick,
-          performance.now() / 1000,
-          !!game.tutorial && menuStateRef.current === 'playing' && game.player.alive,
-          game.player.visible && game.player.alive && !game.paused && game.touchDirection !== 0,
-        );
+    renderer.stick = stickNow;
     if (still) {
       lastFrameKey.current = null;
       renderer.render(gl, game);
@@ -565,7 +572,7 @@ export default function App() {
       event.pointerId,
       performance.now() / 1000,
       menuStateRef.current === 'playing' && game.player.alive && !game.paused,
-      !!game.tutorial,
+      game.inTutorial,
     );
     if (wasMoving && !Array.from(gestures.current.values()).some((g) => g.movement)) game.touchMove(0);
   };

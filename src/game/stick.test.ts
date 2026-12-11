@@ -193,6 +193,21 @@ describe('ThumbStick', () => {
     expect(s.hintAlpha(3 + NAG_DELAY_SECONDS + 0.1)).toBe(1);
   });
 
+  test('the tutorial reminder is the Nag; a flick reminder outside the tutorial is not', () => {
+    const s = new ThumbStick();
+    s.start(1, 100, 300);
+    s.move(1, 130, 300, 1, 0);
+    s.end(1, 2, true, true);
+    expect(stickFrame(s, 2 + NAG_DELAY_SECONDS + 0.1, true).nag).toBe(true);
+    const flick = new ThumbStick();
+    flick.start(1, 100, 300);
+    flick.move(1, 130, 300, 1, 0);
+    flick.end(1, 0.2);
+    const frame = stickFrame(flick, 1);
+    expect(frame.hint).toBe(1);
+    expect(frame.nag).toBe(false);
+  });
+
   test('the tutorial reminder goes when the tutorial is over or the game stops', () => {
     const s = new ThumbStick();
     s.start(1, 100, 300);

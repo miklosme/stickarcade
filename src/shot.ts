@@ -5,7 +5,7 @@ import { GROUND, STEP } from './game/assets';
 import { isEnemy, type Actor, type Game, type Kind } from './game/engine';
 import { staged as stagedFaces, type FacePose } from './game/face';
 import type { TutorialVariant } from './game/input-device';
-import { STICK_REACH, stickFrame, ThumbStick, type StickFrame } from './game/stick';
+import { NAG_DELAY_SECONDS, STICK_REACH, stickFrame, ThumbStick, type StickFrame } from './game/stick';
 
 export type Place = Partial<Actor> & { kind: Kind; sprite: string; x: number };
 /** A crate created with a fixed id, observed by the renderer, then broken via `game.breakBox`. */
@@ -60,7 +60,8 @@ export type UiScreen =
   | 'tutorial-punch'
   | 'tutorial-kick'
   | 'stick-held'
-  | 'stick-hint';
+  | 'stick-hint'
+  | 'stick-nag';
 
 export interface ShotHook {
   /** Show a staged scene, without the HUD. */
@@ -272,7 +273,7 @@ export function createShot(
           teaching: null,
           type: null,
         };
-      } else if (screen === 'tutorial-punch' || screen === 'tutorial-kick') {
+      } else if (screen === 'tutorial-punch' || screen === 'tutorial-kick' || screen === 'stick-nag') {
         game.guiVisible = false;
         game.guiShift = -140;
         game.pauseAlpha = 0;
@@ -284,7 +285,7 @@ export function createShot(
           pulse: 0,
           taught: new Set(),
           teaching: null,
-          type: screen === 'tutorial-punch' ? 'warrior' : 'bean',
+          type: screen === 'tutorial-kick' ? 'bean' : 'warrior',
         };
       }
       let stick: StickFrame | null = null;
@@ -301,6 +302,14 @@ export function createShot(
         s.move(1, 180, 350, 1, 0);
         s.end(1, 0.2);
         stick = stickFrame(s, 1);
+      } else if (screen === 'stick-nag') {
+        // A tutorial run, a Skeleton being taught, and the running thumb let go of: the Nag in the
+        // banner's place.
+        const s = new ThumbStick();
+        s.start(1, 150, 350);
+        s.move(1, 180, 350, 1, 0);
+        s.end(1, 2, true, true);
+        stick = stickFrame(s, 2 + NAG_DELAY_SECONDS + 1, true);
       }
       game.sounds.length = 0;
       set(true, variant, stick);

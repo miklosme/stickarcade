@@ -68,9 +68,14 @@ come from the original font sheets; score digits preserve proportional spacing.
   in all; a Flick (a run let go of within 0.5 s) shows the reminder "HOLD YOUR
   THUMB DOWN / TO KEEP RUNNING" (once the stick is hidden, after two in a row).
   The stick comes back with the reminder, shown where the thumb let go, and the
-  count that hides it starts again. In a tutorial run any running thumb let go
-  of and not back within 1 s brings the reminder, which stays until the thumb is
-  down again.
+  count that hides it starts again. In a tutorial run that has not finished the
+  tutorial, any running thumb let go of and not back within 1 s brings the
+  reminder (the Nag), which stays until the thumb is down again. The Nag takes
+  the tutorial banner's place, and while it shows the stickman's punches and
+  kicks hit nothing (`Game.harmless`, set by `src/App.tsx`; `Game.hit` returns
+  and a punched crate stays whole), the way a taught enemy takes no life in the
+  Original's tutorial. It is a gameplay change for touch tutorial runs only (the
+  user's decision, 2026-12-11).
 - The tutorial plays while the flag `stickarcade.tutorial-done.v1` is missing
   from `localStorage` (`Scoreboard.tutorialDone`, `src/game/scores.ts`). The
   Original plays it while the best score is below 3,000; here a tutorial run

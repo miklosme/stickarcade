@@ -154,6 +154,12 @@ export class Game {
   touchDirection = 0;
   mobile = false;
   tutorial: Tutorial | null = null;
+  /**
+   * Set from the touch input before each frame: the player let go of the running thumb and the
+   * reminder asks for it back (the Nag, `src/game/stick.ts`). In a tutorial run that has not
+   * finished the tutorial (`inTutorial`), the stickman's punches and kicks then hit nothing.
+   */
+  harmless = false;
   sounds: string[] = [];
   needsName = false;
   nameSaved = false;
@@ -217,6 +223,7 @@ export class Game {
     this.logoX = 1000;
     this.logoSpeed = this.pauseAlpha = this.pauseOpaque = 0;
     this.tutorial = null;
+    this.harmless = false;
     this.needsName = this.nameSaved = false;
     this.scoreName = '';
     this.deathScore = 0;
@@ -266,6 +273,14 @@ export class Game {
     intro.vx = PLAYER_SPEED;
     intro.color = 0;
     intro.depth = 100;
+  }
+  /** A tutorial run that has not finished the tutorial yet (`finishTutorial`). */
+  get inTutorial() {
+    return !!this.tutorial && !this.board.tutorialDone;
+  }
+  /** The stickman's attacks hit nothing: see `harmless`. */
+  get disarmed() {
+    return this.harmless && this.inTutorial;
   }
   showScores() {
     if (!this.started) {
@@ -609,6 +624,7 @@ export class Game {
     }
   }
   hit(type: Attack, position?: { x: number; y: number }) {
+    if (this.disarmed) return;
     const p = this.player,
       hit = {
         x: position?.x ?? p.x + p.sx * (type === 'kick' ? 42 : 60),
@@ -785,7 +801,7 @@ export class Game {
         });
         if (type === 'kick') this.kickActive = true;
         e.needHit = false;
-        if (e.headBox?.alive) this.breakBox(e.headBox);
+        if (e.headBox?.alive && !this.disarmed) this.breakBox(e.headBox);
         e.headBox = null;
       }
       if (this.lives <= 0) {
