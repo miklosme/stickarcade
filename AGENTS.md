@@ -78,6 +78,11 @@ and ask the user.
   from the UI buttons; it changes no gameplay. The deploy passes the project token from the
   repository variable `POSTHOG_PROJECT_TOKEN`; the Share pages add `utm_*` parameters to the game's
   address, so a visit shows which post brought it.
+- **Outside the game, the Global board:** the top 10 of all players, merged into the score
+  screen's Scoreboard with the player's Local board (`src/game/scores.ts`, `src/global-scores.ts`).
+  There is no backend: a confirmed name reaches PostHog as `score_submitted`, the user approves the
+  board in a thread, and `bun run scoreboard:publish` writes it to a Gist that the game fetches.
+  The Local board stays the engine's, as in the original. `SCOREBOARD.md` has the review.
 - **Stays 2D, as in the original:** the single-colour alpha-gradient overlays (`s_pause_fade`,
   `s_tutorial_fade`, `s_glow_immortal`, `s_hero_highlight`), and unused sprites.
 
@@ -180,6 +185,9 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
 - `ANIMATION.md`: read it before touching `src/anim/`, giving a model a pose solver, changing how a
   model is posed from its rig, or showing an animation to the user. It holds the solver's rules, the
   animation controls of the viewer and the widget that plays an animation inline in a T3 Code thread.
+- `SCOREBOARD.md`: read it before touching `src/game/scores.ts`, `src/global-scores.ts` or
+  `scripts/scoreboard-publish.ts`, and when the user asks to review or update the Global board.
+  It holds the review queries, the cheat checks and the publish step.
 - `PERFORMANCE.md`: read it before a release, before changing how a frame is drawn, before adding
   or growing a 3D model or a texture, and when `bun run perf:check` fails. It holds the performance
   gate and its limits (`performance.json`), the budgets, the tools that measure the game against

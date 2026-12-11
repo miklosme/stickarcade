@@ -9,7 +9,13 @@ export type RunEvent =
       name: 'game_over';
       props: { score: number; kills: number; seconds: number; tutorial: boolean; new_best: boolean };
     }
-  | { name: 'game_left'; props: { score: number; kills: number; seconds: number; tutorial: boolean } };
+  | { name: 'game_left'; props: { score: number; kills: number; seconds: number; tutorial: boolean } }
+  | {
+      // The player confirmed a name for the score of the run that just ended: the entry the
+      // global scoreboard is reviewed from (SCOREBOARD.md). Its numbers are game_over's.
+      name: 'score_submitted';
+      props: { name: string; score: number; kills: number; seconds: number; tutorial: boolean };
+    };
 
 type RunView = Pick<
   Game,
@@ -27,12 +33,15 @@ export class RunTracker {
   private best = 0;
   // The last frame of the run: leaving it resets the Game before this sees it stopped.
   private last = { score: 0, kills: 0, seconds: 0 };
+  // The numbers of the last run that ended in death, for `submitted`.
+  private over: { score: number; kills: number; seconds: number; tutorial: boolean } | null = null;
 
   update(game: RunView): RunEvent | null {
     if (!this.running) {
       if (!game.started) return null;
       this.running = true;
       this.dead = false;
+      this.over = null;
       this.startTick = game.tickCount;
       this.tutorial = game.tutorial !== null;
       this.best = game.board.entries[0]?.score ?? 0;
@@ -48,18 +57,18 @@ export class RunTracker {
     this.last = { score: game.score, kills: game.killed, seconds };
     if (!this.dead && !game.player.alive) {
       this.dead = true;
-      return {
-        name: 'game_over',
-        props: {
-          // The score die() saved: a hit in the same frame can still add to game.score.
-          score: game.deathScore,
-          kills: game.killed,
-          seconds,
-          tutorial: this.tutorial,
-          new_best: game.deathScore > this.best,
-        },
-      };
+      // The score die() saved: a hit in the same frame can still add to game.score.
+      this.over = { score: game.deathScore, kills: game.killed, seconds, tutorial: this.tutorial };
+      return { name: 'game_over', props: { ...this.over, new_best: game.deathScore > this.best } };
     }
     return null;
+  }
+
+  /** The name the player gave the score of the run that just ended in death, if one did. */
+  submitted(name: string): RunEvent | null {
+    if (!this.over || this.over.score <= 0) return null;
+    const event: RunEvent = { name: 'score_submitted', props: { name, ...this.over } };
+    this.over = null;
+    return event;
   }
 }

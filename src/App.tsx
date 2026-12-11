@@ -30,6 +30,7 @@ import { song, songName } from './game/music-song';
 import { shareIntentUrl } from './share';
 import { analyticsEnabled, track } from './analytics';
 import { RunTracker } from './game/run-events';
+import { loadGlobalScores } from './global-scores';
 import {
   art,
   buttons,
@@ -73,6 +74,7 @@ function Scene({
   update,
   menuStateRef,
   syncMenu,
+  runs,
   shot,
   observe,
 }: {
@@ -85,6 +87,8 @@ function Scene({
   update: () => void;
   menuStateRef: { current: MenuState };
   syncMenu: () => void;
+  /** Reports runs to the analytics; App also asks it for the name given to a score. */
+  runs: RunTracker;
   /** While set, the game stands still in the state `bun run game:shot` gave it (dev). */
   shot?: { current: Shot | null };
   /** Dev hook so `shot.live`/`shot.stage` can feed ticks into the renderer's plank tracker. */
@@ -100,7 +104,6 @@ function Scene({
   const drawEpoch = useRef(0);
   const drawSize = useMemo(() => new THREE.Vector2(), []);
   const director = useMemo(() => new MusicDirector(game), [game]);
-  const runs = useMemo(() => new RunTracker(), [game]);
   useEffect(() => {
     lastFrameKey.current = null;
     if (observe) observe.current = () => renderer.observe(game);
@@ -198,6 +201,16 @@ export default function App() {
     latchBeanMeleeDeaths(game);
     return game;
   }, []);
+  const runs = useMemo(() => new RunTracker(), [game]);
+  useEffect(() => {
+    let storage: Storage | undefined;
+    try {
+      storage = window.localStorage;
+    } catch {
+      /* Blocked storage: the global board is fetched every visit. */
+    }
+    void loadGlobalScores(game.board, { storage });
+  }, [game]);
   const audio = useMemo(() => new GameAudio(new GameMusic(song, songName)), []);
   const inputDevice = useMemo(
     () =>
@@ -575,6 +588,7 @@ export default function App() {
               update={update}
               menuStateRef={menuStateRef}
               syncMenu={syncMenu}
+              runs={runs}
               shot={shot}
               observe={observe}
             />
@@ -673,7 +687,12 @@ export default function App() {
             scale={size.scale}
             onConfirm={(value) => {
               audio.unlock();
-              if (menuState === 'name-entry') dispatch({ type: 'SUBMIT_NAME', name: value });
+              if (menuState === 'name-entry') {
+                dispatch({ type: 'SUBMIT_NAME', name: value });
+                // The name the board kept: an empty field keeps the generated one.
+                const submitted = runs.submitted(game.board.name);
+                if (submitted) track(submitted.name, submitted.props);
+              }
               else dispatch({ type: 'CONFIRM_LEAVE' });
             }}
             onCancel={() => {

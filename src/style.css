@@ -236,6 +236,17 @@ main {
     inset 0 0 calc(14 * var(--s)) rgba(255, 206, 112, 0.24),
     0 0 calc(14 * var(--s)) rgba(255, 204, 108, 0.36);
 }
+.prompt-note {
+  margin: calc(-2 * var(--s)) 0 0;
+  max-width: calc(520 * var(--s));
+  color: #f2e2c4;
+  font-family: 'Fredoka', 'Arial Rounded MT Bold', 'Trebuchet MS', sans-serif;
+  font-size: calc(17 * var(--s));
+  font-weight: 700;
+  letter-spacing: calc(0.4 * var(--s));
+  text-align: center;
+  text-shadow: 0 calc(2 * var(--s)) calc(4 * var(--s)) rgba(14, 8, 4, 0.85);
+}
 .prompt-actions {
   display: flex;
   align-items: center;
