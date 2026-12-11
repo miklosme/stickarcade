@@ -35,8 +35,8 @@
 //      (PAGE_PROBE): every WebGL draw, clear, framebuffer blit, program link and texture upload is
 //      counted per animation frame, and the GPU time of each frame is read with
 //      EXT_disjoint_timer_query_webgl2 where the GPU offers it
-//   4. the engine's random numbers are seeded and a high score is put in localStorage, so the
-//      tutorial is skipped and the same enemies come
+//   4. the engine's random numbers are seeded and a high score and the tutorial flag are put in
+//      localStorage, so the tutorial is skipped and the same enemies come
 //   5. records the title screen for 5 s, waits until the shaders are compiled, presses Enter,
 //      waits through the intro, then lets a bot play: it turns every 2 s and alternates punch and
 //      kick. With the fixed step the page's clock moves 1/60 s per animation frame and the bot
@@ -116,8 +116,11 @@ const PAGE_PROBE = (passes: boolean) =>
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   let engineStream = mulberry(${seed}), engineCalls = 0;
   Math.random = () => { engineCalls++; return engineStream(); };
-  // a high score of 5000 skips the tutorial (engine.ts start())
-  try { localStorage.setItem('stickarcade.highscores.v1', JSON.stringify([{ name: 'perf', score: 5000 }])); } catch {}
+  // a high score of 5000 on the board, and the tutorial flag skips the tutorial (engine.ts start())
+  try {
+    localStorage.setItem('stickarcade.highscores.v1', JSON.stringify([{ name: 'perf', score: 5000 }]));
+    localStorage.setItem('stickarcade.tutorial-done.v1', '1');
+  } catch {}
   try { performance.setResourceTimingBufferSize(4000); } catch {}
   const P = window.__perf = { frames: [], recording: false, phase: '', info: {}, longtasks: [], firstDraw: 0,
     lastLink: 0, done: false, failed: '', engineCalls: 0, gpu: { textures: 0, renderbuffers: 0, peak: 0 }, now: realNow };

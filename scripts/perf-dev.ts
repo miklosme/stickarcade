@@ -89,10 +89,11 @@ try {
     deviceScaleFactor: 1,
     mobile: false,
   });
-  // high score 5000: no tutorial (engine.ts start()); wrap WebGL draw calls to detect frames that draw
+  // high score 5000 and the tutorial flag: no tutorial (engine.ts start()); wrap WebGL draw calls to detect frames that draw
   await send('Page.addScriptToEvaluateOnNewDocument', {
     source: `
       localStorage.setItem('stickarcade.highscores.v1', JSON.stringify([{ name: 'perf', score: 5000 }]));
+      localStorage.setItem('stickarcade.tutorial-done.v1', '1');
       window.__drawCalls = 0;
       for (const Ctor of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
         if (!Ctor) continue;
