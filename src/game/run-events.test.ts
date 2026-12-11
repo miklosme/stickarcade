@@ -13,7 +13,7 @@ test('a run is reported once when it starts, and once when the player dies', () 
   const { game, runs } = setup();
   for (let i = 0; i < 10; i++) game.advance(1 / HZ);
   expect(runs.update(game)).toBeNull();
-  game.start(true);
+  game.start();
   expect(runs.update(game)).toEqual({
     name: 'game_started',
     props: { tutorial: true, best_score: game.board.entries[0]!.score },
@@ -35,7 +35,7 @@ test('a run is reported once when it starts, and once when the player dies', () 
 
 test('leaving a run reports its last score, not the reset one', () => {
   const { game, runs } = setup();
-  game.start(true);
+  game.start();
   runs.update(game);
   game.score = 120;
   game.killed = 3;
@@ -49,7 +49,7 @@ test('leaving a run reports its last score, not the reset one', () => {
 
 test('a name given to a score is reported once, with the numbers of its game_over', () => {
   const { game, runs } = setup();
-  game.start(true);
+  game.start();
   runs.update(game);
   for (let i = 0; i < HZ * 2; i++) game.advance(1 / HZ);
   game.score = 700;
@@ -68,7 +68,7 @@ test('a name given to a score is reported once, with the numbers of its game_ove
 test('no name is reported for a run without a score, or before any run ended', () => {
   const { game, runs } = setup();
   expect(runs.submitted('Ada')).toBeNull();
-  game.start(true);
+  game.start();
   runs.update(game);
   game.die();
   runs.update(game);

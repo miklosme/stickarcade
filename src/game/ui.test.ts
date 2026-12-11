@@ -7,6 +7,7 @@ import { assets } from './assets';
 import { Game } from './engine';
 import { art, Batch, buttons, drawUI, uiSpriteStyle } from './render';
 import { Scoreboard } from './scores';
+import { stickFrame, ThumbStick } from './stick';
 import { stageNames } from './stage';
 import type { Assets } from './types';
 
@@ -78,9 +79,13 @@ const EXPECTED_ORIGINAL_UI_SPRITES = [
   's_tutorial_line',
 ] as const;
 
-const EXPECTED_CUSTOM_UI_SPRITES: Record<string, { frames: number; width: number; height: number }> = {
+const EXPECTED_CUSTOM_UI_SPRITES: Record<
+  string,
+  { frames: number; width: number; height: number; originX?: number; originY?: number }
+> = {
   s_button_cancel: { frames: 1, width: 194, height: 84 },
   s_button_fullscreen: { frames: 2, width: 48, height: 48 },
+  s_hand_hold: { frames: 1, width: 212, height: 216, originX: 12, originY: 14 },
   s_button_leave: { frames: 1, width: 194, height: 84 },
   s_button_ok: { frames: 1, width: 194, height: 84 },
   s_button_sound: { frames: 2, width: 48, height: 48 },
@@ -91,11 +96,15 @@ const EXPECTED_CUSTOM_UI_SPRITES: Record<string, { frames: number; width: number
   s_prompt_panel: { frames: 1, width: 540, height: 290 },
   s_scoreboard_badge: { frames: 1, width: 288, height: 56 },
   s_scoreboard_panel: { frames: 1, width: 816, height: 356 },
+  s_stick_base: { frames: 1, width: 160, height: 52 },
+  s_stick_knob: { frames: 1, width: 60, height: 60 },
   s_text_kick_key: { frames: 1, width: 365, height: 65 },
   s_text_leave_body: { frames: 1, width: 440, height: 74 },
   s_text_leave_title: { frames: 1, width: 340, height: 56 },
   s_text_move_keys: { frames: 1, width: 427, height: 71 },
+  s_text_hold_thumb: { frames: 1, width: 427, height: 71 },
   s_text_punch_key: { frames: 1, width: 357, height: 65 },
+  s_text_slide_hold: { frames: 1, width: 427, height: 71 },
   s_text_your_name: { frames: 1, width: 340, height: 56 },
 };
 
@@ -105,7 +114,7 @@ const EXPECTED_UI_SPRITES = [
 ].sort();
 
 describe('remade 2D UI atlas (src/game/ui.json)', () => {
-  test('covers all 42 remade UI sprites (57 frames) without Facebook', () => {
+  test('covers all 47 remade UI sprites (62 frames) without Facebook', () => {
     expect(Object.keys(ui.sprites).sort()).toEqual(EXPECTED_UI_SPRITES);
     expect(ui.sprites['s_btn_facebook']).toBeUndefined();
     let totalFrames = 0;
@@ -122,7 +131,7 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
       expect(frames.length).toBe(custom.frames);
       totalFrames += frames.length;
     }
-    expect(totalFrames).toBe(57);
+    expect(totalFrames).toBe(62);
   });
 
   test('covers remade 2x bitmap fonts with exact Original metrics and all printable ASCII glyphs', () => {
@@ -169,8 +178,8 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
         : {
             width: custom!.width,
             height: custom!.height,
-            originX: custom!.width / 2,
-            originY: custom!.height / 2,
+            originX: custom!.originX ?? custom!.width / 2,
+            originY: custom!.originY ?? custom!.height / 2,
           };
       for (const [idx, f] of frames.entries()) {
         const page = ui.pages[f.page];
@@ -258,7 +267,7 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
     batch.useUI = true;
 
     const game = new Game(853, new Scoreboard());
-    game.start(true);
+    game.start();
     game.hudFlash = 0;
 
     // Move lesson: keyboard vs touch vs original
@@ -269,8 +278,25 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
     const kbMoveVerts = batch.count;
     drawUI(batch, game, false, true, 'touch');
     const touchMoveVerts = batch.count;
-    // Keyboard draws 2 arrow keycaps (1 more quad = 6 more vertices than the single swipe hand)
-    expect(kbMoveVerts - touchMoveVerts).toBe(6);
+    // Touch draws the thumbstick picture (track, knob and holding hand): 1 more quad than the 2
+    // arrow keycaps
+    expect(touchMoveVerts - kbMoveVerts).toBe(6);
+    // While the player holds the real stick, the picture hides and the real track and knob show
+    const thumb = new ThumbStick();
+    thumb.start(1, 200, 300);
+    const stick = stickFrame(thumb, 0);
+    drawUI(batch, game, false, true, 'touch', false, stick);
+    expect(batch.count).toBe(touchMoveVerts - 6);
+    // After a flick, the reminder shows below the lesson's banner, and the stick where the thumb
+    // let go: 3 more quads than the lesson alone
+    thumb.move(1, 230, 300, 1, 0);
+    thumb.end(1, 0.2);
+    drawUI(batch, game, false, true, 'touch', false, stickFrame(thumb, 1));
+    expect(batch.count).toBe(touchMoveVerts + 18);
+    // The Original's swipe hand in original 2D mode
+    batch.original = true;
+    expect(() => drawUI(batch, game, false, true, 'touch', false, stick)).not.toThrow();
+    batch.original = false;
 
     // Attack lessons (punch & kick): keyboard omits s_tutorial_line (1 fewer quad = 6 fewer vertices)
     for (const enemyType of ['warrior', 'bean'] as const) {

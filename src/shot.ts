@@ -5,6 +5,7 @@ import { GROUND, STEP } from './game/assets';
 import { isEnemy, type Actor, type Game, type Kind } from './game/engine';
 import { staged as stagedFaces, type FacePose } from './game/face';
 import type { TutorialVariant } from './game/input-device';
+import { STICK_REACH, stickFrame, ThumbStick, type StickFrame } from './game/stick';
 
 export type Place = Partial<Actor> & { kind: Kind; sprite: string; x: number };
 /** A crate created with a fixed id, observed by the renderer, then broken via `game.breakBox`. */
@@ -39,6 +40,8 @@ export interface Shot {
   hud: boolean;
   /** Optional forced tutorial variant ('keyboard' or 'touch') for deterministic UI screenshots. */
   tutorialVariant?: TutorialVariant;
+  /** The touch Thumbstick and its reminder in the picture. */
+  stick?: StickFrame | null;
   /** Frames drawn since the state last changed. */
   drawn: number;
   /** The renderer's `ready`, filled in by the frame loop. */
@@ -55,7 +58,9 @@ export type UiScreen =
   | 'tutorial-swipe-left'
   | 'tutorial-swipe-right'
   | 'tutorial-punch'
-  | 'tutorial-kick';
+  | 'tutorial-kick'
+  | 'stick-held'
+  | 'stick-hint';
 
 export interface ShotHook {
   /** Show a staged scene, without the HUD. */
@@ -84,11 +89,12 @@ export function createShot(
   shot: { current: Shot | null },
   observe?: { current: (() => void) | null },
 ): ShotHook {
-  const set = (hud: boolean, tutorialVariant?: TutorialVariant) => {
+  const set = (hud: boolean, tutorialVariant?: TutorialVariant, stick: StickFrame | null = null) => {
     shot.current = {
       sprites: shot.current?.sprites ?? false,
       hud,
       tutorialVariant,
+      stick,
       drawn: 0,
       ready: null,
     };
@@ -281,8 +287,23 @@ export function createShot(
           type: screen === 'tutorial-punch' ? 'warrior' : 'bean',
         };
       }
+      let stick: StickFrame | null = null;
+      if (screen === 'stick-held') {
+        // A thumb put down on the left half, slid right past the knob's reach and drifted up.
+        const s = new ThumbStick();
+        s.start(1, 150, 350);
+        s.move(1, 150 + STICK_REACH + 12, 330, 1, 0);
+        stick = stickFrame(s, 0.1);
+      } else if (screen === 'stick-hint') {
+        // A run let go of with a flick: the reminder at full strength.
+        const s = new ThumbStick();
+        s.start(1, 150, 350);
+        s.move(1, 180, 350, 1, 0);
+        s.end(1, 0.2);
+        stick = stickFrame(s, 1);
+      }
       game.sounds.length = 0;
-      set(true, variant);
+      set(true, variant, stick);
     },
     sprites(on) {
       if (!shot.current) throw new Error('Set up a shot first');

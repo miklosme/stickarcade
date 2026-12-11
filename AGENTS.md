@@ -56,16 +56,18 @@ and ask the user.
   as painted parallax layers taken from the concept art. Also the logo of the title screen: one
   picture, cut out of the concept the user chose (`bun run logo:build`; the header of
   `scripts/logo-build.ts` has the steps).
-- **2D, remade UI:** the 42 drawn UI sprites (57 frames: menu and pause buttons, X share button,
+- **2D, remade UI:** the 47 drawn UI sprites (62 frames: menu and pause buttons, X share button,
   sound toggle on/off button, fullscreen toggle button, pause icon, skull lives, HUD shield and bonus icons, BONUS pop-up,
   score signboard, monster counter splat, tutorial line, score digits `s_font_score`, floating text
-  banners, tutorial gesture hands, keyboard tutorial keycaps + banners, wooden scoreboard panel
+  banners, tutorial gesture hands, the touch Thumbstick (`s_stick_{base,knob}`, `s_hand_hold`,
+  `s_text_slide_hold`, `s_text_hold_thumb`), keyboard tutorial keycaps + banners, wooden scoreboard panel
   `s_scoreboard_panel` and big-score badge `s_scoreboard_badge`, and the in-game prompt board,
   buttons and lettering), rendered by the image model in the wood-graffiti logo's look
   (`bun run ui:art`) and packed at 2× game size on the exact Original sizes and origins, alongside
   the remade 2× smooth high-score bitmap fonts (`font_highscore`, `font_bigscore`,
   `scripts/ui-fonts.ts`) (`bun run ui:build`, `ART.md`; `s_button_sound`, `s_button_fullscreen`, `s_key_{left,right,s,d}`,
-  `s_text_{move_keys,punch_key,kick_key}`, `s_scoreboard_panel`, `s_scoreboard_badge`,
+  `s_text_{move_keys,punch_key,kick_key}`, `s_stick_{base,knob}`, `s_hand_hold`, `s_text_slide_hold`,
+  `s_text_hold_thumb`, `s_scoreboard_panel`, `s_scoreboard_badge`,
   `s_prompt_panel`, `s_button_{leave,ok,cancel}` and `s_text_{leave_title,leave_body,your_name}`
   are custom UI sprites not in `original.json`).
 - **Outside the game, the Share:** the X button's post links to one of four Share pages

@@ -59,7 +59,18 @@ export interface CardSlot {
     | 'btn-cancel'
     | 'text-leave-title'
     | 'text-leave-body'
-    | 'text-your-name';
+    | 'text-your-name'
+    | 'text-slide-hold'
+    | 'text-hold-thumb'
+    | 'stick-base'
+    | 'stick-knob';
+  /**
+   * Optional Original sprite drawn on the layout card for a custom UI sprite (e.g. `s_hand_hold`
+   * is drawn from `s_hand_tap`, and the prompt asks the model to leave out its tap ring).
+   */
+  cardSprite?: string;
+  /** Origin [x, y] in game pixels for a custom UI sprite (default: the centre of `customSize`). */
+  customOrigin?: [x: number, y: number];
   /** Optional non-uniform Y scale multiplier on the card (used for thin strips like s_tutorial_line). */
   cardScaleY?: number;
   /**
@@ -387,6 +398,96 @@ Remake all three tutorial hand icons of Image 2 in their exact positions, orient
   1. Left: the curved swipe arrow behind the fingertip points LEFT, matching the exact curve and arrowhead position of Image 2.
   2. Middle: the curved swipe arrow behind the fingertip points RIGHT, matching the exact curve and arrowhead position of Image 2.
   3. Right: the circular tap target ring sits right around the pointing fingertip at the upper-left, matching the exact ring position and size of Image 2.
+
+${KEY_RULE}`,
+  },
+  {
+    // The touch thumbstick (not in the Original): a horizontal track under the thumb, the knob that
+    // follows the thumb, the tutorial hand that holds the knob, and the tutorial banner that asks
+    // the player to keep the thumb down. Playtests showed the swipe hands taught a flick.
+    name: 'ui-stick',
+    extraRefs: [
+      'concept-art/renders/08-ui/ui-texts.webp',
+      'concept-art/renders/08-ui/ui-hands.webp',
+      'concept-art/renders/08-ui/ui-keys.webp',
+    ],
+    slots: [
+      {
+        sprite: 's_text_slide_hold',
+        cell: [20, 16, 1336, 232],
+        cardScale: 2.55,
+        customSize: [427, 71],
+        cardGuide: 'text-slide-hold',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_stick_base',
+        cell: [20, 280, 620, 470],
+        cardScale: 3.6,
+        customSize: [160, 52],
+        cardGuide: 'stick-base',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_stick_knob',
+        cell: [660, 280, 300, 470],
+        cardScale: 3.6,
+        customSize: [60, 60],
+        cardGuide: 'stick-knob',
+        fit: 'painted',
+      },
+      {
+        sprite: 's_hand_hold',
+        cell: [980, 280, 376, 470],
+        cardScale: 1.4,
+        customSize: [212, 216],
+        customOrigin: [12, 14],
+        cardSprite: 's_hand_tap',
+        fit: 'painted',
+      },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing four touch-control pieces on a flat green backdrop: a two-line text banner across the top, and below it, from left to right, a wide horizontal pill-shaped track with a small arrowhead at each end, a round thumb knob, and a pointing hand.
+Image 3 shows the game's existing remade touch tutorial text banners: match its EXACT lettering style, warm cream-white painted-wood face, bevel thickness, warm upper-right sunlight, tight dark charcoal-brown back-rim and letter proportions.
+Image 4 shows the game's existing remade tutorial hands: match its EXACT hand.
+Image 5 shows the game's remade keyboard keycaps: the satin charcoal-black wood (top row) and the glossy crimson-red wood with cream-white rim (bottom row) are the materials of the track and the knob.
+
+Remake all four pieces of Image 2 in their EXACT positions and proportions:
+1. Top banner: standalone bevelled lettering floating cleanly on the green backdrop (NO plaque behind it), two lines with this EXACT wording: Line 1: "SLIDE AND HOLD", Line 2: "TO MOVE". Same lettering as Image 3.
+2. Bottom-left, the TRACK: a chunky, flat, wide horizontal pill-shaped slot carved from thick satin charcoal-black painted wood (#282625, faint broad grain, warm worn tan-gold bevel along the upper-right rim, slightly recessed darker inner groove along its length), seen straight on from the front. At each rounded end sits one small bold raised warm cream-white arrowhead: the left one points LEFT, the right one points RIGHT. Keep the middle of the track empty. Keep the exact wide 3:1 pill silhouette of Image 2.
+3. Bottom-middle, the KNOB: a chunky round thumb knob seen straight on from the front, a glossy crimson-red (#c2201c) painted-wood disc with a raised warm cream-white bevelled rim and a soft shallow dimple in its centre where a thumb rests, lit from the upper right. Perfectly round.
+4. Bottom-right, the HAND: the exact smooth chunky stylized 3D cartoon hand of Image 4 (warm matte ivory-cream #f2eadb lit upper-right, soft warm beige-taupe shadow #cfc4b0, never pure white, never grey, no black ink outlines, rounded wrist cuff), in the exact pose and angle of the hand in Image 2, pressing down with the tip of its pointing index finger at the upper-left. IMPORTANT: draw NO ring, NO circle and NO target around the fingertip: only the hand itself.
+
+TYPOGRAPHY: Double-check every letter of the banner so there are ZERO typos, ZERO missing letters and ZERO extra words: exactly "SLIDE AND HOLD" and "TO MOVE". No glow and no drop shadows onto the green backdrop.
+
+${KEY_RULE}`,
+  },
+  {
+    // The Thumbstick's reminder, shown when a player lets go of a run with a quick flick. A job of
+    // its own, so the approved `ui-stick` sheet never has to be drawn again.
+    name: 'ui-stick-hint',
+    extraRefs: ['concept-art/renders/08-ui/ui-stick.webp'],
+    slots: [
+      {
+        sprite: 's_text_hold_thumb',
+        cell: [20, 268, 1336, 232],
+        cardScale: 2.55,
+        customSize: [427, 71],
+        cardGuide: 'text-hold-thumb',
+        fit: 'painted',
+      },
+    ],
+    prompt: `${STYLE}
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing one two-line text banner in the middle of a flat green backdrop.
+Image 3 shows the game's existing remade touch-control pieces, with the banner "SLIDE AND HOLD / TO MOVE" at the top: match that banner's EXACT lettering style, warm cream-white painted-wood face, bevel thickness, warm upper-right sunlight, tight dark charcoal-brown back-rim and letter proportions.
+
+Remake the banner of Image 2 in its exact position and line breaks, as standalone bevelled lettering floating cleanly on the green backdrop (NO plaque behind it), with this EXACT wording: Line 1: "HOLD YOUR THUMB DOWN", Line 2: "TO KEEP RUNNING". Both lines use the SAME letter height and the same stroke weight, and keep the modest size of the letters in Image 2: the banner fills only the middle band of the picture, with wide flat green above and below it. Line 2 is shorter than line 1 because it has fewer letters, never because its letters are bigger. Draw nothing else: no hand, no track, no knob.
+
+TYPOGRAPHY: Double-check every letter so there are ZERO typos, ZERO missing letters and ZERO extra words: exactly "HOLD YOUR THUMB DOWN" and "TO KEEP RUNNING". No glow and no drop shadows onto the green backdrop.
 
 ${KEY_RULE}`,
   },

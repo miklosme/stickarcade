@@ -9,6 +9,9 @@ class MemoryStorage implements StorageLike {
   setItem(key: string, value: string) {
     this.data.set(key, value);
   }
+  removeItem(key: string) {
+    this.data.delete(key);
+  }
 }
 
 const names = (scores: Score[]) => scores.map((s) => `${s.name}:${s.score}`);
@@ -31,7 +34,7 @@ test('the shown board merges both boards, best 10, without changing the local on
     'G0:3000', 'G1:2900', 'G2:2800', 'G3:2700', 'G4:2600',
     'G5:2500', 'G6:2400', 'G7:2300', 'G8:2200', 'G9:2100',
   ]);
-  // the engine's board: its best still decides the tutorial
+  // the local board, the one that is saved, is unchanged
   expect(board.entries).toEqual(local);
   expect(board.entries[0]!.score).toBe(2000);
 });

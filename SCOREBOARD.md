@@ -25,8 +25,8 @@ game fetches the Gist ◀── Gist scoreboard.json ◀── bun run scoreboar
 - **The merge** (`Scoreboard.shown`, `src/game/scores.ts`): the best 10 of both boards. An entry on
   both (same name and score: the player's own approved run) is shown once. The run just played
   keeps its highlight. Only the score screen reads it: `Scoreboard.entries` stays the Local board,
-  which the engine reads (the tutorial plays while its best is below 3000), which `game_started`
-  reports as `best_score`, and which the big score badge shows.
+  which `game_started` reports as `best_score` and which the big score badge shows. (The tutorial
+  is decided by its own flag, `Scoreboard.tutorialDone`.)
 - **Checks on what is loaded** (`parseScores`): a list of `{ name, score }`; entries without a
   string name and a whole score above 0 are dropped; names lose control characters and are cut to
   80 characters, the name prompt's limit, so a published name still matches the player's local

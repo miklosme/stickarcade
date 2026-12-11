@@ -1,0 +1,14 @@
+STYLE: UI assets for a top-earning stylized action game on a phone, matching the exact look and material family of Image 1 (the game's title logo). Chunky, confident, slightly exaggerated shapes with soft round corners and wide bevels, like a well-made wooden toy and hand-crafted arcade sign. Surfaces are smooth hand-painted materials: warm painted crate wood with subtle broad wood grain, bold painted red wood with raised cream-white bevelled rims, satin charcoal-black sawn wood with lighter warm worn edges, matte ivory bone/gloved shapes. Clean, saturated, warm colour; shadows are darker, cooler shades of the same hue, never muddy grey or black. One warm sun from the upper right, a cool soft fill from the sky, and a bright warm rim of light along top-right bevels. No ink outlines, no photo textures, no scratches, no noise, no fine clutter: every piece must read crisply at a glance on a phone screen.
+
+Image 1 is the game's approved 3D wood-graffiti title logo, passed as the style and material reference.
+Image 2 is a layout card showing one two-line text banner in the middle of a flat green backdrop.
+Image 3 shows the game's existing remade touch-control pieces, with the banner "SLIDE AND HOLD / TO MOVE" at the top: match that banner's EXACT lettering style, warm cream-white painted-wood face, bevel thickness, warm upper-right sunlight, tight dark charcoal-brown back-rim and letter proportions.
+
+Remake the banner of Image 2 in its exact position and line breaks, as standalone bevelled lettering floating cleanly on the green backdrop (NO plaque behind it), with this EXACT wording: Line 1: "HOLD YOUR THUMB DOWN", Line 2: "TO KEEP RUNNING". Both lines use the SAME letter height and the same stroke weight, and keep the modest size of the letters in Image 2: the banner fills only the middle band of the picture, with wide flat green above and below it. Line 2 is shorter than line 1 because it has fewer letters, never because its letters are bigger. Draw nothing else: no hand, no track, no knob.
+
+TYPOGRAPHY: Double-check every letter so there are ZERO typos, ZERO missing letters and ZERO extra words: exactly "HOLD YOUR THUMB DOWN" and "TO KEEP RUNNING". No glow and no drop shadows onto the green backdrop.
+
+BACKDROP: Keep the exact grid layout, positions, and proportions of Image 2. Replace ONLY the elements of Image 2 with their remade versions in the exact same places. Every background pixel outside the UI elements MUST be one completely flat, uniform pure chroma-key green (#00ff00): no gradient, no drop shadows on the green, no ambient glow on the green, no outlines, no labels, no dividing lines, no grid boxes, nothing else in the picture. Leave generous flat pure green (#00ff00) empty space between every element so none touch.
+
+refs: concept-art/renders/07-logo/logo-graffiti-wood.webp, card:ui-stick-hint, concept-art/renders/08-ui/ui-stick.webp
+model: google/gemini-nano-banana-2.1, 16:9, 2K

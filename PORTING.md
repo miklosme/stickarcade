@@ -58,7 +58,27 @@ come from the original font sheets; score digits preserve proportional spacing.
   to motion or instantiate its P/K control objects. This port connects that
   unfinished path to the original movement/attack events. It uses the original
   P/K artwork at the tutorial tap anchors `(SCREEN_WIDTH - 200, 245/345)`, scaled
-  to 0.7 for two distinct hit targets. No new visible controls are introduced.
+  to 0.7 for two distinct hit targets. The one control this port adds to the
+  screen is the touch Thumbstick (`src/game/stick.ts`): a picture of the movement
+  gesture under the thumb, which changes no input. Playtesters flicked the left
+  half as the Original's swipe hands show, and stopped; the touch tutorial's
+  movement lesson now shows a hand holding the Thumbstick under "SLIDE AND HOLD
+  TO MOVE" (the Original's swipe hands and banner stay in the 2D reference mode).
+  The Thumbstick hides once the player has run with the thumb down for 6 seconds
+  in all; a Flick (a run let go of within 0.5 s) shows the reminder "HOLD YOUR
+  THUMB DOWN / TO KEEP RUNNING" (once the stick is hidden, after two in a row).
+  The stick comes back with the reminder, shown where the thumb let go, and the
+  count that hides it starts again. In a tutorial run any running thumb let go
+  of and not back within 1 s brings the reminder, which stays until the thumb is
+  down again.
+- The tutorial plays while the flag `stickarcade.tutorial-done.v1` is missing
+  from `localStorage` (`Scoreboard.tutorialDone`, `src/game/scores.ts`). The
+  Original plays it while the best score is below 3,000; here a tutorial run
+  that has reached 3,000 points and taught all four enemies sets the flag (so a
+  player who dies before the first Skeleton still gets its lesson), and a new
+  tutorial can be shown to every player by bumping the key's version (the user's
+  decision, 2026-12-11). "Play with tutorial" clears the flag and starts the
+  game as usual.
 - Every screen fits the same 853 × 480 logical playfield, retaining the existing
   portrait layout and the original `floor(480 × 16 / 9)` baseline. The archived
   runner derived its width from the display ratio; this browser port fixes that

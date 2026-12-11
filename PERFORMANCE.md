@@ -151,7 +151,8 @@ screen size:
   the game is made; three.js looks it up on every call. The probe swaps it in between. If the
   engine stops asking the seeded stream, the run fails and says so.)
 
-A 5000 high score in `localStorage` skips the tutorial. With the default seed the bot is alive
+The tutorial flag (`stickarcade.tutorial-done.v1`) in `localStorage` skips the tutorial, and a
+5000 high score fills the board. With the default seed the bot is alive
 after 60 s, with up to 8 actors on screen. A fixed-step run ends before `--seconds` when the
 picture has stood still for 5 s of game time (the bot's Stickman has died).
 

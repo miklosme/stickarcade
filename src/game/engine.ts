@@ -16,6 +16,11 @@ import {
 } from './assets';
 import { Scoreboard } from './scores';
 export type EnemyKind = 'bean' | 'sheep' | 'oct' | 'warrior';
+/**
+ * The Original's tutorial threshold. Here a tutorial run must also have taught all four enemies
+ * before the tutorial counts as done (`finishTutorial`).
+ */
+const TUTORIAL_SCORE = 3000;
 export type Kind =
   | EnemyKind
   | 'player'
@@ -238,11 +243,14 @@ export class Game {
     this.camera = clamp(center - Math.floor(width / 2), 0, WORLD_WIDTH - width);
     this.viewX = this.camera;
   }
-  start(forceTutorial = false) {
+  start() {
     if (this.started || this.mode !== 'menu') return;
     this.started = true;
     this.mode = 'playing';
-    if (forceTutorial || this.board.entries[0]!.score < 3000)
+    // The Original plays the tutorial while the best score is below TUTORIAL_SCORE. Here a stored
+    // flag says so (Scoreboard.tutorialDone, set by `finishTutorial`), so a new tutorial can be shown to
+    // everyone by bumping its version (PORTING.md, "Deliberate browser adaptations").
+    if (!this.board.tutorialDone)
       this.tutorial = {
         move: false,
         left: 0,
@@ -486,6 +494,7 @@ export class Game {
     e.alive = false;
     const add = (this.bonus > 0 ? 200 : 100) * this.combo;
     this.score += add;
+    this.finishTutorial();
     if (this.combo % 3 === 0) {
       this.dropBox();
       this.bonusSign = 3;
@@ -906,6 +915,15 @@ export class Game {
       }
     }
   }
+  /**
+   * Stores the tutorial as done once a tutorial run has scored TUTORIAL_SCORE and taught all four
+   * enemies, so a player who dies between 3,000 points and the first Skeleton still gets its lesson.
+   */
+  finishTutorial() {
+    const t = this.tutorial;
+    if (t && t.taught.size === 4 && this.score >= TUTORIAL_SCORE && !this.board.tutorialDone)
+      this.board.setTutorialDone(true);
+  }
   updateTutorial(previousX: number) {
     const t = this.tutorial;
     if (!t) return;
@@ -921,6 +939,7 @@ export class Game {
     if (t.teaching && !t.teaching.alive) {
       t.taught.add(t.teaching.kind as EnemyKind);
       t.teaching = null;
+      this.finishTutorial();
     }
     t.pulse = (t.pulse + 7) % 360;
     t.alpha = clamp(t.alpha + (!t.move || t.teaching?.alive ? 0.05 : -0.05), 0, 1);

@@ -84,9 +84,33 @@ async function renderCardGuide(
     svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 680 112">
       <text x="340" y="84" text-anchor="middle" font-family="Ubuntu, sans-serif" font-weight="bold" font-size="76" letter-spacing="4" fill="#f3ebd8" stroke="#282320" stroke-width="6">YOUR NAME IS:</text>
     </svg>`;
-  } else if (guide === 'text-move-keys' || guide === 'text-punch-key' || guide === 'text-kick-key') {
+  } else if (guide === 'stick-base') {
+    // 160x52 proportional horizontal thumbstick track, with an arrowhead at each end.
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 320 104">
+      <rect x="4" y="4" width="312" height="96" rx="48" fill="#282625" stroke="#b8986c" stroke-width="6"/>
+      <rect x="70" y="40" width="180" height="24" rx="12" fill="#1b1918"/>
+      <polygon points="22,52 54,28 54,76" fill="#f3ebd8"/>
+      <polygon points="298,52 266,28 266,76" fill="#f3ebd8"/>
+    </svg>`;
+  } else if (guide === 'stick-knob') {
+    svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 256 256">
+      <circle cx="128" cy="134" r="118" fill="#5e110e"/>
+      <circle cx="128" cy="124" r="110" fill="#c4221d" stroke="#f3ebd8" stroke-width="12"/>
+      <circle cx="128" cy="124" r="44" fill="#a81c18"/>
+    </svg>`;
+  } else if (
+    guide === 'text-move-keys' ||
+    guide === 'text-punch-key' ||
+    guide === 'text-kick-key' ||
+    guide === 'text-slide-hold' ||
+    guide === 'text-hold-thumb'
+  ) {
     const lines: [string, string] =
-      guide === 'text-move-keys'
+      guide === 'text-slide-hold'
+        ? ['SLIDE AND HOLD', 'TO MOVE']
+        : guide === 'text-hold-thumb'
+        ? ['HOLD YOUR THUMB DOWN', 'TO KEEP RUNNING']
+        : guide === 'text-move-keys'
         ? ['PRESS LEFT AND RIGHT', 'TO MOVE']
         : guide === 'text-punch-key'
           ? ['PRESS S', 'TO PUNCH ENEMIES']
@@ -184,7 +208,8 @@ async function buildCard(job: UiJob): Promise<string> {
   for (const slot of job.slots) {
     if (slot.cardGuide) {
       const [cx, cy, cw, ch] = slot.cell;
-      const isScoreboard = slot.cardGuide.startsWith('scoreboard-');
+      // The thumbstick's pieces are sized like the scoreboard's: their card guide keeps customSize's shape.
+      const isScoreboard = slot.cardGuide.startsWith('scoreboard-') || slot.cardGuide.startsWith('stick-');
       const isPromptRect =
         slot.cardGuide === 'prompt-panel' ||
         slot.cardGuide.startsWith('btn-') ||
@@ -232,8 +257,8 @@ async function buildCard(job: UiJob): Promise<string> {
       continue;
     }
 
-    const spec = orig.sprites[slot.sprite];
-    if (!spec) throw new Error(`Unknown sprite in ${job.name}: ${slot.sprite}`);
+    const spec = orig.sprites[slot.cardSprite ?? slot.sprite];
+    if (!spec) throw new Error(`Unknown sprite in ${job.name}: ${slot.cardSprite ?? slot.sprite}`);
     const frameIdx = slot.frame ?? 0;
     const region = spec.frames[frameIdx];
     if (!region) throw new Error(`Missing frame ${frameIdx} for ${slot.sprite}`);
