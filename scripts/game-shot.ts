@@ -488,6 +488,7 @@ views.push(
     ],
   })),
   { name: 'light-clear', group: 'light', states: [lightScene(574)] },
+  { name: 'light-golden', group: 'light', states: [lightScene(574, [], { score: DAY_CYCLE.goldenScore })] },
   { name: 'light-peek', group: 'light', states: [lightScene(412)] },
   { name: 'light-hidden', group: 'light', states: [lightScene(250)] },
   {

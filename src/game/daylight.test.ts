@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { DirectionalLight, Vector4 } from 'three';
 import { GROUND, HZ, VIEW_WIDTH } from './assets';
+import { setCastDaylight } from './cast';
 import { DAY_CYCLE, daylightAt, returnLight, runHour, SkyClock } from './daylight';
 import { Game } from './engine';
 import { glintSlide, glowLights, sunAt, sunDirection, treeShadeUv } from './light';
@@ -166,6 +168,60 @@ describe('the Stage clock', () => {
       expect(Math.max(...l.color)).toBeLessThan(Math.max(...active!.color) / 7);
       expect(l.radius).toBeLessThan(active!.radius);
     }
+  });
+});
+
+describe('Cast daylight', () => {
+  test('the key and rim follow the Stage from the painted opening through the score fade and reset', () => {
+    const clock = new SkyClock();
+    const g = game();
+    const key = new DirectionalLight(),
+      rim = new Vector4(),
+      sky = new Vector4();
+    const update = () => setCastDaylight(clock.update(g), key, rim, sky);
+    g.start();
+    g.score = DAY_CYCLE.goldenScore;
+    update();
+    expect(key.color.getHex()).toBe(0xffe9c2);
+    expect(key.intensity).toBeCloseTo(2.32);
+    expect(rim.toArray()).toEqual([1, 1, 1, 1]);
+    const opening = key.color.clone();
+
+    g.tickCount += 3 * HZ;
+    update();
+    const halfway = key.color.clone();
+    expect(key.intensity).toBeCloseTo(2.87);
+    expect(rim.x).toBeCloseTo(1.575);
+    g.tickCount += 3 * HZ;
+    update();
+    expect(key.color.getHex()).toBe(0xffd18c);
+    expect(halfway).toEqual(opening.clone().lerp(key.color, 0.5));
+    expect(key.intensity).toBeCloseTo(3.42);
+    expect(rim.toArray()).toEqual([2.15, 1.53, 0.85, 1]);
+
+    g.reset();
+    update();
+    expect(key.color).toEqual(opening);
+    expect(rim.toArray()).toEqual([1, 1, 1, 1]);
+  });
+
+  test('the painted palette also softens dusk reflections and leaves the moon handoff intact', () => {
+    const key = new DirectionalLight(),
+      rim = new Vector4(),
+      sky = new Vector4();
+    const dusk = daylightAt(width, 19.25);
+    setCastDaylight(dusk, key, rim, sky);
+    const full = sky.clone();
+    expect(full.y).toBeLessThan(1);
+    setCastDaylight({ ...dusk, menu: 0.5 }, key, rim, sky);
+    expect(sky.y).toBeCloseTo((1 + full.y) / 2);
+    setCastDaylight(daylightAt(width, DAY_CYCLE.sunset), key, rim, sky);
+    expect(key.intensity).toBe(0);
+    expect(rim.w).toBe(0);
+    expect(sky.w).toBe(1);
+    setCastDaylight(undefined, key, rim, sky);
+    expect(sky.toArray()).toEqual([1, 1, 1, 0]);
+    expect(key.color.getHex()).toBe(0xffe9c2);
   });
 });
 
