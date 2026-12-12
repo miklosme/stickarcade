@@ -3,6 +3,7 @@
 // the light stands still when the game does. The GPU passes are in src/game/light-render.ts;
 // RENDERING.md, "The light system", has the whole picture.
 import { GROUND } from './assets';
+import type { Daylight } from './daylight';
 import type { Actor, Game } from './engine';
 import { parallax, stage, TREES_RATE, type StageDraw } from './stage';
 
@@ -32,23 +33,28 @@ export const SUN_FLAT = Math.hypot(PAINTED[0], PAINTED[1]);
  * it from above, one right of it a little from the left, so a shine moves over a thing that walks
  * past the sun. It never comes from below.
  */
-export function sunDirection(x: number, y: number, width: number): [number, number, number] {
-  const s = sunAt(width);
+export function sunDirection(
+  x: number,
+  y: number,
+  width: number,
+  daylight?: Daylight,
+): [number, number, number] {
+  const s = daylight ?? sunAt(width);
   // toward the sun on screen, with the same share of depth as the painted direction
   const dx = s.x - x,
     dy = y - s.y,
     len = Math.max(SUN.disc, Math.hypot(dx, dy));
-  const flat = SUN_FLAT;
-  const to = [(dx / len) * flat, Math.max(dy / len, 0.25) * flat, PAINTED[2]];
-  const v = PAINTED.map((p, i) => p + (to[i]! - p) * SUN_TURN);
-  const n = Math.hypot(v[0]!, v[1]!, v[2]!);
-  return [v[0]! / n, v[1]! / n, v[2]! / n];
+  const turn = SUN_TURN * (daylight?.strength ?? 1);
+  const xKey = PAINTED[0] + ((dx / len) * SUN_FLAT - PAINTED[0]) * turn;
+  const yKey = PAINTED[1] + (Math.max(dy / len, 0.25) * SUN_FLAT - PAINTED[1]) * turn;
+  const n = Math.hypot(xKey, yKey, PAINTED[2]);
+  return [xKey / n, yKey / n, PAINTED[2] / n];
 }
 
 /**
  * The trees' shade. The parallax gives each layer a depth: a layer that scrolls at rate `r` moves
  * across the screen `1 - r` times as fast as the play plane, so it lies `1 / (1 - r)` times as far
- * from the camera. The sun is infinitely far and stands still on screen, so the light that reaches
+ * from the camera. The sun has no camera parallax. At a given time the light that reaches
  * a point `P` of the play plane crossed the trees' layer at `S + (P - S) * (1 - r)`: for the trees
  * (rate 0.5), halfway between `P` and the sun `S` on screen. Seen from the play plane, the shade
  * is the trees' picture made `1 / (1 - r)` times as large about the sun.
@@ -71,9 +77,9 @@ export const TREE_SHADE = {
 };
 
 /** The trees' picture, placed where its shade lies on the play plane. */
-export function treeShade(viewX: number, width: number, receiverRate = 0): StageDraw {
+export function treeShade(viewX: number, width: number, receiverRate = 0, daylight?: Daylight): StageDraw {
   const l = stage.layers.trees!,
-    s = sunAt(width),
+    s = daylight ?? sunAt(width),
     m = TREE_SHADE.scale * (1 - receiverRate);
   const x = parallax(viewX, TREES_RATE);
   return {
@@ -92,8 +98,8 @@ export function treeShade(viewX: number, width: number, receiverRate = 0): Stage
  * From a point of the screen (game pixels, +Y down) to the trees' texture coordinate that shades
  * it: `u = x * ax + bx`, `v = y * ay + by`, with `v` running up as a texture's does.
  */
-export function treeShadeUv(viewX: number, width: number, receiverRate = 0) {
-  const d = treeShade(viewX, width, receiverRate);
+export function treeShadeUv(viewX: number, width: number, receiverRate = 0, daylight?: Daylight) {
+  const d = treeShade(viewX, width, receiverRate, daylight);
   const left = d.x - d.ox,
     top = d.y - d.oy;
   return { ax: 1 / d.w, bx: -left / d.w, ay: -1 / d.h, by: 1 + top / d.h };
@@ -114,9 +120,9 @@ export interface GlowLight {
 
 /** Emitted linear light, distinct from the painted halo behind each pick-up. */
 export const PICKUP_GLOW = {
-  hp: [1.65, 0.29, 0.12],
-  bonus: [1.72, 0.8, 0.09],
-  shield: [0.18, 0.87, 1.9],
+  hp: [0.21, 0.035, 0.015],
+  bonus: [0.22, 0.1, 0.01],
+  shield: [0.023, 0.11, 0.24],
 } as const;
 export const SHIELD_GLOW = [0.32, 0.96, 2.1] as const;
 export const BONUS_GLOW = [2.05, 0.26, 0.055] as const;
@@ -150,7 +156,7 @@ export function glowLights(g: Game): GlowLight[] {
       x,
       y: e.y,
       color: PICKUP_GLOW[e.kind].map((c) => c * k) as [number, number, number],
-      radius: 88,
+      radius: 57,
       source: e,
     });
   }
@@ -170,6 +176,7 @@ export function glowLights(g: Game): GlowLight[] {
       source: p,
     });
   }
+  if (lights.length < 2) return lights;
   const strength = (l: GlowLight) => Math.max(...l.color) * l.radius;
   return lights
     .sort((a, b) => strength(b) - strength(a) || a.source.id - b.source.id)
@@ -181,6 +188,7 @@ export const glowFalloff = (distance: number, radius: number) => 1 / (1 + 3 * (d
 
 /** The two lights that reach a thing at this place most strongly, leaving out its own. */
 export function glowLightsFor(lights: GlowLight[], self: Actor | null, x: number, y: number): GlowLight[] {
+  if (!lights.length) return lights;
   const reach = (l: GlowLight) => Math.max(...l.color) * glowFalloff(Math.hypot(l.x - x, l.y - y), l.radius);
   return lights
     .filter((l) => l.source !== self)
@@ -196,7 +204,8 @@ export function glowLightsFor(lights: GlowLight[], self: Actor | null, x: number
  * along the streaks' diagonal: the metal mirrors a world that stands still, so its glints move
  * over it as it moves (cast.ts, the stylized metal shader). One whole pattern is 88 pixels.
  */
-export const glintSlide = (x: number, y: number, width: number) => {
-  const s = sunAt(width);
-  return (s.x - x) * 0.3 + (y - GROUND) * 0.12;
+export const glintSlide = (x: number, y: number, width: number, daylight?: Daylight) => {
+  const anchor = sunAt(width).x;
+  const shift = daylight ? (daylight.x - anchor) * daylight.strength : 0;
+  return (anchor + shift - x) * 0.3 + (y - GROUND) * 0.12;
 };

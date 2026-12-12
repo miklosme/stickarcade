@@ -46,7 +46,8 @@ import { PNG } from 'pngjs';
 import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
 import { meshoptGlbPlugin } from '../vite-meshopt-glb';
-import { assets, GROUND, HEIGHT, VIEW_WIDTH, WORLD_WIDTH } from '../src/game/assets';
+import { DAY_CYCLE } from '../src/game/daylight';
+import { assets, HZ, GROUND, HEIGHT, VIEW_WIDTH, WORLD_WIDTH } from '../src/game/assets';
 import { CRATE_VARIANTS, crateVariantIndex } from '../src/game/cast-crate';
 import { EXPRESSIONS, poseOf, type Expression, type FacePose } from '../src/game/face';
 import type { TutorialVariant } from '../src/game/input-device';
@@ -467,6 +468,25 @@ function lightScene(
   };
 }
 views.push(
+  ...(
+    [
+      ['dawn', 6.75],
+      ['noon', 13.5],
+      ['sunset', 20.25],
+      ['horizon', 22],
+      ['night', 1],
+      ['aurora', 1.5],
+    ] as const
+  ).map(([name, hour]): View => ({
+    name: 'light-' + name,
+    group: 'light',
+    states: [
+      lightScene(574, [], {
+        tickCount: Math.round((((hour - DAY_CYCLE.startHour + 24) % 24) * DAY_CYCLE.minutes * 60 * HZ) / 24),
+        score: name === 'aurora' ? DAY_CYCLE.auroraScore + 1 : 0,
+      }),
+    ],
+  })),
   { name: 'light-clear', group: 'light', states: [lightScene(574)] },
   { name: 'light-peek', group: 'light', states: [lightScene(412)] },
   { name: 'light-hidden', group: 'light', states: [lightScene(250)] },

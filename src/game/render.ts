@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
+import { HZ, assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
 import type { Region } from './types';
 import { Game, type Actor } from './engine';
 import type { TutorialVariant } from './input-device';
@@ -14,6 +14,7 @@ import {
   STAGE_NORMAL,
   type StageDraw,
 } from './stage';
+import { DAY_CYCLE, daylightAt, runHour, SkyClock, type Daylight } from './daylight';
 import { surfaceShader } from './light-surface';
 import {
   treeShadeUv,
@@ -21,7 +22,6 @@ import {
   type GlowLight,
   glowLights,
   playerAura,
-  sunAt,
   TREE_SHADE,
   treeShade,
 } from './light';
@@ -141,13 +141,24 @@ uniform vec3 shadowFade;
 float coverage(){
   if(abs(texpage-shadowOn)<.5){
     vec2 at=(shadowAt*vec3(texcoord.x,1.-texcoord.y,1.)).xy;
+    float keep=mix(1.,shadowFade.z,smoothstep(shadowFade.x,shadowFade.y,1.-texcoord.y));
+    #ifdef TREE_MAP
+    // The projected crown is broad enough to filter on a coarser mip. Four
+    // bilinear taps there approximate the nine-tap blur used by the Wheel.
+    if(abs(shadowFrom-TREE_PAGE)<.5){
+      vec2 uv=vec2(at.x,1.-at.y);
+      vec2 d=.54*shadowStep;
+      float lod=shadowBias+1.;
+      return .25*keep*(textureLod(TREE_MAP,uv+d,lod).a+textureLod(TREE_MAP,uv-d,lod).a+
+        textureLod(TREE_MAP,uv+vec2(d.x,-d.y),lod).a+textureLod(TREE_MAP,uv+vec2(-d.x,d.y),lod).a);
+    }
+    #endif
     float cover=0.;
     for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
       vec2 tap=at+vec2(float(i),float(j))*shadowStep;
       vec2 inside=step(vec2(0.),tap)*step(tap,vec2(1.));
       cover+=page(shadowFrom,vec2(tap.x,1.-tap.y),shadowBias).a*inside.x*inside.y*(2.-abs(float(i)))*(2.-abs(float(j)));
     }
-    float keep=mix(1.,shadowFade.z,smoothstep(shadowFade.x,shadowFade.y,1.-texcoord.y));
     return cover/16.*keep;
   }
   return 0.;
@@ -281,6 +292,9 @@ export class Batch {
             },
             normalMap: { value: normals },
             sun: { value: new THREE.Vector2() },
+            paintedSky: { value: 0 },
+            daylight: { value: new THREE.Vector4() },
+            skyTime: { value: new THREE.Vector4() },
             bushShade: { value: new THREE.Vector4() },
             lights: { value: Array.from({ length: MAX_GLOW_LIGHTS }, () => new THREE.Vector3()) },
             radiance: { value: Array.from({ length: MAX_GLOW_LIGHTS }, () => new THREE.Vector3()) },
@@ -319,12 +333,15 @@ export class Batch {
     width: number,
     viewX: number,
     lights: readonly Pick<GlowLight, 'x' | 'y' | 'radius' | 'color'>[],
+    sky = daylightAt(width, DAY_CYCLE.startHour),
   ) {
     if (this.litMaterial < 0) return;
     const u = this.materials[this.litMaterial]!.uniforms;
-    const sun = sunAt(width);
-    u.sun!.value.set(sun.x, sun.y);
-    const at = treeShadeUv(viewX, width, BUSHES_RATE);
+    u.sun!.value.set(sky.x, sky.y);
+    u.paintedSky!.value = sky.paintedSky;
+    u.daylight!.value.set(sky.night, sky.dusk, sky.noon, sky.menu);
+    u.skyTime!.value.set(sky.strength, sky.seconds, sky.aurora, Number(sky.moon));
+    const at = treeShadeUv(viewX, width, BUSHES_RATE, sky);
     u.bushShade!.value.set(at.ax, at.ay, at.bx, at.by);
     u.lightCount!.value = Math.min(lights.length, MAX_GLOW_LIGHTS);
     lights.forEach((l, i) => {
@@ -489,21 +506,20 @@ export class Batch {
     this.useMaterial(material);
     const c = Math.cos((d.angle * Math.PI) / 180),
       s = Math.sin((d.angle * Math.PI) / 180);
-    for (const [xx, yy] of [
-      [0, 0],
-      [1, 0],
-      [0, 1],
-      [0, 1],
-      [1, 0],
-      [1, 1],
-    ]) {
-      const px = xx! * d.w - d.ox,
-        py = yy! * d.h - d.oy,
+    const bottom =
+      this.lit && page === assets.pages.length + stageNames.indexOf('sky') ? (GROUND + 8) / d.h : 1;
+    for (let k = 0; k < 6; k++) {
+      const xx = k === 1 || k >= 4 ? 1 : 0;
+      const yy = k === 2 || k === 3 || k === 5 ? bottom : 0;
+      const px = xx * d.w - d.ox,
+        py = yy * d.h - d.oy,
         i = this.count++;
-      this.position.set([d.x + px * c + py * s, d.y - px * s + py * c, 0], i * 3);
-      this.uv.set([xx!, 1 - yy!], i * 2);
+      this.position[i * 3] = d.x + px * c + py * s;
+      this.position[i * 3 + 1] = d.y - px * s + py * c;
+      this.uv[i * 2] = xx;
+      this.uv[i * 2 + 1] = 1 - yy;
       this.page[i] = page;
-      this.tint.set([1, 1, 1, 1], i * 4);
+      this.tint.fill(1, i * 4, i * 4 + 4);
     }
   }
   /** One layer of the painted Stage. `look`: how the shadow on it is drawn (`SHADOW` or `TREE_SHADE`). */
@@ -728,14 +744,36 @@ function drawActor(b: Batch, e: Actor, g: Game, sprite = e.sprite) {
   b.sprite(sprite, e.frame, (e.x | 0) - g.viewX, e.y, e.sx, e.sy, e.angle, e.color, e.alpha);
 }
 /** Returns the vertex count through the trees, where light shafts meet the foreground. */
-function drawStageBack(b: Batch, g: Game, painted = true) {
+function drawStageBack(b: Batch, g: Game, painted = true, sky?: Daylight) {
   const layer = (rate: number) => ((g.viewX * rate - 8) | 0) - g.viewX;
   if (painted) {
     // every layer but the near bushes; the hero highlight goes between
-    const back = stageBack(g.viewX, g.width, g.windmill);
+    const back = stageBack(g.viewX, g.width, g.windmill, sky);
     for (const d of back.slice(0, -1)) b.stage(d);
     const throughTrees = b.count;
-    for (let i = 0; i <= g.width; i += 25) b.sprite('s_hero_highlight', 0, i, 0);
+    const haze = 1 - 0.84 * (sky?.night ?? 0);
+    if (sky) {
+      // The highlight is a vertical gradient. A single strip covers the Stage,
+      // with the transparent top and the part hidden behind the soil cropped out.
+      const strip = assets.sprites.s_hero_highlight!;
+      const frame = strip.frames[0]!;
+      const top = strip.bbox.top - 1;
+      const h = GROUND + 8 - top;
+      b.quad(
+        { ...frame, x: frame.x + 2, w: frame.w - 4, y: frame.y + top, h },
+        0,
+        top,
+        g.width,
+        h,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0xffffff,
+        haze,
+      );
+    } else for (let i = 0; i <= g.width; i += 25) b.sprite('s_hero_highlight', 0, i, 0);
     b.stage(back.at(-1)!);
     return throughTrees;
   } else {
@@ -780,11 +818,11 @@ export function drawWorld(b: Batch, g: Game, hideUI = false, painted = true) {
   b.end();
 }
 /** `shade`: lay the trees' shade on the grass (the light system; src/game/light.ts). */
-export function drawGround(b: Batch, g: Game, painted = true, shade = false) {
+export function drawGround(b: Batch, g: Game, painted = true, shade = false, sky?: Daylight) {
   b.begin();
   if (painted) {
     const ground = stageGround(g.viewX);
-    if (shade) b.stage({ ...ground, shadow: treeShade(g.viewX, g.width) }, TREE_SHADE);
+    if (shade) b.stage({ ...ground, shadow: treeShade(g.viewX, g.width, 0, sky) }, TREE_SHADE);
     else b.stage(ground);
   } else b.background('bg_ground', -8 - g.viewX);
   b.end();
@@ -1092,6 +1130,33 @@ function withPreservedState<T>(gl: THREE.WebGLRenderer, fn: () => T): T {
   }
 }
 
+/** The world is fill-rate intensive on high-density screens. If it repeatedly
+ * misses the 30 Hz cadence by a wide margin, spend fewer pixels on the offscreen
+ * world. The UI stays at device resolution. Hold the choice until a resize to
+ * avoid reallocating targets as a busy fight comes and goes. */
+export class WorldResolution {
+  private lastDraw = 0;
+  private slow = 0;
+  private width = 0;
+  private height = 0;
+
+  fit(size: THREE.Vector2, now: number) {
+    const gap = now - this.lastDraw;
+    this.lastDraw = now;
+    if (size.x !== this.width || size.y !== this.height) {
+      this.width = size.x;
+      this.height = size.y;
+      this.slow = 0;
+    } else if (this.slow < 10) {
+      // Ignore isolated stalls and gaps while paused or in a background tab.
+      this.slow = gap > 55 && gap < 500 ? this.slow + 1 : Math.max(0, this.slow - 2);
+    }
+    if (this.slow >= 10 && size.y > HEIGHT) {
+      size.multiplyScalar(Math.max(HEIGHT / size.y, 0.8)).round();
+    }
+  }
+}
+
 export class GameRenderer {
   /** Draw the game without its HUD (render-only; used by `bun run game:shot` for staged stills). */
   hideUI = false;
@@ -1123,6 +1188,9 @@ export class GameRenderer {
   private displayMesh: THREE.Mesh;
   private cast: CastLibrary | null = null;
   private castRenderer = new CastRenderer();
+  private skyClock = new SkyClock(
+    typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
   private faceDirector = new FaceDirector();
   /** The stickman's face this frame; every stickman drawn wears it. */
   private face: FacePose | null = null;
@@ -1133,6 +1201,7 @@ export class GameRenderer {
   private lightRenderer: LightRenderer;
   private treesTexture: THREE.Texture | null;
   private drawSize = new THREE.Vector2();
+  private resolution = new WorldResolution();
   private gl: THREE.WebGLRenderer | null = null;
   private warmupStarted = false;
   private warmupHandle: number | null = null;
@@ -1205,7 +1274,7 @@ export class GameRenderer {
   private requestAllOriginalPages() {
     for (let i = 0; i < assets.pages.length; i++) this.requestOriginalPage(i);
   }
-  private planWorld(g: Game, library: CastLibrary): WorldStep[] {
+  private planWorld(g: Game, library: CastLibrary, sky: Daylight): WorldStep[] {
     const b = this.worldBatch;
     b.begin();
     this.smokeRenderer.begin();
@@ -1222,7 +1291,7 @@ export class GameRenderer {
       if (range) steps.push({ kind: 'smoke', start: range.start, count: range.count });
     };
     // The change of material at the hero highlight is already a draw boundary.
-    segStart = drawStageBack(b, g, true);
+    segStart = drawStageBack(b, g, true, sky);
     steps.push({ kind: 'stage', start: 0, count: segStart });
     // The bonus ghost: in 3D the Stickman's red aura takes its place (cast-aura.ts), drawn with him.
     if (g.bonus > 0 && g.player.visible && !library.bySprite.has(g.player.sprite)) {
@@ -1244,7 +1313,7 @@ export class GameRenderer {
         flushSmoke();
         if (e.kind === 'hp' || e.kind === 'bonus' || e.kind === 'shield') {
           const tint = e.kind === 'shield' ? 0x8ddaff : e.kind === 'hp' ? 0xff8870 : 0xffd06a;
-          b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y, 1, 1, 0, tint, e.alpha);
+          b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y, 1, 1, 0, tint, 0.52 * e.alpha);
         }
         flush();
         if (e.alpha > 0 && e.sx !== 0 && e.sy !== 0) {
@@ -1296,12 +1365,13 @@ export class GameRenderer {
     // the face has timed expressions too: a scripted run of `game:shot` is watched tick by tick
     this.face = this.faceDirector.update(g);
   }
-  render(gl: THREE.WebGLRenderer, g: Game) {
+  render(gl: THREE.WebGLRenderer, g: Game, still = false) {
     this.plankTracker.observe(g);
     this.face = this.faceDirector.update(g);
     this.camera.right = g.width;
     this.camera.updateProjectionMatrix();
     gl.getDrawingBufferSize(this.drawSize);
+    if (!still && !this.sprites && this.cast) this.resolution.fit(this.drawSize, performance.now());
     if (this.worldTarget.width !== this.drawSize.x || this.worldTarget.height !== this.drawSize.y) {
       this.worldTarget.setSize(this.drawSize.x, this.drawSize.y);
     }
@@ -1312,14 +1382,24 @@ export class GameRenderer {
     // The light system goes with the 3D Cast: the 2D reference picture has neither.
     this.worldBatch.lit = use3D;
     this.groundBatch.lit = use3D;
+    // Staged shots have an absolute run tick and no preceding menu or score screen.
+    const sky = still
+      ? daylightAt(
+          g.width,
+          runHour(g.tickCount),
+          g.tickCount / HZ,
+          Number(g.score > DAY_CYCLE.auroraScore),
+          Number(!g.started),
+        )
+      : this.skyClock.update(g);
     const glow = use3D ? glowLights(g) : [];
     if (use3D) {
-      this.worldBatch.setLights(g.width, g.viewX, glow);
-      this.groundBatch.setLights(g.width, g.viewX, glow);
+      this.worldBatch.setLights(g.width, g.viewX, glow, sky);
+      this.groundBatch.setLights(g.width, g.viewX, glow, sky);
     }
-    drawGround(this.groundBatch, g, true, use3D);
+    drawGround(this.groundBatch, g, true, use3D, sky);
     drawUI(this.uiBatch, g, this.hideUI, use3D, this.tutorialVariant, this.promptOpen, this.stick);
-    this.displayMaterial.uniforms.rate!.value = g.grayscale;
+    this.displayMaterial.uniforms.rate!.value = use3D && !still ? sky.gray : g.grayscale;
 
     const prevAutoClear = gl.autoClear;
     const prevClipping = gl.localClippingEnabled;
@@ -1335,17 +1415,23 @@ export class GameRenderer {
       gl.render(this.groundScene, this.camera);
     } else {
       gl.localClippingEnabled = true;
-      const steps = this.planWorld(g, this.cast!);
+      const steps = this.planWorld(g, this.cast!, sky);
       gl.setRenderTarget(this.worldTarget);
       gl.setClearColor(0x000000, 1);
       gl.clear(true, true, false);
-      this.castRenderer.beginFrame({ viewX: g.viewX, width: g.width, trees: this.treesTexture, glow });
+      this.castRenderer.beginFrame({
+        viewX: g.viewX,
+        width: g.width,
+        trees: this.treesTexture,
+        daylight: sky,
+        glow,
+      });
       for (const step of steps) {
         if (step.kind === 'stage' || step.kind === 'batch') {
           this.worldBatch.selectSegment(step.start, step.count);
           gl.setRenderTarget(this.worldTarget);
           gl.render(this.batchScene, this.camera);
-          if (step.kind === 'stage') this.lightRenderer.render(gl, g, this.camera, this.worldTarget);
+          if (step.kind === 'stage') this.lightRenderer.render(gl, g, this.camera, this.worldTarget, sky);
         } else if (step.kind === 'smoke') {
           gl.setRenderTarget(this.worldTarget);
           this.smokeRenderer.renderRange(gl, this.camera, step.start, step.count);

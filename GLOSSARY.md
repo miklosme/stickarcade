@@ -282,6 +282,10 @@ The soft shadow drawn on the grass blades where a grounded character, Crate, she
 **Light system**:
 Everything the renderer does with the Stage's sun and the things that glow, on top of the painted light: the Flare, the Light shafts, the Tree shade, the moving shine on metal, the Edge light and the Glow lights (`src/game/light.ts`). It is on only with the Cast layer.
 
+**Day cycle**:
+One full trip through daylight and moonlight. The Stage clock counts game ticks since Play.
+The menu holds the painted sky and the Scoreboard return sweeps back to it.
+
 **Flare**:
 What the sun does to the camera's lens when it is in view: a bloom, a star and a row of Ghosts. It fades as the Stage hides the sun.
 _Avoid_: lens flare (when the Light shafts are meant too), glare

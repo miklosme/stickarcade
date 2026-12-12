@@ -165,7 +165,7 @@ function Scene({
     renderer.stick = stickNow;
     if (still) {
       lastFrameKey.current = null;
-      renderer.render(gl, game);
+      renderer.render(gl, game, true);
       still.ready = renderer.ready;
       still.drawn++;
     } else {

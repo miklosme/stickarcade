@@ -15,12 +15,13 @@
 import * as THREE from 'three';
 import { HEIGHT, WORLD_WIDTH } from './assets';
 import type { Game } from './engine';
-import { SUN, sunAt } from './light';
+import type { Daylight } from './daylight';
+import { SUN } from './light';
 import type { Batch } from './render';
 import { stageBack, stageGround } from './stage';
 
-/** Mask pixels per game pixel: the shafts are soft, so half size is enough. */
-const MASK_SCALE = 0.5;
+/** Mask pixels per game pixel: the shafts are soft, so a smaller grid is enough. */
+const MASK_SCALE = 0.4375;
 
 /** What the flare looks like. Colours are what the world is screened with at full strength. */
 export const FLARE = {
@@ -49,7 +50,7 @@ export const FLARE = {
 
 const quadVertex = `varying vec2 at; void main(){ at=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 
-// Scatter and lens effects are soft. Evaluate both on the half-size grid and let
+// Scatter and lens effects are soft. Evaluate both on the mask grid and let
 // hardware filtering reconstruct the result in one sample on the full-size world.
 const compositeFragment = `
 uniform sampler2D light;
@@ -84,19 +85,43 @@ uniform vec2 sun;
 uniform vec2 size;
 uniform vec2 middle; // the middle of the lens, game px
 uniform float turn;  // the star's angle
+uniform vec4 sky; // strength, night, menu, moon
+uniform vec2 drift; // parallax and elapsed seconds
+uniform vec2 fanAxis;
+
+// Insects drift in the air just behind the bushes. The seed belongs to a world
+// cell so the lights follow the scenery when the camera moves.
+vec3 fireflies(vec2 p){
+  if(p.y<210. || p.y>374.) return vec3(0.);
+  vec2 grid=(p+vec2(drift.x,-210.))/82.;
+  vec3 v=fract(floor(grid).xyx*vec3(.1031,.103,.0973));
+  v+=dot(v,v.yzx+33.33);
+  vec3 seed=fract((v.xxy+v.yzz)*v.zyx);
+  float t=drift.y*(.84+.57*seed.x)+seed.y*6.28;
+  vec2 d=(fract(grid)-.5)*82.-(seed.xy-.5)*24.-vec2(15.*sin(t),12.*sin(t*1.7+seed.z*6.28));
+  float r2=dot(d,d);
+  float pulse=smoothstep(-.55,.9,sin(t*1.4+seed.z*8.));
+  return (vec3(.85,1.,.38)*(1.-smoothstep(.0,7.,r2))+
+          vec3(.55,.7,.08)*.55*exp(-r2*.023))*pulse*(.5+.5*seed.z);
+}
 varying vec2 at;
 varying float seen;
 void main(){
   vec2 p=vec2(at.x*size.x,(1.-at.y)*size.y);
   vec2 d=p-sun;
   float r=length(d);
+  if(sky.w>.5){
+    float halo=exp(-r*r/6200.)*sky.x*(.2+.8*seen);
+    gl_FragColor=vec4(vec3(.25,.55,1.)*halo*.41+fireflies(p),1.);
+    return;
+  }
   // Integrate open sky along the ray. Sample densely near the disc for the narrow
   // gaps between leaves, and progressively coarser mip levels out in the penumbra.
   float scatter=0.;
   float aperture=0.;
   float jitter=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-  for(int i=0;i<20;i++){
-    float t=(float(i)+jitter)*.05;
+  for(int i=0;i<16;i++){
+    float t=(float(i)+jitter)*.0625;
     float along=t*t;
     vec2 q=sun+d*along;
     float open=textureLod(mask,vec2(q.x/size.x,1.-q.y/size.y),.65+along*1.7).r;
@@ -105,20 +130,20 @@ void main(){
     scatter+=open*t;
   }
   float clear=textureLod(mask,at,.8).r;
-  float path=scatter*.1;
-  float slit=aperture*.05;
+  float path=scatter*.125;
+  float slit=aperture*.0625;
   float air=exp(-r/reach)*(1.-smoothstep(345.,420.,p.y));
   // Let the shafts travel across the background, thinning over the play plane.
   // A few broad and narrow openings give the light a fan shape. Project the
   // angle onto a diagonal axis so the bands widen as they leave the sun.
   vec2 dir=d/max(1.,r);
-  float angle=dot(dir,vec2(.7071,.7071));
+  float angle=dot(dir,fanAxis);
   float fan=1.-smoothstep(.02,.18,abs(angle+.24));
   fan+=.65*(1.-smoothstep(.0,.045,abs(angle+.48)));
   fan+=.84*(1.-smoothstep(.025,.11,abs(angle-.05)));
   fan+=.48*(1.-smoothstep(.0,.04,abs(angle-.22)));
   fan+=.72*(1.-smoothstep(.02,.19,abs(angle-.46)));
-  fan*=smoothstep(.05,.52,dir.y-dir.x)*smoothstep(24.,76.,r);
+  fan*=smoothstep(.035,.37,dot(dir,vec2(-fanAxis.y,fanAxis.x)))*smoothstep(24.,76.,r);
   float beam=slit*(.14+.66*path*path+fan*(.75+1.75*path));
   float veil=mix(1.,.36,smoothstep(215.,375.,p.y));
   vec3 c=vec3(${FLARE.shafts.join(',')})*beam*air*veil;
@@ -160,6 +185,14 @@ void main(){
   }`,
     )
     .join('\n  ')}
+  if(sky.z>0.){
+    vec3 title=vec3(.36,.32,.2)*slit*path*exp(-r/230.)*.48
+        +vec3(.24,.21,.14)*exp(-pow(r/62.,1.3))*smoothstep(0.,.55,seen)
+        +vec3(.5,.47,.36)*min(rays,1.4)*clear*smoothstep(.1,.8,seen);
+    c=mix(c,title,sky.z);
+  }
+  c*=sky.x;
+  if(sky.y>0.) c+=fireflies(p)*sky.y;
   gl_FragColor=vec4(c,1.);
 }
 `;
@@ -210,6 +243,9 @@ export class LightRenderer {
         reach: { value: FLARE.reach },
         middle: { value: new THREE.Vector2() },
         turn: { value: 0 },
+        sky: { value: new THREE.Vector4() },
+        drift: { value: new THREE.Vector2() },
+        fanAxis: { value: new THREE.Vector2() },
       },
       depthTest: false,
       depthWrite: false,
@@ -237,6 +273,7 @@ export class LightRenderer {
     g: Pick<Game, 'viewX' | 'width' | 'windmill'>,
     camera: THREE.OrthographicCamera,
     worldTarget: THREE.WebGLRenderTarget | null,
+    sky: Daylight,
   ) {
     // the occluder mask: every layer in front of the sky, and the ground
     const w = Math.max(4, Math.round(g.width * MASK_SCALE)),
@@ -255,12 +292,16 @@ export class LightRenderer {
     gl.clear(true, false, false);
     gl.render(this.maskScene, camera);
 
-    const sun = sunAt(g.width);
-    this.sun.set(sun.x, sun.y);
+    this.sun.set(sky.x, sky.y);
+    const u = this.flareMaterial.uniforms;
+    u.sky!.value.set(sky.strength * sky.flare, sky.night, sky.menu, Number(sky.moon));
+    u.drift!.value.set(g.viewX * 0.58, sky.seconds);
+    // Aim the fan back toward the playfield as the sun travels overhead.
+    u.fanAxis!.value.set(1, (sky.x / g.width - 0.5) * 5.15).normalize();
     this.size.set(g.width, HEIGHT);
 
     // The lens moves a little with the camera, so the ghosts slide and the star turns as the
-    // player runs: the sun itself never moves on screen.
+    // player runs. The sun moves independently on its own arc.
     const pan = g.viewX - (WORLD_WIDTH - g.width) / 2;
     (this.flareMaterial.uniforms.middle!.value as THREE.Vector2).set(g.width / 2 - pan * 0.07, HEIGHT * 0.5);
     this.flareMaterial.uniforms.turn!.value = 0.35 + pan * 0.0012;

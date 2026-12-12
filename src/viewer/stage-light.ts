@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { assets, HEIGHT, VIEW_WIDTH } from '../game/assets';
 import { Batch, art, normalPages, ui } from '../game/render';
+import type { Daylight } from '../game/daylight';
 import { LightRenderer } from '../game/light-render';
 import { BONUS_GLOW, SHIELD_GLOW, TREE_SHADE, treeShade, type GlowLight } from '../game/light';
 import { stageBack, stageGround, stageNames } from '../game/stage';
@@ -57,22 +58,30 @@ export function stageLight(canvas: HTMLCanvasElement, images: Record<string, HTM
         .replace('gl_FragColor=paint;', 'gl_FragColor=showNormals?vec4(.12,.13,.2,1.):paint;')
         .replace('vec2 delta=', 'if(showNormals){gl_FragColor=vec4(.5+.5*n,paint.a);return;} vec2 delta=');
   }
-  return (viewX: number, windmill: number, mode: string, light: string, x: number, y: number) => {
+  return (
+    viewX: number,
+    windmill: number,
+    mode: string,
+    light: string,
+    x: number,
+    y: number,
+    sky: Daylight,
+  ) => {
     debug.value = mode === 'normals';
     const color: GlowLight['color'] = light === 'shield' ? [...SHIELD_GLOW] : [...BONUS_GLOW];
     const lights = light === 'off' ? [] : [{ x, y, color, radius: 116 }];
     for (const b of [back, ground]) {
-      b.setLights(width, viewX, lights);
+      b.setLights(width, viewX, lights, sky);
       b.begin();
     }
-    for (const d of stageBack(viewX, width, windmill)) (d.name === 'bushes' ? ground : back).stage(d);
-    ground.stage({ ...stageGround(viewX), shadow: treeShade(viewX, width) }, TREE_SHADE);
+    for (const d of stageBack(viewX, width, windmill, sky)) (d.name === 'bushes' ? ground : back).stage(d);
+    ground.stage({ ...stageGround(viewX), shadow: treeShade(viewX, width, 0, sky) }, TREE_SHADE);
     back.end();
     ground.end();
     gl.setRenderTarget(null);
     gl.clear();
     gl.render(background, camera);
-    if (!debug.value) flare.render(gl, { viewX, width, windmill }, camera, null);
+    if (!debug.value) flare.render(gl, { viewX, width, windmill }, camera, null, sky);
     gl.render(foreground, camera);
   };
 }

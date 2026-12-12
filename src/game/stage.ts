@@ -1,6 +1,7 @@
 // The painted Stage: where each of its layers goes on screen. The layers are pictures built by
 // `bun run stage:build` (STAGE.md); src/game/stage.json lists them back to front, each with the
 // place of its top-left corner relative to its own origin, in game pixels.
+import type { Daylight } from './daylight';
 import manifest from './stage.json';
 import { GROUND } from './assets';
 
@@ -73,8 +74,8 @@ export interface StageDraw {
 
 /**
  * The wheel's shadow on the tower, as the Concept frame has it. The wheel turns in a plane parallel
- * to the tower's face, and the sun and the camera stand still. So the shadow is the wheel's own
- * silhouette, moved away from the sun, and it turns with the wheel: no 3D tower is needed for it.
+ * to the tower's face. Use its turning silhouette, offset away from the light. The menu and
+ * the painted reference use the original offset, while the live light moves it across the tower.
  */
 export const SHADOW = {
   /** Where the shadow lies from the wheel, in game pixels: the sun is up and to the right. */
@@ -92,13 +93,15 @@ function at(name: string, x: number, y: number, angle = 0, width?: number): Stag
 }
 
 /** The Stage behind the Cast, back to front: everything but the ground. */
-export function stageBack(viewX: number, width: number, windmill: number): StageDraw[] {
+export function stageBack(viewX: number, width: number, windmill: number, light?: Daylight): StageDraw[] {
   const mill = 480 + parallax(viewX, 0.8),
     hub = GROUND - 170;
+  // The wheel shadow follows the horizontal position of the moving key.
+  const dx = light ? SHADOW.dx * Math.tanh((light.x - mill) / 115) * light.strength : SHADOW.dx;
   return [
     at('sky', 0, 0, 0, width),
     at('cypresses', parallax(viewX, 0.9), 0),
-    { ...at('tower', mill, GROUND), shadow: at('wheel', mill + SHADOW.dx, hub + SHADOW.dy, windmill) },
+    { ...at('tower', mill, GROUND), shadow: at('wheel', mill + dx, hub + SHADOW.dy, windmill) },
     at('wheel', mill, hub, windmill),
     at('hedge', parallax(viewX, 0.7), 0),
     at('barn', 1000 + parallax(viewX, 0.6), GROUND),

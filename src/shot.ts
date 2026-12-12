@@ -30,7 +30,7 @@ export interface StagedScene {
    * The game's own state: the shield and bonus timers, the grey of the death fade, the tick, and
    * for the light system the camera and the wheel's angle.
    */
-  game?: Partial<Pick<Game, 'shield' | 'bonus' | 'grayscale' | 'tickCount' | 'viewX' | 'windmill'>>;
+  game?: Partial<Pick<Game, 'shield' | 'bonus' | 'score' | 'grayscale' | 'tickCount' | 'viewX' | 'windmill'>>;
 }
 
 /** What the game's frame loop reads while a shot is set up. */

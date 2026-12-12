@@ -11,7 +11,7 @@ bushes). That was dropped on 2026-12-07, and the Models, their build scripts and
 were deleted. Don't bring them back.
 
 - **The game cannot show what 3D geometry gives.** Its camera is orthographic and only scrolls
-  sideways, so each Layer slides as a flat card. There is one fixed sun and one viewing angle.
+  sideways, so each Layer slides as a flat card. The viewing angle is fixed. The sun and moon move independently of the camera.
 - **The image model already produces the polished stylized 3D-rendered look.** Generating the 2D
   Layers with the image model (matching `stage/art/barn.webp`, `stage/art/tower.webp`, and
   `stage/art/ground.webp`) gives smooth soft-shaded 3D volumes, crisp edges, and consistent upper-right
@@ -247,7 +247,10 @@ bun run stage:normals            # the normal atlas and wheel.flat.webp
 
 ### The light on the Stage
 
-The surface shader relights each layer using the shared sun and Glow lights (`RENDERING.md`).
+The surface shader relights each layer using the moving sun, moon and Glow lights (`RENDERING.md`).
+The fixed sky and its painted sun stay on the menu. In play the sky is drawn in the shader.
+The glow in the hayloft and mill follows their window colours and UVs in `light-surface.ts`.
+Check both openings at night if their art changes.
 Keep `SUN` in `src/game/light.ts` aligned with `LAYOUT.sun` in `scripts/stage-build.ts`.
 The camera rates of the trees and bushes in `stage.ts` set the projection of Tree shade.
 `bun run stage:render` still renders the painted reference. Use `bun run game:shot light`
@@ -256,8 +259,8 @@ for interactions with the Cast.
 ### The Wheel shadow
 
 The Concept frame has the wheel's shadow on the tower. The wheel turns in a plane parallel to the
-tower's face, and the sun and the camera stand still. So the shadow is the wheel's own silhouette,
-moved away from the sun, and it turns with the wheel. A 3D tower would show the same.
+tower's face. The shadow is the wheel's silhouette moved away from the sun or moon, turning
+with the wheel. In play the offset changes sides as the light moves past the tower.
 
 - `SHADOW` in `stage.ts` holds how it looks: how far it lies from the wheel (the sun is up and to
   the right, so it lies down and to the left), how soft its edge is, and the colour the tower is
@@ -279,8 +282,11 @@ bun run stage:widget     # writes .cache/stage/stage.html
 ```
 
 Pass the file to T3's `html_preview`, then to `html_render` with the `contentHeight` the preview
-returned. Show it without being asked after every change the user should judge. The preview opens in Sunlight using the game's own WebGL shaders. Select Shield or Bonus
-and drag across the scenery to move a light, or switch to Normals to inspect the directions.
+returned. Show it without being asked after every change the user should judge.
+The preview opens under the aurora using the game's WebGL shaders. Choose a sky, run a
+24-second preview with Play day, or try the Scoreboard return with Back to menu. These controls
+exist only in the preview. Select Shield or Bonus and drag across the scenery to move a light,
+or switch to Normals to inspect the directions.
 Painted and Concept also work without WebGL 2. The preview draws
 the layers as the game does, with a slider for the camera (so the parallax shows), a button that
 stops the wheel, and a button that lays the Concept frame over the Stage at the frame's camera

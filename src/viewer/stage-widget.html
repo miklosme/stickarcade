@@ -22,7 +22,7 @@
 <div class="sw">
   <div class="sw-stage"><canvas id="sw-canvas"></canvas><canvas id="sw-lit" hidden></canvas><img id="sw-concept" alt="Concept frame" hidden></div>
   <div class="sw-bar">
-    <div class="sw-group"><button data-mode="lit" aria-pressed="true">Sunlight</button>
+    <div class="sw-group"><button data-mode="lit" aria-pressed="true">Live light</button>
       <button data-mode="normals" aria-pressed="false">Normals</button>
       <button data-mode="painted" aria-pressed="false">Painted</button>
       <button data-mode="concept" aria-pressed="false">Concept</button></div>
@@ -30,6 +30,14 @@
       <input id="sw-view" type="range" min="0" max="__MAX_VIEW__" step="1" value="__FRAME_VIEW__">
       <span class="sw-value" id="sw-view-value"></span></div>
     <div class="sw-group"><button id="sw-spin" aria-pressed="true">Wheel turning</button></div>
+  </div>
+  <div class="sw-bar" id="sw-sky">
+    <div class="sw-group">
+      <button data-hour="7.5">Dawn</button><button data-hour="13.5">Noon</button>
+      <button data-hour="17.625">Gold</button><button data-hour="20.35">Sunset</button>
+      <button data-hour="1">Night</button><button data-hour="1.25" data-aurora="1">Aurora</button>
+    </div>
+    <div class="sw-group"><button id="sw-cycle">Play day</button><button id="sw-return">Back to menu</button></div>
   </div>
   <div class="sw-bar" id="sw-local">
     <div class="sw-group"><span class="sw-label">Light</span>
@@ -44,7 +52,7 @@
 // bundled: window.STAGE) and the pictures.
 __PLACEMENT__
 const D = __DATA__;
-const { stage, stageBack, stageGround, SHADOW } = window.STAGE;
+const { stage, stageBack, stageGround, SHADOW, daylightAt, returnLight } = window.STAGE;
 const W = D.width, H = D.height, K = stage.scale;
 const canvas = document.getElementById('sw-canvas');
 canvas.width = W * K; canvas.height = H * K;
@@ -61,6 +69,30 @@ conceptImg.src = D.concept;
 const lit = document.getElementById('sw-lit');
 let wheel = D.windmill, spin = true, mode = 'lit', renderLight;
 let light = 'off', lx = 430, ly = 325;
+let hour = 1.25, seconds = 10, aurora = 1, cycle = false, sweep = null;
+const periods = document.querySelectorAll('[data-hour]');
+const play = document.getElementById('sw-cycle'), home = document.getElementById('sw-return');
+function sky(){
+  return sweep ? returnLight(W, sweep.from, seconds - sweep.at) : daylightAt(W, hour, seconds, aurora);
+}
+function skyControls(){
+  for(const b of periods) press(b,!cycle && !sweep && hour===Number(b.dataset.hour));
+  press(play,cycle);
+  play.textContent=cycle?'Pause day':'Play day';
+}
+for(const b of periods) b.onclick=()=>{
+  sweep=null;cycle=false;hour=Number(b.dataset.hour);aurora=Number(b.dataset.aurora||0);
+  skyControls();
+};
+play.onclick=()=>{
+  if(sweep)hour=sky().hour;
+  sweep=null;cycle=!cycle;aurora=1;
+  skyControls();
+};
+home.onclick=()=>{
+  sweep={from:sky(),at:seconds};cycle=false;
+  skyControls();
+};
 function selectLight(name) {
   light=name;
   document.querySelectorAll('[data-light]').forEach(b=>press(b,b.dataset.light===name));
@@ -78,7 +110,7 @@ lit.onpointermove=e=>{if(lit.hasPointerCapture(e.pointerId))move(e)};
 function draw() {
   const viewX = Number(view.value);
   viewValue.textContent = viewX;
-  if(!lit.hidden){renderLight(viewX,wheel,mode,light,lx,ly);return;}
+  if(!lit.hidden){renderLight(viewX,wheel,mode,light,lx,ly,sky());return;}
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   for (const d of [...stageBack(viewX, W, wheel), stageGround(viewX)]) {
@@ -122,7 +154,7 @@ function setMode(m) {
   if (mode === 'concept') view.value = D.frameView;
   conceptImg.hidden = mode !== 'concept';
   lit.hidden = mode!=='lit' && mode!=='normals';
-  document.getElementById('sw-local').style.display=mode==='lit'?'':'none';
+  for(const id of ['sw-local','sw-sky'])document.getElementById(id).style.display=mode==='lit'?'':'none';
 }
 document.querySelectorAll('[data-mode]').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
 view.addEventListener('input', () => { if (mode === 'concept') setMode('painted'); });
@@ -134,12 +166,18 @@ ready.then(() => {
     document.querySelectorAll('[data-mode="lit"],[data-mode="normals"]').forEach(b=>b.hidden=true);
   }
   setMode(mode);
+  skyControls();
   let prev = performance.now(), last = '';
   const frame = (now) => {
     // g.windmill grows 0.1 a step at 30 steps a second
     if (spin) wheel = (wheel + 0.1 * 30 * (now - prev) / 1000) % 360;
+    const dt=Math.min(.1,(now-prev)/1000);
     prev = now;
-    const state=[mode,view.value,wheel,light,lx,ly].join('/');
+    if(mode==='lit'){
+      seconds+=dt;
+      if(cycle)hour=(hour+dt)%24;
+    }
+    const state=[mode,view.value,wheel,light,lx,ly,hour,seconds].join('/');
     if(state!==last && mode!=='concept')draw();
     last=state;
     requestAnimationFrame(frame);

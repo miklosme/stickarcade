@@ -1,6 +1,7 @@
 // The Stage and spinning debris share a surface shader and the same lights as the Cast.
 // Texture selection is static for WebGL 2. Only the UV transform varies within the atlas.
 import { MAX_GLOW_LIGHTS, SUN, SUN_TURN, SUN_FLAT, PAINTED, TREE_SHADE } from './light';
+import { nightSkyShader } from './night-sky';
 import { stageNames, surfaceAtlas, surfaceRegion } from './stage';
 
 // Relief contrast, light through thin edges, distance behind the play plane in game px.
@@ -51,6 +52,9 @@ void main(){
 uniform sampler2D colourMap[${pages.length}];
 uniform sampler2D normalMap[${1 + artPages.length}];
 uniform vec2 sun;
+uniform float paintedSky;
+uniform vec4 daylight; // night, dusk, noon, menu
+uniform vec4 skyTime; // key strength, seconds, aurora, moon
 uniform vec4 bushShade;
 uniform int lightCount;
 uniform vec3 lights[${MAX_GLOW_LIGHTS}];
@@ -63,24 +67,45 @@ vec4 page(float p,vec2 at,float bias){
   ${pages.map((p, i) => `if(abs(p-${p}.)<.5) return texture2D(colourMap[${i}],at,bias);`).join('\n')}
   return vec4(0.);
 }
+#define TREE_MAP colourMap[${stageNames.indexOf('trees')}]
+#define TREE_PAGE ${page('trees')}.
 ${shadow}
+${nightSkyShader}
 void main(){
   bool wheel=abs(texpage-${wheel}.)<.5;
   bool plank=texpage>${firstStage + stageNames.length - 0.5};
-  vec4 paint=page(texpage,texcoord,plank?-.85:0.);
-  if(abs(texpage-${sky}.)<.5){ // Cool zenith, warmer air around the sun. Keep the horizon hazy.
-    float r=length(screen-sun);
-    float haze=smoothstep(-30.,365.,screen.y);
-    float gold=1.-smoothstep(20.,320.,r);
-    vec3 sky=mix(vec3(.06,.43,.80),vec3(.99,.9,.69),haze);
-    sky+=vec3(.06,.38,.43)*haze*(1.-haze);
-    sky=mix(sky,vec3(1.,.68,.22),gold*.90);
-    sky+=vec3(.45,.32,.25)*gold*(1.-gold);
-    paint.rgb=mix(paint.rgb,sky,.87*smoothstep(22.,64.,r));
+  vec4 paint=vec4(1.);
+  float night=daylight.x, dusk=daylight.y, noon=daylight.z, menu=daylight.w;
+  float strength=skyTime.x;
+  if(abs(texpage-${sky}.)<.5){
+    // Use the painting only for the title. Its fixed sun would leave a second disc.
+    vec3 sky=vec3(0.);
+    if(night<1.){
+      float r=length(screen-sun);
+      float haze=smoothstep(-30.,365.,screen.y);
+      float gold=1.-smoothstep(20.,320.,r);
+      vec3 top=vec3(.11,.47,.81)+noon*vec3(-.06,.08,.08)+dusk*vec3(.28,-.25,-.21);
+      vec3 low=vec3(.99,.91,.72)+noon*vec3(-.24,.04,.26)+dusk*vec3(.01,-.4,-.37);
+      sky=mix(top,low,haze)+vec3(.06,.38,.43)*haze*(1.-haze);
+      sky+=dusk*vec3(.28,-.05,-.05)*smoothstep(.0,.6,haze);
+      sky=mix(sky,vec3(1.,.72,.29)+noon*vec3(0.,.18,.39),gold*.88);
+      sky+=vec3(.45,.32,.25)*gold*(1.-gold);
+      sky=mix(sky,vec3(1.,1.,.93),1.-smoothstep(22.,64.,r));
+    }
+    if(night>0.){
+      vec2 moon=skyTime.w>.5?sun:vec2(0.,600.);
+      sky=mix(sky,nightSky(screen,moon,skyTime.y,skyTime.z),night);
+    }
+    paint.rgb=sky;
+    if(paintedSky>0.) paint.rgb=mix(sky,texture2D(colourMap[${stageNames.indexOf('sky')}],texcoord).rgb,paintedSky);
     gl_FragColor=paint; return; }
+  paint=page(texpage,texcoord,plank?-.85:0.);
   // Take derivatives before skipping transparent fragments. +Y is up in lighting space.
-  vec2 right=normalize(vec2(dFdx(texcoord.x),dFdy(texcoord.x)));
-  vec2 down=-normalize(vec2(dFdx(texcoord.y),dFdy(texcoord.y)));
+  vec2 right=vec2(1.,0.), down=vec2(0.,-1.);
+  if(wheel||plank){
+    right=normalize(vec2(dFdx(texcoord.x),dFdy(texcoord.x)));
+    down=-normalize(vec2(dFdx(texcoord.y),dFdy(texcoord.y)));
+  }
   float shadow=coverage();
   if(paint.a<.002) discard;
   vec3 field;
@@ -91,17 +116,37 @@ void main(){
   vec2 delta=vec2(sun.x-screen.x,screen.y-sun.y);
   float distanceToSun=length(delta);
   vec2 toward=delta/max(distanceToSun,${SUN.disc}.);
-  vec3 key=normalize(mix(vec3(${PAINTED}),vec3(toward.x*${f(SUN_FLAT)},max(toward.y,.25)*${f(SUN_FLAT)},${PAINTED[2]}),${SUN_TURN}));
+  vec3 key=normalize(mix(vec3(${PAINTED}),vec3(toward.x*${f(SUN_FLAT)},max(toward.y,.25)*${f(SUN_FLAT)},${PAINTED[2]}),${SUN_TURN}*strength));
   vec3 tint=shadowTint;
   if(abs(texpage-${page('bushes')}.)<.5){
     vec2 uv=screen*bushShade.xy+bushShade.zw;
     shadow=.94*textureLod(colourMap[${stageNames.indexOf('trees')}],uv,4.).a;
     tint=vec3(${TREE_SHADE.tint});
   }
-  float sunlit=1.-shadow;
+  // The title retains its original painted surfaces, Wheel sheen and tree tint.
+  vec3 title=paint.rgb;
+  if(menu>0.){
+    if(wheel){
+      vec2 dir=normalize(mix(vec2(.42,.86),vec2(toward.x,max(toward.y,.25))*.957,.55));
+      float edge=clamp(length(n.xy)/.95,0.,1.);
+      float face=dot(n.xy,dir)/max(.001,length(n.xy));
+      vec3 amber=vec3(.55,.50,.36);
+      float gloss=field.b;
+      float lit=edge*smoothstep(.1,.7,face)*.85*mix(.55,1.,smoothstep(0.,.4,gloss));
+      title+=(title*amber*1.5+amber*.07)*(1.-title)*lit;
+      title*=1.-vec3(.64,.7,.73)*edge*smoothstep(.08,.66,-face)*.5;
+      float mirror=max(dot(n,normalize(vec3(dir*.957,1.28))),0.);
+      title+=mix(amber,title*amber*2.,.35)*pow(mirror,mix(8.,30.,gloss))*2.2*gloss*gloss;
+    }else if(abs(texpage-${page('ground')}.)<.5){
+      title*=mix(vec3(1.),vec3(.6,.74,.64),shadow);
+    }else if(abs(texpage-${page('tower')}.)<.5) title*=mix(vec3(1.),tint,shadow);
+    if(menu==1.){gl_FragColor=vec4(title,paint.a);return;}
+  }
+  shadow*=strength*(1.-.52*night);
+  float sunlit=(1.-shadow)*strength;
   float facing=dot(n,key);
   float crest=smoothstep(.42,.93,facing);
-  vec3 warm=vec3(1.,.68,.22);
+  vec3 warm=vec3(1.,.68,.22)+noon*vec3(0.,.18,.34);
   vec3 c=paint.rgb;
   if(wheel||plank){
     // A rotating bevel and a separate, tighter reflection on the polished cap.
@@ -116,7 +161,7 @@ void main(){
     // relighting. Preserve painted crevice occlusion and distance haze.
     float baked=dot(n,vec3(${PAINTED}));
     // Make the turn from cool skylight to warm direct light span the whole form.
-    float lit=smoothstep(.04,.86,facing-.22*(baked-.28));
+    float lit=smoothstep(.04,.86,facing-.22*(baked-.28))*strength;
     vec3 fill=c*vec3(.60,.59,.78)+vec3(.018,.021,.069);
     vec3 direct=c*vec3(1.09,.98,.74)+(1.-c)*warm*(.2+.49*crest);
     // The broken soil faces mostly away from the sky. Leave its deep cracks in shade.
@@ -128,8 +173,36 @@ void main(){
     c+=(1.-c)*vec3(1.,.74,.24)*field.b*surface.y*(.85*crest+2.35*rim)*sunlit;
     c*=mix(vec3(1.),tint,shadow);
   }
+  // Light through a cool atmosphere. Retain the painted colours in the midtones
+  // and let the moon pick out the same bevels and leaf tips as the sun.
+  c*=vec3(1.)+dusk*vec3(.01,-.34,-.16)+noon*vec3(-.015,.035,.15);
+  c+=dusk*vec3(.045,.018,.083);
+  if(night>0.){
+    vec3 shade=paint.rgb*vec3(.24,.35,.55)+vec3(.036,.054,.17);
+    float facingMoon=smoothstep(.14,.92,facing)*sunlit;
+    vec3 silver=vec3(.25,.48,.69)*(paint.rgb+.25);
+    shade+=(1.-shade)*silver*facingMoon;
+    shade+=vec3(.25,.44,.53)*field.b*surface.y*crest*sunlit;
+    shade+=vec3(.031,.055,.118)*min(1.,surface.z/150.);
+    // A lantern in the hayloft and a smaller one in the mill. Use the actual
+    // dark openings in the paint so the hay and the arched frame cut into the light.
+    bool barn=abs(texpage-${page('barn')}.)<.5;
+    if(barn||abs(texpage-${page('tower')}.)<.5){
+      vec2 uv=vec2(texcoord.x,1.-texcoord.y);
+      vec2 q=barn?(uv-vec2(.208,.391))*vec2(344.,222.):(uv-vec2(.494,.51))*vec2(120.,250.);
+      float pane=barn?1.-smoothstep(.07,.18,paint.r):smoothstep(.02,.075,paint.b-paint.r);
+      vec2 edge=abs(q)/(barn?vec2(15.,14.):vec2(9.,13.));
+      pane*=1.-smoothstep(.93,1.08,max(edge.x,edge.y));
+      float frame=smoothstep(.6,1.5,min(abs(q.x),abs(q.y+1.)));
+      float lamp=exp(-dot(q,q)*.0011);
+      shade+=vec3(.46,.19,.035)*lamp;
+      shade=mix(shade,vec3(1.,.72+.17*lamp,.29),pane*(.32+.68*frame));
+    }
+    c=mix(c,shade,night);
+  }
   // A local light still reaches a surface in the shade. Its direction is evaluated
   // separately for each leaf or board, including the near-vertical face of the soil.
+  if(lightCount==0){gl_FragColor=vec4(mix(c,title,menu),paint.a)*color;return;}
   vec3 bounce=vec3(0.);
   for(int i=0;i<${MAX_GLOW_LIGHTS};i++){
     if(i>=lightCount) break;
@@ -143,7 +216,7 @@ void main(){
     bounce+=radiance[i]*reach*(.24+2.75*wrap+1.25*wrap*(1.-n.z));
   }
   c+=(1.-c)*surface.x*bounce/(.94+bounce);
-  gl_FragColor=vec4(c,paint.a)*color;
+  gl_FragColor=vec4(mix(c,title,menu),paint.a)*color;
 }`;
   return { vertexShader, fragmentShader };
 }

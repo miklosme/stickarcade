@@ -170,12 +170,17 @@ come out like this in the stage render; the build matches the far layers to the 
   painted light would turn with them. The renderer lights their edges from where the sun stands
   (`RENDERING.md`, "The light system"): a matte light on the wood's edge in the wood's own
   colour, never a white shine.
-- **The live sun gives the stage a golden late-afternoon look.** A deep blue sky and cool
+- **Play opens in golden late-afternoon light.** A deep blue sky and cool
   shade set off the amber light on the crowns, grass and Cast. Broad shafts and finer streaks
   fan through gaps in the trees and fade as a crown covers the sun. Keep them behind the Cast
   so even a jump across the disc leaves the Stickman's eyes clear. The trees shade the grass
   and take the shine off what stands under them. Pick-ups and both auras light nearby surfaces
-  in their own colours, even in shade.
+  in their own colours, even in shade. Keep the pick-ups quiet so the large pool of light
+  around the Stickman feels like a reward when he activates one.
+- **Night keeps the play plane readable.** Blue-violet distance, cool moonlit edges and a
+  pale lift behind the Cast keep black limbs distinct. The windows hold a little amber light.
+  Fireflies hover near the bushes. Keep the stars and occasional meteor small. Reserve the
+  moving green and violet aurora for runs above 100,000 points.
 - **A model of the cast carries no baked light.** The renderer lights it, from the stage's sun.
 - **The cast gets a clear light rim** on the sun side, so black limbs separate from what is behind
   them.
