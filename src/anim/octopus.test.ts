@@ -2,14 +2,14 @@
 // dome's base and crown, the eyes and every tentacle joint are on the rig's points on every frame.
 import { expect, test } from 'bun:test';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { glbLoader } from '../../scripts/glb-loader';
 import { bakeAnimation, clipTime, prepareModel } from './clip';
 import model, { section } from './octopus';
 
 async function load() {
   const glb = async (part: string) =>
     (
-      await new GLTFLoader().parseAsync(
+      await glbLoader().parseAsync(
         await Bun.file(`blender/models/octopus/octopus-${part}.glb`).arrayBuffer(),
         '',
       )
@@ -32,7 +32,7 @@ async function everyFrame(
     for (let frame = 0; frame < baked.count; frame++) {
       action.time = clipTime(baked, frame, 0);
       mixer.update(0);
-      root.updateWorldMatrix(true, true);
+      root.updateMatrixWorld(true);
       see(root, name, frame, baked.poses[frame]!.joints);
     }
     action.stop();
@@ -48,7 +48,7 @@ test('octopus: the idle frame is the model as it was built', async () => {
     for (const part of ['dome', 'nearEye', 'farEye']) {
       const a = built.getObjectByName(part)!.matrixWorld.elements,
         b = root.getObjectByName(part)!.matrixWorld.elements;
-      // `base` is half a pixel from where the model has it, and the eyes a quarter.
+      // The solver maps the sprite's half-pixel origin to the model's whole-pixel origin.
       for (let i = 0; i < 16; i++) expect(Math.abs(b[i]! - a[i]!)).toBeLessThan(0.75);
     }
   });
@@ -98,26 +98,33 @@ test('octopus: the tentacle shows only where the rig draws it', async () => {
   expect(shown).toEqual(Array.from({ length: 21 }, (_, i) => `s_oct_attack ${i + 5}`));
 });
 
-test('octopus: every shown eye sits on the dome surface and keeps the rig point when inside it', async () => {
-  const built = await load();
-  const pos = (built.getObjectByName('dome') as THREE.Mesh).geometry.attributes.position!;
-  const rings = new Map<number, number>();
-  for (let i = 0; i < pos.count; i++) {
-    const y = Math.round(pos.getY(i) * 100) / 100;
-    rings.set(y, Math.max(rings.get(y) ?? 0, Math.hypot(pos.getX(i), pos.getZ(i))));
-  }
-  const table = [...rings].sort((a, b) => a[0] - b[0]);
-  const radius = (y: number) => {
-    if (y <= table[0]![0]) return table[0]![1];
-    for (let i = 1; i < table.length; i++) {
-      const [y1, r1] = table[i]!;
-      if (y > y1) continue;
-      const [y0, r0] = table[i - 1]!;
-      return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+test('octopus: the skin keeps its width through the sharp bend in the attack', async () => {
+  await everyFrame((root, name, frame, joints) => {
+    if (name !== 's_oct_attack' || (frame !== 11 && frame !== 12)) return;
+    const mesh = root.getObjectByName('tentacle') as THREE.SkinnedMesh;
+    mesh.computeBoundingSphere();
+    // Raycast the actual skinned surface on both sides of the middle joint.
+    // The supplied tentacle has a radius of about 6.8 game px at half height.
+    const center = joints.tentacle3!;
+    const across = joints
+      .tentacle4!.clone()
+      .sub(joints.tentacle2!)
+      .cross(new THREE.Vector3(0, 0, 1))
+      .normalize();
+    for (const sign of [-1, 1]) {
+      const start = center.clone().addScaledVector(across, sign * 9);
+      const ray = new THREE.Raycaster(start, across.clone().multiplyScalar(-sign));
+      const hit = ray.intersectObject(mesh, false)[0]!;
+      const radius = hit.point.distanceTo(center);
+      expect(radius).toBeGreaterThan(6.25);
+      expect(radius).toBeLessThan(7.5);
     }
-    return 0;
-  };
+  });
+});
 
+test('octopus: every shown eye sits on the dome surface and keeps the rig point when inside it', async () => {
+  // Check against the actual triangle surface with independent rays.
+  const ray = new THREE.Raycaster();
   let worstSurface = 0;
   let worstInBounds = 0;
   await everyFrame((root, _name, _frame, joints) => {
@@ -130,12 +137,15 @@ test('octopus: every shown eye sits on the dome surface and keeps the rig point 
       const local = world.clone().applyMatrix4(invDome);
       expect(local.y).toBeGreaterThanOrEqual(-1e-4);
       expect(local.y).toBeLessThanOrEqual(85 + 1e-4);
-      const r = radius(Math.max(0, Math.min(local.y, 85)));
-      worstSurface = Math.max(worstSurface, Math.abs(Math.hypot(local.x, local.z) - r));
-
       const rig = joints[eyeName]!;
-      const rigLocal = rig.clone().applyMatrix4(invDome);
-      if (rigLocal.y >= 0 && rigLocal.y <= 85 && Math.abs(rigLocal.x) <= radius(rigLocal.y)) {
+      const radial = new THREE.Vector3(local.x, 0, local.z).normalize();
+      const direction = radial.transformDirection(dome.matrixWorld);
+      ray.set(world.clone().addScaledVector(direction, 100), direction.negate());
+      const hit = ray.intersectObject(dome, false)[0]!;
+      worstSurface = Math.max(worstSurface, hit.point.distanceTo(world));
+
+      ray.set(new THREE.Vector3(rig.x, rig.y, 100), new THREE.Vector3(0, 0, -1));
+      if (ray.intersectObject(dome, false).length) {
         worstInBounds = Math.max(worstInBounds, Math.hypot(world.x - rig.x, world.y - rig.y));
       } else {
         expect(world.y).toBeCloseTo(rig.y, 4);

@@ -51,12 +51,11 @@ const CHIN = {
 const CUT_ANGLE = THREE.MathUtils.degToRad(-22.8);
 const RIM = Math.tan(CUT_ANGLE - MUZZLE.angle());
 /**
- * `head_1` extends 9.69 px along `MUZZLE` (1.13 px past the rest `snout` length of 8.56), with its
- * frontmost lower-rim corner 2.8 px below `MUZZLE`. On long stretches that overhang must not scale
- * linearly past the sprite's muzzle.
+ * The foremost vertex of the material Sheep's skull lies on the cut, 9.505 px along
+ * `MUZZLE`. On long stretches its overhang must not scale linearly past the sprite's muzzle.
  */
-const HEAD_TIP = 9.69;
-const RIM_PERP = 2.8;
+const HEAD_TIP = 9.505;
+const RIM_PERP = -HEAD_TIP * RIM;
 const REST_OVERHANG = HEAD_TIP - MUZZLE.length();
 /**
  * The mouth counts as open from this gap between the two rims. The rig's `snout` and `jaw` are
@@ -100,7 +99,7 @@ const rimBelow = (stretch: number, girth: number) => Math.atan((RIM * girth) / s
 
 /**
  * Head stretch along `MUZZLE` so the mesh's front tip reaches `snout` without stretching the rest
- * nose-pad overhang (1.13 px) linearly past the sprite's muzzle on long or upward-pitched frames.
+ * nose-pad overhang linearly past the sprite's muzzle on long or upward-pitched frames.
  */
 export function snoutStretch(snout: THREE.Vector2) {
   const len = snout.length();
@@ -228,18 +227,20 @@ export const spec: RigSpec = {
   // Hide the red inner mouth and tongue meshes (`head_2`, `jaw_2`, `jaw_3`) whenever the mouth is
   // closed so they can never bleed through the black rubber rim seam.
   extra: {
-    measure: () => ({ joints }) => {
-      const { neck, snout, jaw } = joints;
-      let open = false;
-      if (neck && snout && jaw) {
-        const snoutVec = new THREE.Vector2(snout.x - neck.x, snout.y - neck.y);
-        const stretch = snoutStretch(snoutVec);
-        const skull = { angle: snoutVec.angle(), stretch, girth: girthOf(stretch) };
-        open = solveJaw(skull, new THREE.Vector2(jaw.x - neck.x, jaw.y - neck.y)).open;
-      }
-      const s = open ? [1, 1, 1] : [0, 0, 0];
-      return { 'head_2.scale': s, 'jaw_2.scale': s, 'jaw_3.scale': s };
-    },
+    measure:
+      () =>
+      ({ joints }) => {
+        const { neck, snout, jaw } = joints;
+        let open = false;
+        if (neck && snout && jaw) {
+          const snoutVec = new THREE.Vector2(snout.x - neck.x, snout.y - neck.y);
+          const stretch = snoutStretch(snoutVec);
+          const skull = { angle: snoutVec.angle(), stretch, girth: girthOf(stretch) };
+          open = solveJaw(skull, new THREE.Vector2(jaw.x - neck.x, jaw.y - neck.y)).open;
+        }
+        const s = open ? [1, 1, 1] : [0, 0, 0];
+        return { 'head_2.scale': s, 'jaw_2.scale': s, 'jaw_3.scale': s };
+      },
   },
 };
 

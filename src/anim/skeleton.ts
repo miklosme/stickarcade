@@ -52,7 +52,7 @@ const NECK = 26;
 const UPPER_ARM = 41.05;
 const FOREARM = 25.54;
 /** A gear model hangs on a socket in the fist. The socket's rotation in the fist, at rest. */
-const SWORD_IN_FIST = aboutZ(-90 * RAD);
+const SWORD_IN_FIST = aboutY(-90 * RAD).multiply(aboutZ(Math.PI));
 const SHIELD_IN_FIST = aboutY(90 * RAD);
 /** The sword model: the crossguard's centre and the blade's point, from the grip, along +Y. */
 const GUARD = 11.5;
@@ -268,7 +268,8 @@ function solve(
     up2d = top.clone().sub(tip).setZ(0).normalize();
   const ahead = new THREE.Vector3(up2d.y, -up2d.x, 0);
   const swing = THREE.MathUtils.smoothstep(up2d.angleTo(UP) / RAD, SHIELD_TURN.from, SHIELD_TURN.to);
-  const turn = (whole ? THREE.MathUtils.lerp(SHIELD_TURN.upright, SHIELD_TURN.swung, swing) : SHIELD_TURN.upright) * RAD;
+  const turn =
+    (whole ? THREE.MathUtils.lerp(SHIELD_TURN.upright, SHIELD_TURN.swung, swing) : SHIELD_TURN.upright) * RAD;
   const pitch = whole ? THREE.MathUtils.lerp(SHIELD_PITCH.upright, SHIELD_PITCH.swung, swing) * RAD : 0;
   const up = up2d.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(CAMERA, Math.sin(pitch));
   const camPerp = new THREE.Vector3().crossVectors(ahead, up);

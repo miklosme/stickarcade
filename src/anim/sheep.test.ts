@@ -10,6 +10,8 @@ import type { DepthMode } from './solve';
 const { character } = sheep;
 const REST = character.rig.animations.s_sheep_run![1]!;
 const LEGS = ['nearBack', 'farBack', 'nearFront', 'farFront'];
+// The ears are part of the skull. The neck is a joint inside the fleece.
+const CLOSED_MESHES = 2 * LEGS.length + 3; // upper/lower legs, fleece, skull, jaw
 
 async function load() {
   const scene = async (part: string) => {
@@ -24,7 +26,12 @@ async function load() {
 /** Calls `see` with the model posed on every frame of every animation. */
 async function everyFrame(
   mode: DepthMode,
-  see: (at: { name: string; frame: number; root: THREE.Object3D; joints: Record<string, THREE.Vector3> }) => void,
+  see: (at: {
+    name: string;
+    frame: number;
+    root: THREE.Object3D;
+    joints: Record<string, THREE.Vector3>;
+  }) => void,
 ) {
   const root = await load();
   const rest = prepareModel(root, spec);
@@ -69,7 +76,6 @@ for (const mode of ['flat', 'foreshorten'] as DepthMode[])
     });
     // MODELS.md: the rig's pivot of a pair is 3 to 6 px beside the strokes. The neck's own pivot
     // is the rig's `shoulders` on the frame the model was built on; the rest is the rig's rounding.
-    // Measured: 6.5 and 0.5.
     expect(legOff).toBeLessThan(7);
     expect(neckOff).toBeLessThan(1);
   });
@@ -122,6 +128,26 @@ test('sheep: the body turns with the fleece, and the fleece with the body', asyn
   expect(Math.abs(turns['s_sheep_run 9']! + 19.5)).toBeLessThan(1);
 });
 
+test('sheep: the fleece is closed even where the legs and head were cut away', async () => {
+  const root = await load();
+  const fleece = root.getObjectByName('fleece') as THREE.Mesh;
+  const index = fleece.geometry.getIndex()!;
+  // Every triangle edge must meet a second triangle with opposite winding.
+  const edges = new Set<string>();
+  for (let i = 0; i < index.count; i += 3) {
+    for (let j = 0; j < 3; j++) {
+      const a = index.getX(i + j);
+      const b = index.getX(i + ((j + 1) % 3));
+      edges.add(`${a}:${b}`);
+    }
+  }
+  expect(edges.size).toBe(index.count);
+  for (const edge of edges) {
+    const [a, b] = edge.split(':');
+    if (!edges.has(`${b}:${a}`)) throw new Error(`Open fleece edge ${edge}`);
+  }
+});
+
 test('sheep: the dead sheep is the bare fleece, and closed mouths hide the red inner mouth', async () => {
   const openFrames = new Set(['s_sheep_run 6', 's_sheep_run 7', 's_sheep_jump 1']);
   await everyFrame('flat', ({ name, frame, root, joints }) => {
@@ -135,12 +161,12 @@ test('sheep: the dead sheep is the bare fleece, and closed mouths hide the red i
       expect(shown).toEqual(['fleece']);
       expect(at(root, 'fleece').distanceTo(joints.body!)).toBeLessThan(1e-4);
     } else if (openFrames.has(`${name} ${frame}`)) {
-      expect(shown.length).toBe(17);
+      expect(shown.length).toBe(CLOSED_MESHES + 3);
       expect(shown).toContain('head_2');
       expect(shown).toContain('jaw_2');
       expect(shown).toContain('jaw_3');
     } else {
-      expect(shown.length).toBe(14);
+      expect(shown.length).toBe(CLOSED_MESHES);
       expect(shown).not.toContain('head_2');
       expect(shown).not.toContain('jaw_2');
       expect(shown).not.toContain('jaw_3');
@@ -173,8 +199,8 @@ test('sheep: the head tip stays on the rig snout without overshooting on stretch
     worstAlong = Math.max(worstAlong, maxAlong - len);
     if (snout.y >= neck.y - 4) worstForwardX = Math.max(worstForwardX, maxX - snout.x);
   });
-  // Along the muzzle axis, the mesh tip stays within the rest nose-pad overhang (1.13 px) of `snout`.
-  expect(worstAlong).toBeLessThan(1.2);
+  // Along the muzzle axis, the rest nose pad extends just under 1 px past `snout`.
+  expect(worstAlong).toBeLessThan(1);
   // On forward-reaching frames (run 0-7, jump 0-1), the frontmost X stays within 1.5 px of `snout`.
   expect(worstForwardX).toBeLessThan(1.5);
 });
@@ -205,5 +231,5 @@ test('sheep: on the frame it was built on, the posed model is the exported one',
       seen++;
     });
   });
-  expect(seen).toBe(14);
+  expect(seen).toBe(CLOSED_MESHES);
 });

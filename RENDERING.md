@@ -79,7 +79,8 @@ photographs always use the full buffer.
 in `src/game/cast-load.ts`:
 
 - `loadCastLibrary()` discovers every GLB under `blender/models/*/*.glb` via Vite's
-  `import.meta.glob` (`?url`, eager) so production builds bundle them.
+  `import.meta.glob` (`?meshopt`, eager) so production builds bundle them. The unrigged
+  inputs under `concept-art/materials/` stay out of the bundle.
 - For each model registered in `src/anim/index.ts`, it composes the base (`body`) with gear parts
   on `socket_<part>` empties, calls `prepareModel(template, spec)` once (`ANIMATION.md`), calls
   `applyCrateSurface(template)` for `models/crate`, and bakes every animation clip once in `'flat'`
@@ -133,6 +134,8 @@ link mid-play on first use.
     cleared in `castTarget`, the rest of the target holds stale pixels from earlier actors: any pass
     that samples `castTarget` must stay strictly inside its cleared rectangle (leaving at least a
     1 px cleared guard ring around the composite/body sample bounds for linear filtering).
+  - For rigid parts, the renderer measures the transformed vertices once per cached pose.
+    This keeps empty corners of rotated boxes from triggering a pass for an off-screen enemy.
   - **What the rectangle must contain:** the posed model's cached per-keyframe 3D bounds (including
     socketed gear such as the Skeleton's sword/shield and the Octopus's skinned tentacle, computed
     lazily on first use and cached per stepped clip time), or the rigid prop's cached 3D bounds
@@ -177,8 +180,11 @@ link mid-play on first use.
     round highlight).
   - `createStageEnvironment()` builds a PMREM environment map: a sky-to-ground gradient sphere with
     concentric warm sun discs aligned with the key light.
-  - `prepareCastMaterial()` tunes per-material properties (colour, roughness, metalness,
-    `envMapIntensity`) by material name and model id, and attaches a world-oriented sun/sky Fresnel
+  - `prepareCastMaterial()` keeps the four enemies' authored colour, roughness and metalness.
+    The Bean's ink uses the same rubber as its living body. The Octopus's eyes share one
+    embedded pupil mask. The Skeleton's gear gets its steel tint from the material, while
+    the saw wheel still uses the brushed metal texture. The renderer tunes reflections and
+    light by material name and model id, and attaches a world-oriented sun/sky Fresnel
     rim shader via `onBeforeCompile`. World normals keep the rim facing the sun even when a
     character turns around. The rim's sun direction, its strength in the trees' shade and
     the coloured rim of a glow light are set per actor by the light system ("The light system",

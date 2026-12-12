@@ -594,10 +594,13 @@ function prepareCastMaterial(
     mat.envMapIntensity = 0.25;
   } else if (isStylizedMetalTarget) {
     if (mat.name === 'steel') {
-      // Bright neutral cool silver-steel: sword blade, shield bevelled rim, saw wheel teeth & rim rings.
-      mat.color.setRGB(0.84, 0.87, 0.91);
-      mat.metalness = 0.84;
-      mat.roughness = 0.18;
+      // The wheel has a brushed texture. The Skeleton carries its steel colour in the GLB.
+      const wheel = modelId === 'models/powerup-wheel';
+      if (wheel) {
+        mat.color.setRGB(0.84, 0.87, 0.91);
+        mat.metalness = 0.84;
+        mat.roughness = 0.18;
+      }
       mat.envMapIntensity = 0.88;
       sunColor.set(0.46, 0.48, 0.51);
       skyColor.set(0.36, 0.39, 0.43);
@@ -606,7 +609,7 @@ function prepareCastMaterial(
       skyBias = 0.07;
       lightScale.set(0.16, 0.12, 0.7, 0.0);
       metalParams = new THREE.Vector4(0.84, 0.24, 0.78, 0.12);
-      metalTint = new THREE.Vector3(0.7, 0.73, 0.77);
+      metalTint = wheel ? new THREE.Vector3(0.7, 0.73, 0.77) : new THREE.Vector3().setFromColor(mat.color);
     } else if (mat.name === 'steelPanel') {
       // Smooth cool steel grey: shield recessed face and saw wheel disc / hub cap with bold glint bands.
       mat.color.setRGB(0.58, 0.61, 0.65);
@@ -725,12 +728,9 @@ function prepareCastMaterial(
       mat.envMapIntensity = 0.45;
     }
   } else if (mat.name === 'rubber' || mat.name === 'grip') {
-    // Charcoal-black rubber: neutralize the GLB's slight blue bias so cores stay crisp black.
-    // Thin limbs (stickman) get a bright warm sun-side edge; plump bodies (bean) keep a tight
-    // thin warm rim with zero cool sky wash so they never turn pale grey.
+    // Keep the enemies' authored rubber and grip materials. Thin Stickman limbs get
+    // a brighter warm edge than the Bean's round body.
     if (modelId === 'models/bean') {
-      mat.color.setRGB(0.011, 0.011, 0.01);
-      mat.roughness = 0.36;
       mat.envMapIntensity = 0.24;
       sunColor.set(0.85, 0.72, 0.46);
       skyColor.set(0.0, 0.0, 0.0);
@@ -745,8 +745,6 @@ function prepareCastMaterial(
       sunBias = -0.02;
       skyBias = 0.2;
     } else {
-      mat.color.setRGB(0.01, 0.01, 0.01);
-      mat.roughness = Math.max(mat.roughness ?? 0.42, 0.44);
       mat.envMapIntensity = 0.2;
       sunColor.set(0.84, 0.72, 0.5);
       skyColor.set(0.0, 0.0, 0.0);
@@ -757,7 +755,6 @@ function prepareCastMaterial(
     // Glossy cerulean jelly: sunlit cerulean body with a tight 1-2 px pale cyan silhouette rim
     // so emerging domes stay rich blue rather than washing out. Flat puddle detection (w=1) keeps
     // the squashed death puddle deep cerulean instead of catching grazing sky mirror reflection.
-    mat.color.setRGB(0.036, 0.292, 0.595);
     mat.envMapIntensity = 0.72;
     sunColor.set(0.46, 0.6, 0.7);
     skyColor.set(0.3, 0.44, 0.54);
@@ -767,7 +764,6 @@ function prepareCastMaterial(
     lightScale.set(1.0, 1.0, 1.0, 1.0);
   } else if (mat.name === 'bone') {
     // Matte warm ivory bone lifted to match the concept skull luminance while keeping warm shadow fill.
-    mat.color.setRGB(0.95, 0.87, 0.69);
     mat.envMapIntensity = 0.35;
     sunColor.set(0.18, 0.14, 0.08);
     fresnelPow = 3.0;

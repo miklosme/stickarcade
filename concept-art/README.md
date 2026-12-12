@@ -6,6 +6,10 @@ are the visual reference for the 3D models of the cast and the props. The stage 
 
 ## What is here
 
+- `materials/` holds the seven unrigged GLBs from the material experiment and the earlier
+  Sheep's fleece in `sheep/fleece.glb`. The four enemy scripts in `blender/scripts/` cut and
+  rig these meshes. The Octopus's pupil mask travels inside its body GLB.
+  See [Rebuilding the four enemies](../MODELS.md#rebuilding-the-four-enemies).
 - `renders/02-cast/cast--hero-ring-head.webp`: the cast at true relative size. It is the style
   reference passed to every later render. `_overlay-sprites-on-cast.webp` draws the sprites in red
   over it as a silhouette check. `cast--hero-dark-head.webp` is the rejected alternative for the

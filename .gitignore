@@ -49,3 +49,6 @@ reaper/**/Media/
 
 # textures: the image model's untouched output, kept locally beside the finished texture
 blender/textures/**/*.raw.png
+
+# Blender keeps the previous save alongside each editable model.
+blender/models/**/*.blend1

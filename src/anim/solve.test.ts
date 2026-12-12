@@ -2,7 +2,7 @@
 // rig points on every frame. Checked on the real GLB, through three.js's own mixer.
 import { expect, test } from 'bun:test';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { glbLoader } from '../../scripts/glb-loader';
 import { assets } from '../game/assets';
 import { bakeAnimation, clipTime, prepareModel } from './clip';
 import { animated } from './index';
@@ -11,11 +11,11 @@ import type { DepthMode, Rest } from './solve';
 async function load(id: string) {
   const name = id.split('/').pop()!;
   const buffer = await Bun.file(`blender/${id}/${name}-body.glb`).arrayBuffer();
-  const scene = (await new GLTFLoader().parseAsync(buffer, '')).scene;
+  const scene = (await glbLoader().parseAsync(buffer, '')).scene;
   // A model whose spec drives a part of another GLB (the octopus's tentacle) gets it on its socket.
   for (const part of animated[id]?.gear ?? []) {
     const gear = await Bun.file(`blender/${id}/${name}-${part}.glb`).arrayBuffer();
-    scene.getObjectByName(`socket_${part}`)!.add((await new GLTFLoader().parseAsync(gear, '')).scene);
+    scene.getObjectByName(`socket_${part}`)!.add((await glbLoader().parseAsync(gear, '')).scene);
   }
   return scene;
 }

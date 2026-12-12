@@ -214,7 +214,7 @@ export class BeanInkRenderer {
     // The bean's rubber, as its GLB has it (src/game/cast.ts tunes it the same way for both).
     this.material = new THREE.MeshStandardMaterial({
       name: 'rubber',
-      color: new THREE.Color(0.019, 0.019, 0.024),
+      color: new THREE.Color(0x1a1817),
       roughness: 0.42,
       metalness: 0,
       transparent: true,

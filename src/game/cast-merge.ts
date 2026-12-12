@@ -6,6 +6,7 @@
 // cuts draw calls by 60–80% while keeping vertex positions, non-uniform stretch normals, mirroring
 // and silhouette contours bit-for-bit identical.
 import * as THREE from 'three';
+import { unionRigidBounds } from './cast-bounds';
 import { contourNormals, type ContourShell } from './cast-contour';
 
 const MAX_MERGED_PARTS = 24;
@@ -394,19 +395,12 @@ function isPartHidden(part: THREE.Object3D, stopAt: THREE.Object3D): boolean {
   return false;
 }
 
-const TEMP_PART_BOX = new THREE.Box3();
-
-/** Unions the transformed bounding boxes of all non-hidden merged parts into `out`. */
+/** Include the posed vertices of all non-hidden merged parts in `out`. */
 export function unionMergedBounds(batches: MergedBatch[], root: THREE.Object3D, out: THREE.Box3) {
   for (const batch of batches) {
     for (const { node, geometry } of batch.parts) {
       if (isPartHidden(node, root)) continue;
-      if (!geometry.boundingBox) geometry.computeBoundingBox();
-      const gb = geometry.boundingBox;
-      if (gb && !gb.isEmpty()) {
-        TEMP_PART_BOX.copy(gb).applyMatrix4(node.matrixWorld);
-        out.union(TEMP_PART_BOX);
-      }
+      unionRigidBounds(out, geometry, node.matrixWorld);
     }
   }
 }

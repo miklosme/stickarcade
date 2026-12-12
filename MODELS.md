@@ -137,82 +137,59 @@ mud and the swing trail are drawn as new-style 2D sprites (`ART.md`), and smoke 
 system in `src/game/smoke.ts` (`RENDERING.md`); none of them is a Blender model.
 `blender/experiments/sheep-mcp/` is an early test of the MCP server, not a model.
 
+### Rebuilding the four enemies
+
+Seven inputs in `concept-art/materials/<id>/` are material exports from
+`local-3D-model-experiment`. They came from Hunyuan3D 2.1 using the character sheets above.
+The eighth, `sheep/fleece.glb`, is the earlier Sheep's fleece.
+The Skeleton uses the 50k export (49,992 triangles including both pieces of gear). The Octopus
+(9,996 including the tentacle), Sheep (9,992) and Bean (10,000) use the 10k exports. These
+counts are before cutting joints, closing the cuts and adding mouth interiors.
+
+Run the character's script in one Blender MCP `execute_blender_code` call. For example, to
+rebuild the Sheep, run
+
+```python
+REPO = '<absolute path to the checkout>'
+exec(open(REPO + '/blender/scripts/sheep.py').read())
+```
+
+The other scripts are `skeleton.py`, `octopus.py` and `bean.py` in the same folder. Keep the
+checked-in `bean.blend` when rebuilding the Bean. It supplies the existing pivots, tongue and
+ink sphere. The scripts save an editable `.blend` and export the parts into
+`blender/models/<id>/`. Only these rigged GLBs go into the game. Each model uses the existing
+reviewed poses in `src/rig/data/`. Run `bun test src/anim src/game/cast-meshopt.test.ts`
+and check the relevant views with `bun run game:shot --all-frames` (see `RENDERING.md`).
+
 ### Skeleton
 
-`skeleton.blend` is the source. `skeleton-body.glb`, `skeleton-sword.glb` and `skeleton-shield.glb` are
-exported from it. `preview.png` is an old render; show the widget instead.
-
-- **Proportions** come from the rig's idle frame, the same limb lengths `concept-art/tools/tpose.ts`
-  uses. The skull sits inside the sprite's 39 px head disc. The sword hand is the near (right) hand.
-- **The body is one object per rigid bone**, each with its origin on its joint, in this tree:
-  `pelvis` > `lowerSpine` > `chest` > `neck`, `skull`, `nearUpperArm` > `nearForearm` > `nearHand`, and
-  `pelvis` > `nearThigh` > `nearShin` > `nearFoot`, with the same `far…` parts on the other side.
-  Rotate an object to pose what hangs from it. `chest` holds the upper spine, ribs, breastbone, collar
-  bones and shoulder blades.
-- **The neck** is a thin rod with four small vertebrae, kept subtle on purpose. Its origin is on the
-  shoulder line and it runs 26 game pixels up its own +Y, into the skull. At rest it is hidden inside the
-  skull and ribcage; the pose solver lowers the shoulders below the jaw and stands the neck between
-  them and the skull (`ANIMATION.md`, `src/anim/skeleton.ts`).
-- **Shoulders and hips sit beside the spine in depth** (16.5 and 8 game pixels), so from the game view they
-  still fall on the rig's chest and pelvis joints. The arm and leg bones keep the rig's full lengths,
-  so the T-pose is wider than the character sheet's: the sprite's arms are long. At rest the skull
-  sits right on the shoulders as in the sprite; posed, only the short neck above shows, not the
-  sheet's longer one.
-- **The hands are closed fists**, shaped around the grips, because the Skeleton holds its gear in every
-  frame.
-- **Sockets.** `socket_sword` is a child of `nearHand` and `socket_shield` of `farHand`, each on the
-  hand's joint. A gear model added as a child of its socket, with no transform of its own, is held in
-  the T-pose.
-- **Gear.** On its own the sword stands blade up with its flat toward the camera, and the shield
-  stands upright with its face toward the camera. The shield is left-right symmetric; its origin is
-  the middle of the single upright handle on its back. From there the bottom point is 78 game pixels down
-  and the horns 37 up, as the rig's `farHand`, `shieldTip` and `shieldTop` have them.
-- **In the .blend** the gear objects are children of the sockets. The meshes are plain (no modifiers).
-  The `bone` material multiplies in the `Color` vertex colours: they darken the skull's sockets and
-  nose and are white on the rest of the body. The sword and shield's metal materials (`steel` for the
-  blade and shield bevelled rim, `steelPanel` for the recessed shield face, `steelDark` for the
-  crossguard, pommel and shield back) use shiny, cartoony brushed/hammered cool steel derived from
-  `blender/textures/shared/stylized-metal.jpg` and `stylized-metal-normal.jpg` and downscaled to
-  256×256 JPEGs packed into `skeleton.blend` (reproducibly applied and re-exported by
-  `blender/scripts/skeleton-metal.py`, leaving the 512×512 shared files untouched for
-  `powerup-wheel`), while `grip` stays dark matte rubber.
-- **Triangle budget.** Every part was reduced with collapse decimate (symmetric on parts that cross
-  the centre line, and on the shield via half-mesh planar dissolve + collapse + X mirror to preserve
-  bevels and smooth bowed panels; the sword blade stays untouched at 232): skull 2,250, chest 1,700,
-  pelvis 380, lower spine 358, neck 180, each upper arm 228, each forearm 210, each thigh 256, each
-  shin 256, each hand 320, each foot 320, sword 596 and shield 1,158. The body is 8,048 triangles
-  and the whole Skeleton with gear 9,802 (24 draw calls across the 17 rigid bones and the gear's
-  materials; 176 KB gzip across the three GLBs).
+- The Blender script fits and caps each part before simplifying it. It keeps more detail
+  in the skull, rib cage and hands, pins the socket rims and gear landmarks, and transfers
+  smooth normals from the full mesh. The game uses 9,802 triangles in total, with 8,082
+  for the body, 630 for the sword and 1,090 for the shield.
+- `skeleton-body.glb` has 17 rigid parts. The script joins the split material boundaries,
+  cuts along edges at the joints and rounds the exposed ends so the bones can turn and fly
+  apart in the death animation. The skull keeps the dark `socket` material in its eye sockets
+  and nose. The rest of the body uses `bone`.
+- The spine runs from `pelvis` through `lowerSpine` to `chest`. The neck, skull and upper arms
+  hang from the chest. Thighs hang from the pelvis. The solver fits these parts to the
+  drawing, keeping the skull turned toward the camera.
+- `skeleton-sword.glb` and `skeleton-shield.glb` keep their own `steel` and `grip` materials.
+  The near hand carries `socket_sword`, the far hand `socket_shield`. Each gear file has its
+  origin at the grip. The game adds the sliding metal reflections (`RENDERING.md`).
 
 ### Bean
 
-`bean.blend` is the source and `bean-body.glb` is exported from it. There is no gear, so it is the
-only file.
-
-- **The body's outline is `s_bean_stand`'s**, measured row by row (the same table as `BEAN_OUTLINE` in
-  `concept-art/tools/tpose.ts`) and smoothed. Seen from the game view it stays within 2 px of the
-  sprite's rows, 0.5 px on average. The cross-section is round, so the body is as wide from the front
-  as from the side, and its outline holds whichever way the bean is turned.
-- **The body is two halves that meet at the mouth**, a level cut at the rig's belly height (25.5 above
-  the ground). `lowerBody` is the root and `upperBody` its child; both have their origin on the rig's
-  `belly` joint, the middle of the cut. Turning `upperBody` about its Y axis in Blender opens the mouth,
-  and turning `lowerBody` leans the whole bean. Each half is closed by a red hollow, and the tongue
-  lies in the lower one. The two rims share their vertices and the shell's normals are set by hand,
-  so the closed mouth shows no line.
-- **Tree:** `lowerBody` > `nearThigh` > `nearShin` > `nearFoot`, `inkSphere`, and `lowerBody` > `upperBody` > `eyes`,
-  `nearUpperArm` > `nearForearm` > `nearHand`, with the same `far…` parts on the other side. Near is the
-  bean's right, toward the game camera. Every part has its origin on its joint. `inkSphere` is a smooth
-  unit sphere (352 triangles, glossy `ink` material) hidden inside the closed belly at rest and cloned
-  for the procedural ink disintegration of `s_bean_die`; it is scaled away in every living animation.
-- **Limbs** have the lengths of the rig's idle frame: 8.14 + 8.54 for the arm (the near arm's; the far
-  arm is half hidden in the sprite) and 3.64 + 4.0 for the leg. The wires are 3 px thick (arms) and
-  2.8 px (legs). The shoulders sit on the sides of the body 32 above the ground and the hips 8 out
-  from the centre line.
-- **The hands** are mittens held flat with the thumb up, as on the sheet. **The eyes** are two glossy
-  beads; the sprite has none.
-- **The bite pose** of the sheet is 18 degrees of forward lean about the ankles and 55 degrees of
-  opening, from the rig's bite frame 5. The halves are rigid, so the sprite's stretch and squash in the
-  bite are not in the model.
+- `bean-body.glb` contains both halves of the body, the glossy eye patches and the limbs.
+  The script cuts the original shell at the belly hinge, adds recessed mouth surfaces and
+  keeps the tongue on the lower half. The halves share the same lip edge at rest.
+- `lowerBody` carries the thighs, shins and feet. Its child `upperBody` carries the eyes,
+  arms and mittens. The limbs bend at capped joints. The solver turns the living Bean 24°
+  toward the camera to separate the feet and show the bite. It keeps the original footfall
+  and bite timing. The `rubber` material and the ink in the game's death effect share the
+  same colour and roughness.
+- The viewer uses copies of the hidden `inkSphere` for the death animation. In the game the
+  ink renderer draws that effect and the Mud splash stays separate (`RENDERING.md`).
 
 ### Stickman
 
@@ -271,108 +248,34 @@ the only file.
 
 ### Octopus
 
-`octopus.blend` is the source. `octopus-body.glb` and `octopus-tentacle.glb` are exported from it. The
-octopus has no arms or legs, so its rest pose is not a T-pose: the dome at rest as in `s_oct_stand`,
-and the tentacle standing straight.
-
-- **The dome's outline is `s_oct_stand`'s**, measured row by row from the pixels, smoothed along the
-  outline and lofted as round rings (`concept-art/tools/tpose-octopus.ts --dump` writes the numbers).
-  It is 78 game pixels across at the ground, 85 tall and round seen from above. Seen from the game view it
-  stays within about 1 px of the sprite's rows up to 78 above the ground and within 1.8 px on the crown, 0.4
-  px on average. With the eyes it stays within 2.3 px of the sprite as drawn; the worst row is the top
-  of the far eye, which the sprite draws 9 px across.
-- **Tree:** `base` > `dome`, `eyes` > `nearEye`, `farEye`, and `base` > `socket_tentacle`. `base` is an
-  empty on the rig's `base` joint, 2 game pixels behind the sprite origin. `dome` has its origin there too,
-  on the ground, and its rings are evenly spaced along the outline, so it can be scaled for the rig's
-  squash and stretch and sheared for its lean. The eyes are not children of `dome`, so they keep their
-  shape when it is scaled.
-- **The eyes turn about the dome's axis.** `eyes` is an empty on that axis, 42.25 above the ground, the
-  height of the rig's eyes; its local +X is the way the face looks. The sprite puts the near eye on the
-  face and the far eye on the front rim. Read as two eyes on a round dome, that is a face turned 27.7
-  degrees from the game camera toward the facing, with an eye 51.5 degrees to each side, so `eyes` is
-  turned 62.25 degrees from the facing toward the camera. Near is the octopus's right.
-- **Each eye** is a white ball 10 game pixels across, as the sprite's ring, with its centre on the dome's
-  surface, so half of it shows. Its origin is the ball's centre and its local +X points at the pupil, a
-  round patch 2.6 game pixels across in the `pupil` material. Both pupils look the way the face does; turn
-  an eye about its origin to change that.
-- **The tentacle is a separate model** on `socket_tentacle`, which sits on the ground 62.5 game pixels ahead
-  of the sprite origin, where the rig's `tentacleRoot` is when the tentacle stands straight
-  (`s_oct_attack` frame 9). The root drifts between 52 and 71 game pixels in the attack, so the renderer
-  moves the socket. The tentacle is in the plane of the body's axis.
-- **The tentacle** stands straight up from its origin, where it leaves the ground. It is 110 game pixels
-  long, the rig's longest chain, round, 17 game pixels thick at the ground and 12 at half height, with a
-  soft point: the thickness of the sprite in frame 9. It is one mesh skinned to `tentacleRig`, six bones of
-  18.33 game pixels named `tentacleRoot` and `tentacle1` to `tentacle5`, one for each bone of the rig's
-  7-point chain; `tentacle5` ends at the tip. There is a ring on every joint and seven between, and each
-  vertex follows the two bones nearest to it. The rig draws the tentacle shorter while it slides out of the
-  ground (10 to 110 px); how to show that, sinking it or scaling the bones, is left to the renderer.
-- **Materials:** `jelly` (the blue, glossy, with a clear coat), `eyeWhite` and `pupil`. No textures and
-  no vertex colours. 8,336 triangles: dome 4,256, each eye 960, tentacle 2,160.
-- **Pose check.** Posed to `s_oct_attack` frames 9, 12, 13 and 14 (the dome scaled and sheared, the
-  eyes moved to the rig's eyes on its surface, the bones laid on the rig's chain and scaled to its
-  drawn length), the model reads as the sprite frames. Two faults showed: the tentacle pinches where
-  the chain turns sharply (frame 12), and its flat bottom shows where it leaves the ground at a low
-  angle (frame 13).
+- `octopus-body.glb` contains `base`, `dome`, the two independently posed eyes under `eyes`
+  and `socket_tentacle`. The script closes the holes left by separating the eyes, rounds the
+  backs of the eyes and keeps the original eye fronts and their UVs. The solver takes a
+  horizontal slice through the dome mesh at each eye's height to place it on the surface.
+  Only visible eyes contribute to the direction of the pupils.
+- A Blender modifier simplifies the sides of the dome to fit the 8,336-triangle budget.
+  It leaves the crown and ground contact patch fixed. The exported dome uses 5,840
+  triangles, the eyes 720 and the skinned tentacle 1,776.
+- The dome and tentacle use glossy blue `jelly`. Both eyes use `eyeWhite` with the supplied
+  two-colour pupil mask embedded in the body GLB. The animation baker and tests read the
+  PNG with `scripts/glb-loader.ts`. The browser loads it directly from the GLB.
+- `octopus-tentacle.glb` contains a single mesh skinned to six bones under `tentacleRig`.
+  It stands 110 game pixels tall at rest. The solver fits each segment to the seven-point
+  chain of the attack, moves its socket and clips at ground level. At bends, the skin follows
+  the average direction of the adjacent segments to keep the tentacle round.
 
 ### Sheep
 
-`sheep.blend` is the source. `sheep-body.glb` (the head, the neck and the four legs) and
-`sheep-fleece.glb` are exported from it. The fleece is a model of its own because the dead sheep
-(`s_sheep_dead`, the sheepball) is the bare fleece. The sheep is a quadruped, so its rest pose is
-not a T-pose: it stands square, as in `s_sheep_run` frame 1.
-
-- **Coordinates.** Pixel (x, y) of `s_sheep_run` is x − 75 forward and 148 − y up. The sprite's hooves
-  end 2 px above its origin row (y = 150); the other characters' feet reach theirs. The model stands
-  on the ground, so the renderer decides whether to lift it those 2 game pixels.
-- **The fleece's outline is the sprite's**: the outer edge of the drawing, black outline included (the
-  same pixels in `s_sheep_dead` and in run frames 0 to 2). Seen from the game view it stays within
-  1.25 px of the sprite on every row, 0.3 px on average. It is 60 game pixels long, 58 tall and 47 deep; the
-  depth is four fifths of the height, as in the turnaround, because the sprite does not show it.
-- **The fleece is built from balls**: one for each scallop of the outline (a circle fitted to the
-  sprite between two creases; the table in `concept-art/tools/tpose-sheep.ts`), six more and a cap of
-  three on each side, and a core. They are joined by a voxel remesh, smoothed, pulled along rays from
-  the centre onto the sprite's outline, and decimated with the normals of the dense mesh. It is closed
-  all round and its origin is the rig's `body` joint, so it turns about its centre as the sheepball.
-- **Tree:** `body` > `socket_fleece`, `body` > `neck` > `head` > `jaw`, `nearEar`, `farEar`, and `body` >
-  `nearBackUpperLeg` > `nearBackLowerLeg`, with the same for `farBack`, `nearFront` and `farFront`.
-  `body` is an empty on the rig's `body` joint; turn it to tilt the whole sheep. Near is the sheep's
-  right, toward the game camera. Every part has its origin on its joint and no rotation; turning a part
-  about its Y axis in Blender moves it in the game plane. In the `.blend` the fleece is a child of
-  `socket_fleece`.
-- **Legs** are capsules 3.5 game pixels thick, at the sprite's strokes, 5.5 game pixels either side of the
-  centre line; the near leg of a pair is the inner one. The bones have the rig's lengths in run frame 1:
-  13.6 + 13.5 (near back), 13.3 + 13.5 (far back), 11.6 + 12.0 (near front) and 12.5 + 12.5 (far front).
-  There is no hoof part: the lower leg ends in a round tip 1 game pixel past the rig's hoof joint, which is
-  1 px above the end of the stroke.
-- **Each leg hangs straight below its own pivot. The rig's does not.** The rig gives a pair of legs
-  one pivot (`hips`, `shoulders`), 3 to 6 px beside the strokes, so on its standing frames the upper
-  legs slant and each leg bends where it leaves the fleece. In the rest pose the upper legs are
-  upright instead, and the two pivots of a pair are 7.7 game pixels apart. The far legs show from higher up
-  than the near ones, beside the fleece's lower corners, as in the sprite.
-- **The head** is a stack of level ellipses. Its front edge is the sprite's, row by row; its back is
-  sunk in the fleece; it is 15.4 game pixels wide, three quarters of its height, as in the turnaround. Its
-  origin is the rig's `neck` joint, where the head meets the fleece. `neck` is a rod from the rig's
-  `shoulders` that stops 4 game pixels short of that joint, so it stays out of the mouth; the fleece and
-  the head hide it.
-- **The jaw.** The head is cut by the plane from the neck joint to the front of the muzzle, between the
-  rig's `snout` and `jaw`. `head` is the part above it and `jaw`, its child, the part below; both have
-  their origin on the neck joint, the hinge. Turning `jaw` about its Y axis opens the mouth. Each part
-  is closed by a red hollow that is flat at the hinge, and the tongue lies in the jaw. The two rims
-  share their positions and the normals of the uncut head, so the closed mouth shows no line.
-- **The ears** are two teardrops 6 game pixels long, objects of their own so they can be left out. Seen from
-  the game view the near ear lies inside the head's outline.
-- **Materials:** `wool`, and the bean's `rubber`, `mouth` and `tongue`. No textures and no vertex
-  colours. 10,316 triangles: fleece 5,600, head 1,358, jaw 1,294, each ear 168, the neck and each of
-  the eight leg bones 192.
-- **Checked against the sprite.** Seen from the game view, 58 of the 3,119 pixels of run frame 1
-  differ. The worst row is 1.75 px off, where the far front leg stands beside the fleece one row
-  higher than in the sprite.
-- **Pose check.** Laid on run frames 1, 4, 7 and 9 and on both jump frames (the fleece turned, each
-  bone turned and stretched to the rig's length, the head scaled by the rig's `frameMeta`), the model
-  reads as the sprite frames. Two things showed. On the standing frames the legs bend at the fleece,
-  as described above. And `s_sheep_jump` draws a head twice as large with a mouth open 70 degrees;
-  turning `head` and `jaw` by the rig's `snout` and `jaw` points from their standing directions opens
-  the mouth only 30 degrees, on a smaller head.
+- `sheep-body.glb` carries the black head and legs. The script separates the four legs at
+  the knees and rounds their ends. It cuts the head at the muzzle hinge and adds the
+  mouth lining and tongue. The ears move with the head.
+- `body` holds the leg chains, `neck` and `socket_fleece`. The neck carries `head` and its
+  child `jaw`. Each leg has its own pivot inside the fleece, 3 to 6 game pixels from the
+  shared point for that pair on the rig. The pose solver opens the mouth during the run and jump.
+- `sheep-fleece.glb` combines the earlier Sheep's larger, rounded tufts and custom normals
+  from `concept-art/materials/sheep/fleece.glb` with the wool material from `sheep.glb`.
+  The script reduces the fleece to 5,530 triangles, leaving 4,470 for the head and legs.
+  The closed fleece turns about the body joint and spins alone in `s_sheep_dead`.
 
 ### Scripted models: the crate and the power-ups
 
@@ -435,8 +338,7 @@ them with no extra step. `blender/textures/shared/wood-grain.jpg` is a grey pain
 with vertex colours, used on the saw wheel's wooden bar (`powerup-wheel`).
 `blender/textures/shared/stylized-metal.jpg` and its seamless derived normal map
 `stylized-metal-normal.jpg` provide a hand-painted brushed and lightly hammered cool steel surface
-tinted per material via `baseColorFactor`, used on the Skeleton's sword and shield and on the saw
-wheel (`powerup-wheel`).
+tinted per material via `baseColorFactor` on the saw wheel (`powerup-wheel`).
 
 **Geometry or texture?** Decide it for each feature before building it:
 
@@ -497,9 +399,8 @@ picture's width in game pixels. `EXPORT = False` leaves the GLBs alone.
 glTF binary, selection only, modifiers applied, +Y up, active vertex colour. Export the body with
 every mesh of the `body` collection and its sockets selected; the parent tree is exported with them.
 Export each gear object alone, with its parent cleared and its transform reset, then put it back.
-Name the files `<id>-<part>.glb`. The bean has no modifiers and no gear: select every object of its
-`body` collection and export once, with the vertex colours of the materials that use them. The
-stickman is exported the same way and has no vertex colours.
+Name the files `<id>-<part>.glb`. The Bean and Stickman have no gear. Select every object of the
+`body` collection and export once.
 
 The octopus's body is exported like the bean's. Its tentacle is exported with its armature, skins on,
 and with the armature's parent cleared; in the `.blend` the armature is a child of `socket_tentacle`.

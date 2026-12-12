@@ -14,7 +14,7 @@ import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PNG } from 'pngjs';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { glbLoader } from './glb-loader';
 import { bakeAnimation, prepareModel } from '../src/anim/clip';
 import { animated } from '../src/anim/index';
 import { besideShift, restFrames, stageBox } from '../src/anim/stage';
@@ -44,9 +44,7 @@ const parts = readdirSync(dir)
   .map((f) => ({ name: f.replace(/\.glb$/, '').replace(new RegExp(`^${id}-`), ''), file: f }))
   .sort((a, b) => Number(b.name === 'body') - Number(a.name === 'body') || a.name.localeCompare(b.name));
 const glbs = await Promise.all(parts.map((p) => Bun.file(`${dir}/${p.file}`).arrayBuffer()));
-const scenes = await Promise.all(
-  glbs.map(async (b) => (await new GLTFLoader().parseAsync(b.slice(0), '')).scene),
-);
+const scenes = await Promise.all(glbs.map(async (b) => (await glbLoader().parseAsync(b.slice(0), '')).scene));
 const scene = scenes[0]!;
 parts.slice(1).forEach((p, i) => (scene.getObjectByName(`socket_${p.name}`) ?? scene).add(scenes[i + 1]!));
 const rest = prepareModel(scene, spec);
