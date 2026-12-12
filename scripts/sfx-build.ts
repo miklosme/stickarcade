@@ -166,7 +166,7 @@ sound('kick', 3, 255, 0.49, () => {
   noise(25, 197, 0.48, 480, 139, 5, 2);
 });
 async function recording(group: 'hit' | 'impact' | 'break', variant: number) {
-  const path = `public/assets/audio/snd_${group}${variant}.wav`;
+  const path = `audio-src/snd_${group}${variant}.wav`;
   const pcm = await $`ffmpeg -v error -i ${path} -ar ${hz} -ac 1 -f f32le -`.arrayBuffer();
   return new Float32Array(pcm);
 }

@@ -7,6 +7,7 @@
 // Original's origin), numbered 0.png, 1.png, ... matching the frame count in src/game/original.json.
 // Adding a sprite is adding its folder under `art/` and running this script. Needs ImageMagick.
 import { PNG } from 'pngjs';
+import { bleed, WEBP_FLAGS } from './webp';
 import { mkdir, readdir, unlink } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import original from '../src/game/original.json';
@@ -50,52 +51,6 @@ const artDir = `${root}/art`;
 const assetsDir = `${root}/public/assets`;
 const cacheDir = `${root}/.cache/art`;
 const orig = original as Assets;
-
-/**
- * Fill RGB under transparent pixels from the nearest opaque paint, `passes` pixels outward, so
- * bilinear filtering and mipmaps never pull dark fringes across alpha edges.
- */
-function bleed(img: PNG, passes: number) {
-  const { width, height, data } = img;
-  const n = width * height;
-  const filled = new Uint8Array(n);
-  for (let i = 0; i < n; i++) filled[i] = data[i * 4 + 3]! > 0 ? 1 : 0;
-  for (let pass = 0; pass < passes; pass++) {
-    const next = new Uint8Array(n);
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const i = y * width + x;
-        if (filled[i]) continue;
-        let r = 0,
-          g = 0,
-          b = 0,
-          count = 0;
-        for (const [ox, oy] of [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
-        ] as const) {
-          const xx = x + ox,
-            yy = y + oy;
-          if (xx < 0 || yy < 0 || xx >= width || yy >= height || !filled[yy * width + xx]) continue;
-          const j = (yy * width + xx) * 4;
-          r += data[j]!;
-          g += data[j + 1]!;
-          b += data[j + 2]!;
-          count++;
-        }
-        if (!count) continue;
-        next[i] = 1;
-        const j = i * 4;
-        data[j] = Math.round(r / count);
-        data[j + 1] = Math.round(g / count);
-        data[j + 2] = Math.round(b / count);
-      }
-    }
-    for (let i = 0; i < n; i++) if (next[i]) filled[i] = 1;
-  }
-}
 
 interface SourceItem {
   sprite: string;
@@ -176,7 +131,7 @@ for (const name of dirs) {
     }
     const cropped = new PNG({ width: tw, height: th });
     PNG.bitblt(src, cropped, tx0, ty0, tw, th, 0, 0);
-    bleed(cropped, 6);
+    bleed(cropped);
     let normal: PNG | undefined;
     const normalPath = `${folder}/${frame}.n.png`;
     if (await Bun.file(normalPath).exists()) {
@@ -319,7 +274,7 @@ for (let p = 0; p < pageBuilds.length; p++) {
   const outRel = `assets/art-${p}.webp`;
   const outPath = `${root}/public/${outRel}`;
   await Bun.write(tmpPng, PNG.sync.write(sheet));
-  await Bun.$`magick ${tmpPng} -quality 92 -define webp:exact=true -define webp:alpha-quality=100 ${outPath}`.quiet();
+  await Bun.$`magick ${tmpPng} ${WEBP_FLAGS} ${outPath}`.quiet();
   const normalRel = `assets/art-${p}.n.webp`;
   if (lit) {
     const tmpNormal = `${cacheDir}/art-${p}.n.png`;

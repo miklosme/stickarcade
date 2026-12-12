@@ -196,7 +196,7 @@ const cache = new Map<string, [Float32Array, Float32Array]>();
 const wetL = new Float32Array(LENGTH),
   wetR = new Float32Array(LENGTH);
 for (const e of sfx) {
-  if (!cache.has(e.name)) cache.set(e.name, await decode(`${root}/public/assets/audio/${e.name}.wav`));
+  if (!cache.has(e.name)) cache.set(e.name, await decode(`${root}/audio-src/${e.name}.wav`));
   const [l, r] = cache.get(e.name)!;
   const g = e.gain ?? 0.35,
     pan = e.pan ?? 0,

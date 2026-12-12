@@ -13,6 +13,7 @@
 // painted separately (stage/jobs.ts): extensions of the hedge, the bushes and the ground, which are
 // stitched onto the frame's strip here, and the three trees that stand outside the frame.
 import { PNG } from 'pngjs';
+import { bleed, WEBP_FLAGS } from './webp';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { FRAME, KEYS, OVERLAP, jobs } from '../stage/jobs';
@@ -451,7 +452,7 @@ const manifest: Record<string, Entry> = {};
  * Save a layer cut to its painted box. `originX`, `originY`: the game pixel of the canvas's top-left,
  * so the entry's x, y say where the picture goes relative to the layer's own origin.
  */
-async function save(name: string, img: Img, originX = 0, originY = 0, opaque = false) {
+async function save(name: string, img: Img, originX = 0, originY = 0) {
   let x0 = img.w,
     y0 = img.h,
     x1 = -1,
@@ -472,61 +473,18 @@ async function save(name: string, img: Img, originX = 0, originY = 0, opaque = f
   const w = x1 - x0,
     h = y1 - y0;
   const png = new PNG({ width: w, height: h });
-  // Colour under transparent pixels: spread the nearest paint outward, so that a filtered edge
-  // never mixes in black.
-  const rgb = new Float32Array(w * h * 3),
-    filled = new Uint8Array(w * h);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      const si = (y + y0) * img.w + x + x0,
-        di = y * w + x;
-      if (img.a[si]! > 0.01) {
-        filled[di] = 1;
-        for (let c = 0; c < 3; c++) rgb[di * 3 + c] = img.rgb[si * 3 + c]!;
-      }
+      if (x + x0 >= img.w || y + y0 >= img.h) continue;
+      const si = (y + y0) * img.w + x + x0;
+      const di = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) png.data[di + c] = Math.round(img.rgb[si * 3 + c]!);
+      png.data[di + 3] = Math.round(img.a[si]! * 255);
     }
-  for (let pass = 0; pass < 8; pass++) {
-    const next = filled.slice();
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const di = y * w + x;
-        if (filled[di]) continue;
-        let n = 0;
-        const C = [0, 0, 0];
-        for (const [ox, oy] of [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
-        ] as const) {
-          const xx = x + ox,
-            yy = y + oy;
-          if (xx < 0 || yy < 0 || xx >= w || yy >= h || !filled[yy * w + xx]) continue;
-          n++;
-          for (let c = 0; c < 3; c++) C[c]! += rgb[(yy * w + xx) * 3 + c]!;
-        }
-        if (!n) continue;
-        next[di] = 1;
-        for (let c = 0; c < 3; c++) rgb[di * 3 + c] = C[c]! / n;
-      }
-    filled.set(next);
-  }
-  for (let i = 0; i < w * h; i++) {
-    const si = (((i / w) | 0) + y0) * img.w + (i % w) + x0;
-    png.data.set(
-      [
-        Math.round(rgb[i * 3]!),
-        Math.round(rgb[i * 3 + 1]!),
-        Math.round(rgb[i * 3 + 2]!),
-        opaque ? 255 : Math.round(img.a[si]! * 255),
-      ],
-      i * 4,
-    );
-  }
+  bleed(png);
   const tmp = `${cache}/${name}.layer.png`;
   await Bun.write(tmp, PNG.sync.write(png));
-  // exact: keep the colour under transparent pixels
-  await Bun.$`magick ${tmp} -quality 92 -define webp:exact=true -define webp:alpha-quality=100 ${outDir}/${name}.webp`.quiet();
+  await Bun.$`magick ${tmp} ${WEBP_FLAGS} ${outDir}/${name}.webp`.quiet();
   manifest[name] = {
     file: `assets/stage/${name}.webp`,
     x: x0 / K + originX,
@@ -892,7 +850,7 @@ async function sky() {
     );
   const tmp = `${cache}/sky.layer.png`;
   await Bun.write(tmp, PNG.sync.write(png));
-  await Bun.$`magick ${tmp} -resize ${K * 100}% -quality 95 ${outDir}/sky.webp`.quiet();
+  await Bun.$`magick ${tmp} -resize ${K * 100}% ${WEBP_FLAGS} ${outDir}/sky.webp`.quiet();
   manifest.sky = { file: 'assets/stage/sky.webp', x: 0, y: 0, w: VIEW.w, h: VIEW.h };
   console.log('sky'.padEnd(10), `${VIEW.w * K} x ${VIEW.h * K}`);
 }

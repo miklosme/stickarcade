@@ -52,13 +52,16 @@ can push to the repository open a pull request that runs it, and they could push
 | Group in `performance.json`        | Metrics                                                                                                                                                                                                                    | How exact                       |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
 | `models`                           | each model's triangles and draw calls (`perf:models`)                                                                                                                                                                      | exact                           |
-| `download`                         | KB of what the page fetches, from the build: before the first frame (text as gzip), the models, the music                                                                                                                  | exact                           |
+| `download`                         | KB fetched by first draw (text as gzip), plus all models and music                                                                                                                                                         | depends on response timing      |
 | `phone`                            | the fixed fight: frames drawn, draw calls, triangles, 3D actor passes, clears, framebuffer binds, texture uploads, shader programs linked, the busiest frame, the title screen's draw calls; GPU memory; stalls over 50 ms | exact                           |
-| `phone`, `phone-cpu4x`, `software` | JS ms and GPU ms per tick, JS ms p95 and the time to the first frame at 4x CPU slowdown                                                                                                                                    | within a few percent, see below |
+| `phone-night`                      | Full Night and Aurora, GPU ms per tick, shader links and the touch Thumbstick                                                                                                                                              | fixed ticks, timed GPU          |
+| `phone`, `phone-cpu4x`, `software` | JS ms and GPU ms per tick, JS ms p95 and the time to the first frame and stalls at 4x CPU slowdown                                                                                                                         | within a few percent, see below |
 | `scenario`                         | the frames of the fight in each profile                                                                                                                                                                                    | must be equal                   |
 
-The three profiles play the fixed-step fight of `perf:run` (below): 60 s of it on `phone` and
-`phone-cpu4x`, and the first 20 s on `software`, where a tick takes a quarter of a second to draw.
+The gate plays 60 s of the fixed fight on `phone` and `phone-cpu4x`, and the first 20 s on
+`software`, where a tick takes a quarter of a second to draw. The two 60 s runs allow
+zero stalls over 50 ms during the fight. A separate `phone-night` run checks Night and Aurora
+and the touch Thumbstick (below).
 The fight is the same on every run, so every count repeats to the last triangle, and its limit is
 the measured value. One more draw call in one frame fails the gate.
 
@@ -85,8 +88,7 @@ bot, the seed or the engine changed), no count can be compared, and the check fa
 `--update` keeps a time limit that still fits (the new median is under it and within 10% of it), so
 limits that did not move stay out of the diff.
 
-The limits are where the game is, not where it should be: several are over the budgets below (the
-first download, the Stickman's triangles). The gate stops things getting worse; the budgets say
+Some limits still exceed the budgets below, including the Stickman’s triangles. The gate stops things getting worse; the budgets say
 what is left to do.
 
 ## Tools
@@ -95,8 +97,8 @@ All the scripts write to `.cache/perf/` (git-ignored). None changes the game.
 
 | Command                | What it measures                                                                                                                                                                                                                                                                 | Needs         |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `bun run perf:models`  | Every GLB in `blender/models/`: triangles, vertices, draw calls, nodes, download size (raw and gzip), embedded textures, height in game px, triangle density, and which budget it is over. Static, no browser.                                                                   | nothing       |
-| `bun run perf:check`   | The gate, above: the models, the download and three profiles of `perf:run` against the limits in `performance.json`.                                                                                                                                                             | Chrome, a GPU |
+| `bun run perf:models`  | Every GLB in `blender/models/`: triangles, vertices, draw calls, nodes, source size, shipped gzip size after meshopt, embedded textures, height in game px, triangle density, and which budget it is over. Static, no browser.                                                   | nothing       |
+| `bun run perf:check`   | The gate, above: the models, the download and four profiles of `perf:run` against the limits in `performance.json`.                                                                                                                                                              | Chrome, a GPU |
 | `bun run perf:run`     | The production build (`vite build`, served by `vite preview`) played by a bot in headless Chrome under five device profiles: load timings, frame times, the game's JS and GPU time per frame, draw calls, triangles, 3D actor passes, shader compiles, stalls, heap, GPU memory. | Chrome, a GPU |
 | `bun run perf:dev`     | Two checks that need the dev build's hooks: redundant redraws (frames that draw the same game tick again) and which parts of the Original's atlas pages the 3D game still draws.                                                                                                 | Chrome, a GPU |
 | `bun run perf:profile` | Summarizes the CPU profile that `perf:run --profile` writes: the slowest functions, by their own time and with their callees.                                                                                                                                                    | a profile     |
@@ -105,6 +107,7 @@ All the scripts write to `.cache/perf/` (git-ignored). None changes the game.
 
 ```sh
 bun run perf:run                                   # all five profiles, 60 s of the fight each
+bun run perf:run phone-night                       # Night + Aurora and touch Thumbstick, separately
 bun run perf:run --seconds 30 phone phone-cpu4x    # some profiles, shorter
 bun run perf:run --no-build ...                    # reuse .cache/perf/dist
 bun run perf:run --seed 3 phone-cpu4x              # other enemies (the default seed is 12345)
@@ -113,6 +116,12 @@ bun run perf:run --passes phone software           # GPU time per render target
 bun run perf:run --profile phone-cpu4x             # + CPU profile, unminified build
 bun run perf:run --cdp http://127.0.0.1:9222 --port 4173   # a real phone, see below
 ```
+
+**Download.** The gate counts each local build path once, using its earliest response end.
+A resource counts toward `first frame KB` exactly when it finished at or before the first
+WebGL draw, including the document. Text uses gzip size. Model and music totals cover the
+entire run, independently of the first frame. The timing boundary can move between runs.
+The game starts loading the Cast and audio after drawing the title.
 
 **How it measures.** A probe script (`PAGE_PROBE` in `scripts/perf-run.ts`) is injected before the
 page loads. It wraps `WebGL2RenderingContext` methods to count, per animation frame: draw calls,
@@ -164,6 +173,20 @@ changes only with the bot, the seed, the screen size or the engine.
 from outside. A slow frame then makes the game catch up with two ticks in one frame, which the
 fixed step never shows. No two such runs play the same fight, and the bot usually loses within
 20 s. The reviews below up to "After recommendations 2–7" were measured this way.
+
+**Night and touch.** Run `bun run perf:run phone-night` on its own. A separate minified
+build in `.cache/perf/dist-night` starts the sky at 01:30 and unlocks the Aurora from the
+start. Only the renderer’s settings change. The three-second intro lets the Aurora fade in.
+All 120 ticks of the next four seconds must draw at full night with full Aurora. The gate
+checks GPU time against the same 4.32 ms per tick as `phone` and allows no shader links.
+All 240 display frames count, including consecutive ticks with identical work.
+
+Chrome then starts a touch drag on the left half. The probe sends one pointer move per
+display frame for 60 frames. It checks that the active Thumbstick draws between game ticks
+(at least 20 such frames) and that those draws neither bind a framebuffer nor resolve a
+3D actor. The drag must include 3D draws on advancing ticks too. A missing scenario or a
+redundant world redraw fails the run. The frames and log are in
+`.cache/perf/check/phone-night.{json,log}` after `perf:check`.
 
 **Profiles.**
 
@@ -234,7 +257,8 @@ for everything. The budgets below leave room for the browser and for slower devi
 | Download before the first frame         | 3 MB                                      | about 2.5 s on a 10 Mbit/s mobile link                  |
 | GPU memory                              | 256 MB                                    | iOS Safari kills heavy tabs well below the device's RAM |
 
-Model budgets live in `BUDGET` in `scripts/perf-models.ts`.
+Model budgets live in `BUDGET` in `scripts/perf-models.ts`. The gzip budget still checks
+the source export. The shipped gzip column shows the result after Vite's meshopt transform.
 
 ## Review of 2026-12-09 (commit ac1b0bb)
 
@@ -588,7 +612,7 @@ Key changes:
 - **App Shell, Startup, Audio & End-Screen Stall (`App.tsx`, `audio.ts`, `music.ts`, `music-director.ts`):**
   - Disabled unused MSAA/depth/stencil on the default 2D composite `<Canvas>`, dynamically imported `cast-load` (52 KB gzip off initial bundle), unblocked first paint from `effects.mp3` and 3D models, reused `wheel.flat.webp` up front, pre-decoded `ui-0.webp` and `Fredoka` after first frame to eliminate the end-screen mount hitch, stopped 20–30 Hz React re-renders on gameplay input, cached `getBoundingClientRect()`, suspended `AudioContext` when muted, and sequenced music stem decoding.
 
-### Still open / further opportunities (reviewed outside the gate)
+### Open at the time of this review (reviewed outside the gate)
 
 1. **Real phone GPU measurement** (`perf:run --cdp` on Android / Safari Web Inspector on iOS).
 2. **First-frame download budget (3,202 KB vs 3,072 KB, ~130 KB over):**
@@ -598,3 +622,27 @@ Key changes:
 4. **Safari / iOS music compatibility:** `public/music/neon-chainsaw/*.ogg` (Ogg Vorbis, 3.51 MB) is downloaded on iOS/macOS Safari where `decodeAudioData` rejects Vorbis; shipping `.m4a`/AAC alongside or instead fixes iOS music and cuts download size.
 5. **Tighter `castTarget` & actor batching:** a compact actor-sized `castTarget` (e.g. `640×640`) would save ~40–45 MB VRAM; tiled batching of non-overlapping actors would cut per-actor FBO binds/resolves by ~60–75% if real phone GPU profiling shows fill-rate pressure.
 6. **Perf harness blind spots:** `perf:check` currently covers only daytime `17:37–19:07` (never night/aurora/lanterns/fireflies), keyboard-only input (no touch Thumbstick), no end-screen/scoreboard transition, no network throttling, and `PAGE_PROBE` adds measurable JS wrapper overhead under 4x CPU throttling.
+
+## Review of 2026-12-12 — first draw, music and phone coverage
+
+On the 4× CPU phone run the first draw took 770 ms and 1,915 KB, within the 3,072 KB
+budget. The previous 3,202 KB estimate used file types. Response timing now determines which
+files count. The title draws before starting the Cast and music requests, even on localhost.
+The Stage, UI and Art images it uses shed 762 KB. The UI packs 44 sprites and 105 glyphs.
+The name font still has all 95 printable ASCII characters.
+
+Chrome fetched 2,291 KB of AAC for Neon Chainsaw. The Ogg fallback is 2,392 KB.
+The game fetches one set and only retries another format if loading or decoding fails.
+Mono bass takes the seven decoded stems from 14 to 13 channels, saving 5.4 MB of Float32
+samples at 48 kHz. The 19 source WAVs and the preview song stay outside the deploy.
+
+The 60 s throttled run had 3.1 ms p95 JavaScript time and no stalls over 50 ms.
+The probe now calls hot WebGL methods with fixed arguments and indexes texture bindings
+by unit and target. The separate night pass saw all 120 ticks with full Aurora. The
+Thumbstick drag drew 30 times between ticks without redrawing the world.
+
+The wheel now uses three 256×256 maps, down from 512×512, and fewer subdivisions
+around its rim and hub. Its textures take 1 MB including mipmaps, down from 4 MB.
+Its 2,960 triangles and 61 KB source gzip fit both prop budgets. The shipped GLB
+is 50 KB gzipped. The Skeleton body, shield and sword already contain no images
+since the enemy model replacement in `b473044`.

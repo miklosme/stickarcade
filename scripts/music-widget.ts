@@ -5,9 +5,10 @@
 //
 // <song> is a file name in src/music/songs/ without `.js`, e.g. `brazilian-phonk`. Default
 // output: .cache/music/<song>.html. The page is src/music/widget.html with the song's code put in
-// place of __SONG__, its stems (public/music/<song>/<stem>.ogg, from `bun run music:stems`)
-// embedded as base64, and the game's mixing code (src/music/levels.ts) in place of __LEVELS__. It
-// is a snapshot: build and render it again after the song changes.
+// place of __SONG__, its stems (from public/music/<song>/ for the active game song or
+// reaper/music/<song>/stems/ for preview-only songs, built by `bun run music:stems`) embedded as
+// base64 (.m4a primary and/or .ogg fallback), and the game's mixing code (src/music/levels.ts) in
+// place of __LEVELS__. It is a snapshot: build and render it again after the song changes.
 import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -23,15 +24,34 @@ const out = resolve(process.argv[3] ?? `${root}/.cache/music/${name}.html`);
 const code = await Bun.file(file).text();
 const title = code.match(/title: '([^']+)'/)?.[1] ?? name;
 const song = new Function(`${code}\nreturn song;`)();
-const audio: Record<string, string> = {};
-for (const { id } of song.stems) {
-  const ogg = Bun.file(`${root}/public/music/${name}/${id}.ogg`);
-  if (!(await ogg.exists())) {
-    console.error(`missing ${ogg.name}: run \`bun run music:stems ${name}\` first`);
-    process.exit(1);
-  }
-  audio[id] = Buffer.from(await ogg.arrayBuffer()).toString('base64');
+const stemDirs = [`${root}/public/music/${name}`, `${root}/reaper/music/${name}/stems`];
+const stemDir = stemDirs.find((dir) => existsSync(dir));
+if (!stemDir) {
+  console.error(
+    `missing stems for ${name} (checked ${stemDirs.join(', ')}): run \`bun run music:stems ${name}\` first`,
+  );
+  process.exit(1);
 }
+
+const audio: Partial<Record<'m4a' | 'ogg', Record<string, string>>> = {};
+for (const ext of ['m4a', 'ogg'] as const) {
+  const files = (song.stems as { id: string }[]).map(({ id }) => ({
+    id,
+    file: Bun.file(`${stemDir}/${id}.${ext}`),
+  }));
+  const present = await Promise.all(files.map(({ file }) => file.exists()));
+  if (!present.every(Boolean)) continue;
+  const map: Record<string, string> = {};
+  for (const { id, file } of files) map[id] = Buffer.from(await file.arrayBuffer()).toString('base64');
+  audio[ext] = map;
+}
+if (!audio.m4a && !audio.ogg) {
+  console.error(
+    `missing complete .m4a or .ogg stem set in ${stemDir}: run \`bun run music:stems ${name}\` first`,
+  );
+  process.exit(1);
+}
+
 // The widget mixes with the game's own code, as plain JavaScript without its exports.
 const levels = new Bun.Transpiler({ loader: 'ts' })
   .transformSync(await Bun.file(`${root}/src/music/levels.ts`).text())
@@ -42,4 +62,6 @@ const html = (await Bun.file(`${root}/src/music/widget.html`).text())
   .replace('__SONG__', () => code)
   .replace('__STEM_AUDIO__', () => JSON.stringify(audio));
 await Bun.write(out, html);
-console.log(`${out}  ${(html.length / 1024).toFixed(0)} KB`);
+console.log(
+  `${out}  ${(html.length / 1024).toFixed(0)} KB  (${Object.keys(audio).join(' + ')} from ${stemDir})`,
+);

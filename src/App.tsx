@@ -85,6 +85,7 @@ function Scene({
   game,
   textures,
   cast,
+  afterFirstFrame,
   loadOriginalPage,
   audio,
   inputDevice,
@@ -99,6 +100,7 @@ function Scene({
   game: SoundGame;
   textures: THREE.Texture[];
   cast: Promise<CastLibrary>;
+  afterFirstFrame: { current: (() => void) | null };
   loadOriginalPage: OriginalPageLoader;
   audio: GameAudio;
   inputDevice: InputDeviceTracker;
@@ -225,6 +227,10 @@ function Scene({
         lastWorldKey.current = wKey;
       }
     }
+    if (afterFirstFrame.current) {
+      afterFirstFrame.current();
+      afterFirstFrame.current = null;
+    }
     const next = `${game.mode}:${game.started}:${game.paused}:${game.needsName}:${game.guiVisible}:${game.guiShift}:${game.player.visible}:${game.player.alive}:${game.width}:${game.mobile}`;
     if (next !== fingerprint.current) {
       fingerprint.current = next;
@@ -273,6 +279,7 @@ export default function App() {
     [],
   );
   const [textures, setTextures] = useState<THREE.Texture[] | null>(null);
+  const afterFirstFrame = useRef<(() => void) | null>(null);
   const castRef = useRef<Promise<CastLibrary> | null>(null);
   const loadOriginalPageRef = useRef<OriginalPageLoader | null>(null);
   const [, refresh] = useState(0);
@@ -395,8 +402,7 @@ export default function App() {
       return p;
     };
     // Dynamically import the 3D Cast loader so GLTFLoader, MeshoptDecoder WASM and rig JSONs stay
-    // off the initial entry bundle, and start loading once first-frame textures arrive so they
-    // never compete for mobile bandwidth before the first paint.
+    // off the initial entry bundle. Scene starts the load after drawing its first frame.
     let resolveCast!: (library: CastLibrary) => void;
     let rejectCast!: (error: unknown) => void;
     const castPromise = new Promise<CastLibrary>((resolve, reject) => {
@@ -464,29 +470,32 @@ export default function App() {
           loaded.forEach((t) => t.dispose());
           return;
         }
+        // setTextures schedules the Canvas mount. Wait for its actual draw before requesting
+        // the Cast and audio, and warming up the CSS prompt sheet and font.
+        afterFirstFrame.current = () => {
+          void import('./game/cast-load')
+            .then(({ loadCastLibrary }) => loadCastLibrary())
+            .then((library) => {
+              if (cancelled) library.dispose();
+              else {
+                loadedCast = library;
+                resolveCast(library);
+              }
+            }, rejectCast);
+          void audio.preload();
+          if (typeof Image !== 'undefined' && ui.pages[0]) {
+            const img = new Image();
+            img.src = assetUrl(ui.pages[0].file);
+            void img.decode?.().catch(() => {});
+          }
+          void document.fonts?.load('700 29px Fredoka').catch(() => {});
+        };
         setTextures(maps);
-        // Kick off non-blocking background loads after first-frame textures are ready:
-        // 3D models, SFX/music, and pre-decoding the CSS prompt sheet + font to prevent end-screen hitches.
-        void import('./game/cast-load')
-          .then(({ loadCastLibrary }) => loadCastLibrary())
-          .then((library) => {
-            if (cancelled) library.dispose();
-            else {
-              loadedCast = library;
-              resolveCast(library);
-            }
-          }, rejectCast);
-        void audio.preload();
-        if (typeof Image !== 'undefined' && ui.pages[0]) {
-          const img = new Image();
-          img.src = assetUrl(ui.pages[0].file);
-          void img.decode?.().catch(() => {});
-        }
-        void document.fonts?.load('700 29px Fredoka').catch(() => {});
       })
       .catch((error) => console.error('Unable to load the original game assets', error));
     return () => {
       cancelled = true;
+      afterFirstFrame.current = null;
       loaded.forEach((t) => t.dispose());
       loaded.clear();
       loadedCast?.dispose();
@@ -702,6 +711,7 @@ export default function App() {
               game={game}
               textures={textures}
               cast={castRef.current}
+              afterFirstFrame={afterFirstFrame}
               loadOriginalPage={loadOriginalPageRef.current}
               audio={audio}
               inputDevice={inputDevice}

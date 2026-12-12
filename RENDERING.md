@@ -58,7 +58,7 @@ screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` 
    - `MudSplashRenderer.render` draws the Bean's grass-masked ink splash (`s_bean_mud`) over the
      painted grass blades and hanging grass tufts (receiving the world death-fade grayscale shader
      and staying behind all HUD elements).
-   - When `GameRenderer.sprites` is `true` (or before `cast` finishes loading), `drawWorld` and
+   - When `GameRenderer.sprites` is `true` (or play starts before `cast` finishes loading), `drawWorld` and
      `drawGround` draw everything through the 2D batch (`Batch.original = this.sprites`), skipping
      `CastRenderer`, `SmokeRenderer`, `ShadowRenderer`, `MudSplashRenderer` and the whole light
      system.
@@ -76,7 +76,9 @@ photographs always use the full buffer.
 ## Loading models (`src/game/cast-load.ts`)
 
 `src/game/cast.ts` is plain-Bun safe (no Vite `import.meta.glob` or `?url`). Browser loading lives
-in `src/game/cast-load.ts`:
+in `src/game/cast-load.ts`. After the first draw, Scene starts the Cast and audio downloads
+and warms the prompt font and texture. The title has no visible actors, so it uses an empty
+Cast library to draw the fully lit Stage until the models arrive.
 
 - `loadCastLibrary()` discovers every GLB under `blender/models/*/*.glb` via Vite's
   `import.meta.glob` (`?meshopt`, eager) so production builds bundle them. The unrigged
@@ -438,7 +440,7 @@ texture. Its painted wood surface is added by a shader at load time:
 
 The Stage, the planks and the Cast share a warm sun, cool sky fill and Glow lights. The only
 inputs are the painted layers, their surface data and the current game state. Pausing freezes the
-lighting. The Original sprite mode and the fallback before Cast load keep the painted lighting.
+lighting. The Original sprite mode and the fallback during early play keep the painted lighting.
 
 ### Day and night (`src/game/daylight.ts`)
 

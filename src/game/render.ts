@@ -1299,6 +1299,10 @@ export class WorldResolution {
   }
 }
 
+// The title has no visible actors. Give it its final lighting on the first frame,
+// before the model download starts, so the Stage doesn't flash when the Cast arrives.
+const TITLE_CAST: CastLibrary = { models: new Map(), bySprite: new Map(), dispose() {} };
+
 export class GameRenderer {
   /** Draw the game without its HUD (render-only; used by `bun run game:shot` for staged stills). */
   hideUI = false;
@@ -1529,7 +1533,8 @@ export class GameRenderer {
       this.camera.right = g.width;
       this.camera.updateProjectionMatrix();
     }
-    const use3D = !this.sprites && !!this.cast;
+    const library = this.cast ?? (!still && g.mode === 'menu' ? TITLE_CAST : null);
+    const use3D = !this.sprites && !!library;
     // Fast path when only UI changed (e.g. touch Thumbstick moving at 60/120 Hz or pause fade):
     // reuse the cached offscreen `worldTarget` and redraw only `uiBatch` over it.
     if (uiOnly && !still && this.hasWorldFrame) {
@@ -1591,7 +1596,7 @@ export class GameRenderer {
       gl.render(this.groundScene, this.camera);
     } else {
       gl.localClippingEnabled = true;
-      const steps = this.planWorld(g, this.cast!, sky);
+      const steps = this.planWorld(g, library, sky);
       gl.setRenderTarget(this.worldTarget);
       gl.setClearColor(0x000000, 1);
       gl.clear(true, false, false);
@@ -1613,14 +1618,14 @@ export class GameRenderer {
           this.smokeRenderer.renderRange(gl, this.camera, step.start, step.count);
         } else {
           if (step.draw.sprite.startsWith('s_stickman')) step.draw.face = this.faceFor(step.draw);
-          this.castRenderer.renderActor(gl, this.cast!, step.draw, g.width, this.worldTarget);
+          this.castRenderer.renderActor(gl, library, step.draw, g.width, this.worldTarget);
         }
       }
       this.castRenderer.endFrame();
       // the ground goes over the Cast: its grass stands in front of their feet
       gl.setRenderTarget(this.worldTarget);
       gl.render(this.groundScene, this.camera);
-      this.shadowRenderer.render(gl, g, this.cast!, this.camera, (e) => beanDeathFlightOf(e));
+      this.shadowRenderer.render(gl, g, library, this.camera, (e) => beanDeathFlightOf(e));
       this.mudRenderer.render(gl, g, this.camera, this.worldTarget);
     }
     this.hasWorldFrame = true;

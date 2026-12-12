@@ -1,6 +1,9 @@
 import { afterEach, expect, mock, test } from 'bun:test';
-import { GameMusic, MUSIC_LEVEL } from './music';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { GameMusic, MUSIC_LEVEL, pickMusicFormats } from './music';
 import type { Song } from '../music/levels';
+import { song as activeSong, songName as activeSongName } from './music-song';
 
 const song: Song = {
   title: 'Test',
@@ -65,7 +68,7 @@ class FakeContext {
     this.sources.push(node);
     return node;
   }
-  decodeAudioData = mock(async () => ({}) as AudioBuffer);
+  decodeAudioData = mock(async (_buf: ArrayBuffer) => ({}) as AudioBuffer);
 }
 
 const originalFetch = globalThis.fetch;
@@ -144,4 +147,67 @@ test('a stem that fails to load leaves the game without music, not with half a s
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(context.sources).toHaveLength(0);
   expect(music.bar).toBe(-1);
+});
+
+test('pickMusicFormats prefers Safari-compatible AAC (.m4a) and falls back to Ogg Vorbis (.ogg)', () => {
+  // Safari / iOS: AAC yes, Vorbis no.
+  expect(pickMusicFormats((mime) => (mime.includes('mp4a') ? 'probably' : ''))).toEqual(['m4a']);
+  // Chrome / Edge / Firefox: both supported -> prefer smaller .m4a, keep .ogg fallback.
+  expect(pickMusicFormats(() => 'probably')).toEqual(['m4a', 'ogg']);
+  // Open-source Chromium / minimal Linux without proprietary AAC: skip .m4a, load .ogg directly.
+  expect(pickMusicFormats((mime) => (mime.includes('vorbis') ? 'probably' : ''))).toEqual(['ogg']);
+  // Unknown probe: try .m4a first, then .ogg.
+  expect(pickMusicFormats(() => '')).toEqual(['m4a', 'ogg']);
+});
+
+test('preload downloads just one complete set in the preferred format', async () => {
+  for (const formats of [['m4a', 'ogg'], ['ogg']] as const) {
+    const urls: string[] = [];
+    globalThis.fetch = mock(async (url: string) => {
+      urls.push(String(url));
+      return new Response(new Uint8Array([1, 2]));
+    }) as unknown as typeof fetch;
+    const music = new GameMusic(song, 'test', formats);
+    await music.preload();
+    expect(urls).toHaveLength(song.stems.length);
+    expect(urls.every((url) => url.endsWith(`.${formats[0]}`))).toBe(true);
+  }
+});
+
+test('falls back to .ogg when .m4a fails to decode and still starts every stem in sync', async () => {
+  const fetched: string[] = [];
+  globalThis.fetch = mock(async (url: string) => {
+    const s = String(url);
+    fetched.push(s);
+    // Distinguish format payloads by first byte: 1 = m4a, 2 = ogg.
+    return new Response(new Uint8Array([s.endsWith('.m4a') ? 1 : 2]));
+  }) as unknown as typeof fetch;
+  const music = new GameMusic(song, 'test', ['m4a', 'ogg']);
+  const context = new FakeContext();
+  context.decodeAudioData = mock(async (buf: ArrayBuffer) => {
+    if (new Uint8Array(buf)[0] === 1) throw new Error('AAC decode unsupported');
+    return {} as AudioBuffer;
+  });
+  await music.preload();
+  music.attach(context as unknown as AudioContext, context.destination as AudioNode);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(fetched.filter((u) => u.endsWith('.m4a'))).toHaveLength(song.stems.length);
+  expect(fetched.filter((u) => u.endsWith('.ogg'))).toHaveLength(song.stems.length);
+  expect(context.sources).toHaveLength(song.stems.length);
+  const when = context.sources[0]!.start.mock.calls[0]![0];
+  for (const source of context.sources) {
+    expect(source.start.mock.calls).toEqual([[when]]);
+    expect(source.loop).toBe(true);
+    expect(source.loopStart).toBe(0);
+    expect(source.loopEnd).toBe(8);
+  }
+});
+
+test('the game ships both formats for the active stems and no source WAVs', () => {
+  const root = resolve(import.meta.dir, '../..');
+  expect([...new Bun.Glob('**/*.wav').scanSync(`${root}/public`)]).toEqual([]);
+  for (const { id } of activeSong.stems) {
+    for (const ext of ['m4a', 'ogg'])
+      expect(existsSync(`${root}/public/music/${activeSongName}/${id}.${ext}`)).toBe(true);
+  }
 });

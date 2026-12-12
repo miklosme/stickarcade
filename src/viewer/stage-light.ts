@@ -2,7 +2,7 @@
 // transforms, surface shader and lens passes. No Cast, UI, atlas or live game needed.
 import * as THREE from 'three';
 import { assets, HEIGHT, VIEW_WIDTH } from '../game/assets';
-import { Batch, art, normalPages, ui } from '../game/render';
+import { Batch, art, normalPages, overlays, ui } from '../game/render';
 import type { Daylight } from '../game/daylight';
 import { LightRenderer } from '../game/light-render';
 import { BONUS_GLOW, SHIELD_GLOW, TREE_SHADE, treeShade, type GlowLight } from '../game/light';
@@ -29,7 +29,7 @@ export function stageLight(canvas: HTMLCanvasElement, images: Record<string, HTM
   const pictures = [
     ...skip(assets.pages.length),
     ...stageNames.map(texture),
-    ...skip(1 + art.pages.length + ui.pages.length),
+    ...skip(1 + art.pages.length + ui.pages.length + overlays.pages.length),
     texture('flat'),
     texture('normals'),
     ...skip(normalPages.length - 1),
@@ -71,7 +71,8 @@ export function stageLight(canvas: HTMLCanvasElement, images: Record<string, HTM
     const color: GlowLight['color'] = light === 'shield' ? [...SHIELD_GLOW] : [...BONUS_GLOW];
     const lights = light === 'off' ? [] : [{ x, y, color, radius: 116 }];
     for (const b of [back, ground]) {
-      b.setLights(width, viewX, lights, sky);
+      // Bypass the title shader shortcut when inspecting surface normals.
+      b.setLights(width, viewX, lights, debug.value ? { ...sky, menu: 0 } : sky);
       b.begin();
     }
     for (const d of stageBack(viewX, width, windmill, sky)) (d.name === 'bushes' ? ground : back).stage(d);

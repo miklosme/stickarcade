@@ -35,6 +35,7 @@
 // them as the sides of a pitched blade do.
 // Run it after the wheel's layer or its height map changes. Needs ImageMagick.
 import { PNG } from 'pngjs';
+import { bleed, WEBP_FLAGS } from './webp';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { stage, WHEEL_FLAT, STAGE_NORMAL, surfaceAtlas, surfaceRegion } from '../src/game/stage';
@@ -333,8 +334,9 @@ for (let y = 0; y < H; y++)
       flatPng.data[i + c] = Math.round(flatPng.data[i + c]! * (1 - share) + mean * share);
     }
   }
+bleed(flatPng);
 const flatTmp = `${cache}/wheel.flat.png`;
 await Bun.write(flatTmp, PNG.sync.write(flatPng));
 // as the build writes a layer (scripts/stage-build.ts)
-await Bun.$`magick ${flatTmp} -quality 92 -define webp:exact=true -define webp:alpha-quality=100 ${root}/public/${WHEEL_FLAT}`.quiet();
+await Bun.$`magick ${flatTmp} ${WEBP_FLAGS} ${root}/public/${WHEEL_FLAT}`.quiet();
 console.log(`public/${WHEEL_FLAT}`, `${W} x ${H}`);

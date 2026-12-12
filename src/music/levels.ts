@@ -9,6 +9,8 @@ export interface SongStem {
   id: string;
   label: string;
   hint: string;
+  /** Encode this stem as 1-channel mono (unity-gain L+R mid sum) instead of stereo. */
+  mono?: boolean;
   /** A state stem: silent unless this state is on. A stem without `state` is always in the mix. */
   state?: MusicState;
   /** A variant: while its state is on it plays in place of this stem, at this stem's level. */

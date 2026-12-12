@@ -56,7 +56,7 @@ and ask the user.
   as painted parallax layers taken from the concept art. Also the logo of the title screen: one
   picture, cut out of the concept the user chose (`bun run logo:build`; the header of
   `scripts/logo-build.ts` has the steps).
-- **2D, remade UI:** the 47 drawn UI sprites (62 frames: menu and pause buttons, X share button,
+- **2D, remade UI:** the 44 drawn UI sprites (59 frames: menu and pause buttons, X share button,
   sound toggle on/off button, fullscreen toggle button, pause icon, skull lives, HUD shield and bonus icons, BONUS pop-up,
   score signboard, monster counter splat, tutorial line, score digits `s_font_score`, floating text
   banners, tutorial gesture hands, the touch Thumbstick (`s_stick_{base,knob}`, `s_hand_hold`,

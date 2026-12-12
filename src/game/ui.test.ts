@@ -63,8 +63,6 @@ const EXPECTED_ORIGINAL_UI_SPRITES = [
   's_button_tutorial',
   's_button_twitter',
   's_font_score',
-  's_hand_swipe_left',
-  's_hand_swipe_right',
   's_hand_tap',
   's_hud_monsters',
   's_hud_score',
@@ -75,7 +73,6 @@ const EXPECTED_ORIGINAL_UI_SPRITES = [
   's_text_paused',
   's_text_punch',
   's_text_sharescore',
-  's_text_swipe',
   's_tutorial_line',
 ] as const;
 
@@ -114,9 +111,12 @@ const EXPECTED_UI_SPRITES = [
 ].sort();
 
 describe('remade 2D UI atlas (src/game/ui.json)', () => {
-  test('covers all 47 remade UI sprites (62 frames) without Facebook', () => {
+  test('covers all 44 remade UI sprites (59 frames) without Facebook or unreachable swipe sprites', () => {
     expect(Object.keys(ui.sprites).sort()).toEqual(EXPECTED_UI_SPRITES);
     expect(ui.sprites['s_btn_facebook']).toBeUndefined();
+    expect(ui.sprites['s_text_swipe']).toBeUndefined();
+    expect(ui.sprites['s_hand_swipe_left']).toBeUndefined();
+    expect(ui.sprites['s_hand_swipe_right']).toBeUndefined();
     let totalFrames = 0;
     for (const name of EXPECTED_ORIGINAL_UI_SPRITES) {
       const spec = orig.sprites[name];
@@ -131,17 +131,21 @@ describe('remade 2D UI atlas (src/game/ui.json)', () => {
       expect(frames.length).toBe(custom.frames);
       totalFrames += frames.length;
     }
-    expect(totalFrames).toBe(62);
+    expect(totalFrames).toBe(59);
   });
 
-  test('covers remade 2x bitmap fonts with exact Original metrics and all printable ASCII glyphs', () => {
+  test('covers remade 2x bitmap fonts with exact Original metrics (ASCII highscore, 10-digit bigscore)', () => {
     expect(Object.keys(ui.fonts).sort()).toEqual(['font_bigscore', 'font_highscore']);
+    const expectedChars: Record<'font_highscore' | 'font_bigscore', string[]> = {
+      font_highscore: Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)),
+      font_bigscore: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
+    };
     for (const name of ['font_highscore', 'font_bigscore'] as const) {
       const origFont = orig.fonts[name]!;
       const remade = ui.fonts[name]!;
       expect(remade.height).toBe(origFont.height);
-      for (let code = 32; code <= 126; code++) {
-        const ch = String.fromCharCode(code);
+      expect(Object.keys(remade.glyphs).sort()).toEqual([...expectedChars[name]].sort());
+      for (const ch of expectedChars[name]) {
         const origGlyph = origFont.glyphs[ch]!;
         const g = remade.glyphs[ch];
         expect(g).toBeDefined();

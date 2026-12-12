@@ -329,7 +329,9 @@ has its own shade.
   with vertex colours and `blender/textures/shared/wood-grain.jpg`). The three metal materials
   (`steel`, `steelPanel`, `steelDark`) carry shiny, cartoony brushed/hammered cool steel textures
   (`blender/textures/shared/stylized-metal.jpg` and `stylized-metal-normal.jpg`) with box-projected
-  UVs rotated across the disc while keeping the wooden bar's 61° grain UVs separate. 7,328 triangles.
+  UVs rotated across the disc while keeping the wooden bar's 61° grain UVs separate. The build
+  script downscales all three textures from the 512² shared masters to 256² and packs them into
+  `powerup-wheel.blend` (`image_resized` in `lib.py`). 2,960 triangles.
 
 ### Textures
 
@@ -371,8 +373,10 @@ bun run texture blender/textures/<model>/<name>.jpg "<prompt>" [-i <reference pi
 **Using it in a build script** (`lib.py`):
 
 - `material(name, vcol=True, tex='<model>/<name>.jpg')` multiplies the texture into the vertex
-  colours. `alpha='CLIP'` cuts the mesh where a `.png` is transparent; `double_sided=True` for thin
-  parts.
+  colours. `tex` and `normal_tex` also accept a `bpy.types.Image` directly, such as one returned by
+  `image_resized(path, size, is_normal=False)` (which downscales a texture from `blender/textures/`
+  and packs the resized copy into the `.blend` without changing the master file on disk).
+  `alpha='CLIP'` cuts the mesh where a `.png` is transparent; `double_sided=True` for thin parts.
 - The mesh needs UVs. `uv_boards(obj, size)` runs the grain down every loose board with a random
   offset each; `uv_planar(obj, size)` projects along the game camera's view, with no seams from
   there; `uv_box(obj, size)` wraps a solid from six sides; `uv_fit(obj)` stretches one picture over
@@ -431,6 +435,6 @@ The only lossy step is quantization of what the eye does not resolve: normals an
 bits, UVs to 12 bits (gltf-transform leaves UVs outside 0..1 alone), vertex colours and skin
 weights to 8 bits. In `game:shot` views that shows as single levels of colour.
 
-To check the compressed download sizes that ship, run `bun run build` and inspect the emitted
-`dist/assets/*.glb` files (and their gzip/brotli sizes), or run `bun run perf:models` for the raw
-source budgets.
+`bun run perf:models` shows both the source gzip size and the shipped gzip size after the
+same meshopt transform. The download budget applies to the shipped column. Inspect
+`dist/assets/*.glb` after `bun run build` to check the individual files.
