@@ -1299,9 +1299,9 @@ export class WorldResolution {
   }
 }
 
-// The title has no visible actors. Give it its final lighting on the first frame,
-// before the model download starts, so the Stage doesn't flash when the Cast arrives.
-const TITLE_CAST: CastLibrary = { models: new Map(), bySprite: new Map(), dispose() {} };
+// Keep the Stage lit across live screen changes while the Cast loads. An empty
+// registry lets planWorld draw each actor as a sprite until its model is ready.
+const EMPTY_CAST: CastLibrary = { models: new Map(), bySprite: new Map(), dispose() {} };
 
 export class GameRenderer {
   /** Draw the game without its HUD (render-only; used by `bun run game:shot` for staged stills). */
@@ -1533,7 +1533,7 @@ export class GameRenderer {
       this.camera.right = g.width;
       this.camera.updateProjectionMatrix();
     }
-    const library = this.cast ?? (!still && g.mode === 'menu' ? TITLE_CAST : null);
+    const library = this.cast ?? (still ? null : EMPTY_CAST);
     const use3D = !this.sprites && !!library;
     // Fast path when only UI changed (e.g. touch Thumbstick moving at 60/120 Hz or pause fade):
     // reuse the cached offscreen `worldTarget` and redraw only `uiBatch` over it.
