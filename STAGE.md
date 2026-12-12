@@ -51,7 +51,9 @@ sprite it replaces, so the parallax is the Original's.
 ```sh
 bun run stage:art [name ...] [--force]   # 1. paint the source art with the image model
 bun run stage:build                      # 2. cut it to alpha and assemble the layers
-bun run stage:widget                     # 3. the preview, to show the user
+bun run stage:surfaces [name ...] --force # 3. extract normals for changed solid layers
+bun run stage:normals                    # 4. pack the runtime atlas
+bun run stage:widget                     # 5. the preview, to show the user
 bun run stage:render [out.png]           #    or a still, to compare with the Concept frame
 ```
 
@@ -184,7 +186,27 @@ numbers that place things are in `LAYOUT` at the top of the script.
   another one.
 - This is rendering only. Nothing in `engine.ts` changed (`AGENTS.md`, "Gameplay is frozen").
 
-### The wheel's normal map and flat picture
+### Normal maps for the painted layers
+
+`bun run stage:surfaces` extracts camera-space surface normals for the eight solid layers from
+the **assembled** colour artwork. It uses Nano Banana 3 through AI Gateway (`FOLIAGE_MODEL`),
+ImageMagick and the same key as `stage:art`. Supply layer names to limit a run. Completed layers
+are skipped unless you pass `--force`. The output in `stage/surfaces/` is checked in so normal
+builds work offline.
+
+`scripts/stage-surfaces.ts` centres each layer on black and folds long strips into rows to
+preserve detail. Each row is registered to the source by comparing foreground masks over nearby
+offsets. A mismatch above 12% stops the build. Inspect each result against the painting for
+shifted details and inverted slopes. Red points right, green up, blue toward the camera. To
+repeat registration from the cached raw outputs use `--cached --force`.
+
+`bun run stage:normals` adds bevels from the actual alpha, converts green to point down, and packs
+the directions into `public/assets/stage/surfaces.webp`. Blue carries edge transmission on still
+layers and gloss on the wheel. The atlas layout is shared with the shader in `src/game/stage.ts`.
+Still layers use one texel per game pixel and the turning wheel uses two. Keep a gutter around
+each region when changing layer sizes. The light tests check for overlaps.
+
+### The wheel's height and flat picture
 
 The wheel turns, so light painted into it turns with it. The game lights its edges from where the
 sun stands, with a normal map, and draws it from a flat picture that has the hub's painted
@@ -192,7 +214,7 @@ highlight taken out (`RENDERING.md`, "The light system").
 
 ```sh
 bun run stage:height [--force]   # the image model: stage/art/wheel-height.webp
-bun run stage:normals            # public/assets/stage/wheel.n.webp and wheel.flat.webp
+bun run stage:normals            # the normal atlas and wheel.flat.webp
 ```
 
 - `scripts/stage-height.ts` asks the image model for a height map of
@@ -201,7 +223,7 @@ bun run stage:normals            # public/assets/stage/wheel.n.webp and wheel.fl
   and writes `stage/art/wheel-height.webp` (2× the layer) with its prompt and the registration
   beside it in `wheel-height.prompt.txt`. Read the height map before building from it: a model
   that keeps the picture's painted light in it makes one side of every spar higher.
-- `scripts/stage-normals.ts` turns it into the normal map (red: lean to the picture's right,
+- `scripts/stage-normals.ts` combines it with the extracted directions in the normal map (red: lean to the picture's right,
   green: down the picture), and adds a bevel along the silhouette, which the height map does not
   have. `RELIEF`, `BEVEL` and `SMOOTH` set how strong it is.
   - _The grain._ The height map is smooth by design, and a smooth beam under a highlight reads as
@@ -218,19 +240,18 @@ bun run stage:normals            # public/assets/stage/wheel.n.webp and wheel.fl
   The hub is a round cap in the middle of the turn, so its painted highlight circled the pivot
   as the wheel turned. Each ring of the cap about the pivot gets the ring's mean colour (`HUB`),
   and the game puts the highlight where the sun has it. The spars and the sails keep their paint.
-  `wheel.webp` itself is not changed: the 2D reference and the stage preview show it.
-- Run both again after the wheel's picture changes (`bun run stage:art wheel`, `stage:build`),
-  the first with `--force`: the maps have to lie on the new picture, and without `--force`
-  `stage:height` builds from the model's last answer in `.cache/stage/`.
+  The 2D reference and the preview’s Painted mode still use `wheel.webp`.
+- After rebuilding the wheel painting, run `bun run stage:height --force` and
+  `bun run stage:surfaces wheel --force`, then `bun run stage:normals`. The two inputs must
+  line up with the new picture.
 
 ### The light on the Stage
 
-The light system (`RENDERING.md`) adds to the painted Stage in the game: the sun's flare and
-shafts, the trees' shade on the grass, the lit edges of the wheel and the glow pools under the
-pick-ups. `src/game/light.ts` holds where the sun is (`SUN`, which must follow `LAYOUT.sun` in
-`scripts/stage-build.ts`) and the rate the trees scroll at (`TREES_RATE` in `stage.ts`). The
-stage preview and `bun run stage:render` show the Stage as painted, without the light system;
-`bun run game:shot light` shows it.
+The surface shader relights each layer using the shared sun and Glow lights (`RENDERING.md`).
+Keep `SUN` in `src/game/light.ts` aligned with `LAYOUT.sun` in `scripts/stage-build.ts`.
+The camera rates of the trees and bushes in `stage.ts` set the projection of Tree shade.
+`bun run stage:render` still renders the painted reference. Use `bun run game:shot light`
+for interactions with the Cast.
 
 ### The Wheel shadow
 
@@ -258,7 +279,9 @@ bun run stage:widget     # writes .cache/stage/stage.html
 ```
 
 Pass the file to T3's `html_preview`, then to `html_render` with the `contentHeight` the preview
-returned. Show it without being asked after every change the user should judge. The preview draws
+returned. Show it without being asked after every change the user should judge. The preview opens in Sunlight using the game's own WebGL shaders. Select Shield or Bonus
+and drag across the scenery to move a light, or switch to Normals to inspect the directions.
+Painted and Concept also work without WebGL 2. The preview draws
 the layers as the game does, with a slider for the camera (so the parallax shows), a button that
 stops the wheel, and a button that lays the Concept frame over the Stage at the frame's camera
 position. It is a snapshot: build and show it again after a layer changes.

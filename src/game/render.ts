@@ -5,15 +5,26 @@ import { Game, type Actor } from './engine';
 import type { TutorialVariant } from './input-device';
 import {
   SHADOW,
+  BUSHES_RATE,
   stage,
   stageBack,
   stageGround,
   stageNames,
   WHEEL_FLAT,
-  WHEEL_NORMAL,
+  STAGE_NORMAL,
   type StageDraw,
 } from './stage';
-import { glowLights, playerAura, sunAt, TREE_SHADE, treeShade } from './light';
+import { surfaceShader } from './light-surface';
+import {
+  treeShadeUv,
+  MAX_GLOW_LIGHTS,
+  type GlowLight,
+  glowLights,
+  playerAura,
+  sunAt,
+  TREE_SHADE,
+  treeShade,
+} from './light';
 import { LightRenderer } from './light-render';
 import { beanDeathFlightOf } from '../anim/bean';
 import { CastRenderer, type CastDraw, type CastLibrary } from './cast';
@@ -105,40 +116,8 @@ export type OriginalPageLoader = (page: number) => Promise<THREE.Texture>;
  */
 export const litColourPages = [WHEEL_FLAT];
 const LIT_COLOUR = TEXTURES + extraPages.length;
-/**
- * The pictures whose edges take the sun's light (RENDERING.md, "The light system"): each is a
- * colour texture and its normal map, drawn by the batch's lit material. The wheel turns and the
- * planks spin, so light painted into them would turn with them. `gain`: how strongly the edges
- * that face the sun are lit, how strongly those that face away are shaded, and how bright the
- * highlight is where the surface mirrors the sun. `gloss`: the normal map's blue is the surface's
- * gloss, not how far the normal points out of the picture (`scripts/stage-normals.ts`): it scales
- * the highlight and how hard it is, and a part of the lit edges.
- */
-const litPairs: {
-  colour: number;
-  normal: string;
-  bias: number;
-  gain: [number, number, number];
-  gloss?: boolean;
-}[] = [
-  { colour: LIT_COLOUR, normal: WHEEL_NORMAL, bias: 0, gain: [0.85, 0.5, 2.2], gloss: true },
-  ...art.pages.flatMap((p, i) =>
-    p.normal
-      ? [
-          {
-            colour: TEXTURES + i,
-            normal: p.normal,
-            bias: -0.85,
-            gain: [0.7, 0.78, 0] as [number, number, number],
-          },
-        ]
-      : [],
-  ),
-];
-const WHEEL_PAIR = 0;
-const artPair = (page: number) => litPairs.findIndex((p) => p.colour === TEXTURES + page);
-/** The normal maps the lit material needs, loaded after `litColourPages`, in this order. */
-export const normalPages = litPairs.map((p) => p.normal);
+const litArtPages = art.pages.flatMap((p, i) => (p.normal ? [TEXTURES + i] : []));
+export const normalPages = [STAGE_NORMAL, ...art.pages.flatMap((p) => (p.normal ? [p.normal] : []))];
 
 const vertexShader = `
 attribute float page;
@@ -148,8 +127,7 @@ varying float texpage;
 varying vec4 color;
 void main(){ texcoord=uv; texpage=page; color=tint; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }
 `;
-const fragmentShader = `
-uniform sampler2D atlas[${TEXTURES}];
+const shadowShader = `
 // the shadow one Stage layer casts on another (stage.ts, StageDraw.shadow)
 uniform float shadowOn;   // the page that takes the shadow, -1 for none
 uniform float shadowFrom; // the page that casts it
@@ -160,17 +138,7 @@ uniform vec3 shadowTint;
 // the rows of the taking picture (0 at its top, 1 at its bottom) between which the shadow fades,
 // and the share of itself it keeps below them
 uniform vec3 shadowFade;
-// draw only the pictures' shapes, in black: the sun's occluders (light-render.ts)
-uniform float silhouette;
-varying vec2 texcoord;
-varying float texpage;
-varying vec4 color;
-vec4 page(float p,vec2 at,float bias){
-  ${Array.from({ length: TEXTURES }, (_, i) => `${i ? 'else ' : ''}if(p > ${i - 0.5} && p < ${i + 0.5}) return texture2D(atlas[${i}],at,bias);`).join('\n  ')}
-  return vec4(1.);
-}
-void main(){
-  vec4 pixel=page(texpage,texcoord,0.);
+float coverage(){
   if(abs(texpage-shadowOn)<.5){
     vec2 at=(shadowAt*vec3(texcoord.x,1.-texcoord.y,1.)).xy;
     float cover=0.;
@@ -180,8 +148,26 @@ void main(){
       cover+=page(shadowFrom,vec2(tap.x,1.-tap.y),shadowBias).a*inside.x*inside.y*(2.-abs(float(i)))*(2.-abs(float(j)));
     }
     float keep=mix(1.,shadowFade.z,smoothstep(shadowFade.x,shadowFade.y,1.-texcoord.y));
-    pixel.rgb*=mix(vec3(1.),shadowTint,cover/16.*keep);
+    return cover/16.*keep;
   }
+  return 0.;
+}
+`;
+const fragmentShader = `
+uniform sampler2D atlas[${TEXTURES}];
+// draw only the pictures' shapes, in black: the sun's occluders (light-render.ts)
+uniform float silhouette;
+varying vec2 texcoord;
+varying float texpage;
+varying vec4 color;
+vec4 page(float p,vec2 at,float bias){
+  ${Array.from({ length: TEXTURES }, (_, i) => `${i ? 'else ' : ''}if(p > ${i - 0.5} && p < ${i + 0.5}) return texture2D(atlas[${i}],at,bias);`).join('\n  ')}
+  return vec4(1.);
+}
+${shadowShader}
+void main(){
+  vec4 pixel=page(texpage,texcoord,0.);
+  pixel.rgb*=mix(vec3(1.),shadowTint,coverage());
   if(silhouette>.5) pixel.rgb=vec3(0.);
   gl_FragColor=pixel*color;
 }
@@ -201,82 +187,7 @@ void main(){
 }
 `;
 }
-// The lit material: a picture and its normal map, lit on the edges that face the sun. The normal
-// map holds the picture's surface normal in the picture's own axes (red: to its right, green: down
-// it, blue: out of it). The picture's axes on screen come from the texture coordinate's screen
-// derivatives, so a picture that is turned, mirrored or scaled needs nothing more. How far a normal
-// leans is how much of an edge the pixel is; where it leans, against the sun's direction on screen
-// (light.ts, sunDirection, repeated here per pixel), says whether the edge is lit or shaded.
-const litVertexShader = `
-attribute float page;
-attribute vec4 tint;
-varying vec2 texcoord;
-varying float texpage;
-varying vec4 color;
-varying vec2 screen;
-void main(){ texcoord=uv; texpage=page; color=tint; screen=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }
-`;
-function litFragmentShader(pairs: typeof litPairs) {
-  const pick = pairs
-    .map(
-      (p, i) =>
-        `${i ? 'else ' : ''}if(texpage<${i + 0.5}){ pixel=texture2D(colourMap[${i}],texcoord,${p.bias.toFixed(2)}); normal=texture2D(normalMap[${i}],texcoord).xyz; gain=vec3(${p.gain.map((g) => g.toFixed(3)).join(',')}); ${p.gloss ? 'gloss=normal.z; normal.z=1.;' : ''} }`,
-    )
-    .join('\n  ');
-  return `
-uniform sampler2D colourMap[${pairs.length}];
-uniform sampler2D normalMap[${pairs.length}];
-uniform vec2 sun;      // the sun on screen, game px
-uniform vec3 sunTint;  // the light a lit edge takes
-uniform vec3 shadeTint; // what a shaded edge is multiplied by
-varying vec2 texcoord;
-varying float texpage;
-varying vec4 color;
-varying vec2 screen;
-void main(){
-  // gloss<0: the map's blue is the normal's own; otherwise it is the gloss, and the normal is one long
-  vec4 pixel=vec4(1.); vec3 normal=vec3(.5,.5,1.); vec3 gain=vec3(0.); float gloss=-1.;
-  ${pick}
-  normal=normal*2.-1.;
-  if(gloss>=0.) normal.z=sqrt(max(1.-dot(normal.xy,normal.xy),0.));
-  // the picture's right and down on screen (+Y up), from how its coordinates change over the screen
-  vec2 right=normalize(vec2(dFdx(texcoord.x),dFdy(texcoord.x)));
-  vec2 down=-normalize(vec2(dFdx(texcoord.y),dFdy(texcoord.y)));
-  vec2 lean=normal.x*right+normal.y*down;
-  float edge=clamp(length(lean)/.95,0.,1.);
-  // where the sun's light comes from here: the painted direction, turned toward the sun (light.ts)
-  vec2 to=vec2(sun.x-screen.x,screen.y-sun.y);
-  to/=max(length(to),1.);
-  to.y=max(to.y,.25);
-  vec2 light=normalize(mix(vec2(.42,.86),to*.957,.55));
-  float facing=edge>.001?dot(lean/max(length(lean),.001),light):0.;
-  float lit=edge*smoothstep(.1,.7,facing)*gain.x;
-  float shade=edge*smoothstep(.08,.66,-facing)*gain.y;
-  vec3 half3=normalize(vec3(light*.957,1.28));
-  float mirror=max(dot(normalize(vec3(lean,normal.z)),half3),0.);
-  if(gloss<0.){
-    // lit in the surface's own colour (a screen would turn dark wood orange), with a little of the sun's
-    pixel.rgb=mix(pixel.rgb,min(pixel.rgb*(1.+sunTint*1.5)+sunTint*.07,vec3(1.)),lit);
-    pixel.rgb=mix(pixel.rgb,pixel.rgb*shadeTint,shade);
-    // the highlight, where the surface mirrors the sun to the camera: it stays on the sun's side of
-    // a round thing however the picture is turned
-    pixel.rgb+=sunTint*pow(mirror,18.)*gain.z;
-  } else {
-    // A matte surface (the cloth, the wood's grooves) takes less of the edge light, and the light
-    // eases toward white instead of clipping there: a light pink edge stays pink, not plastic white.
-    lit*=mix(.55,1.,smoothstep(0.,.4,gloss));
-    vec3 lift=(pixel.rgb*sunTint*1.5+sunTint*.07)*(1.-pixel.rgb);
-    pixel.rgb+=lift*lit;
-    pixel.rgb=mix(pixel.rgb,pixel.rgb*shadeTint,shade);
-    // A dull surface mirrors the sun broadly and dimly, a polished one in a small bright spot; the
-    // highlight takes some of the surface's own colour, as wood's sheen does.
-    vec3 sheen=mix(sunTint,pixel.rgb*sunTint*2.,.35);
-    pixel.rgb+=sheen*pow(mirror,mix(8.,30.,gloss))*gain.z*gloss*gloss;
-  }
-  gl_FragColor=pixel*color;
-}
-`;
-}
+const litShader = surfaceShader(assets.pages.length, litArtPages, shadowShader);
 // One ordered triangle stream preserves GM draw order while batching every atlas.
 export class Batch {
   /** When true, `sprite()` and `'digits'` text always draw the Original's art (2D reference mode). */
@@ -296,6 +207,8 @@ export class Batch {
   count = 0;
   private groupMaterial = -1;
   private groupStart = 0;
+  private allGroups: THREE.GeometryGroup[] = [];
+  private segmentGroups: THREE.GeometryGroup[] = [];
   position = new Float32Array(this.capacity * 3);
   uv = new Float32Array(this.capacity * 2);
   page = new Float32Array(this.capacity);
@@ -351,18 +264,27 @@ export class Batch {
       );
     }
     const normals = textures.slice(extraEnd + litColourPages.length);
-    if (normals.length === litPairs.length) {
+    if (normals.length === normalPages.length) {
       this.litMaterial = this.materials.length;
       this.materials.push(
         new THREE.ShaderMaterial({
-          vertexShader: litVertexShader,
-          fragmentShader: litFragmentShader(litPairs),
+          ...litShader,
           uniforms: {
-            colourMap: { value: litPairs.map((p) => textures[p.colour]!) },
+            ...this.material.uniforms,
+            colourMap: {
+              value: [
+                ...stageNames.map(
+                  (name, i) => textures[name === 'wheel' ? LIT_COLOUR : assets.pages.length + i]!,
+                ),
+                ...litArtPages.map((p) => textures[p]!),
+              ],
+            },
             normalMap: { value: normals },
             sun: { value: new THREE.Vector2() },
-            sunTint: { value: new THREE.Vector3(0.55, 0.5, 0.36) },
-            shadeTint: { value: new THREE.Vector3(0.36, 0.3, 0.27) },
+            bushShade: { value: new THREE.Vector4() },
+            lights: { value: Array.from({ length: MAX_GLOW_LIGHTS }, () => new THREE.Vector3()) },
+            radiance: { value: Array.from({ length: MAX_GLOW_LIGHTS }, () => new THREE.Vector3()) },
+            lightCount: { value: 0 },
           },
           transparent: true,
           depthTest: false,
@@ -388,13 +310,28 @@ export class Batch {
     this.count = 0;
     this.groupMaterial = -1;
     this.groupStart = 0;
-    this.geometry.clearGroups();
+    this.allGroups.length = 0;
+    this.geometry.groups = this.allGroups;
     this.material.uniforms.shadowOn!.value = -1;
   }
-  /** Tell the lit material where the sun is on screen, in game pixels. */
-  setSun(x: number, y: number) {
-    if (this.litMaterial >= 0)
-      (this.materials[this.litMaterial]!.uniforms.sun!.value as THREE.Vector2).set(x, y);
+  /** Shared by the Stage behind the Cast and the grass in front. */
+  setLights(
+    width: number,
+    viewX: number,
+    lights: readonly Pick<GlowLight, 'x' | 'y' | 'radius' | 'color'>[],
+  ) {
+    if (this.litMaterial < 0) return;
+    const u = this.materials[this.litMaterial]!.uniforms;
+    const sun = sunAt(width);
+    u.sun!.value.set(sun.x, sun.y);
+    const at = treeShadeUv(viewX, width, BUSHES_RATE);
+    u.bushShade!.value.set(at.ax, at.ay, at.bx, at.by);
+    u.lightCount!.value = Math.min(lights.length, MAX_GLOW_LIGHTS);
+    lights.forEach((l, i) => {
+      if (i >= MAX_GLOW_LIGHTS) return;
+      u.lights!.value[i].set(l.x, l.y, l.radius);
+      u.radiance!.value[i].set(...l.color);
+    });
   }
   /** Draw only the pictures' shapes, in black (the sun's occluders), or the pictures themselves. */
   setSilhouette(on: boolean) {
@@ -416,6 +353,16 @@ export class Batch {
       (attr as THREE.BufferAttribute).addUpdateRange(0, this.count * attr.itemSize);
       attr.needsUpdate = true;
     }
+  }
+  /** Three submits a zero-vertex draw when a material group just touches a draw range.
+   * Keep only groups with actual triangles in this part of the world batch. */
+  selectSegment(start: number, count: number) {
+    this.geometry.setDrawRange(start, count);
+    this.segmentGroups.length = 0;
+    for (const group of this.allGroups) {
+      if (group.start < start + count && group.start + group.count > start) this.segmentGroups.push(group);
+    }
+    this.geometry.groups = this.segmentGroups;
   }
   quad(
     region: Region | null,
@@ -476,7 +423,7 @@ export class Batch {
     if (this.count + 6 > this.capacity) throw new Error('Sprite batch capacity exceeded');
     const absPage = frame.page + pageOffset;
     const pageSpec = extraPages[absPage]!;
-    const pair = this.lit && frame.lit && this.litMaterial >= 0 && !pageOffset ? artPair(frame.page) : -1;
+    const pair = this.lit && frame.lit && this.litMaterial >= 0 && !pageOffset ? TEXTURES + frame.page : -1;
     this.useMaterial(pair >= 0 ? this.litMaterial : 1 + Math.floor(absPage / MAX_ART_TEXTURES));
     const localPage = pair >= 0 ? pair : absPage % MAX_ART_TEXTURES;
     const c = Math.cos((angle * Math.PI) / 180),
@@ -562,9 +509,7 @@ export class Batch {
   /** One layer of the painted Stage. `look`: how the shadow on it is drawn (`SHADOW` or `TREE_SHADE`). */
   stage(d: StageDraw, look: ShadowLook = SHADOW) {
     const page = assets.pages.length + stageNames.indexOf(d.name);
-    if (this.lit && this.litMaterial >= 0 && d.name === 'wheel')
-      this.picture(WHEEL_PAIR, d, this.litMaterial);
-    else this.picture(page, d);
+    this.picture(page, d, this.lit && this.litMaterial >= 0 ? this.litMaterial : 0);
     if (d.shadow) this.shadow(d, d.shadow, page, look);
   }
   /** The logo, with its pivot where the Original has the origin of s_stickarcade_logo. */
@@ -782,14 +727,17 @@ function drawActor(b: Batch, e: Actor, g: Game, sprite = e.sprite) {
   if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y);
   b.sprite(sprite, e.frame, (e.x | 0) - g.viewX, e.y, e.sx, e.sy, e.angle, e.color, e.alpha);
 }
+/** Returns the vertex count through the trees, where light shafts meet the foreground. */
 function drawStageBack(b: Batch, g: Game, painted = true) {
   const layer = (rate: number) => ((g.viewX * rate - 8) | 0) - g.viewX;
   if (painted) {
     // every layer but the near bushes; the hero highlight goes between
     const back = stageBack(g.viewX, g.width, g.windmill);
     for (const d of back.slice(0, -1)) b.stage(d);
+    const throughTrees = b.count;
     for (let i = 0; i <= g.width; i += 25) b.sprite('s_hero_highlight', 0, i, 0);
     b.stage(back.at(-1)!);
+    return throughTrees;
   } else {
     for (let i = 0; i < g.width; i += 400) b.background('bg_sky', i);
     b.sprite('s_sun', 0, Math.floor(g.width / 2) + 169, 0);
@@ -800,8 +748,10 @@ function drawStageBack(b: Batch, g: Game, painted = true) {
     b.background('bg_bigbushes', layer(0.7));
     b.sprite('s_barn', 0, 1000 + layer(0.6), GROUND);
     b.background('bg_trees', layer(0.5));
+    const throughTrees = b.count;
     for (let i = 0; i <= g.width; i += 25) b.sprite('s_hero_highlight', 0, i, 0);
     b.background('bg_smallbushes', layer(0.3));
+    return throughTrees;
   }
 }
 /**
@@ -1111,6 +1061,7 @@ function screenMaterial(fragment: string, uniforms: Record<string, THREE.IUnifor
   });
 }
 type WorldStep =
+  | { kind: 'stage'; start: 0; count: number }
   | { kind: 'batch'; start: number; count: number }
   | { kind: 'cast'; draw: CastDraw }
   | { kind: 'smoke'; start: number; count: number };
@@ -1198,7 +1149,7 @@ export class GameRenderer {
     this.mudRenderer = new MudSplashRenderer(groundTexture);
     this.treesTexture = textures[assets.pages.length + stageNames.indexOf('trees')] ?? null;
     const lightBatch = new Batch(textures);
-    this.lightRenderer = new LightRenderer(lightBatch, groundTexture);
+    this.lightRenderer = new LightRenderer(lightBatch);
     this.worldBatch = new Batch(textures, onPageNeeded);
     this.groundBatch = new Batch(textures, onPageNeeded);
     this.uiBatch = new Batch(textures, onPageNeeded);
@@ -1270,7 +1221,9 @@ export class GameRenderer {
       const range = this.smokeRenderer.flushSegment();
       if (range) steps.push({ kind: 'smoke', start: range.start, count: range.count });
     };
-    drawStageBack(b, g, true);
+    // The change of material at the hero highlight is already a draw boundary.
+    segStart = drawStageBack(b, g, true);
+    steps.push({ kind: 'stage', start: 0, count: segStart });
     // The bonus ghost: in 3D the Stickman's red aura takes its place (cast-aura.ts), drawn with him.
     if (g.bonus > 0 && g.player.visible && !library.bySprite.has(g.player.sprite)) {
       const gx = g.player.x - g.viewX + Math.sin(g.tickCount * 13) * 5;
@@ -1289,7 +1242,10 @@ export class GameRenderer {
       if (!e.visible || !e.alive) continue;
       if (e.kind !== 'float' && e.sprite && library.bySprite.has(e.sprite)) {
         flushSmoke();
-        if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y);
+        if (e.kind === 'hp' || e.kind === 'bonus' || e.kind === 'shield') {
+          const tint = e.kind === 'shield' ? 0x8ddaff : e.kind === 'hp' ? 0xff8870 : 0xffd06a;
+          b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y, 1, 1, 0, tint, e.alpha);
+        }
         flush();
         if (e.alpha > 0 && e.sx !== 0 && e.sy !== 0) {
           steps.push({
@@ -1355,8 +1311,12 @@ export class GameRenderer {
     this.uiBatch.original = this.sprites;
     // The light system goes with the 3D Cast: the 2D reference picture has neither.
     this.worldBatch.lit = use3D;
-    const sun = sunAt(g.width);
-    this.worldBatch.setSun(sun.x, sun.y);
+    this.groundBatch.lit = use3D;
+    const glow = use3D ? glowLights(g) : [];
+    if (use3D) {
+      this.worldBatch.setLights(g.width, g.viewX, glow);
+      this.groundBatch.setLights(g.width, g.viewX, glow);
+    }
     drawGround(this.groundBatch, g, true, use3D);
     drawUI(this.uiBatch, g, this.hideUI, use3D, this.tutorialVariant, this.promptOpen, this.stick);
     this.displayMaterial.uniforms.rate!.value = g.grayscale;
@@ -1379,13 +1339,13 @@ export class GameRenderer {
       gl.setRenderTarget(this.worldTarget);
       gl.setClearColor(0x000000, 1);
       gl.clear(true, true, false);
-      const glow = glowLights(g);
       this.castRenderer.beginFrame({ viewX: g.viewX, width: g.width, trees: this.treesTexture, glow });
       for (const step of steps) {
-        if (step.kind === 'batch') {
-          this.worldBatch.geometry.setDrawRange(step.start, step.count);
+        if (step.kind === 'stage' || step.kind === 'batch') {
+          this.worldBatch.selectSegment(step.start, step.count);
           gl.setRenderTarget(this.worldTarget);
           gl.render(this.batchScene, this.camera);
+          if (step.kind === 'stage') this.lightRenderer.render(gl, g, this.camera, this.worldTarget);
         } else if (step.kind === 'smoke') {
           gl.setRenderTarget(this.worldTarget);
           this.smokeRenderer.renderRange(gl, this.camera, step.start, step.count);
@@ -1400,7 +1360,6 @@ export class GameRenderer {
       gl.render(this.groundScene, this.camera);
       this.shadowRenderer.render(gl, g, this.cast!, this.camera, (e) => beanDeathFlightOf(e));
       this.mudRenderer.render(gl, g, this.camera, this.worldTarget);
-      this.lightRenderer.render(gl, g, this.camera, this.worldTarget, glow);
     }
 
     gl.setRenderTarget(null);

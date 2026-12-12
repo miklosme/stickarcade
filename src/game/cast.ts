@@ -351,12 +351,16 @@ if ( vCastFlat > 0.001 ) {
 }
 `;
 
-const CAST_LIGHTS_END_GLSL = /* glsl */ `
+const CAST_SUNLIGHT_GLSL = /* glsl */ `
 #include <lights_fragment_end>
 ${CAST_SHADE_GLSL}
-reflectedLight.directDiffuse *= uLightScale.x;
+reflectedLight.directDiffuse *= uLightScale.x * mix(vec3(.22,.45,.78),vec3(1.),castSun);
 reflectedLight.directSpecular *= uLightScale.y * castSun;
-reflectedLight.indirectDiffuse *= uLightScale.z;
+reflectedLight.indirectDiffuse *= uLightScale.z * mix(vec3(.62,.81,1.08),vec3(.86,.94,1.04),castSun);
+`;
+
+const CAST_LIGHTS_END_GLSL = /* glsl */ `
+${CAST_SUNLIGHT_GLSL}
 if ( vCastFlat > 0.001 ) {
   reflectedLight.directSpecular *= ( 1.0 - 0.92 * vCastFlat );
   reflectedLight.indirectSpecular *= ( 1.0 - 0.98 * vCastFlat );
@@ -371,11 +375,7 @@ if ( vCastFlat > 0.001 ) {
 // band across broad flat faces, plus X-balanced bevel specular glints so mirrored (facing-left)
 // gear reads identically to facing-right gear without turning dark or blowing out.
 const CAST_METAL_LIGHTS_END_GLSL = /* glsl */ `
-#include <lights_fragment_end>
-${CAST_SHADE_GLSL}
-reflectedLight.directDiffuse *= uLightScale.x;
-reflectedLight.directSpecular *= uLightScale.y * castSun;
-reflectedLight.indirectDiffuse *= uLightScale.z;
+${CAST_SUNLIGHT_GLSL}
 {
   vec3 mN0 = normalize( geometryNormal );
   vec3 mV = normalize( geometryViewDir );
@@ -453,7 +453,7 @@ const CAST_RIM_FRAGMENT_GLSL = /* glsl */ `
   float castSunMask = smoothstep( uRimParams.y, 0.80, dot( geometryNormal, uCastSunDir ) );
   float castSkyMask = smoothstep( uRimParams.z, 0.76, dot( geometryNormal, normalize( vec3( -0.62, 0.75, 0.22 ) ) ) );
   float castRimMul = uRimParams.w * ( 1.0 - vCastFlat );
-  outgoingLight += ( uRimSunColor * castSunMask * castSun + uRimSkyColor * castSkyMask ) * castFresnel * castRimMul;
+  outgoingLight += ( uRimSunColor * vec3(2.15,1.53,.85) * castSunMask * castSun + uRimSkyColor * castSkyMask ) * castFresnel * castRimMul;
   // Glow lights (a floating pick-up, the shielded player): a coloured rim on the side that faces
   // the light, and a little of the light on the surface itself. A thing without a rim (the eyes)
   // takes none.
@@ -465,7 +465,7 @@ const CAST_RIM_FRAGMENT_GLSL = /* glsl */ `
     float castFace = dot( geometryNormal, normalize( vec3( castTo, castGlow.z * 0.45 ) ) );
     float castGlowRim = pow( 1.0 - castNdv, 2.0 ) * smoothstep( 0.0, 0.7, castFace );
     outgoingLight += uCastGlowColor[ i ] * castReach * castGlowOn
-      * ( castGlowRim * 1.25 + diffuseColor.rgb * max( castFace, 0.0 ) * 0.75 );
+      * ( castGlowRim * 2.45 + (diffuseColor.rgb + .025) * max( castFace, 0.0 ) * .68 );
   }
   // The Stickman's auras (cast-aura.ts). Immortal, he is a light: a white-hot core that keeps a
   // little of its shading, so the head stays round, going to the glow's colour at the edges, past
@@ -1019,6 +1019,7 @@ export class CastRenderer {
   private propBounds = new WeakMap<PreparedModel, THREE.Box3>();
   /** The light of the frame being drawn; null draws the Cast lit as the Stage is painted. */
   private light: CastLight | null = null;
+  private key = new THREE.DirectionalLight(0xffd18c, 3.42);
 
   constructor() {
     this.camera.position.set(0, 0, 300);
@@ -1028,7 +1029,7 @@ export class CastRenderer {
     // hemisphere fill (no second directional light so glossy jelly keeps a single round highlight),
     // and per-material Fresnel rims in prepareCastMaterial.
     const hemi = new THREE.HemisphereLight(0xd8e8f4, 0x7c7b72, 0.5);
-    const key = new THREE.DirectionalLight(0xffe9c2, 2.32);
+    const key = this.key;
     key.position.set(220, 380, 300);
     this.scene.add(hemi, key);
     this.scene.environmentIntensity = 0.62;
@@ -1148,6 +1149,7 @@ export class CastRenderer {
       u.uCastGlowColor.value[i]!.set(...(l?.color ?? [0, 0, 0]));
     }
     if (!light) {
+      this.key.position.set(220, 380, 300);
       u.uCastSunDir.value.set(0.42, 0.86, 0.28).normalize();
       u.uCastShade.value.set(0, 0, 0);
       u.uCastGlint.value = 0;
@@ -1155,6 +1157,9 @@ export class CastRenderer {
     }
     // the light of the actor's middle: a thing of the Cast is small beside its distance to the sun
     u.uCastSunDir.value.set(...sunDirection(draw.x, draw.y - 45, light.width));
+    // Keep a frontal component on the key so the face reads under a high sun.
+    const direction = u.uCastSunDir.value;
+    this.key.position.set(direction.x, direction.y, direction.z + 0.38);
     u.uCastGlint.value = glintSlide(draw.x, draw.y, light.width);
     u.uCastShadeMap.value = light.trees;
     const at = treeShadeUv(light.viewX, light.width);

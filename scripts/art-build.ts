@@ -324,8 +324,8 @@ for (let p = 0; p < pageBuilds.length; p++) {
   if (lit) {
     const tmpNormal = `${cacheDir}/art-${p}.n.png`;
     await Bun.write(tmpNormal, PNG.sync.write(normals));
-    // lossless: a normal is a direction, and a lossy codec would bend it
-    await Bun.$`magick ${tmpNormal} -alpha off -define webp:lossless=true ${root}/public/${normalRel}`.quiet();
+    // Filter the 4× source down to 2× before packing. This also smooths the spinning bevels.
+    await Bun.$`magick ${tmpNormal} -alpha off -filter Box -resize 50% -define webp:lossless=true ${root}/public/${normalRel}`.quiet();
   }
   pages.push({ file: outRel, w: pw, h: ph, ...(lit ? { normal: normalRel } : {}) });
   console.log(

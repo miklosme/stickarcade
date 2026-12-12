@@ -294,21 +294,21 @@ The sun's light where it comes through the gaps of a crown or past the Wheel's s
 _Avoid_: god rays, sunbeams
 
 **Tree shade**:
-The shade of the Trees on the grass and on the Cast. The grass is darker in it; a thing of the Cast keeps its colour and loses its shine.
+The cool shade of the Trees on the bushes, grass and Cast. It softens direct sun and takes the shine off the Cast.
 _Avoid_: tree shadow (a shadow has an outline one can name: the Wheel shadow, a Contact shadow)
 
 **Edge light**:
-The sun's light on the edges of a 2D picture that turns (the Wheel, the planks), drawn by the renderer from the picture's Normal map.
+The sun's light on the edges of a Stage layer or spinning plank, drawn by the renderer from the picture's Normal map.
 _Avoid_: bump mapping (the technique; say Edge light for what is seen)
 
 **Normal map**:
-A picture that holds, for each pixel of another picture, which way its surface faces. `<frame>.n.png` for a sprite, `wheel.n.webp` for the Wheel.
+A picture that holds, for each pixel of another picture, which way its surface faces. `<frame>.n.png` for a sprite, `surfaces.webp` for the Stage.
 
 **Height map**:
 A grey picture of how far each pixel of a picture stands toward the camera, made by the image model. The Wheel's Normal map is built from one.
 
 **Glow light**:
-A thing that lights what is near it: a floating pick-up, or the Stickman while the shield lasts. It puts a Glow pool on the grass and a coloured rim on the Cast.
+A thing that lights what is near it: a floating pick-up, or the Stickman during either aura. It lights nearby Stage surfaces, puts a Glow pool on the grass and a coloured rim on the Cast.
 
 **Glow pool**:
 The lighter patch of grass under a Glow light.

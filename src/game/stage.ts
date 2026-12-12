@@ -16,15 +16,35 @@ export const stageNames = Object.keys(stage.layers);
 
 /** The parallax rate of the trees' layer (the light system needs its depth: src/game/light.ts). */
 export const TREES_RATE = 0.5;
+export const BUSHES_RATE = 0.3;
 
 /** A layer's parallax shift, as the Original computes it for its background layers. */
 export const parallax = (viewX: number, rate: number) => ((viewX * rate - 8) | 0) - viewX;
 
-/**
- * The wheel's normal map (`bun run stage:normals`): the wheel turns, so the light on its edges is
- * drawn by the renderer from the sun's direction, not painted into it (RENDERING.md).
- */
-export const WHEEL_NORMAL = 'assets/stage/wheel.n.webp';
+/** One sampler for every painted surface. The turning wheel stays at 2×, still layers at 1×.
+ * Coordinates are top left texels with a gutter between regions for linear filtering. */
+export const STAGE_NORMAL = 'assets/stage/surfaces.webp';
+export const surfaceAtlas = {
+  w: 2064,
+  h: 900,
+  origins: {
+    trees: [4, 4],
+    wheel: [1400, 4],
+    tower: [1920, 4],
+    hedge: [4, 370],
+    bushes: [4, 820],
+    ground: [4, 696],
+    cypresses: [4, 460],
+    barn: [980, 460],
+  },
+} as const;
+
+export function surfaceRegion(name: keyof typeof surfaceAtlas.origins) {
+  const [x, y] = surfaceAtlas.origins[name];
+  const layer = stage.layers[name]!;
+  const scale = name === 'wheel' ? stage.scale : 1;
+  return { x, y, w: layer.w * scale, h: layer.h * scale };
+}
 /**
  * The wheel's picture with the hub's painted highlight taken out (`bun run stage:normals`): the lit
  * material draws this one and puts the highlight where the sun has it.
@@ -83,7 +103,7 @@ export function stageBack(viewX: number, width: number, windmill: number): Stage
     at('hedge', parallax(viewX, 0.7), 0),
     at('barn', 1000 + parallax(viewX, 0.6), GROUND),
     at('trees', parallax(viewX, TREES_RATE), 0),
-    at('bushes', parallax(viewX, 0.3), 0),
+    at('bushes', parallax(viewX, BUSHES_RATE), 0),
   ];
 }
 

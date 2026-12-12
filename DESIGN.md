@@ -163,17 +163,19 @@ come out like this in the stage render; the build matches the far layers to the 
   bands.
 - **Every thing sits on the ground:** a soft contact shadow under a character, a dark ragged shadow
   under the grass lip, a darker foot on a bush.
-- **The stage's light is painted into its layers.** Every piece is lit from the same sun, up and
+- **The stage keeps the painted light as its base.** The renderer uses each layer's normals
+  to turn the highlights toward the sun and pick up nearby coloured light. Every piece is lit from the same sun, up and
   to the right, as the concept frame has it. A piece lit from another side is wrong.
 - **A picture that turns carries no painted edge light.** The wheel and the planks turn, and a
   painted light would turn with them. The renderer lights their edges from where the sun stands
   (`RENDERING.md`, "The light system"): a matte light on the wood's edge in the wood's own
   colour, never a white shine.
-- **The sun is alive, and quiet about it.** It flares when it is clear, sends shafts through the
-  gaps of a crown, and goes out behind a tree. The trees shade the grass and take the shine off
-  what stands under them; a pick-up and the shield light what is near them. All of it is light
-  laid over the picture: it never washes out the cast, never greys a colour, and nothing in it
-  flickers.
+- **The live sun gives the stage a golden late-afternoon look.** A deep blue sky and cool
+  shade set off the amber light on the crowns, grass and Cast. Broad shafts and finer streaks
+  fan through gaps in the trees and fade as a crown covers the sun. Keep them behind the Cast
+  so even a jump across the disc leaves the Stickman's eyes clear. The trees shade the grass
+  and take the shine off what stands under them. Pick-ups and both auras light nearby surfaces
+  in their own colours, even in shade.
 - **A model of the cast carries no baked light.** The renderer lights it, from the stage's sun.
 - **The cast gets a clear light rim** on the sun side, so black limbs separate from what is behind
   them.

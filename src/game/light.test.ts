@@ -16,7 +16,17 @@ import {
 } from './light';
 import { art, Batch, litColourPages, normalPages, ui } from './render';
 import { Scoreboard } from './scores';
-import { stage, stageBack, stageNames } from './stage';
+import {
+  BUSHES_RATE,
+  TREES_RATE,
+  stage,
+  stageBack,
+  stageGround,
+  stageNames,
+  surfaceAtlas,
+  surfaceRegion,
+  STAGE_NORMAL,
+} from './stage';
 
 describe('the sun', () => {
   test('stands where the sky layer has it, stretched with the view', () => {
@@ -66,6 +76,16 @@ describe("the trees' shade", () => {
     }
   });
 
+  test('the shade on the nearer bushes follows their own parallax plane', () => {
+    const uv = treeShadeUv(574, VIEW_WIDTH, BUSHES_RATE);
+    const tree = stageBack(574, VIEW_WIDTH, 0).find((d) => d.name === 'trees')!;
+    const t = (1 - TREES_RATE) / (1 - BUSHES_RATE);
+    const x = SUN.x + (200 - SUN.x) * t,
+      y = SUN.y + (340 - SUN.y) * t;
+    expect(200 * uv.ax + uv.bx).toBeCloseTo((x - tree.x + tree.ox) / tree.w, 6);
+    expect(340 * uv.ay + uv.by).toBeCloseTo(1 - (y - tree.y + tree.oy) / tree.h, 6);
+  });
+
   test('is the trees made larger about the sun', () => {
     const d = treeShade(300, VIEW_WIDTH);
     const l = stage.layers.trees!;
@@ -110,6 +130,38 @@ describe('glow lights', () => {
     expect(glowLights(g)).toEqual([]);
   });
 
+  test('overlapping auras share a source and fade independently', () => {
+    const g = game();
+    g.bonus = 60;
+    const red = glowLights(g)[0]!;
+    expect(red.color[0]).toBeGreaterThan(red.color[2]);
+    g.bonus = 15;
+    g.shield = 60;
+    const both = glowLights(g);
+    expect(both).toHaveLength(1);
+    expect(glowLightsFor(both, g.player, red.x, red.y)).toHaveLength(0);
+    g.bonus = 0;
+    const blue = glowLights(g)[0]!;
+    expect(blue.color[2]).toBeGreaterThan(blue.color[0]);
+    blue.color.forEach((v, i) => expect(both[0]!.color[i]).toBeCloseTo(v + red.color[i]! * 0.5));
+  });
+
+  test('pick-ups light nearby surfaces in their own colour and respect alpha', () => {
+    const g = game();
+    const hp = g.create('hp', 790, GROUND - 75);
+    const shield = g.create('shield', 850, GROUND - 75);
+    const bonus = g.create('bonus', 910, GROUND - 75);
+    const colour = (actor: typeof hp) => glowLights(g).find((l) => l.source === actor)!.color;
+    const red = colour(hp);
+    expect(red[0]).toBeGreaterThan(red[1]);
+    expect(colour(bonus)[1]).toBeGreaterThan(red[1]);
+    expect(colour(shield)[2]).toBeGreaterThan(colour(shield)[0]);
+    hp.alpha = 0.5;
+    expect(colour(hp)[0]).toBeCloseTo(red[0] / 2);
+    hp.alpha = 0;
+    expect(glowLights(g).map((l) => l.source)).not.toContain(hp);
+  });
+
   test('no more lights than the shaders take, the same ones every time', () => {
     const g = game();
     for (let i = 0; i < MAX_GLOW_LIGHTS + 3; i++) g.create('hp', 600 + i * 40, GROUND - 80);
@@ -143,6 +195,71 @@ describe('the lit material of the sprite batch', () => {
     batch.end();
     return batch.geometry.groups.map((g) => g.materialIndex);
   };
+
+  test('all solid layers have disjoint regions inside the shipped atlas', async () => {
+    expect(normalPages[0]).toBe(STAGE_NORMAL);
+    expect(await Bun.file('public/' + STAGE_NORMAL).exists()).toBe(true);
+    const names = Object.keys(surfaceAtlas.origins) as (keyof typeof surfaceAtlas.origins)[];
+    expect(stageNames.filter((n) => n !== 'sky').sort()).toEqual([...names].sort());
+    for (const name of names) {
+      const a = surfaceRegion(name);
+      expect(a.x + a.w).toBeLessThan(surfaceAtlas.w);
+      expect(a.y + a.h).toBeLessThan(surfaceAtlas.h);
+      for (const other of names)
+        if (other !== name) {
+          const b = surfaceRegion(other);
+          expect(a.x + a.w < b.x || b.x + b.w < a.x || a.y + a.h < b.y || b.y + b.h < a.y).toBe(true);
+        }
+    }
+  });
+
+  test('the lit stage keeps one material across the parallax layers and resets the shadow', () => {
+    const textures = Array.from(
+      { length: base + litColourPages.length + normalPages.length },
+      () => new THREE.Texture(),
+    );
+    const b = new Batch(textures);
+    b.lit = true;
+    b.setLights(VIEW_WIDTH, 574, []);
+    b.begin();
+    for (const d of stageBack(574, VIEW_WIDTH, 45)) b.stage(d);
+    b.end();
+    expect(b.geometry.groups).toHaveLength(1);
+    const index = b.geometry.groups[0]!.materialIndex!;
+    const material = (b.mesh.material as THREE.ShaderMaterial[])[index]!;
+    expect(material.uniforms.shadowOn!.value).toBe(assets.pages.length + stageNames.indexOf('tower'));
+    b.begin();
+    b.stage(stageGround(574));
+    expect(material.uniforms.shadowOn!.value).toBe(-1);
+    b.dispose();
+    textures.forEach((t) => t.dispose());
+  });
+
+  test('the shaft pass splits the Stage without drawing empty material groups', () => {
+    const textures = Array.from(
+      { length: base + litColourPages.length + normalPages.length },
+      () => new THREE.Texture(),
+    );
+    const batch = new Batch(textures);
+    batch.lit = true;
+    const layers = stageBack(574, VIEW_WIDTH, 0);
+    for (let frame = 0; frame < 2; frame++) {
+      batch.begin();
+      for (const d of layers.slice(0, -1)) batch.stage(d);
+      const split = batch.count;
+      batch.sprite('s_hero_highlight', 0, 0, 0);
+      batch.stage(layers.at(-1)!);
+      batch.end();
+      const groups = [...batch.geometry.groups];
+      expect(groups).toHaveLength(3);
+      batch.selectSegment(0, split);
+      expect(batch.geometry.groups).toEqual([groups[0]!]);
+      batch.selectSegment(split, batch.count - split);
+      expect(batch.geometry.groups).toEqual(groups.slice(1));
+    }
+    batch.dispose();
+    textures.forEach((t) => t.dispose());
+  });
 
   test('the planks and the wheel have a normal map', () => {
     expect(normalPages.length).toBe(2);
