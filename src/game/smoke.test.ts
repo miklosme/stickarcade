@@ -88,8 +88,8 @@ describe('smoke particle system', () => {
     const emitted: SmokeParticle[] = [];
     emitSmokeActor(a1, 574, emitted);
     emitSmokeActor(a2, 574, emitted);
-    renderer.addActor(a1, 574);
-    renderer.addActor(a2, 574);
+    renderer.addActorAt(a1, a1.x - 574);
+    renderer.addActorAt(a2, a2.x - 574);
 
     const range = renderer.flushSegment();
     expect(range).not.toBeNull();

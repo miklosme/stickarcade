@@ -100,7 +100,7 @@ All the scripts write to `.cache/perf/` (git-ignored). None changes the game.
 | `bun run perf:models`  | Every GLB in `blender/models/`: triangles, vertices, draw calls, nodes, source size, shipped gzip size after meshopt, embedded textures, height in game px, triangle density, and which budget it is over. Static, no browser.                                                   | nothing       |
 | `bun run perf:check`   | The gate, above: the models, the download and four profiles of `perf:run` against the limits in `performance.json`.                                                                                                                                                              | Chrome, a GPU |
 | `bun run perf:run`     | The production build (`vite build`, served by `vite preview`) played by a bot in headless Chrome under five device profiles: load timings, frame times, the game's JS and GPU time per frame, draw calls, triangles, 3D actor passes, shader compiles, stalls, heap, GPU memory. | Chrome, a GPU |
-| `bun run perf:dev`     | Two checks that need the dev build's hooks: redundant redraws (frames that draw the same game tick again) and which parts of the Original's atlas pages the 3D game still draws.                                                                                                 | Chrome, a GPU |
+| `bun run perf:dev`     | Two checks that need the dev build's hooks: same-tick draws (including interpolated motion) and which parts of the Original's atlas pages the 3D game still draws.                                                                                                 | Chrome, a GPU |
 | `bun run perf:profile` | Summarizes the CPU profile that `perf:run --profile` writes: the slowest functions, by their own time and with their callees.                                                                                                                                                    | a profile     |
 
 ### `perf:run` in detail
@@ -147,10 +147,11 @@ every 2 s and alternates punch and kick every 0.3 s), so it plays the shipped ga
 hook. Three things make the fight the same one on every run, every machine and every profile of one
 screen size:
 
-- _The clock._ From the Enter key on, the probe gives the page a clock that moves 1/60 s per
-  animation frame, however long the frame took. The game ticks on every second frame and draws
-  each tick once, also at 4x CPU slowdown and on SwiftShader, where it plays in slow motion. The
-  probe times the frames with the real clock.
+- _The clock._ The probe starts its 1/60 s clock one frame before Enter. It sends a
+  `visibilitychange` event on the visible page to clear the menu’s fractional tick so every
+  fight starts at the same interpolation phase. The game ticks on every second frame. Motion can
+  draw on both frames, including at 4x CPU slowdown and on SwiftShader. The probe times the
+  frames with the real clock.
 - _The keys._ The probe presses them inside the page on set frames, counted from the first frame
   that draws a 3D actor. That frame is the same moment of the game in every run; React starts the
   game a frame or two after Enter, as it finds the time.
@@ -176,16 +177,17 @@ fixed step never shows. No two such runs play the same fight, and the bot usuall
 
 **Night and touch.** Run `bun run perf:run phone-night` on its own. A separate minified
 build in `.cache/perf/dist-night` starts the sky at 01:30 and unlocks the Aurora from the
-start. Only the renderer’s settings change. The three-second intro lets the Aurora fade in.
+start. The fight uses the probe’s fixed 1/60 s clock. The three-second intro lets the Aurora fade in.
 All 120 ticks of the next four seconds must draw at full night with full Aurora. The gate
-checks GPU time against the same 4.32 ms per tick as `phone` and allows no shader links.
+checks GPU time per tick and allows no shader links. It counts distinct ticks separately
+from draws, and checks full Night and Aurora on every world draw.
 All 240 display frames count, including consecutive ticks with identical work.
 
 Chrome then starts a touch drag on the left half. The probe sends one pointer move per
-display frame for 60 frames. It checks that the active Thumbstick draws between game ticks
-(at least 20 such frames) and that those draws neither bind a framebuffer nor resolve a
-3D actor. The drag must include 3D draws on advancing ticks too. A missing scenario or a
-redundant world redraw fails the run. The frames and log are in
+display frame for 60 frames. The first 30 must include live 3D draws. For the last 30,
+the probe holds the simulation and its interpolation fraction steady while the drag continues.
+At least 20 Thumbstick draws must then reuse the world without binding a framebuffer or
+resolving a 3D actor. The frames and log are in
 `.cache/perf/check/phone-night.{json,log}` after `perf:check`.
 
 **Profiles.**
@@ -199,9 +201,8 @@ redundant world redraw fails the run. The frames and log are in
 | `software`    | `phone` on SwiftShader (no GPU). Shader and fill-rate cost, magnified; a worst case, not a device |
 
 The reviews below also list `uncapped` (`desktop` with vsync and the frame-rate limit off). It
-showed the headroom as its fps while the game drew on every animation frame. The game now draws
-once per tick, so the profile said nothing and is gone. The headroom is the JS plus GPU time of a
-drawn frame against the 33.3 ms between two ticks.
+showed the headroom as its fps while the game drew on every animation frame. Live drawing now has a 60 fps cap. Compare the JS plus GPU time
+of a moving frame against the 16.7 ms between draws.
 
 CPU throttling slows JS only. **No profile slows the GPU**, so the GPU column is the development
 machine's GPU. A phone's GPU must be measured on the phone.
@@ -232,7 +233,7 @@ hold. iPhones cannot be driven this way; use Safari's Web Inspector (Timelines) 
 
 ### `perf:dev` in detail
 
-It starts the dev server and Chrome as `game:shot` does. **Redundant redraws:** it wraps WebGL draw
+It starts the dev server and Chrome as `game:shot` does. **Same-tick draws:** it wraps WebGL draw
 calls before the page loads, presses Enter, then watches `window.stickarcadeSnapshot().tick` and
 the frame's draw count on every animation frame for 5 s, printing how many frames drew and how many
 of those drawn frames had the same tick as the previous drawn frame. **Atlas use:** it imports
@@ -646,3 +647,16 @@ around its rim and hub. Its textures take 1 MB including mipmaps, down from 4 MB
 Its 2,960 triangles and 61 KB source gzip fit both prop budgets. The shipped GLB
 is 50 KB gzipped. The Skeleton body, shield and sword already contain no images
 since the enemy model replacement in `b473044`.
+
+## Interpolated motion at 60 fps
+
+The camera and moving actors can now draw twice in a 30 Hz tick. The user approved
+recalibrating the affected limits. With the fixed clock synchronized before Enter,
+the three-run calibration measured 3,565 draws in 3,587 fight frames, 125,228 draw calls,
+177,155,260 triangles and 15,392 actor passes. The scripted fight ends at the last
+change in draw counts, so the extra draws also move the end of the measured interval.
+
+On the development machine, the phone profile used 2.034 ms of GPU time per tick.
+The throttled CPU profile took 2.4 ms of JS at p95. Neither profile recorded a stall
+over 50 ms. SwiftShader took 298.062 ms of GPU time per tick, with a new limit of 328 ms.
+The model, download, memory, busiest-frame and hardware timing limits stay unchanged.

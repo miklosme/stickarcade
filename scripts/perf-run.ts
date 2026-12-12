@@ -286,10 +286,17 @@ const PAGE_PROBE = (passes: boolean) =>
   const CODES = { Enter: 'Enter', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', s: 'KeyS', d: 'KeyD' };
   const press = (type, key) => window.dispatchEvent(new KeyboardEvent(type, { key, code: CODES[key], bubbles: true, cancelable: true }));
   let run = null, beforeDrawn = null, still = 0;
-  P.play = (options) => { run = { ...options, frame: -2, waited: 0, facing: 'ArrowRight', punch: true }; };
+  P.play = (options) => { run = { ...options, frame: -3, waited: 0, facing: 'ArrowRight', punch: true }; };
   const stepRun = (ended) => {
-    if (run.frame === -2) {
+    if (run.frame === -3) {
+      // Let the page clock enter fixed-step mode before clearing the menu's
+      // fractional tick. Otherwise interpolated positions vary between runs.
       virtual = { base: realNow(), frame: 0 };
+      run.frame = -2;
+      return;
+    }
+    if (run.frame === -2) {
+      document.dispatchEvent(new Event('visibilitychange'));
       engineStream = mulberry(${seed}); engineCalls = 0;
       Math.random = mulberry(${seed} ^ 0x5bd1e995);
       press('keydown', 'Enter'); press('keyup', 'Enter');
@@ -339,7 +346,7 @@ const PAGE_PROBE = (passes: boolean) =>
         gl.deleteQuery(p.q); segPending.splice(i, 1);
       }
     }
-    if (P.phase === 'touch') { cur.thumbTick = P.thumbTick; P.thumbTick = undefined; }
+    if (P.phase === 'touch') { cur.thumbTick = P.thumbTick; cur.held = P.held; P.thumbTick = undefined; }
     if (P.recording && last) { cur.phase = P.phase; cur.t = now; cur.dt = now - last; P.frames.push(cur); }
     // the picture stands still: the frames since a drawn frame did other work than the one before
     // (frames, not drawn frames: a game that draws a tick twice must not end the run sooner)
@@ -377,20 +384,36 @@ if (!args.includes('--no-build')) {
           return `
           import { DAY_CYCLE, SkyClock } from './game/daylight';
           import { GameRenderer } from './game/render';
+          import { SoundGame } from './game/sound-game';
           DAY_CYCLE.startHour = 1.5;
           DAY_CYCLE.auroraScore = -1;
           const probe = window.__perf;
           probe.nightFrames = 0;
+          probe.nightTicks = 0;
+          let lastTick;
           const update = SkyClock.prototype.update;
           SkyClock.prototype.update = function (game) {
             const sky = update.call(this, game);
-            if (probe.recording && probe.phase === 'play' && sky.night === 1 && sky.aurora === 1)
+            if (probe.recording && probe.phase === 'play') {
+              if (sky.night !== 1 || sky.aurora !== 1) probe.failed = 'Night or Aurora faded during the fight';
               probe.nightFrames++;
+              if (game.tickCount !== lastTick) probe.nightTicks++;
+            }
+            lastTick = game.tickCount;
             return sky;
+          };
+          // Hold the final world state for the second half of the touch probe.
+          // Motion in the live half legitimately redraws the world between ticks.
+          const advance = SoundGame.prototype.advanceWithSound;
+          SoundGame.prototype.advanceWithSound = function (...args) {
+            if (!probe.holdWorld) return advance.apply(this, args);
           };
           const render = GameRenderer.prototype.render;
           GameRenderer.prototype.render = function (gl, game, still, uiOnly) {
-            if (this.stick?.active && this.stick.alpha > 0) probe.thumbTick = game.tickCount;
+            if (this.stick?.active && this.stick.alpha > 0) {
+              probe.thumbTick = game.tickCount;
+              probe.held = !!probe.holdWorld;
+            }
             return render.call(this, gl, game, still, uiOnly);
           };
           ${code}
@@ -513,6 +536,7 @@ const KEYS: Record<string, { code: string; vk: number; text?: string }> = {
 interface Frame {
   phase: string;
   thumbTick?: number;
+  held?: boolean;
   t: number;
   dt: number;
   js: number;
@@ -757,7 +781,8 @@ async function measure(name: string, p: Profile) {
         const { target, pointerId } = __perf.thumb;
         let i = 0;
         const move = () => {
-          if (i === 60) { __perf.recording = false; done(); return; }
+          if (i === 60) { __perf.recording = false; __perf.holdWorld = false; done(); return; }
+          if (i === 30) __perf.holdWorld = true;
           __perf.phase = 'touch';
           __perf.recording = true;
           target.dispatchEvent(new PointerEvent('pointermove', {
@@ -771,23 +796,23 @@ async function measure(name: string, p: Profile) {
     }
     await Bun.sleep(300); // the last queries' results
     const data =
-      await page.run(`({ frames: __perf.frames, nightFrames: __perf.nightFrames, longtasks: __perf.longtasks, passes: __perf.passes,
+      await page.run(`({ frames: __perf.frames, nightFrames: __perf.nightFrames, nightTicks: __perf.nightTicks, longtasks: __perf.longtasks, passes: __perf.passes,
       heapMB: performance.memory ? performance.memory.usedJSHeapSize / 1048576 : null, gpu: __perf.gpu,
       resources: [performance.getEntriesByType('navigation')[0], ...performance.getEntriesByType('resource')]
         .map((e) => ({ url: e.name, bytes: e.encodedBodySize, end: e.responseEnd })) })`);
     const frames = data.frames as Frame[];
     if (night) {
       const touch = frames.filter((f) => f.phase === 'touch' && f.thumbTick !== undefined && f.draws > 0);
-      const repeats = touch.filter((f, i) => f.thumbTick === touch[i - 1]?.thumbTick);
+      const repeats = touch.filter((f) => f.held);
       const redraws = repeats.filter((f) => f.blits > 0 || f.fbBinds > 0).length;
       console.log(
-        `Night + Aurora: ${data.nightFrames} full frames. Thumbstick: ${redraws} world redraws in ${repeats.length} same-tick frames.`,
+        `Night + Aurora: ${data.nightFrames} full frames. Thumbstick: ${redraws} world redraws in ${repeats.length} held frames.`,
       );
-      if (data.nightFrames !== 120)
-        throw new Error(`Expected 120 ticks with full Night + Aurora, saw ${data.nightFrames}`);
-      if (repeats.length < 20 || redraws || !touch.some((f) => f.blits > 0))
+      if (data.nightTicks !== 120)
+        throw new Error(`Expected 120 ticks with full Night + Aurora, saw ${data.nightTicks}`);
+      if (repeats.length < 20 || redraws || !touch.some((f) => !f.held && f.blits > 0))
         throw new Error(
-          `Thumbstick: ${redraws} world redraws in ${repeats.length} same-tick frames (${touch.length} drawn)`,
+          `Thumbstick: ${redraws} world redraws in ${repeats.length} held frames (${touch.length} drawn)`,
         );
       durations.touch = frames.filter((f) => f.phase === 'touch').reduce((s, f) => s + f.dt, 0) / 1000;
     }
@@ -829,6 +854,7 @@ async function measure(name: string, p: Profile) {
     const result = {
       profile: name,
       nightFrames: data.nightFrames,
+      nightTicks: data.nightTicks,
       settings: p,
       /** Fixed step: the same fight every run, so the totals of 'fight' repeat exactly. */
       fixed,

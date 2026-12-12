@@ -89,6 +89,10 @@ function rand01(actorId: number, index: number, channel: number): number {
  * Depends only on `actor` and `viewX` (never wall-clock time or Math.random).
  */
 export function emitSmokeActor(actor: SmokeActorInput, viewX: number, out: SmokeParticle[]): void {
+  emitSmokeAt(actor, actor.x - viewX, out);
+}
+
+function emitSmokeAt(actor: SmokeActorInput, screenX: number, out: SmokeParticle[]): void {
   if (!isSmokeSprite(actor.sprite)) return;
   if (actor.alpha <= 0 || actor.sx === 0 || actor.sy === 0) return;
 
@@ -108,7 +112,7 @@ export function emitSmokeActor(actor: SmokeActorInput, viewX: number, out: Smoke
   const oy = spec ? spec.originY : actor.sprite === 's_smoke' ? 0 : 50;
   const localCx = (w * 0.5 - ox) * actor.sx;
   const localCy = (h * 0.5 - oy) * actor.sy;
-  const cx = (actor.x | 0) - viewX + localCx * cos + localCy * sin;
+  const cx = screenX + localCx * cos + localCy * sin;
   let cy = actor.y - localCx * sin + localCy * cos;
 
   // Keep puffs spawned low near the grass from sinking out of view under the soil layer.
@@ -527,8 +531,8 @@ export class SmokeRenderer {
   }
 
   /** Queue particles for one smoke actor into the current contiguous smoke segment. */
-  addActor(actor: SmokeActorInput, viewX: number): void {
-    emitSmokeActor(actor, viewX, this.staging);
+  addActorAt(actor: SmokeActorInput, screenX: number): void {
+    emitSmokeAt(actor, screenX, this.staging);
   }
 
   private writeQuad(p: SmokeParticle, outline: boolean): void {

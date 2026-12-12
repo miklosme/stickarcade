@@ -16,6 +16,7 @@ import type { SolvedPose } from '../anim/solve';
 import { clamp, GROUND } from './assets';
 import type { CastLibrary, PreparedModel } from './cast';
 import type { Actor, Game } from './engine';
+import { actorScreenX } from './motion';
 import { stage } from './stage';
 
 export interface ContactShadow {
@@ -482,7 +483,7 @@ function collectActorShadow(
   beanFlightOf?: (actor: Actor) => number | undefined,
 ) {
   if (!e.visible || !e.alive || e.alpha <= 0 || e.sx === 0 || e.sy === 0 || !e.sprite) return;
-  const drawX = (e.x | 0) - g.viewX;
+  const drawX = actorScreenX(g, e);
   const cull = e.sprite === 's_bean_die' ? 240 : 160;
   if (drawX < -cull || drawX > g.width + cull) return;
 

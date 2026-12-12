@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { HZ, assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
 import type { Region } from './types';
 import { Game, type Actor } from './engine';
+import { actorScreenX, motionWeight, renderViewX, type MotionFrame } from './motion';
 import type { TutorialVariant } from './input-device';
 import {
   SHADOW,
@@ -894,12 +895,12 @@ export function buttons(g: Game): GameButton[] {
 function drawActor(b: Batch, e: Actor, g: Game, sprite = e.sprite) {
   if (!e.visible || !e.alive) return;
   if (e.kind === 'float') {
-    b.text(e.value, (e.x | 0) - g.viewX, e.y - 25, 'digits', 'center', e.color, e.alpha);
+    b.text(e.value, actorScreenX(g, e), e.y - 25, 'digits', 'center', e.color, e.alpha);
     return;
   }
   if (!sprite) return;
-  if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y);
-  b.sprite(sprite, e.frame, (e.x | 0) - g.viewX, e.y, e.sx, e.sy, e.angle, e.color, e.alpha);
+  if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, actorScreenX(g, e), e.y);
+  b.sprite(sprite, e.frame, actorScreenX(g, e), e.y, e.sx, e.sy, e.angle, e.color, e.alpha);
 }
 /** Returns the vertex count through the trees, where light shafts meet the foreground. */
 function drawStageBack(b: Batch, g: Game, painted = true, sky?: Daylight) {
@@ -948,7 +949,7 @@ export function drawWorld(b: Batch, g: Game, hideUI = false, painted = true) {
     b.sprite(
       g.player.sprite,
       g.player.frame,
-      g.player.x - g.viewX + Math.sin(g.tickCount * 13) * 5,
+      actorScreenX(g, g.player) + Math.sin(g.tickCount * 13) * 5,
       g.player.y + Math.cos(g.tickCount * 7) * 5,
       g.player.sx,
       1,
@@ -1452,7 +1453,7 @@ export class GameRenderer {
     steps.push({ kind: 'stage', start: 0, count: segStart });
     // The bonus ghost: in 3D the Stickman's red aura takes its place (cast-aura.ts), drawn with him.
     if (g.bonus > 0 && g.player.visible && !library.bySprite.has(g.player.sprite)) {
-      const gx = g.player.x - g.viewX + Math.sin(g.tickCount * 13) * 5;
+      const gx = actorScreenX(g, g.player) + Math.sin(g.tickCount * 13) * 5;
       const gy = g.player.y + Math.cos(g.tickCount * 7) * 5;
       b.sprite(g.player.sprite, g.player.frame, gx, gy, g.player.sx, 1, 0, 0xff0000, 0.5);
     }
@@ -1475,7 +1476,7 @@ export class GameRenderer {
         flushSmoke();
         if (e.kind === 'hp' || e.kind === 'bonus' || e.kind === 'shield') {
           const tint = e.kind === 'shield' ? 0x8ddaff : e.kind === 'hp' ? 0xff8870 : 0xffd06a;
-          b.sprite('s_powerup_glow', 0, e.x - g.viewX, e.y, 1, 1, 0, tint, 0.52 * e.alpha);
+          b.sprite('s_powerup_glow', 0, actorScreenX(g, e), e.y, 1, 1, 0, tint, 0.52 * e.alpha);
         }
         flush();
         if (e.alpha > 0 && e.sx !== 0 && e.sy !== 0) {
@@ -1486,7 +1487,7 @@ export class GameRenderer {
               loopSource: e,
               sprite: e.sprite,
               frame: e.frame,
-              x: (e.x | 0) - g.viewX,
+              x: actorScreenX(g, e),
               y: e.y,
               sx: e.sx,
               sy: e.sy,
@@ -1501,7 +1502,7 @@ export class GameRenderer {
         }
       } else if (e.kind !== 'float' && e.sprite && isSmokeSprite(e.sprite)) {
         flush();
-        this.smokeRenderer.addActor(e, g.viewX);
+        this.smokeRenderer.addActorAt(e, actorScreenX(g, e));
       } else {
         flushSmoke();
         drawActor(b, e, g, this.plankTracker.spriteFor(e));
@@ -1527,7 +1528,14 @@ export class GameRenderer {
     // the face has timed expressions too: a scripted run of `game:shot` is watched tick by tick
     this.face = this.faceDirector.update(g);
   }
-  render(gl: THREE.WebGLRenderer, g: Game, still = false, uiOnly = false) {
+  // All drawing passes read the same fractional camera. Inherit live state so that
+  // actors retain their identity and no simulation coordinate is ever overwritten.
+  private frame?: Game & MotionFrame;
+  render(gl: THREE.WebGLRenderer, game: Game, still = false, uiOnly = false) {
+    if (!this.frame || Object.getPrototypeOf(this.frame) !== game) this.frame = Object.create(game) as Game;
+    const g = this.frame;
+    g.motion = still ? undefined : (game as MotionFrame).motion;
+    g.viewX = still ? game.viewX : renderViewX(game);
     if (this.lastCameraRight !== g.width) {
       this.lastCameraRight = g.width;
       this.camera.right = g.width;
@@ -1535,7 +1543,7 @@ export class GameRenderer {
     }
     const library = this.cast ?? (still ? null : EMPTY_CAST);
     const use3D = !this.sprites && !!library;
-    // Fast path when only UI changed (e.g. touch Thumbstick moving at 60/120 Hz or pause fade):
+    // Fast path when only UI changed (e.g. touch Thumbstick moving between ticks or pause fade):
     // reuse the cached offscreen `worldTarget` and redraw only `uiBatch` over it.
     if (uiOnly && !still && this.hasWorldFrame) {
       this.uiBatch.original = this.sprites;
@@ -1722,8 +1730,26 @@ export class GameRenderer {
   }
 }
 
+/** Limit live presentation only. Carry the fractional remainder for displays
+ * such as 144 Hz, but discard missed frames after a stall. */
+export class RenderClock {
+  private remaining = 0;
+
+  due(delta: number) {
+    const interval = 1 / 60;
+    const wait = this.remaining > 0 ? this.remaining - delta : 0;
+    // Allow half a millisecond of timestamp jitter without losing a full refresh.
+    if (wait > 0.0005) {
+      this.remaining = wait;
+      return false;
+    }
+    this.remaining = wait <= -interval ? interval : interval + wait;
+    return true;
+  }
+}
+
 export interface RenderFrameInput {
-  game: Pick<
+  game: MotionFrame & Pick<
     Game,
     | 'tickCount'
     | 'mode'
@@ -1776,7 +1802,7 @@ export function worldFrameKey({
   epoch = 0,
 }: RenderFrameInput): string {
   const p = game.player;
-  return `${game.tickCount}|${game.mode}|${game.started ? 1 : 0}|${game.paused ? 1 : 0}|${game.width}|${game.viewX}|${game.nextId}|${p.visible ? 1 : 0}|${p.alive ? 1 : 0}|${p.sx}|${p.sprite}|${p.frame}|${p.action}|${renderer.revision}|${renderer.hideUI ? 1 : 0}|${renderer.sprites ? 1 : 0}|${bufferWidth}|${bufferHeight}|${canvasWidth}|${canvasHeight}|${dpr}|${epoch}`;
+  return `${game.tickCount}|${game.mode}|${game.started ? 1 : 0}|${game.paused ? 1 : 0}|${game.width}|${game.viewX}|${motionWeight(game)}|${game.nextId}|${p.visible ? 1 : 0}|${p.alive ? 1 : 0}|${p.sx}|${p.sprite}|${p.frame}|${p.action}|${renderer.revision}|${renderer.hideUI ? 1 : 0}|${renderer.sprites ? 1 : 0}|${bufferWidth}|${bufferHeight}|${canvasWidth}|${canvasHeight}|${dpr}|${epoch}`;
 }
 
 export function renderFrameKey(input: RenderFrameInput): string {

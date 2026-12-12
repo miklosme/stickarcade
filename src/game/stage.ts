@@ -19,8 +19,9 @@ export const stageNames = Object.keys(stage.layers);
 export const TREES_RATE = 0.5;
 export const BUSHES_RATE = 0.3;
 
-/** A layer's parallax shift, as the Original computes it for its background layers. */
-export const parallax = (viewX: number, rate: number) => ((viewX * rate - 8) | 0) - viewX;
+/** Keep fractional pixels through projection. Snapping before subtracting viewX
+ * can make a distant layer move backwards during a slow pan. */
+export const parallax = (viewX: number, rate: number) => viewX * rate - 8 - viewX;
 
 /** One sampler for every painted surface. The turning wheel stays at 2×, still layers at 1×.
  * Coordinates are top left texels with a gutter between regions for linear filtering. */

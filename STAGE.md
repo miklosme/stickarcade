@@ -177,6 +177,10 @@ numbers that place things are in `LAYOUT` at the top of the script.
 
 - `stage.ts` says where each layer goes for a camera position: `stageBack` for everything behind
   the Cast, `stageGround` for the ground. The widget and the Stage render use the same functions.
+- The painted layers keep fractional offsets through projection. In live play, `renderViewX`
+  interpolates the pan at up to 60 fps between the last two completed camera positions.
+  Shake stays on the current tick. The light mask, tree shade and grass masks use the same
+  fractional position. The Cast, particles, and shadows share that camera. The simulation keeps its own `Game.viewX`.
 - `render.ts` draws them: `drawWorld` and `drawGround` take `painted` (default on). With it off
   they draw the Original's layers, which `concept-art/tools/scene.ts` needs for its reference
   frames.

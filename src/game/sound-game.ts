@@ -1,5 +1,6 @@
 import { GROUND, overlaps, PLAYER_SPEED } from './assets';
 import { Game, isEnemy, type Actor, type Attack, type EnemyKind } from './engine';
+import { WorldMotion } from './motion';
 import type regions from './effects.json';
 import type { MenuState } from './menu';
 
@@ -22,6 +23,12 @@ type Enemy = Actor & { kind: EnemyKind };
 // delegates once. The original sound rolls still happen in their original order.
 export class SoundGame extends Game {
   playEffect?: PlayEffect;
+  readonly motion = new WorldMotion();
+
+  override resume() {
+    super.resume();
+    this.motion.moving = false;
+  }
 
   /** Only live play produces audio. Dev tools can still advance a silent game. */
   advanceWithSound(seconds: number, play: PlayEffect) {
@@ -166,7 +173,9 @@ export class SoundGame extends Game {
       visible = this.player.visible;
     const lesson = this.tutorial?.teaching,
       moved = this.tutorial?.move;
+    if (!this.paused) this.motion.capture(this);
     super.tick();
+    if (!this.paused) this.motion.finish(this);
     if (this.paused || !this.started) return;
     if (alive && !this.player.alive) this.playEffect?.('over');
     if (!this.player.alive) return;

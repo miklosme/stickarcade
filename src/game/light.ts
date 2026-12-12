@@ -5,6 +5,7 @@
 import { GROUND } from './assets';
 import type { Daylight } from './daylight';
 import type { Actor, Game } from './engine';
+import { actorScreenX } from './motion';
 import { parallax, stage, TREES_RATE, type StageDraw } from './stage';
 
 /**
@@ -148,7 +149,7 @@ export function glowLights(g: Game): GlowLight[] {
   const lights: GlowLight[] = [];
   for (const e of g.actors) {
     if (!e.alive || !e.visible || (e.kind !== 'hp' && e.kind !== 'shield' && e.kind !== 'bonus')) continue;
-    const x = (e.x | 0) - g.viewX;
+    const x = actorScreenX(g, e);
     if (x < -200 || x > g.width + 200) continue;
     const k = Math.max(0, Math.min(1, e.alpha));
     if (k === 0) continue;
@@ -165,7 +166,7 @@ export function glowLights(g: Game): GlowLight[] {
   if ((aura.immortal || aura.bonus) && p.visible && p.alive) {
     // One source even when the two auras overlap. Fade each contribution separately.
     lights.push({
-      x: (p.x | 0) - g.viewX,
+      x: actorScreenX(g, p),
       y: p.y - 62,
       color: SHIELD_GLOW.map((c, i) => c * aura.immortal + BONUS_GLOW[i]! * aura.bonus) as [
         number,
