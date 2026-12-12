@@ -14,9 +14,14 @@ game fetches the Gist ◀── Gist scoreboard.json ◀── bun run scoreboar
 
 - **The name prompt** says nothing about the Global board (the user's decision, 2026-12-11). When
   the player presses OK, the game sends `score_submitted` with
-  `name`, `score`, `kills`, `seconds` and `tutorial` (`RunTracker.submitted`,
+  `name`, `score`, `kills`, `seconds`, `tutorial` and the run's sky timing (`RunTracker.submitted`,
   `src/game/run-events.ts`). The numbers are the ones `game_over` sent for the same run. An empty
   field keeps the generated name (`Player1234`), which is sent. Escape sends nothing.
+- **Time in the day/night cycle** is recorded on `game_started`, `game_over`, `game_left` and
+  `score_submitted`. In PostHog, use `game_over` and `game_left` to count each recorded run
+  once. `day_cycles` measures full and partial days since Play (1.25 means one day and a
+  quarter), `game_hour` is the sky's decimal hour from 0 to under 24, and `day_cycle_seconds`
+  is the configured length of a day. Pauses and time in the menu do not count.
 - **The fetch** (`src/global-scores.ts`): the build reads the Gist's raw address from
   `VITE_SCOREBOARD_URL`; the deploy sets it from the repository variable `SCOREBOARD_URL`. Local
   builds, `bun run dev` and the performance runs have none and fetch nothing. The last copy is

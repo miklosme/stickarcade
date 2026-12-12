@@ -1,25 +1,34 @@
 // The analytics events of a run, read from the Game state. It only reads: the engine knows
 // nothing of analytics (src/analytics.ts sends what this returns).
-import { STEP } from './assets';
+import { HZ } from './assets';
+import { DAY_CYCLE, runHour } from './daylight';
 import type { Game } from './engine';
 
+// Keep the existing whole seconds for score review. Use ticks for the sky, so a
+// run just short of a full day doesn't round up and midnight doesn't reset it.
+function runTime(ticks: number) {
+  const day_cycle_seconds = DAY_CYCLE.minutes * 60;
+  return {
+    seconds: Math.round(ticks / HZ),
+    game_hour: runHour(ticks),
+    day_cycles: ticks / (HZ * day_cycle_seconds),
+    day_cycle_seconds,
+  };
+}
+
+type RunTime = ReturnType<typeof runTime>;
+type Result = RunTime & { score: number; kills: number; tutorial: boolean };
+
 export type RunEvent =
-  | { name: 'game_started'; props: { tutorial: boolean; best_score: number } }
-  | {
-      name: 'game_over';
-      props: { score: number; kills: number; seconds: number; tutorial: boolean; new_best: boolean };
-    }
-  | { name: 'game_left'; props: { score: number; kills: number; seconds: number; tutorial: boolean } }
-  | {
-      // The player confirmed a name for the score of the run that just ended: the entry the
-      // global scoreboard is reviewed from (SCOREBOARD.md). Its numbers are game_over's.
-      name: 'score_submitted';
-      props: { name: string; score: number; kills: number; seconds: number; tutorial: boolean };
-    };
+  | { name: 'game_started'; props: RunTime & { tutorial: boolean; best_score: number } }
+  | { name: 'game_over'; props: Result & { new_best: boolean } }
+  | { name: 'game_left'; props: Result }
+  // Score review uses the same snapshot as game_over, even if the player waited to submit.
+  | { name: 'score_submitted'; props: Result & { name: string } };
 
 type RunView = Pick<
   Game,
-  'started' | 'score' | 'deathScore' | 'killed' | 'tickCount' | 'tutorial' | 'board'
+  'started' | 'score' | 'deathScore' | 'deathTicks' | 'killed' | 'tickCount' | 'tutorial' | 'board'
 > & {
   player: Pick<Game['player'], 'alive'>;
 };
@@ -31,34 +40,43 @@ export class RunTracker {
   private startTick = 0;
   private tutorial = false;
   private best = 0;
-  // The last frame of the run: leaving it resets the Game before this sees it stopped.
-  private last = { score: 0, kills: 0, seconds: 0 };
-  // The numbers of the last run that ended in death, for `submitted`.
-  private over: { score: number; kills: number; seconds: number; tutorial: boolean } | null = null;
+  // Leaving resets the Game before this sees it stopped.
+  private last = { score: 0, kills: 0, ticks: 0 };
+  private over: Result | null = null;
 
   update(game: RunView): RunEvent | null {
+    if (!game.started) {
+      // Like SkyClock, count from the last menu frame, including ticks on the first playing frame.
+      this.startTick = game.tickCount;
+      const left = this.running && !this.dead;
+      this.running = false;
+      if (!left) return null;
+      const { score, kills, ticks } = this.last;
+      return { name: 'game_left', props: { score, kills, ...runTime(ticks), tutorial: this.tutorial } };
+    }
+    const ticks = game.tickCount - this.startTick;
+    this.last = { score: game.score, kills: game.killed, ticks };
     if (!this.running) {
-      if (!game.started) return null;
       this.running = true;
       this.dead = false;
       this.over = null;
-      this.startTick = game.tickCount;
       this.tutorial = game.tutorial !== null;
       this.best = game.board.entries[0]?.score ?? 0;
-      return { name: 'game_started', props: { tutorial: this.tutorial, best_score: this.best } };
+      return {
+        name: 'game_started',
+        props: { tutorial: this.tutorial, best_score: this.best, ...runTime(0) },
+      };
     }
-    if (!game.started) {
-      this.running = false;
-      // Leaving from the score screen after a death is not leaving the run.
-      if (this.dead) return null;
-      return { name: 'game_left', props: { ...this.last, tutorial: this.tutorial } };
-    }
-    const seconds = Math.round((game.tickCount - this.startTick) * STEP);
-    this.last = { score: game.score, kills: game.killed, seconds };
     if (!this.dead && !game.player.alive) {
       this.dead = true;
-      // The score die() saved: a hit in the same frame can still add to game.score.
-      this.over = { score: game.deathScore, kills: game.killed, seconds, tutorial: this.tutorial };
+      // One frame can advance several ticks. The death tick itself counts as one.
+      const deathTick = ticks - Math.max(0, game.deathTicks - 1);
+      this.over = {
+        score: game.deathScore,
+        kills: game.killed,
+        ...runTime(deathTick),
+        tutorial: this.tutorial,
+      };
       return { name: 'game_over', props: { ...this.over, new_best: game.deathScore > this.best } };
     }
     return null;
