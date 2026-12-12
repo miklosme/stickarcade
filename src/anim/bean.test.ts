@@ -36,24 +36,52 @@ async function rest() {
 const rest0 = await rest();
 const bake = async (name: string) => bakeAnimation(character, rest0, name, 'flat');
 
-test('bean: the idle frame is the model as built, and bite frame 5 is the checked pose', async () => {
+test('bean: idle keeps the model proportions, and bite frame 5 is the checked pose', async () => {
   const idle = bodyOf((await bake('s_bean_stand')).poses[0]!.joints);
   expect(degrees(idle.lean)).toBeCloseTo(0, 6);
   expect(idle.open).toBe(0);
   expect(idle.sx).toBeCloseTo(1, 6);
   expect(idle.sy).toBeCloseTo(1, 6);
-  // MODELS.md: 18 degrees of forward lean and 55 degrees of opening, read off the same frame.
+  // The checked pose has 18 degrees of forward lean and 55 degrees of opening.
   const bite = bodyOf((await bake('s_bean_bite')).poses[5]!.joints);
   expect(Math.abs(degrees(-bite.lean) - 18)).toBeLessThan(1.5);
   expect(Math.abs(degrees(bite.open) - 55)).toBeLessThan(1.5);
 });
 
-test('bean: the mouth is open on bite frames 4 and 5 only', async () => {
-  for (const name of ['s_bean_stand', 's_bean_run', 's_bean_bite'])
-    (await bake(name)).poses.forEach((pose, frame) => {
+test('bean: the cut lips meet everywhere except bite frames 4 and 5', async () => {
+  const buffer = await Bun.file('blender/models/bean/bean-body.glb').arrayBuffer();
+  const root = (await new GLTFLoader().parseAsync(buffer, '')).scene;
+  const rest = prepareModel(root, spec);
+  const mixer = new THREE.AnimationMixer(root);
+  const lip = (name: string) => {
+    const mesh = root.getObjectByName(name) as THREE.Mesh;
+    const attr = mesh.geometry.getAttribute('position');
+    // Both halves were cut at the hinge, y = 0 in each mesh's local coordinates.
+    const rim = Array.from({ length: attr.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(attr, i))
+      .filter((p) => Math.abs(p.y) < 0.001)
+      .sort((a, b) => a.x - b.x || a.z - b.z);
+    return () => rim.map((p) => p.clone().applyMatrix4(mesh.matrixWorld));
+  };
+  const top = lip('upperBody_1');
+  const bottom = lip('lowerBody_1');
+  expect(top().length).toBeGreaterThan(20);
+  expect(top().length).toBe(bottom().length);
+  for (const name of ['s_bean_stand', 's_bean_run', 's_bean_bite']) {
+    const baked = bakeAnimation(character, rest, name, 'flat');
+    const action = mixer.clipAction(baked.clip).play();
+    baked.poses.forEach((pose, frame) => {
+      action.time = frame;
+      mixer.update(0);
+      root.updateMatrixWorld(true);
       const open = name === 's_bean_bite' && (frame === 4 || frame === 5);
       expect(bodyOf(pose.joints).open > 0).toBe(open);
+      const lower = bottom();
+      const gap = Math.max(...top().map((p, i) => p.distanceTo(lower[i]!)));
+      if (open) expect(gap).toBeGreaterThan(1);
+      else expect(gap).toBeLessThan(0.001);
     });
+    action.stop();
+  }
 });
 
 test('bean: with the mouth closed, the scaled body ends within 4 px of crown, base, back and front', async () => {

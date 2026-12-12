@@ -12,6 +12,28 @@ const GUARD = new THREE.Vector3(0, 11.5, 0);
 const POINT = new THREE.Vector3(0, 87, 0);
 const BOTTOM = new THREE.Vector3(0, -78, 7.5);
 
+test('skeleton: the exported gear tips match the landmarks used to pose the sockets', async () => {
+  for (const [part, expected] of [
+    ['sword', POINT],
+    ['shield', BOTTOM],
+  ] as const) {
+    const bytes = await Bun.file(`blender/models/skeleton/skeleton-${part}.glb`).arrayBuffer();
+    const { scene } = await new GLTFLoader().parseAsync(bytes, '');
+    scene.updateMatrixWorld(true);
+    const tip = new THREE.Vector3();
+    const vertex = new THREE.Vector3();
+    scene.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      const positions = node.geometry.getAttribute('position');
+      for (let i = 0; i < positions.count; i++) {
+        vertex.fromBufferAttribute(positions, i).applyMatrix4(node.matrixWorld);
+        if (part === 'sword' ? vertex.y > tip.y : vertex.y < tip.y) tip.copy(vertex);
+      }
+    });
+    expect(tip.distanceTo(expected), part).toBeLessThan(0.25);
+  }
+});
+
 async function eachFrame(
   check: (at: (joint: string) => THREE.Vector2, root: THREE.Object3D, where: string, whole: boolean) => void,
 ) {

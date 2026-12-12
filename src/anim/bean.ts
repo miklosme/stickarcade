@@ -43,14 +43,11 @@ const sign = (side: Side) => (side === 'near' ? 1 : -1);
 const GONE = new THREE.Vector3(1e-3, 1e-3, 1e-3);
 const aboutZ = (angle: number) => new THREE.Quaternion().setFromAxisAngle(CAMERA, angle);
 
-// The model, measured on the GLB with `lowerBody` at the origin (model px).
-/** From the hinge to the lips. */
+// Keep the reviewed bite's opening limit, measured from the original hinge to the lips.
 const JAW = 11.5;
-/** The body's round cross-section, and its height above and below its middle. */
-const RADIUS = 12.3;
-const HALF_HEIGHT = 19.5;
-/** The body's middle is this far above the hinge. */
-const MIDDLE = 1;
+// A shallow three-quarter view separates the feet, brings the near eye off the
+// silhouette and lets us see inside the bite. Both jaws still turn around belly.
+const FACING = new THREE.Quaternion().setFromAxisAngle(UP, THREE.MathUtils.degToRad(-24));
 const THIGH = 3.64;
 const SHIN = 4;
 
@@ -59,7 +56,7 @@ const SHIN = 4;
 const FOOT_Y = 1.4;
 /** How far a planted leg may stretch to keep its foot on the ground. */
 const LEG_STRETCH = 1.3;
-/** The shoulder sits this far inside the skin, so the 3 px wire comes out of the body. */
+/** The shoulder sits this far inside the skin, so the wire comes out of the body. */
 const SHOULDER_SINK = 1;
 /** Arms are held out from the body by this much, so they clear its round belly. */
 const ARM_OUT = 25;
@@ -295,20 +292,22 @@ function solveBody(rest: Rest, joints: Joints, pose: Pose): SolvedPose {
   const body = bodyOf(joints);
   const root = joints.belly!.clone();
   const scale = new THREE.Vector3(body.sx, body.sy, body.sx);
-  const lower = aboutZ(body.lean);
+  const lower = FACING.clone().multiply(aboutZ(body.lean));
+  const upper = FACING.clone().multiply(aboutZ(body.lean + body.open));
   put('lowerBody', lower, root);
-  put('upperBody', aboutZ(body.lean + body.open), root, { place: true });
-  for (const half of ['lower', 'upper'] as const)
-    for (const mesh of SHELLS[half])
-      put(mesh, aboutZ(body.lean + (half === 'upper' ? body.open : 0)), root, { scale });
+  put('upperBody', upper, root, { place: true });
+  // Each half starts with the rubber shell. Only the bite needs the recessed
+  // mouth and tongue. Keep them through that clip so the viewer can blend.
+  const at = frameOf_.get(pose);
+  const inside = at?.name === 's_bean_bite' ? scale : GONE;
+  for (const [i, mesh] of SHELLS.lower.entries()) put(mesh, lower, root, { scale: i ? inside : scale });
+  for (const [i, mesh] of SHELLS.upper.entries()) put(mesh, upper, root, { scale: i ? inside : scale });
   // The eyes ride on the upper half's skin.
-  const upper = aboutZ(body.lean + body.open);
   const eyes = rest.position.eyes!.clone().multiply(scale);
   put('eyes', upper, root.clone().add(eyes.clone().applyQuaternion(upper)), { place: true, scale });
 
-  const at = frameOf_.get(pose);
   const limbs = at ? (LIMBS[at.name]?.(at.frame, at.count) ?? IDLE_LIMBS) : IDLE_LIMBS;
-  const level = new THREE.Quaternion();
+
   for (const side of SIDES) {
     const z = sign(side);
     const joint = (id: string, p: THREE.Vector3) => (joints[`${side}${id}`] = p);
@@ -340,7 +339,7 @@ function solveBody(rest: Rest, joints: Joints, pose: Pose): SolvedPose {
     bone(`${side}Thigh`, hip, leg.knee, true);
     bone(`${side}Shin`, leg.knee, leg.foot, false);
     // The foot stays level and points the way the bean faces.
-    put(`${side}Foot`, level, leg.foot);
+    put(`${side}Foot`, FACING, leg.foot);
     joint('Hip', hip);
     joint('Knee', leg.knee);
     joint('Foot', leg.foot);
@@ -1011,7 +1010,7 @@ const ink: ExtraSpec = {
 };
 
 const solve: NonNullable<RigSpec['solve']> = (rest, pose, origin) => {
-  // The lift gives every joint its drawn x and y. The body lies in the game plane; the limbs are
+  // The lift gives every joint its drawn x and y. The body turns toward the camera. The limbs are
   // animated in 3D (`LIMBS`), so the depth mode does not apply to the bean.
   const joints = liftPose(rest, pose as Pose, origin, 'flat');
   for (const at of Object.values(joints)) at.z = 0;

@@ -1,8 +1,33 @@
 import { expect, test } from 'bun:test';
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { glbLoader } from '../../scripts/glb-loader';
 import { compressGlb } from '../../vite-meshopt-glb.ts';
+
+test('both Octopus eyes still sample a dark pupil and a white surround after compression', async () => {
+  const raw = await Bun.file('blender/models/octopus/octopus-body.glb').bytes();
+  const bytes = await compressGlb(raw);
+  const loader = glbLoader().setMeshoptDecoder(MeshoptDecoder);
+  const { scene } = await loader.parseAsync(bytes.slice().buffer, '');
+  for (const name of ['nearEye', 'farEye']) {
+    const eye = scene.getObjectByName(name) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+    const { width, height, data } = eye.material.map!.image as THREE.DataTexture['image'];
+    const uv = eye.geometry.getAttribute('uv');
+    const indices = eye.geometry.index!.array;
+    // Sample triangle centres. Checking only the embedded PNG would miss a lost or flipped UV island.
+    const samples: number[] = [];
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i]!,
+        b = indices[i + 1]!,
+        c = indices[i + 2]!;
+      const x = Math.floor(((uv.getX(a) + uv.getX(b) + uv.getX(c)) / 3) * width);
+      const y = Math.floor(((uv.getY(a) + uv.getY(b) + uv.getY(c)) / 3) * height);
+      samples.push(data![4 * (y * width + x)]!);
+    }
+    expect(Math.min(...samples)).toBeLessThan(64);
+    expect(Math.max(...samples)).toBeGreaterThan(192);
+  }
+});
 
 interface NodeSnapshot {
   path: string;
@@ -51,7 +76,7 @@ function snapshotScene(root: THREE.Object3D): NodeSnapshot[] {
 
 test('meshopt compression preserves scene graph, TRS, materials, skins and exact positions for every model', async () => {
   await MeshoptDecoder.ready;
-  const loader = new GLTFLoader();
+  const loader = glbLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
 
   const files = [...new Bun.Glob('blender/models/*/*.glb').scanSync()].sort();

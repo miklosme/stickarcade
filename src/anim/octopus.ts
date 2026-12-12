@@ -36,24 +36,52 @@ const SUNK: Record<string, [from: number, to: number]> = { s_oct_create: [0, 46]
 const Z = new THREE.Vector3(0, 0, 1);
 const Y = new THREE.Vector3(0, 1, 0);
 
-/** The dome's radius at each height: it is round about the vertical through `base`. */
+/**
+ * The sculpt has no horizontal rings. Slice its triangles at the eye's height and
+ * project the rig point onto the nearest visible surface, or the rim if it misses.
+ * Index by height once so baking a frame only visits triangles in that strip.
+ */
 function profileOf(dome: THREE.Mesh) {
-  const at = dome.geometry.attributes.position!;
-  const rings = new Map<number, number>();
-  for (let i = 0; i < at.count; i++) {
-    const y = Math.round(at.getY(i) * 100) / 100;
-    rings.set(y, Math.max(rings.get(y) ?? 0, Math.hypot(at.getX(i), at.getZ(i))));
+  const pos = dome.geometry.attributes.position!;
+  const index = dome.geometry.index!;
+  const strips: number[][] = Array.from({ length: REST.height + 1 }, () => []);
+  for (let i = 0; i < index.count; i += 3) {
+    const a = pos.getY(index.getX(i)),
+      b = pos.getY(index.getX(i + 1)),
+      c = pos.getY(index.getX(i + 2));
+    for (let y = Math.floor(Math.min(a, b, c)); y <= Math.max(a, b, c); y++) strips[y]!.push(i);
   }
-  const table = [...rings].sort((a, b) => a[0] - b[0]);
-  return (y: number) => {
-    if (y <= table[0]![0]) return table[0]![1];
-    for (let i = 1; i < table.length; i++) {
-      const [y1, r1] = table[i]!;
-      if (y > y1) continue;
-      const [y0, r0] = table[i - 1]!;
-      return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0);
+  return (y: number, x = 0) => {
+    let left = Infinity,
+      right = -Infinity,
+      depth = -Infinity;
+    for (const i of strips[Math.floor(y)]!) {
+      // A triangle crossing this height cuts a line segment in the XZ plane.
+      let ax = NaN,
+        az = NaN;
+      for (let corner = 0; corner < 3; corner++) {
+        const a = index.getX(i + corner),
+          b = index.getX(i + ((corner + 1) % 3));
+        const ay = pos.getY(a),
+          by = pos.getY(b);
+        if (Math.min(ay, by) > y || Math.max(ay, by) <= y) continue;
+        const t = (y - ay) / (by - ay);
+        const bx = THREE.MathUtils.lerp(pos.getX(a), pos.getX(b), t);
+        const bz = THREE.MathUtils.lerp(pos.getZ(a), pos.getZ(b), t);
+        // The rim at Z = 0 is also the fallback for a rig point outside the sculpt.
+        if ((az <= 0 && bz > 0) || (bz <= 0 && az > 0)) {
+          const rim = THREE.MathUtils.lerp(ax, bx, az / (az - bz));
+          left = Math.min(left, rim);
+          right = Math.max(right, rim);
+        }
+        if ((ax <= x && x < bx) || (bx <= x && x < ax)) {
+          depth = Math.max(depth, THREE.MathUtils.lerp(az, bz, (x - ax) / (bx - ax)));
+        }
+        ax = bx;
+        az = bz;
+      }
     }
-    return 0;
+    return { left, right, depth: Math.max(depth, 0), width: right - left };
   };
 }
 
@@ -88,9 +116,10 @@ const extra: ExtraSpec = {
   },
 
   measure(root) {
-    const radius = profileOf(root.getObjectByName('dome') as THREE.Mesh);
-    const baseRadius = radius(0);
-    const halfWidth = radius(REST.height / 2);
+    const slice = profileOf(root.getObjectByName('dome') as THREE.Mesh);
+    // Measure above the rounded foot, where the sides are fully visible.
+    const baseWidth = slice(8).width;
+    const middleWidth = slice(REST.height / 2).width;
     const eyes = root.getObjectByName('eyes')!;
     eyes.updateMatrix();
     const fromBase = eyes.matrix.clone().invert();
@@ -106,7 +135,7 @@ const extra: ExtraSpec = {
         // Full height, with the ground at `under` on the rest shape. The rig's width is the
         // visible part's, halfway up it.
         const under = REST.height - axis.y;
-        const a = across.x / ((REST.width * radius(under + axis.y / 2)) / halfWidth);
+        const a = across.x / ((REST.width * slice(under + axis.y / 2).width) / middleWidth);
         return { a, b: 0, d: 1, tx: axis.x - a * REST.crownX, ty: -under };
       }
       // Collapsed flat on the ground (s_oct_die's last frame): `crown` has fallen to the puddle's
@@ -118,7 +147,7 @@ const extra: ExtraSpec = {
         const top = front!.clone().sub(base!);
         const peakX = (axis.x + top.x) / 2;
         const tx = -top.x * 0.75;
-        const a = (Math.abs(axis.x) + Math.abs(top.x)) / (2 * baseRadius);
+        const a = (Math.abs(axis.x) + Math.abs(top.x)) / baseWidth;
         return {
           a,
           b: (peakX - tx - a * REST.crownX) / REST.height,
@@ -156,9 +185,9 @@ const extra: ExtraSpec = {
         const rawY0 = (at.y - base.y - fit.ty) / fit.d;
         const rawX0 = (at.x - base.x - fit.tx - fit.b * rawY0) / fit.a;
         const y0 = side > 0 ? Math.max(0, Math.min(rawY0, REST.height)) : rawY0;
-        const r = radius(Math.max(0, Math.min(y0, REST.height)));
-        const x0 = side > 0 ? Math.max(-r, Math.min(rawX0, r)) : rawX0;
-        const z0 = side * Math.sqrt(Math.max(0, r * r - x0 * x0));
+        const { left, right, depth } = slice(THREE.MathUtils.clamp(y0, 1, REST.height - 0.001), rawX0);
+        const x0 = side > 0 && !depth ? THREE.MathUtils.clamp(rawX0, left, right) : rawX0;
+        const z0 = side * depth;
         const pos =
           side > 0
             ? new THREE.Vector3(
@@ -171,8 +200,10 @@ const extra: ExtraSpec = {
         // Its place round the dome: 0 faces the game camera, positive is toward the facing.
         return { eye, pos, shown: side > 0, around: Math.atan2(x0, z0) };
       });
-      // Both pupils look the way the face does, and the face is halfway between the eyes.
-      const face = (placed[0]!.around + placed[1]!.around) / 2;
+      // An inferred eye can be far around the back of the dome. Do not let it
+      // turn the visible pupil out of sight when the Octopus rolls over.
+      const visible = placed.filter(({ shown }) => shown);
+      const face = visible.reduce((angle, eye) => angle + eye.around, 0) / Math.max(1, visible.length);
       const look = eyesTurn.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Y, face - Math.PI / 2));
       for (const { eye, pos, shown } of placed) {
         out[`${eye}.position`] = pos.clone().sub(base).applyMatrix4(fromBase).toArray();
@@ -180,8 +211,8 @@ const extra: ExtraSpec = {
         out[`${eye}.scale`] = shown ? [1, 1, 1] : [0, 0, 0];
       }
 
-      // The tentacle: each bone runs from its rig point to the next, stretched along its length
-      // to reach it. Where the rig does not draw it, it is scaled away.
+      // Each joint carries a section across the tentacle. Where the rig does not
+      // draw it, the whole tentacle is scaled away.
       const chain = CHAIN.map((id) => f.joints[id]);
       const drawn = (joints: typeof chain) =>
         joints[0] !== undefined && joints.some((p) => p!.distanceTo(joints[0]!) > 1e-3);
@@ -195,8 +226,14 @@ const extra: ExtraSpec = {
       if (chain[0]) out['socket_tentacle.position'] = chain[0].clone().sub(base).toArray();
       if (shape)
         BONES.forEach((bone, i) => {
-          const along = shape[i + 1]!.clone().sub(shape[i]!);
-          const length = along.length();
+          // Turn each section perpendicular to the average of the two adjoining
+          // segments. This keeps the full diameter through a tight curl. Linear
+          // skin weights between sections give a quadratic arc when the tangent
+          // reaches halfway to the next joint. The last bone carries the whole tip.
+          const inner = i > 0 && i < BONES.length - 1;
+          const along = shape[i + 1]!.clone().sub(shape[inner ? i - 1 : i]!);
+          const reach = i === BONES.length - 1 ? 1 : 0.5;
+          const length = (along.length() * reach) / (inner ? 2 : 1);
           out[`${bone}.position`] = shape[i]!.clone().sub(shape[0]!).toArray();
           out[`${bone}.quaternion`] = new THREE.Quaternion()
             .setFromAxisAngle(Z, length > 1e-6 ? Math.atan2(-along.x, along.y) : 0)

@@ -146,7 +146,6 @@ Known gaps on the octopus:
   ground, where the sprite's bulk is at the falling crown (frames 3 and 4).
 - **The face does not change.** The shut eyes of `s_oct_create` 48-49 and the X marks of `s_oct_die`
   show as open eyes. An eye the rig marks as inferred is hidden.
-- **The tentacle pinches** where the rig's chain turns sharply (`s_oct_attack` 11 and 12), and its
-  flat bottom is cut by the ground, not closed, where it leaves at a low angle. Both are the model's.
+- **The ground clips the tentacle** where it emerges at a low angle. The clipped section has no cap.
 - **The tentacle is scaled along its length**, not slid out of the ground, so each bone joint is on
   its rig point.
