@@ -436,5 +436,5 @@ bits, UVs to 12 bits (gltf-transform leaves UVs outside 0..1 alone), vertex colo
 weights to 8 bits. In `game:shot` views that shows as single levels of colour.
 
 `bun run perf:models` shows both the source gzip size and the shipped gzip size after the
-same meshopt transform. The download budget applies to the shipped column. Inspect
+same meshopt transform. The model gzip budget applies to the source column. Inspect
 `dist/assets/*.glb` after `bun run build` to check the individual files.
