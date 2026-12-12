@@ -134,6 +134,8 @@ link mid-play on first use.
     cleared in `castTarget`, the rest of the target holds stale pixels from earlier actors: any pass
     that samples `castTarget` must stay strictly inside its cleared rectangle (leaving at least a
     1 px cleared guard ring around the composite/body sample bounds for linear filtering).
+  - For rigid parts, the renderer measures the transformed vertices once per cached pose.
+    This keeps empty corners of rotated boxes from triggering a pass for an off-screen enemy.
   - **What the rectangle must contain:** the posed model's cached per-keyframe 3D bounds (including
     socketed gear such as the Skeleton's sword/shield and the Octopus's skinned tentacle, computed
     lazily on first use and cached per stepped clip time), or the rigid prop's cached 3D bounds

@@ -69,6 +69,20 @@ describe('cast-bounds', () => {
     expect(box.max.y).toBeCloseTo(40);
   });
 
+  test('a turned part entirely off screen does not draw for the empty corner of its local box', () => {
+    const part = new THREE.Mesh(new THREE.BufferGeometry());
+    part.geometry.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute([0, 0, 0, 30, 30, 0, 0, 4, 0], 3),
+    );
+    part.rotation.z = Math.PI / 4;
+    part.updateMatrixWorld(true);
+    const bounds = measureModelBounds(part);
+    const place = new THREE.Matrix4().makeTranslation(-5, -200, 0);
+    expect(isEmptyRect(projectBoundsToScissor(bounds, place, 853, 480, 853, 480))).toBe(true);
+    expect(bounds.max.y).toBeCloseTo(30 * Math.SQRT2);
+  });
+
   test('rotateBoxAround encloses 3D tumble rotation about pivot', () => {
     const box = new THREE.Box3(new THREE.Vector3(-40, 0, -40), new THREE.Vector3(40, 80, 40));
     const pivot = new THREE.Vector3(0, 40, 0);

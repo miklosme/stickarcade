@@ -32,6 +32,17 @@ const TEMP_BOX = new THREE.Box3();
 const TEMP_WORLD_BOX = new THREE.Box3();
 const TEMP_MAT = new THREE.Matrix4();
 const TEMP_SHIFT = new THREE.Vector3();
+const TEMP_VERTEX = new THREE.Vector3();
+
+// Measure once per cached pose. Rotating a part's local box would include empty
+// corners that can trigger a whole actor pass after the mesh has left the screen.
+export function unionRigidBounds(out: THREE.Box3, geometry: THREE.BufferGeometry, matrix: THREE.Matrix4) {
+  const positions = geometry.getAttribute('position');
+  if (!positions) return;
+  for (let i = 0; i < positions.count; i++) {
+    out.expandByPoint(TEMP_VERTEX.fromBufferAttribute(positions, i).applyMatrix4(matrix));
+  }
+}
 
 /** Clamps integer bounds [x0, x1) x [y0, y1) to [0, maxW] x [0, maxH]. */
 export function clampRect(
@@ -112,12 +123,7 @@ export function measureModelBounds(
           }
         }
       } else {
-        if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
-        const gb = mesh.geometry.boundingBox;
-        if (gb && !gb.isEmpty()) {
-          TEMP_BOX.copy(gb).applyMatrix4(mesh.matrixWorld);
-          out.union(TEMP_BOX);
-        }
+        unionRigidBounds(out, mesh.geometry, mesh.matrixWorld);
       }
     }
     for (const child of node.children) visit(child);

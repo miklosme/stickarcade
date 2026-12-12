@@ -85,6 +85,17 @@ for v in bm.verts:
     normals.append(normal)
 finish(dome.data, bm, normals)
 
+# Simplify the smooth dome alone. Keep the 720 eye triangles, pupil UVs and
+# all 1,776 skinned tentacle triangles intact within the 8,336 triangle limit.
+reduce = dome.modifiers.new('Game mesh', 'DECIMATE')
+reduce.ratio = (5840 + .5) / tri_count([dome])
+reduce.use_collapse_triangulate = True
+# Keep the flat contact patch and crown at the heights used by the pose solver.
+free = dome.vertex_groups.new(name='Dome sides')
+free.add([v.index for v in dome.data.vertices if 4 < v.co.z < 84], 1, 'REPLACE')
+reduce.vertex_group = free.name
+bpy.context.view_layer.update()
+
 # Both eyes use the embedded atlas. Their fronts are the original textured
 # shells, each centred on its fitted ball with the pupil along local +X.
 eyes = empty('eyes', (0, 0, 42.25), body, base)

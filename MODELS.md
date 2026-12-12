@@ -253,6 +253,9 @@ the only file.
   backs of the eyes and keeps the original eye fronts and their UVs. The solver takes a
   horizontal slice through the dome mesh at each eye's height to place it on the surface.
   Only visible eyes contribute to the direction of the pupils.
+- A Blender modifier simplifies the sides of the dome to fit the 8,336-triangle budget.
+  It leaves the crown and ground contact patch fixed. The exported dome uses 5,840
+  triangles, the eyes 720 and the skinned tentacle 1,776.
 - The dome and tentacle use glossy blue `jelly`. Both eyes use `eyeWhite` with the supplied
   two-colour pupil mask embedded in the body GLB. The animation baker and tests read the
   PNG with `scripts/glb-loader.ts`. The browser loads it directly from the GLB.
