@@ -1,68 +1,99 @@
-import { afterEach, expect, mock, test } from 'bun:test';
-import { GameAudio } from './audio';
+import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
+import { GameAudio, Takes } from './audio';
+import regions from './effects.json';
 
 const originalContext = globalThis.AudioContext;
 const originalFetch = globalThis.fetch;
-const audio = new GameAudio();
-const gain = { gain: { value: 1 }, connect: mock(() => {}) };
-const source = { buffer: null, connect: mock(() => {}), start: mock(() => {}) };
+const start = mock((_when: number, _at: number, _length: number) => {});
 const decode = mock(async () => ({}) as AudioBuffer);
+const master = { gain: { value: 1 }, connect: () => {} };
+let audio: GameAudio;
 
-function installContext() {
+beforeEach(() => {
+  audio = new GameAudio();
+  globalThis.fetch = mock(async () => new Response(new Uint8Array([1, 2]))) as unknown as typeof fetch;
   globalThis.AudioContext = class {
-    state = 'running';
+    currentTime = 0;
     destination = {};
-    createGain = () => gain;
-    createBufferSource = () => source;
+    gains = 0;
+    createGain = () => (this.gains++ ? { gain: { value: 1 }, connect: () => {} } : master);
+    createDynamicsCompressor = () => ({
+      threshold: {},
+      knee: {},
+      ratio: {},
+      attack: {},
+      release: {},
+      connect: () => {},
+    });
+    createBufferSource = () => ({ playbackRate: { value: 1 }, connect: () => {}, start });
     decodeAudioData = decode;
     resume = async () => {};
+    suspend = async () => {};
     close = async () => {};
   } as unknown as typeof AudioContext;
-}
+});
 
 afterEach(() => {
   audio.dispose();
-  audio.bytes.clear();
-  audio.setEnabled(true);
   decode.mockClear();
-  source.start.mockClear();
+  start.mockClear();
   globalThis.AudioContext = originalContext;
   globalThis.fetch = originalFetch;
 });
 
-test('sounds loaded after an early unlock are decoded and playable by default', async () => {
-  installContext();
-  let finish!: () => void;
-  const pending = new Promise<void>((resolve) => {
-    finish = resolve;
-  });
-  globalThis.fetch = mock(async () => {
-    await pending;
-    return new Response(new Uint8Array([1, 2]));
-  }) as unknown as typeof fetch;
+test('one fetch and decode after early unlock, including the first click', async () => {
   const loading = audio.preload();
   audio.unlock();
+  audio.play('start');
   expect(decode).not.toHaveBeenCalled();
-  finish();
   await loading;
-  expect(audio.buffers.size).toBeGreaterThan(0);
-  audio.play(['snd_swing1']);
-  expect(source.start).toHaveBeenCalledTimes(1);
+  expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+  expect(decode).toHaveBeenCalledTimes(1);
+  const [offset, duration] = regions.start[0]!;
+  expect(start).toHaveBeenCalledWith(0, offset! / 1000, duration! / 1000);
 });
 
-test('unlock decodes preloaded audio, and muting silences current and future effects', async () => {
-  installContext();
-  audio.bytes.set('snd_swing1', new ArrayBuffer(2));
+test('unlock decodes a preloaded bank and mute and visibility silence effects', async () => {
+  await audio.preload();
   audio.unlock();
   await Promise.resolve();
-  audio.play(['snd_swing1']);
-  expect(source.start).toHaveBeenCalledTimes(1);
+  audio.play('punchAir');
+  expect(start).toHaveBeenCalledTimes(1);
   audio.setEnabled(false);
-  expect(gain.gain.value).toBe(0);
-  audio.play(['snd_swing1']);
-  expect(source.start).toHaveBeenCalledTimes(1);
+  expect(master.gain.value).toBe(0);
+  audio.play('kick');
   audio.setEnabled(true);
-  expect(gain.gain.value).toBe(1);
-  audio.play(['snd_swing1']);
-  expect(source.start).toHaveBeenCalledTimes(2);
+  expect(master.gain.value).toBe(1);
+  audio.setHidden(true);
+  audio.play('kick');
+  expect(start).toHaveBeenCalledTimes(1);
+  audio.setHidden(false);
+  audio.play('kick');
+  expect(start).toHaveBeenCalledTimes(2);
+});
+
+test('simultaneous duplicate layers are suppressed without losing the target', async () => {
+  await audio.preload();
+  audio.unlock();
+  await Promise.resolve();
+  audio.play('kick');
+  audio.play('bean');
+  audio.play('kick');
+  for (let i = 0; i < 13; i++) audio.play('debris');
+  expect(start).toHaveBeenCalledTimes(3);
+});
+
+test('grass uses every take in each bag and never repeats across bags', () => {
+  const takes = new Takes();
+  let last: number[] | undefined;
+  for (let i = 0; i < 50; i++) {
+    const used = new Set<number>();
+    for (const _ of regions.grass) {
+      const take = takes.next('grass');
+      expect(take).not.toEqual(last);
+      last = take;
+      used.add(take[0]!);
+    }
+    expect(used.size).toBe(12);
+  }
 });

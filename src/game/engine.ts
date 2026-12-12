@@ -504,7 +504,8 @@ export class Game {
     this.board.persist();
     this.mode = 'scores';
   }
-  kill(e: Actor, byKick = false) {
+  // The projectile kind is only for sound. byKick still means the player's kick.
+  kill(e: Actor, byKick = false, _projectile?: 'wheel' | 'sheepball') {
     if (!e.alive || !isEnemy(e)) return;
     e.alive = false;
     const add = (this.bonus > 0 ? 200 : 100) * this.combo;
@@ -900,14 +901,14 @@ export class Game {
         for (const o of living) {
           if (!o.alive || !o.sprite || !overlaps(e, o)) continue;
           if (e.kind === 'wheel') {
-            if (isEnemy(o)) this.kill(o);
+            if (isEnemy(o)) this.kill(o, false, e.kind);
             if (o.kind === 'box' && !o.kicked) this.breakBox(o);
           } else if (isEnemy(o) && (o.sx !== e.sx || o.kind === 'sheep' || o.sprite === 's_oct_create')) {
             e.vx = -15 * Math.sign(e.vx);
             e.vy = -15;
             e.alphaLoss = 0.1;
             e.alpha -= e.alphaLoss;
-            if (o.kind !== 'warrior') this.kill(o);
+            if (o.kind !== 'warrior') this.kill(o, false, e.kind);
             break;
           }
         }

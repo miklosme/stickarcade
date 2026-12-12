@@ -52,7 +52,7 @@ frames like this one ([STAGE.md](STAGE.md))._
 
 ## The idea
 
-It stays the same 2D game. Only the graphics change.
+The gameplay stays the same. The graphics, sound effects and music are new.
 
 - **Stays exactly as it is:** the gameplay. The simulation, coordinate system, collision masks,
   hitboxes, hit frames, timers and animation frame counts are the original's, because the game is
@@ -135,10 +135,26 @@ keeps the scoreboard and last player name. Keys: `stickarcade.highscores.v1` and
 `stickarcade.player-name`. Scores are local to this browser and origin. If storage
 is unavailable, the current session remains playable with an in-memory board.
 
+## Sound effects
+
+The game plays one-shots from `public/assets/effects.mp3`. To edit a sound, change its recipe
+in [scripts/sfx-build.ts](scripts/sfx-build.ts) and run `bun run sfx:build` with FFmpeg and
+libmp3lame installed. Commit the MP3 and its clip times in `src/game/effects.json` together.
+Both are included in the repository so normal builds need no audio tools.
+
+[SoundGame](src/game/sound-game.ts) listens to the original simulation steps. A swing plays
+once when its animation reaches frame 3. A landed strike adds a punch or kick and the sound
+of what it hit. Each enemy has its own take on the Original's three hit recordings. The saw
+wheel adds a short metallic rip to each of those impacts. Grass steps
+draw from twelve shuffled takes. [GameAudio](src/game/audio.ts) keeps that shuffle independent
+of gameplay randomness and plays the effects through the same mute control as the music.
+
 ## Fidelity and source mapping
 
-The original GameMaker project is archived in `vendor/StickArcade.gmz`. All artwork, animation
-frames, sound effects, bitmap fonts, menus, and HUD graphics come from it. The game is built with
+The original GameMaker project is archived in `vendor/StickArcade.gmz`. It supplies the
+reference sprites, animation frames, bitmap fonts, menus and HUD graphics. Its WAVs remain
+in `public/assets/audio/`. The effects build layers new sounds over the five original crate
+landings and four crate breaks. The game is built with
 Vite, React, and React Three Fiber.
 
 See [PORTING.md](PORTING.md) for numerical contracts, original source paths,
