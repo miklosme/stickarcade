@@ -444,6 +444,12 @@ the menu palette from 13:30 to 16:00 and stays there through 18:15. It blends in
 by 20:15. At `DAY_CYCLE.goldenScore` the softer palette fades out over six seconds, giving
 the rest of the run golden afternoons. Local lights work throughout. There is no clock on the HUD.
 
+The Stage, Cast and spinning planks share the same `Daylight.menu` weight. At full weight
+the Cast uses the original soft key (`#ffe9c2` at 2.32), each material's own rim colour and
+untinted sky reflections. The planks keep their matte bevel lighting. The sun still moves
+and the Trees still cast shade. Compare `bun run game:shot light-clear light-golden` for
+the same poses and sun position before and after the score unlock.
+
 `SkyClock` uses the elapsed `Game.tickCount` since Play minus `Game.tutorialTicks`.
 The sky holds while a lesson or the Nag is visible and resumes between lessons without
 catching up. It tracks the player identity across
@@ -534,7 +540,7 @@ against its reference. Needs `google-chrome` and ImageMagick (`magick`).
 bun run game:shot [--out DIR] [--all-frames] [view ...]
 ```
 
-Default output directory is `.cache/shot`. Omitting `view` runs all 64 views. A group name (`scenes`,
+Default output directory is `.cache/shot`. Omitting `view` runs all 66 views. A group name (`scenes`,
 `anim`, `light`, `live`, `ui`) expands to every view in that group. `--all-frames` makes an `anim-<sprite>` view
 show every frame of its animation, not eight of them.
 
@@ -548,7 +554,7 @@ show every frame of its animation, not eight of them.
 | `faces`                                                                                                                                                           | `scenes` | The stickman's ten expressions, then his gaze (ahead, behind, up), a glare, a blink and a glare facing left                                                                                                                                                                                     | Each row of the game above the same row in 2D        |
 | `mud`                                                                                                                                                             | `scenes` | Bean ground splash progression (`frame` 0, 2, 5, 10 and mirrored `sx = -1`) and uniform alpha fade (`1.0, 0.6, 0.3, 0.12`)                                                                                                                                                                      | Each row of the game above the same row in 2D        |
 | `anim-<sprite>` (27 views)                                                                                                                                        | `anim`   | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left                                                                                                                                                                                    | Each row of the game above the same row in 2D        |
-| `light-dawn`, `light-noon`, `light-sunset`, `light-horizon`, `light-night`, `light-aurora` (6 views) | `light` | Same Cast across the sky cycle including the handoff at 22:00 and the high-score aurora | Game above the 2D reference |
+| `light-dawn`, `light-noon`, `light-golden`, `light-sunset`, `light-horizon`, `light-night`, `light-aurora` (7 views) | `light` | Same Cast across the sky cycle including the golden afternoon, the handoff at 22:00 and the high-score aurora | Game above the 2D reference |
 | `light-clear`, `light-peek`, `light-hidden`, `light-glow`, `light-aura`, `light-barn`, `light-wheel` (7 views)                                                    | `light`  | The light system: the sun clear of the trees, peeking past a crown and hidden behind it, with Skeletons across the screen and in the shade; the glow lights; the Stickman's auras (Immortal, bonus, both); the barn's roof crossing the sun at three camera positions; the wheel at four angles | Game above its 2D picture, which has no light system |
 | `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI)                                                                                            | `live`   | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD                                                                                                                                                               | Game above its 2D picture                            |
 | `ui-menu`, `ui-pause`, `ui-scores`, `ui-hud`, `ui-tutorial-swipe`, `ui-stick`, `ui-tutorial-attack`, `ui-tutorial-keys-move`, `ui-tutorial-keys-attack` (9 views) | `ui`     | Fixed UI screens (title menu, pause screen, scoreboard, main HUD + power-up timers, the touch Thumbstick held down, its reminder and the tutorial run's Nag, touch and keyboard tutorial prompts)                                                                                                                       | Each screen of the game above its 2D picture         |

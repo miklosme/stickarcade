@@ -33,7 +33,7 @@ export interface Daylight {
   night: number;
   dusk: number;
   noon: number;
-  /** Weight of the menu's softer daylight on the sky, scenery and flare. */
+  /** Weight of the menu's softer daylight on the Stage, Cast, planks and flare. */
   menu: number;
   aurora: number;
   /** Restore colour from the death fade while leaving the Scoreboard. */

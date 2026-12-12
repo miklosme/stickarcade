@@ -100,12 +100,41 @@ export interface CastLight {
 
 // Surface materials have warm rim colours of their own. The moon's rim compensates for that
 // bias so even the golden edge of black rubber turns ice blue. All interpolation is linear RGB.
-const SUN = { color: new THREE.Color(0xffd18c), rim: new THREE.Vector4(2.15, 1.53, 0.85) };
+// The painted afternoon uses the original key and the materials' own rims, without a gold boost.
+const MENU = { color: new THREE.Color(0xffe9c2), intensity: 2.32, rim: new THREE.Vector4(1, 1, 1) };
+const SUN = { color: new THREE.Color(0xffd18c), intensity: 3.42, rim: new THREE.Vector4(2.15, 1.53, 0.85) };
 const NOON = { color: new THREE.Color(0xfff4dd), rim: new THREE.Vector4(1.9, 1.78, 1.6) };
 const DUSK = { color: new THREE.Color(0xff9879), rim: new THREE.Vector4(2.65, 1.1, 0.83) };
 const MOON = { color: new THREE.Color(0xa6ceff), rim: new THREE.Vector4(0.61, 1.44, 3.64) };
 const DUSK_SKY = new THREE.Vector4(0.93, 0.78, 1.02, 0);
 const NIGHT_SKY = new THREE.Vector4(0.66, 0.79, 1.12, 1);
+const DAY_SKY = new THREE.Vector4(1, 1, 1, 0);
+
+/** Match the Stage's final palette blend, including during sunset and the six-second score fade. */
+export function setCastDaylight(
+  daylight: Daylight | undefined,
+  key: THREE.DirectionalLight,
+  rim: THREE.Vector4,
+  sky: THREE.Vector4,
+) {
+  const { night = 0, dusk = 0, noon = 0, strength = 1, menu = 1 } = daylight ?? {};
+  key.color
+    .copy(SUN.color)
+    .lerp(NOON.color, noon)
+    .lerp(DUSK.color, dusk)
+    .lerp(MOON.color, night)
+    .lerp(MENU.color, menu);
+  const intensity = SUN.intensity - 0.36 * noon - 0.58 * night;
+  key.intensity = THREE.MathUtils.lerp(intensity, MENU.intensity, menu) * strength;
+  rim
+    .copy(SUN.rim)
+    .lerp(NOON.rim, noon)
+    .lerp(DUSK.rim, dusk)
+    .lerp(MOON.rim, night)
+    .lerp(MENU.rim, menu)
+    .setW(strength);
+  sky.copy(DAY_SKY).lerp(DUSK_SKY, dusk).lerp(NIGHT_SKY, night).lerp(DAY_SKY, menu);
+}
 
 // Every Cast material shares the sky and shade for this frame. Each actor gets its own light
 // direction, glint position and nearby lights immediately before its draw (lightActor).
@@ -113,9 +142,9 @@ const castLight = {
   /** Where the sun's light comes from (+X right, +Y up, +Z to the camera). */
   uCastSunDir: { value: new THREE.Vector3(0.42, 0.86, 0.28).normalize() },
   /** Linear rim colour multiplier and direct light strength at the horizon. */
-  uCastKey: { value: SUN.rim.clone() },
+  uCastKey: { value: MENU.rim.clone() },
   /** Linear colour of the sky reflected in the body and steel, and the moonlit fraction. */
-  uCastSky: { value: new THREE.Vector4(1, 1, 1, 0) },
+  uCastSky: { value: DAY_SKY.clone() },
   uCastSkyDir: { value: new THREE.Vector3(-0.62, 0.75, 0.22).normalize() },
   /** The trees' picture, and from a screen point (game px) to the texel of it that shades the point. */
   uCastShadeMap: { value: null as THREE.Texture | null },
@@ -1128,7 +1157,7 @@ export class CastRenderer {
   private propData = new WeakMap<PreparedModel, CachedFrameData>();
   /** The light of the frame being drawn; null draws the Cast lit as the Stage is painted. */
   private light: CastLight | null = null;
-  private key = new THREE.DirectionalLight(SUN.color, 3.42);
+  private key = new THREE.DirectionalLight(MENU.color, MENU.intensity);
   private fill = new THREE.HemisphereLight(0xd8e8f4, 0x7c7b72, 0.5);
   private lastCameraRight = VIEW_WIDTH;
 
@@ -1227,18 +1256,10 @@ export class CastRenderer {
   beginFrame(light: CastLight | null = null) {
     this.light = light;
     const u = castLight;
-    const { night = 0, dusk = 0, noon = 0, strength = 1 } = light?.daylight ?? {};
-    this.key.color.copy(SUN.color).lerp(NOON.color, noon).lerp(DUSK.color, dusk).lerp(MOON.color, night);
-    this.key.intensity = (3.42 - 0.36 * noon - 0.58 * night) * strength;
+    const { night = 0, strength = 1 } = light?.daylight ?? {};
+    setCastDaylight(light?.daylight, this.key, u.uCastKey.value, u.uCastSky.value);
     // Hand the light to the hemisphere as the disc sets, keeping faces bright at the handoff.
     this.fill.intensity = 0.5 + 0.12 * night + 1.25 * (1 - strength);
-    u.uCastKey.value
-      .copy(SUN.rim)
-      .lerp(NOON.rim, noon)
-      .lerp(DUSK.rim, dusk)
-      .lerp(MOON.rim, night)
-      .setW(strength);
-    u.uCastSky.value.set(1, 1, 1, 0).lerp(DUSK_SKY, dusk).lerp(NIGHT_SKY, night);
 
     // Follow the key across the sky with the existing environment reflection and let sky fill
     // catch the opposite edge. Fade to the same neutral direction at both ends of each arc.

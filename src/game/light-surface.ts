@@ -75,7 +75,7 @@ void main(){
   bool wheel=abs(texpage-${wheel}.)<.5;
   bool plank=texpage>${firstStage + stageNames.length - 0.5};
   vec4 paint=vec4(1.);
-  float night=daylight.x, dusk=daylight.y, noon=daylight.z, menu=plank?0.:daylight.w;
+  float night=daylight.x, dusk=daylight.y, noon=daylight.z, menu=daylight.w;
   float strength=skyTime.x;
   if(abs(texpage-${sky}.)<.5){
     vec3 sky=vec3(0.);
@@ -115,8 +115,8 @@ void main(){
   float shadow=coverage();
   if(paint.a<.002) discard;
   // Fast path for title screen and unlit menu-palette afternoon: skip normal-map fetch & sun math
-  // on all non-wheel Stage layers when no local glow lights are active.
-  if(menu==1. && lightCount==0 && !wheel){
+  // except on rotating surfaces, which always need their normal maps.
+  if(menu==1. && lightCount==0 && !wheel && !plank){
     vec3 title=paint.rgb;
     if(abs(texpage-${page('ground')}.)<.5) title*=mix(vec3(1.),vec3(.6,.74,.64),shadow);
     else if(abs(texpage-${page('tower')}.)<.5) title*=mix(vec3(1.),shadowTint,shadow);
@@ -141,17 +141,26 @@ void main(){
   // The title retains its original painted surfaces, Wheel sheen and tree tint.
   vec3 title=paint.rgb;
   if(menu>0.){
-    if(wheel){
+    if(wheel||plank){
       vec2 dir=normalize(mix(vec2(.42,.86),vec2(toward.x,max(toward.y,.25))*.957,.55));
       float edge=clamp(length(n.xy)/.95,0.,1.);
       float face=dot(n.xy,dir)/max(.001,length(n.xy));
       vec3 amber=vec3(.55,.50,.36);
-      float gloss=field.b;
-      float lit=edge*smoothstep(.1,.7,face)*.85*mix(.55,1.,smoothstep(0.,.4,gloss));
-      title+=(title*amber*1.5+amber*.07)*(1.-title)*lit;
-      title*=1.-vec3(.64,.7,.73)*edge*smoothstep(.08,.66,-face)*.5;
-      float mirror=max(dot(n,normalize(vec3(dir*.957,1.28))),0.);
-      title+=mix(amber,title*amber*2.,.35)*pow(mirror,mix(8.,30.,gloss))*2.2*gloss*gloss;
+      float lit=edge*smoothstep(.1,.7,face);
+      float shade=edge*smoothstep(.08,.66,-face);
+      vec3 lift=title*amber*1.5+amber*.07;
+      if(plank){
+        // Matte wood catches the soft sun in its own colour, without the Wheel's gloss.
+        title+=min(lift,1.-title)*lit*.7;
+        title*=1.-vec3(.64,.7,.73)*shade*.78;
+      }else{
+        float gloss=field.b;
+        lit=lit*.85*mix(.55,1.,smoothstep(0.,.4,gloss));
+        title+=lift*(1.-title)*lit;
+        title*=1.-vec3(.64,.7,.73)*shade*.5;
+        float mirror=max(dot(n,normalize(vec3(dir*.957,1.28))),0.);
+        title+=mix(amber,title*amber*2.,.35)*pow(mirror,mix(8.,30.,gloss))*2.2*gloss*gloss;
+      }
     }else if(abs(texpage-${page('ground')}.)<.5){
       title*=mix(vec3(1.),vec3(.6,.74,.64),shadow);
     }else if(abs(texpage-${page('tower')}.)<.5) title*=mix(vec3(1.),tint,shadow);
