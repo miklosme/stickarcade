@@ -233,3 +233,26 @@ test('sheep: on the frame it was built on, the posed model is the exported one',
   });
   expect(seen).toBe(CLOSED_MESHES);
 });
+
+test('sheep: the hooves keep moving through the repeated last drawing and across the loop', async () => {
+  const root = await load();
+  const rest = prepareModel(root, spec);
+  const baked = bakeAnimation(character, rest, 's_sheep_run', 'flat');
+  expect(character.rig.animations.s_sheep_run![12]).toEqual(character.rig.animations.s_sheep_run![11]!);
+  const mixer = new THREE.AnimationMixer(root);
+  const action = mixer.clipAction(baked.clip).play();
+  const shin = rest.bones.find((bone) => bone.spec.part === 'nearBackLowerLeg')!;
+  const end = root.getObjectByName('nearBackLowerLeg_stretch')!;
+  let last: THREE.Vector3 | undefined;
+  for (let frame = 11; frame <= 13; frame += 0.25) {
+    action.time = frame;
+    mixer.update(0);
+    const hoof = end.localToWorld(new THREE.Vector3(0, shin.length, 0));
+    if (last) {
+      expect(hoof.y).toBeLessThan(last.y);
+      expect(hoof.distanceTo(last)).toBeLessThan(2.5);
+    }
+    last = hoof;
+  }
+  expect(last!.distanceTo(baked.poses[0]!.joints.nearBackHoof!)).toBeLessThan(0.01);
+});

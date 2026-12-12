@@ -64,6 +64,7 @@ export interface RigSpec {
     origin: { x: number; y: number },
     mode: DepthMode,
     meta?: FrameMeta,
+    sample?: PoseSample,
   ) => SolvedPose;
   /**
    * Animations whose drawing moves unevenly (the skeleton's run), played on a smooth curve through
@@ -261,6 +262,13 @@ export function liftPose(
   return joints;
 }
 
+/** Procedural solvers also need the time of a pose interpolated between rig drawings. */
+export interface PoseSample {
+  name: string;
+  frame: number;
+  count: number;
+}
+
 /** Solves one pose. `meta` carries the frame's squash of a drawn circle (the head on impact). */
 export function solvePose(
   rest: Rest,
@@ -268,9 +276,10 @@ export function solvePose(
   origin: { x: number; y: number },
   mode: DepthMode,
   meta?: FrameMeta,
+  sample?: PoseSample,
 ): SolvedPose {
   const { spec } = rest;
-  if (spec.solve) return spec.solve(rest, pose, origin, mode, meta);
+  if (spec.solve) return spec.solve(rest, pose, origin, mode, meta, sample);
   const joints = liftPose(rest, pose, origin, mode);
   const parts: Record<string, SolvedPart> = {};
   /** Part → its orientation in model space. */
@@ -335,12 +344,10 @@ export interface ModelSetup {
 export interface ExtraFrame {
   /** The animation. */
   name: string;
-  /** Frame number in the original sprite. */
+  /** Frame number in the original sprite. Fractional on a smooth curve. */
   frame: number;
   /** The rig's joints in model space. The solver may set the depth (z) of the joints it places. */
   joints: Record<string, THREE.Vector3>;
-  /** The joints of every frame of the animation, by frame number. */
-  all: Record<string, THREE.Vector3>[];
   meta?: FrameMeta;
 }
 

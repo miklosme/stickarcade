@@ -59,15 +59,20 @@ test('octopus: the dome stays on the ground and near the rig’s half-height poi
   await everyFrame((root, name, frame, joints) => {
     const dome = root.getObjectByName('dome')!;
     const m = dome.matrixWorld.elements;
-    // The bottom is level: what is across the dome stays across it, in the game plane and in depth.
-    expect(m[1]).toBe(0);
     expect(m[2]).toBe(0);
-    // Round seen from above: as deep as it is wide.
-    expect(m[10]).toBeCloseTo(m[0]!, 9);
+    // Always as deep as it is wide, even when rolling over.
+    expect(m[10]).toBeCloseTo(Math.hypot(m[0]!, m[1]!), 6);
+    if (name === 's_oct_die') {
+      // The body rotates with the drawn cross-section, but both ends of the foot
+      // stay below the ground clip. On the last frame the puddle is level again.
+      const rise = frame === 5 ? 0 : joints.front!.y - joints.back!.y;
+      expect(m[1]! * 76).toBeCloseTo(rise, 4);
+      for (const x of [-38, 38]) expect(dome.localToWorld(new THREE.Vector3(x, 0, 0)).y).toBeLessThan(0);
+      return;
+    }
+    expect(m[1]).toBe(0);
     // The sunk frames show the top of the dome only; its half height is under the ground.
     if (name === 's_oct_create' && frame <= 46) return;
-    // Tipped over, the rig's cross-section turns with the body and the model's stays level.
-    if (name === 's_oct_die') return;
     for (const side of ['back', 'front'] as const) {
       const on = dome.localToWorld(new THREE.Vector3(...section[side], 0));
       worst = Math.max(worst, Math.hypot(on.x - joints[side]!.x, on.y - joints[side]!.y));
@@ -185,4 +190,52 @@ test('octopus: crown is exact when upright and the flat death puddle sits on the
   });
   expect(sawCollapsed).toBe(1);
   expect(worstCrown).toBeLessThan(0.01);
+});
+
+test('octopus: eyes pop then squeeze shut as the dome rolls into a puddle', async () => {
+  const root = await load();
+  const baked = bakeAnimation(model.character, prepareModel(root, model.spec), 's_oct_die', 'flat');
+  const mixer = new THREE.AnimationMixer(root);
+  const action = mixer.clipAction(baked.clip).play();
+  const dome = root.getObjectByName('dome')!;
+  const eye = root.getObjectByName('nearEye')!;
+  let previousHeight = Infinity;
+  for (let frame = 0; frame <= 5; frame += 0.25) {
+    action.time = frame;
+    mixer.update(0);
+    root.updateMatrixWorld(true);
+    if (frame === 1) expect(eye.scale.y).toBeGreaterThan(1.4);
+    if (frame === 3.5) expect(eye.scale.y).toBeLessThan(0.3);
+    if (frame === 5) expect(eye.scale.y).toBe(0);
+    // No flips or sudden switch of crown and puddle landmarks during the collapse.
+    expect(dome.matrixWorld.determinant()).toBeGreaterThan(0);
+    const height = dome.localToWorld(new THREE.Vector3(-0.5, 85, 0)).y;
+    expect(height).toBeLessThan(previousHeight);
+    previousHeight = height;
+  }
+});
+
+test('octopus: the tentacle follows a curved sweep through the frame 13 hit', async () => {
+  const root = await load();
+  const baked = bakeAnimation(model.character, prepareModel(root, model.spec), 's_oct_attack', 'flat');
+  const mixer = new THREE.AnimationMixer(root);
+  const action = mixer.clipAction(baked.clip).play();
+  const tip = (frame: number) => {
+    action.time = frame;
+    mixer.update(0);
+    root.updateMatrixWorld(true);
+    return model.spec.extra!.locate!(root, 'tentacleTip')!;
+  };
+  // The tip is already travelling forward before the whip extends, then rounds the top
+  // of the arc, rather than snapping straight down at the hit.
+  const before = tip(12.75),
+    hit = tip(13),
+    after = tip(13.25);
+  expect(hit.distanceTo(baked.poses[13]!.joints.tentacleTip!)).toBeLessThan(0.01);
+  expect(before.x).toBeLessThan(hit.x);
+  expect(after.x).toBeGreaterThan(hit.x);
+  expect(before.y).toBeGreaterThan(hit.y);
+  expect(after.y).toBeLessThan(hit.y);
+  tip(4.75);
+  expect(root.getObjectByName('tentacleRig')!.scale.x).toBe(0);
 });

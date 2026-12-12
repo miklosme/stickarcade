@@ -5,18 +5,20 @@
 //   - only painted grass pixels are darkened (never the bushes, sky, or Cast legs in gaps);
 //   - the bright yellow grass lip face (y >= 374) stays clean and un-barred, matching the concept
 //     frames (`scene-action.webp`, `scene-crate-burst.webp`);
-//   - poses are read from the exact stepped whole-frame `SolvedPose` that `CastRenderer` draws, so
+//   - poses are sampled on the same timeline as the Cast, so
 //     shadows stay in lockstep with the 3D models and respect hidden/sunk parts (`scale ≈ 0`);
 //   - overlapping shadows combine smoothly via `max` without crushing to black;
 //   - the shadow keeps a cool-olive green hue on the yellow-green grass, never black or grey;
 //   - `GameRenderer.sprites = true` skips this pass completely, keeping 2D frames pixel-identical.
 import * as THREE from 'three';
+import type { BakedAnimation } from '../anim/clip';
+import { forEachSkeletonPiece } from '../anim/skeleton-debris';
 import { beanDeathField } from '../anim/bean';
 import type { SolvedPose } from '../anim/solve';
 import { clamp, GROUND } from './assets';
 import type { CastLibrary, PreparedModel } from './cast';
 import type { Actor, Game } from './engine';
-import { actorScreenX } from './motion';
+import { actorAngle, actorFrame, actorScreenX, actorY, castSprite, smoothPose } from './motion';
 import { stage } from './stage';
 
 export interface ContactShadow {
@@ -263,6 +265,10 @@ function collectBipedDeathShadow(
     spans.push({ minX: p[0] - radius * 0.7, maxX: p[0] + radius * 0.7, minY, maxY });
   }
 
+  clusterShadows(spans, alpha, out);
+}
+
+function clusterShadows(spans: PieceSpan[], alpha: number, out: ContactShadow[]) {
   if (!spans.length) return;
 
   // Cluster pieces along X so scattered debris never bridges a wide shadow across empty grass.
@@ -475,6 +481,23 @@ function collectSheepShadow(
   makeShadow(minX - 2, maxX + 2, height, 0.22, alpha, 10, out);
 }
 
+// Interpolate the contact landmarks between the same baked keys the mixer samples.
+// Alternate loops swap near/far limbs, leaving the footprint unchanged.
+function shadowPose(anim: BakedAnimation, frame: number): SolvedPose {
+  const index = Math.floor(frame);
+  const pose = anim.poses[index]!;
+  if (Number.isInteger(frame) || !smoothPose(anim.name)) return pose;
+  const keys = anim.curveJoints;
+  const time = Math.min(frame, anim.clip.duration) * (keys ? (keys.length - 1) / anim.clip.duration : 1);
+  const i = Math.floor(time);
+  const a = keys ? keys[i]! : pose.joints;
+  const b = keys ? keys[i + 1] : anim.poses[(i + 1) % anim.poses.length]?.joints;
+  if (time === i || !b) return { ...pose, joints: a };
+  const joints: SolvedPose['joints'] = {};
+  for (const id in a) joints[id] = b[id] ? a[id]!.clone().lerp(b[id]!, time - i) : a[id]!;
+  return { ...pose, joints };
+}
+
 function collectActorShadow(
   e: Actor,
   g: Game,
@@ -484,58 +507,71 @@ function collectActorShadow(
 ) {
   if (!e.visible || !e.alive || e.alpha <= 0 || e.sx === 0 || e.sy === 0 || !e.sprite) return;
   const drawX = actorScreenX(g, e);
-  const cull = e.sprite === 's_bean_die' ? 240 : 160;
+  const drawY = actorY(g, e);
+  const cull = e.sprite === 's_bean_die' || e.sprite === 's_skeleton_die' ? 240 : 160;
   if (drawX < -cull || drawX > g.width + cull) return;
 
   // Saw wheel: thin circular disc touching the ground at its bottom tangent chord (radius 45, engine.ts).
   if (e.kind === 'wheel' || e.sprite === 's_powerup_wheel') {
     const radius = 45 * Math.abs(e.sy);
-    const height = Math.max(0, GROUND - (e.y + radius));
+    const height = Math.max(0, GROUND - (drawY + radius));
     const halfW = 20 * Math.abs(e.sx);
     makeShadow(drawX - halfW, drawX + halfW, height, 0.6, e.alpha, 13, out);
     return;
   }
 
-  const entry = library.bySprite.get(e.sprite);
+  const sprite = castSprite(e);
+  const entry = library.bySprite.get(sprite);
   if (!entry || !entry.anim || !entry.model.spec) return;
 
   const { model, anim } = entry;
-  // Exact stepped whole-frame pose matching `steppedClipTime` in `CastRenderer.renderActor`.
-  const frameIdx = Math.floor(Math.max(0, e.frame)) % anim.count;
-  const pose = anim.poses[frameIdx]!;
-  const rad = (e.angle * Math.PI) / 180;
+  const frame = Math.max(0, actorFrame(g, e, sprite)) % anim.count;
+  const rad = (actorAngle(g, e) * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
 
+  if (sprite === 's_skeleton_die') {
+    const spans: PieceSpan[] = [];
+    forEachSkeletonPiece(e.id, frame, (x, y, halfW, halfH) => {
+      const [cx, cy] = toScreen(x, y, drawX, drawY, e.sx, e.sy, cos, sin);
+      const w = halfW * Math.abs(e.sx);
+      const h = halfH * Math.abs(e.sy);
+      if (cy - h <= GROUND - 6 && cy + h >= GROUND - 55)
+        spans.push({ minX: cx - w, maxX: cx + w, minY: cy - h, maxY: cy + h });
+    });
+    clusterShadows(spans, e.alpha, out);
+    return;
+  }
+  const pose = shadowPose(anim, frame);
   switch (model.id) {
     case 'models/crate':
-      collectCrateShadow(pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
+      collectCrateShadow(pose, drawX, drawY, e.sx, e.sy, cos, sin, e.alpha, out);
       break;
     case 'models/stickman':
     case 'models/skeleton':
-      collectBipedShadow(model, e.sprite, pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
+      collectBipedShadow(model, sprite, pose, drawX, drawY, e.sx, e.sy, cos, sin, e.alpha, out);
       break;
     case 'models/octopus':
-      collectOctopusShadow(pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
+      collectOctopusShadow(pose, drawX, drawY, e.sx, e.sy, cos, sin, e.alpha, out);
       break;
     case 'models/bean':
       collectBeanShadow(
-        e.sprite,
-        frameIdx,
+        sprite,
+        Math.floor(frame),
         pose,
         drawX,
-        e.y,
+        drawY,
         e.sx,
         e.sy,
         cos,
         sin,
         e.alpha,
         out,
-        e.sprite === 's_bean_die' ? beanFlightOf?.(e) : undefined,
+        sprite === 's_bean_die' ? beanFlightOf?.(e) : undefined,
       );
       break;
     case 'models/sheep':
-      collectSheepShadow(e.sprite, pose, drawX, e.y, e.sx, e.sy, cos, sin, e.alpha, out);
+      collectSheepShadow(sprite, pose, drawX, drawY, e.sx, e.sy, cos, sin, e.alpha, out);
       break;
   }
 }

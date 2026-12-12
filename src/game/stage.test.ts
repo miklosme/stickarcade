@@ -40,6 +40,12 @@ describe('painted Stage coverage under camera shake', () => {
   });
 });
 
+test('the leaf card waits for every tree and bush painting when regenerating the Stage', () => {
+  const leaves = jobs.find((job) => job.name === 'leaves')!;
+  const sources = jobs.filter((job) => /^(trees|bushes)(-|$)/.test(job.name));
+  expect(readsFrom(leaves).sort()).toEqual(sources.map((job) => job.name).sort());
+});
+
 test('stage:art jobs never read from each other in a cycle', () => {
   const reads = new Map(
     jobs.map((j) => [j.name, readsFrom(j).filter((dep) => jobs.some((o) => o.name === dep))]),

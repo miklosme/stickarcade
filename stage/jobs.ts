@@ -110,12 +110,22 @@ const HEDGE =
 /** The pieces a job paints from: its `stage/art/<piece>.webp` and `extend:<piece>:` refs. */
 export function readsFrom(job: Job) {
   return job.refs.flatMap((r) => {
+    if (r === 'card:leaves') return ['trees', 'trees-more', 'bushes', 'bushes-left', 'bushes-right'];
     const m = r.match(/^stage\/art\/([\w-]+)\.webp$/) ?? r.match(/^extend:([\w-]+):/);
     return m ? [m[1]!] : [];
   });
 }
 
 export const jobs: Job[] = [
+  {
+    name: 'leaves',
+    refs: ['card:leaves'],
+    key: 'magenta',
+    model: FOLIAGE_MODEL,
+    prompt: `Edit this exact sprite sheet for a polished stylized 3D mobile game. This is a material change ONLY. Match the exact layout of image 1 pixel for pixel. Preserve all five tree trunks and branches, their silhouette, and every existing sunlit and shaded mass on every tree and on both horizontal strips of near bushes. Preserve the existing sizes, the gaps, and all margins. Flat uniform magenta (#ff00ff) stays flat magenta, all the way around every shape.
+
+The tree crowns and bushes look like shiny plastic balls. Make all the foliage beautifully MATTE, with a little painterly leaf detail, like a highly finished digitally painted game background. Replace every round shiny spot with a small soft-edged cluster of broad overlapping leaf shapes in the local colour. Break up round surfaces with grouped scalloped foliage, a few curved leaf tips and organic patches of colour following the large shapes and light. The leaves are grouped in clumps, never individually outlined. Keep most surfaces quiet, with most detail at the transitions from light to shade. A few subtle shadow shapes tucked into folds. Velvety soft, diffuse warm upper-right light across each crown or mound as a whole, two to three broad values with gentle transitions. Soft ambient occlusion under overlapping masses. Golden ochre autumn trees with a sunlit honey top, warm ochre body and olive gold shade. Yellow-green bushes with deeper olive folds and shaded bases. Match the colours of the original sheet, keeping the colours restrained and clean. Avoid glossy highlights, sphere shading, perfect circles, white marks, visible brush strokes, speckle, grass, outlines, new objects, or any writing. NO changes to shape, size or position anywhere.`,
+  },
   {
     name: 'cypresses',
     refs: ['card:cypresses', 'stage/art/tower.webp', 'stage/art/barn.webp'],

@@ -106,6 +106,13 @@ bun run stage:render [out.png]           #    or a still, to compare with the Co
     bushes again. `bushes` takes its look from the Foliage frame and `stage/art/trees.webp`;
     `bushes-left` and `bushes-right` from `stage/art/bushes.webp`. In the build, `bushes()`
     stitches the three slices at 1:1 and trims paint more than 3 game pixels outside the mask.
+  - **Leaf detail** comes from one final colour pass over the assembled trees and bushes.
+    `bun run stage:art leaves --force` builds a card in the cache from the five source pictures,
+    then asks Nano Banana 3 for broad matte leaf clusters. It saves the result in
+    `stage/art/leaves.webp`. Run this job again whenever those pictures change. If a layer
+    changes size, update `foliage` in `scripts/stage-build.ts` before making the card. The
+    two bush rows should split in a gap. Check the paint against `.cache/stage/card-leaves.png`
+    before building.
 - **What the frame does not show is painted separately.** The frame shows 853 of a layer's 1000 to
   2000 game pixels.
   - `trees-more` holds the three trees that stand outside the frame (above).
@@ -161,6 +168,11 @@ numbers that place things are in `LAYOUT` at the top of the script.
   - Trees are placed one by one: the frame's two trees stand where the mask has them, and the three
     of `trees-more` stand where `bg_trees` has its other three, at those trees' heights, in the
     colours of the frame's two.
+  - `paintLeaves` unpacks the colour pass onto the assembled trees and bushes. It keeps the
+    redder wood, skips uncertain key edges and leaves alpha untouched. The silhouettes,
+    normal maps and tree shade still follow the original large forms. The surface shader
+    uses softer relief and edge transmission on these two layers so the moving light
+    preserves the leaf shapes even in the golden afternoon.
   - Cypresses continue to both sides as mirrored copies of the frame's row.
 - **Put back.** The hedge is scaled as a whole so that the highest crest of the frame's part stands
   at `top` (304, where the Hills frame has it) and its straight bottom edge at `bottom`, behind the

@@ -227,6 +227,30 @@ test('bean: idle, both feet are on the ground; running, each lands in front on i
   }
 });
 
+test('bean: hands and feet follow smooth arcs through the full run including the loop seam', async () => {
+  const buffer = await Bun.file('blender/models/bean/bean-body.glb').arrayBuffer();
+  const root = (await new GLTFLoader().parseAsync(buffer, '')).scene;
+  const baked = bakeAnimation(character, prepareModel(root, spec), 's_bean_run', 'flat');
+  const mixer = new THREE.AnimationMixer(root);
+  const action = mixer.clipAction(baked.clip).play();
+  // Four draws per authored frame at 60 Hz. A linear blend changes speed abruptly when
+  // the body lands, and a missing procedural sample snaps the limbs back to idle.
+  for (const part of ['nearFoot', 'farFoot', 'nearHand', 'farHand']) {
+    const node = root.getObjectByName(part)!;
+    const points = Array.from({ length: baked.count * 4 }, (_, i) => {
+      action.time = i / 4;
+      mixer.update(0);
+      return node.getWorldPosition(new THREE.Vector3());
+    });
+    points.forEach((point, i) => {
+      if (part.endsWith('Foot')) expect(point.y).toBeGreaterThanOrEqual(1.4);
+      const incoming = point.clone().sub(points.at(i - 1)!);
+      const outgoing = points[(i + 1) % points.length]!.clone().sub(point);
+      expect(outgoing.distanceTo(incoming)).toBeLessThan(1);
+    });
+  }
+});
+
 test('bean: kick death flight distance is inverse to player distance, clamped, and defaults for non-kick causes', () => {
   // Inverse formula: clamp(K - |dx|, MIN, MAX).
   expect(beanKickFlightDistance(0)).toBe(BEAN_KICK_FLIGHT_MAX);

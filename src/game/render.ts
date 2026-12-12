@@ -2,7 +2,16 @@ import * as THREE from 'three';
 import { HZ, assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
 import type { Region } from './types';
 import { Game, type Actor } from './engine';
-import { actorScreenX, motionWeight, renderViewX, type MotionFrame } from './motion';
+import {
+  actorAngle,
+  actorFrame,
+  actorScreenX,
+  actorY,
+  castSprite,
+  motionWeight,
+  renderViewX,
+  type MotionFrame,
+} from './motion';
 import type { TutorialVariant } from './input-device';
 import {
   SHADOW,
@@ -900,7 +909,18 @@ function drawActor(b: Batch, e: Actor, g: Game, sprite = e.sprite) {
   }
   if (!sprite) return;
   if (['hp', 'shield', 'bonus'].includes(e.kind)) b.sprite('s_powerup_glow', 0, actorScreenX(g, e), e.y);
-  b.sprite(sprite, e.frame, actorScreenX(g, e), e.y, e.sx, e.sy, e.angle, e.color, e.alpha);
+  const plank = !b.original && e.kind === 'plank';
+  b.sprite(
+    sprite,
+    e.frame,
+    actorScreenX(g, e),
+    plank ? actorY(g, e) : e.y,
+    e.sx,
+    e.sy,
+    plank ? actorAngle(g, e) : e.angle,
+    e.color,
+    e.alpha,
+  );
 }
 /** Returns the vertex count through the trees, where light shafts meet the foreground. */
 function drawStageBack(b: Batch, g: Game, painted = true, sky?: Daylight) {
@@ -1472,11 +1492,12 @@ export class GameRenderer {
       )
         continue;
       if (!e.visible || !e.alive) continue;
-      if (e.kind !== 'float' && e.sprite && library.bySprite.has(e.sprite)) {
+      const sprite = castSprite(e);
+      if (e.kind !== 'float' && sprite && library.bySprite.has(sprite)) {
         flushSmoke();
         if (e.kind === 'hp' || e.kind === 'bonus' || e.kind === 'shield') {
           const tint = e.kind === 'shield' ? 0x8ddaff : e.kind === 'hp' ? 0xff8870 : 0xffd06a;
-          b.sprite('s_powerup_glow', 0, actorScreenX(g, e), e.y, 1, 1, 0, tint, 0.52 * e.alpha);
+          b.sprite('s_powerup_glow', 0, actorScreenX(g, e), actorY(g, e), 1, 1, 0, tint, 0.52 * e.alpha);
         }
         flush();
         if (e.alpha > 0 && e.sx !== 0 && e.sy !== 0) {
@@ -1485,13 +1506,13 @@ export class GameRenderer {
             draw: {
               actor: e,
               loopSource: e,
-              sprite: e.sprite,
-              frame: e.frame,
+              sprite,
+              frame: actorFrame(g, e, sprite),
               x: actorScreenX(g, e),
-              y: e.y,
+              y: actorY(g, e),
               sx: e.sx,
               sy: e.sy,
-              angle: e.angle,
+              angle: actorAngle(g, e),
               color: e.color,
               alpha: e.alpha,
               tick: g.tickCount,

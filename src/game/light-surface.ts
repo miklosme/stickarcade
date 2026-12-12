@@ -12,8 +12,9 @@ const response = {
   wheel: [1, 0, 156],
   hedge: [0.52, 0.18, 128],
   barn: [0.73, 0.36, 90],
-  trees: [0.92, 1, 64],
-  bushes: [1, 0.84, 36],
+  // Let the painted leaf clusters carry the form. Strong relief lights every mound like a sphere.
+  trees: [0.57, 0.74, 64],
+  bushes: [0.5, 0.6, 36],
   ground: [0.94, 0.46, 22],
 } satisfies Record<keyof typeof surfaceAtlas.origins, number[]>;
 

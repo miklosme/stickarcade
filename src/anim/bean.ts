@@ -19,12 +19,12 @@ import * as THREE from 'three';
 import bean from '../rig/characters/bean';
 import type { Game } from '../game/engine';
 import type { Character } from '../rig/character';
-import type { Pose } from '../rig/rigs';
 import {
   frameOf,
   liftPose,
   type BoneSpec,
   type ExtraSpec,
+  type PoseSample,
   type Rest,
   type RestBone,
   type RigSpec,
@@ -252,11 +252,6 @@ const LIMBS: Record<string, (frame: number, count: number) => LimbPose> = {
   s_bean_bite: biting,
 };
 
-/** Which animation frame a pose is. The bean has no `alternate`, so every pose is one frame's. */
-const frameOf_ = new Map<Pose, { name: string; frame: number; count: number }>();
-for (const [name, frames] of Object.entries(bean.rig.animations))
-  frames.forEach((pose, frame) => frameOf_.set(pose, { name, frame, count: frames.length }));
-
 /** A direction `swing` degrees forward of straight down, held `out` degrees out to `side`. */
 function hanging(swing: number, out: number, side: Side) {
   const s = THREE.MathUtils.degToRad(swing),
@@ -287,7 +282,7 @@ function legTo(hip: THREE.Vector3, target: THREE.Vector3, planted: boolean) {
   return { knee, foot };
 }
 
-function solveBody(rest: Rest, joints: Joints, pose: Pose): SolvedPose {
+function solveBody(rest: Rest, joints: Joints, at?: PoseSample): SolvedPose {
   const { parts, put, bone } = poser(rest);
   const body = bodyOf(joints);
   const root = joints.belly!.clone();
@@ -298,7 +293,6 @@ function solveBody(rest: Rest, joints: Joints, pose: Pose): SolvedPose {
   put('upperBody', upper, root, { place: true });
   // Each half starts with the rubber shell. Only the bite needs the recessed
   // mouth and tongue. Keep them through that clip so the viewer can blend.
-  const at = frameOf_.get(pose);
   const inside = at?.name === 's_bean_bite' ? scale : GONE;
   for (const [i, mesh] of SHELLS.lower.entries()) put(mesh, lower, root, { scale: i ? inside : scale });
   for (const [i, mesh] of SHELLS.upper.entries()) put(mesh, upper, root, { scale: i ? inside : scale });
@@ -1009,13 +1003,13 @@ const ink: ExtraSpec = {
   },
 };
 
-const solve: NonNullable<RigSpec['solve']> = (rest, pose, origin) => {
+const solve: NonNullable<RigSpec['solve']> = (rest, pose, origin, _mode, _meta, sample) => {
   // The lift gives every joint its drawn x and y. The body turns toward the camera. The limbs are
   // animated in 3D (`LIMBS`), so the depth mode does not apply to the bean.
-  const joints = liftPose(rest, pose as Pose, origin, 'flat');
+  const joints = liftPose(rest, pose, origin, 'flat');
   for (const at of Object.values(joints)) at.z = 0;
-  if ('upperCentre' in pose) return solveBurst(rest, joints, frameOf_.get(pose as Pose)?.frame ?? 0);
-  return solveBody(rest, joints, pose as Pose);
+  if ('upperCentre' in pose) return solveBurst(rest, joints, sample?.frame ?? 0);
+  return solveBody(rest, joints, sample);
 };
 
 const part = (name: string, joint: string) => ({ part: name, joint, yaw: 0 });
@@ -1031,6 +1025,8 @@ export const spec: RigSpec = {
     ...SIDES.flatMap((side) => [part(`${side}Hand`, `${side}Hand`), part(`${side}Foot`, `${side}Foot`)]),
   ],
   depth: {},
+  // Solve the procedural stride at 60 Hz with the body's bounce, including the loop seam.
+  smooth: { s_bean_run: { steps: 4 } },
   solve,
   extra: ink,
 };

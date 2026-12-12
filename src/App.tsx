@@ -554,7 +554,7 @@ export default function App() {
         return;
       }
       if (event.key === 'Enter') {
-        if (!event.repeat && menuStateRef.current === 'menu') dispatch({ type: 'PLAY', tutorial: false });
+        if (!event.repeat) dispatch({ type: 'ENTER' });
         return;
       }
       if (!event.repeat) game.keyDown(event.key);

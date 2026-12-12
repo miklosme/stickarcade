@@ -30,6 +30,7 @@ export type MenuEvent =
   | { type: 'SUBMIT_NAME'; name: string }
   | { type: 'CANCEL_NAME' }
   | { type: 'BACK_TO_MENU' }
+  | { type: 'ENTER' }
   | { type: 'ESCAPE'; canPause?: boolean }
   | { type: 'BLUR'; canPause: boolean }
   | { type: 'SYNC'; snapshot: EngineSnapshot };
@@ -82,8 +83,12 @@ export function transition(state: MenuState, event: MenuEvent): TransitionResult
   switch (state) {
     case 'menu':
       switch (event.type) {
+        case 'ENTER':
         case 'PLAY':
-          return { state: 'playing', effects: [{ type: 'start', tutorial: Boolean(event.tutorial) }] };
+          return {
+            state: 'playing',
+            effects: [{ type: 'start', tutorial: event.type === 'PLAY' && Boolean(event.tutorial) }],
+          };
         case 'OPEN_SCORES':
           return { state: 'scores', effects: [{ type: 'showScores' }] };
         case 'SYNC':
@@ -156,6 +161,7 @@ export function transition(state: MenuState, event: MenuEvent): TransitionResult
 
     case 'scores':
       switch (event.type) {
+        case 'ENTER':
         case 'BACK_TO_MENU':
         case 'ESCAPE':
           return { state: 'menu', effects: [{ type: 'backFromScores' }] };

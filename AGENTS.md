@@ -126,9 +126,9 @@ The current phase is in the Status section of `RIGGING.md`.
   (`bun run music:widget <song>`, then `html_preview` and `html_render`) after every change they
   should hear. `MUSIC.md` has the steps.
 - **One pose per original frame.** The 3D model plays the reviewed poses frame for frame, so hit
-  frames stay on their original frame numbers. In the game, `CastRenderer` steps poses on whole
-  frames (`steppedClipTime`) so 3D silhouettes and strides stay locked to the sprite; blending
-  between poses remains available in the viewer and animation preview.
+  frames stay on their original frame numbers. The Stickman and living Skeleton step on whole frames.
+  Selected Cast animations blend between poses at render time (`src/game/motion.ts`), and the
+  Skeleton's death scatters its parts from the opening pose (`ANIMATION.md`, `RENDERING.md`).
 - **Facing left is a mirror image** of the model, the same as the sprite flip (`image_xscale = -1`).
   The Skeleton's sword switches hands; silhouettes and hitboxes keep matching.
 - **The look is defined in `DESIGN.md`:** the polished look of a top-earning stylized 3D mobile
