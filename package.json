@@ -45,6 +45,7 @@
     "stage:widget": "bun scripts/stage-widget.ts",
     "stage:render": "bun scripts/stage-render.ts",
     "stage:height": "bun scripts/stage-height.ts",
+    "stage:surfaces": "bun scripts/stage-surfaces.ts",
     "stage:normals": "bun scripts/stage-normals.ts",
     "game:shot": "bun scripts/game-shot.ts",
     "logo:build": "bun scripts/logo-build.ts",

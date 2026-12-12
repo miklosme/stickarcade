@@ -41,8 +41,10 @@ into transparent pixels so mipmaps never pull dark fringes), packs the frames in
 WebP atlas pages at `public/assets/art-<n>.webp`, removes stale `art-*.webp` pages, and writes the
 manifest `src/game/art.json`. Needs ImageMagick (`magick`).
 
-A page with a frame that has a normal map gets a second, lossless page of the same layout,
-`public/assets/art-<n>.n.webp` (flat where a frame has none). The manifest names it in the page's
+The planks combine broad bevels with shallow relief from the honey-pine grain. All variants
+share that shape. Each page with normals gets a second, lossless page in the same UV layout
+at `public/assets/art-<n>.n.webp` (flat where a frame has none). Filtering from 4× to 2×
+smooths the spinning grain and makes room for the Stage normal atlas. The manifest names it in the page's
 `normal`, and marks the frames that have one with `lit`.
 
 Adding a sprite is adding `art/<sprite>/0.png` (and any further frames) and running

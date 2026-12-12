@@ -1,5 +1,5 @@
 // 3D Cast rendering for the game: poses the Blender models from their baked rig clips, lights them
-// from the Stage's upper-right sun, renders each visible actor into an anti-aliased HDR target with
+// from the Stage's sun or moon, renders each visible actor into an anti-aliased HDR target with
 // depth testing, and composites it onto the game's world target with NeutralToneMapping and sRGB
 // encoding.
 //
@@ -32,6 +32,7 @@ import {
 import { CrateWoodMaterial } from './cast-crate';
 import { applyFace, findFaceRig, releaseFace, type FaceRig } from './cast-face';
 import { REST_FACE, type FacePose } from './face';
+import type { Daylight } from './daylight';
 import type { Actor } from './engine';
 import type { PropDef } from './cast-props';
 import { glintSlide, glowLightsFor, sunDirection, TREE_SHADE, treeShadeUv, type GlowLight } from './light';
@@ -83,15 +84,30 @@ export interface CastDraw {
 export interface CastLight {
   viewX: number;
   width: number;
+  daylight: Daylight;
   trees: THREE.Texture | null;
   glow: GlowLight[];
 }
 
-// The light of the actor being drawn. Every Cast material reads these same uniforms: an actor is
-// drawn alone, so they are set once before its draw (CastRenderer.lightActor).
+// Surface materials have warm rim colours of their own. The moon's rim compensates for that
+// bias so even the golden edge of black rubber turns ice blue. All interpolation is linear RGB.
+const SUN = { color: new THREE.Color(0xffd18c), rim: new THREE.Vector4(2.15, 1.53, 0.85) };
+const NOON = { color: new THREE.Color(0xfff4dd), rim: new THREE.Vector4(1.9, 1.78, 1.6) };
+const DUSK = { color: new THREE.Color(0xff9879), rim: new THREE.Vector4(2.65, 1.1, 0.83) };
+const MOON = { color: new THREE.Color(0xa6ceff), rim: new THREE.Vector4(0.61, 1.44, 3.64) };
+const DUSK_SKY = new THREE.Vector4(0.93, 0.78, 1.02, 0);
+const NIGHT_SKY = new THREE.Vector4(0.66, 0.79, 1.12, 1);
+
+// Every Cast material shares the sky and shade for this frame. Each actor gets its own light
+// direction, glint position and nearby lights immediately before its draw (lightActor).
 const castLight = {
   /** Where the sun's light comes from (+X right, +Y up, +Z to the camera). */
   uCastSunDir: { value: new THREE.Vector3(0.42, 0.86, 0.28).normalize() },
+  /** Linear rim colour multiplier and direct light strength at the horizon. */
+  uCastKey: { value: SUN.rim.clone() },
+  /** Linear colour of the sky reflected in the body and steel, and the moonlit fraction. */
+  uCastSky: { value: new THREE.Vector4(1, 1, 1, 0) },
+  uCastSkyDir: { value: new THREE.Vector3(-0.62, 0.75, 0.22).normalize() },
   /** The trees' picture, and from a screen point (game px) to the texel of it that shades the point. */
   uCastShadeMap: { value: null as THREE.Texture | null },
   uCastShadeAt: { value: new THREE.Vector4() },
@@ -304,6 +320,9 @@ uniform vec3 uRimSkyColor;
 uniform vec4 uRimParams;
 uniform vec4 uLightScale;
 uniform vec3 uCastSunDir;
+uniform vec4 uCastKey;
+uniform vec4 uCastSky;
+uniform vec3 uCastSkyDir;
 uniform sampler2D uCastShadeMap;
 uniform vec4 uCastShadeAt;
 uniform vec3 uCastShade;
@@ -351,12 +370,19 @@ if ( vCastFlat > 0.001 ) {
 }
 `;
 
-const CAST_LIGHTS_END_GLSL = /* glsl */ `
+const CAST_SUNLIGHT_GLSL = /* glsl */ `
 #include <lights_fragment_end>
 ${CAST_SHADE_GLSL}
-reflectedLight.directDiffuse *= uLightScale.x;
+reflectedLight.directDiffuse *= uLightScale.x * mix(vec3(.22,.45,.78),vec3(1.),castSun);
 reflectedLight.directSpecular *= uLightScale.y * castSun;
-reflectedLight.indirectDiffuse *= uLightScale.z;
+reflectedLight.indirectDiffuse *= uLightScale.z * mix(vec3(.62,.81,1.08),vec3(.86,.94,1.04),castSun) * uCastSky.rgb;
+reflectedLight.indirectSpecular *= uCastSky.rgb;
+// The directional light already fades at the horizon. Fade the custom glints and rim with it.
+castSun *= uCastKey.w;
+`;
+
+const CAST_LIGHTS_END_GLSL = /* glsl */ `
+${CAST_SUNLIGHT_GLSL}
 if ( vCastFlat > 0.001 ) {
   reflectedLight.directSpecular *= ( 1.0 - 0.92 * vCastFlat );
   reflectedLight.indirectSpecular *= ( 1.0 - 0.98 * vCastFlat );
@@ -371,11 +397,7 @@ if ( vCastFlat > 0.001 ) {
 // band across broad flat faces, plus X-balanced bevel specular glints so mirrored (facing-left)
 // gear reads identically to facing-right gear without turning dark or blowing out.
 const CAST_METAL_LIGHTS_END_GLSL = /* glsl */ `
-#include <lights_fragment_end>
-${CAST_SHADE_GLSL}
-reflectedLight.directDiffuse *= uLightScale.x;
-reflectedLight.directSpecular *= uLightScale.y * castSun;
-reflectedLight.indirectDiffuse *= uLightScale.z;
+${CAST_SUNLIGHT_GLSL}
 {
   vec3 mN0 = normalize( geometryNormal );
   vec3 mV = normalize( geometryViewDir );
@@ -394,7 +416,7 @@ reflectedLight.indirectDiffuse *= uLightScale.z;
   // Banded cartoon studio-reflection elevation: X-balanced with a small lean toward where the sun
   // is for this actor (uCastSunDir), so mirrored facing-left shields and blades keep the same crisp
   // steel read as facing-right, and the bright band shifts as the metal walks past the sun.
-  float mElev = clamp( mN.y * 0.92 + mN.x * ( 0.05 + 0.22 * uCastSunDir.x ), -1.0, 1.0 );
+  float mElev = clamp( mN.y * 0.92 + mN.x * ( 0.05 + 0.22 * uCastSunDir.x * uCastKey.w ), -1.0, 1.0 );
 
   // Neutral cool-steel studio reflection bands (slight cool cast, never saturated blue).
   vec3 mHorizonDark = vec3( 0.27, 0.29, 0.33 );
@@ -411,7 +433,7 @@ reflectedLight.indirectDiffuse *= uLightScale.z;
   mBandCol += vec3( 0.24, 0.25, 0.27 ) * mCrownBand;
 
   // World/view-aligned diagonal cartoon glint bands + clean darker contrast band across broad flat
-  // faces: stays anchored to the Stage's upper-right sun while the saw wheel spins and lands
+  // faces: stays anchored to the Stage's moving light while the saw wheel spins and lands
   // identically on both Skeleton facings.
   // The streaks mirror a world that stands still: they slide over the metal as it moves (uCastGlint).
   float mDiag = dot( vCastObjOffset.xy, normalize( vec2( 0.70, 0.71 ) ) );
@@ -425,7 +447,7 @@ reflectedLight.indirectDiffuse *= uLightScale.z;
   float mThinStreak = smoothstep( 20.4, 21.8, mPhase ) * ( 1.0 - smoothstep( 25.0, 26.4, mPhase ) );
   // In the trees' shade the glints and the bevel sparks go nearly out; the steel body stays.
   float mGlint = clamp( mMainStreak * 0.86 + mThinStreak * 1.0, 0.0, 1.0 ) * mFrontMask * uMetalParams.y * castSun;
-  float mDarkAmt = mDarkBand * mFrontMask * uMetalParams.y;
+  float mDarkAmt = mDarkBand * mFrontMask * uMetalParams.y * uCastKey.w;
 
   // Dual X-balanced crisp specular glints on bevels, blade ridge, shield rim and saw teeth.
   vec3 mH1 = normalize( normalize( vec3( 0.34, 0.74, 0.58 ) ) + mV );
@@ -437,7 +459,7 @@ reflectedLight.indirectDiffuse *= uLightScale.z;
   // Assemble smooth cool-steel body, clean darker band, crisp cartoon glint bands, and bevel glints.
   float mActive = clamp( uRimParams.w, 0.0, 1.0 );
   vec3 mSteelBody = uMetalTint * mBrush;
-  vec3 mCartoonMetal = mBandCol * mSteelBody * uMetalParams.x;
+  vec3 mCartoonMetal = mBandCol * mSteelBody * uMetalParams.x * uCastSky.rgb;
   mCartoonMetal *= mix( 1.0, 0.62, mDarkAmt );
   mCartoonMetal += vec3( 0.86, 0.89, 0.93 ) * mGlint * mix( 0.88, 1.08, clamp( mBrushRaw / 0.72, 0.0, 1.0 ) );
   mCartoonMetal += vec3( 1.02, 1.02, 1.00 ) * mSpec;
@@ -451,9 +473,12 @@ const CAST_RIM_FRAGMENT_GLSL = /* glsl */ `
   float castNdv = clamp( dot( geometryNormal, geometryViewDir ), 0.0, 1.0 );
   float castFresnel = pow( 1.0 - castNdv, uRimParams.x );
   float castSunMask = smoothstep( uRimParams.y, 0.80, dot( geometryNormal, uCastSunDir ) );
-  float castSkyMask = smoothstep( uRimParams.z, 0.76, dot( geometryNormal, normalize( vec3( -0.62, 0.75, 0.22 ) ) ) );
+  float castSkyMask = smoothstep( uRimParams.z, 0.76, dot( geometryNormal, uCastSkyDir ) );
   float castRimMul = uRimParams.w * ( 1.0 - vCastFlat );
-  outgoingLight += ( uRimSunColor * castSunMask * castSun + uRimSkyColor * castSkyMask ) * castFresnel * castRimMul;
+  vec3 castEdgeLight = uRimSunColor * uCastKey.rgb * castSunMask * castSun + uRimSkyColor * castSkyMask;
+  // Soft skylight survives tree cover. Fresnel confines it to the edges of black rubber.
+  castEdgeLight += vec3( .08, .19, .45 ) * uCastSky.w;
+  outgoingLight += castEdgeLight * castFresnel * castRimMul;
   // Glow lights (a floating pick-up, the shielded player): a coloured rim on the side that faces
   // the light, and a little of the light on the surface itself. A thing without a rim (the eyes)
   // takes none.
@@ -465,7 +490,7 @@ const CAST_RIM_FRAGMENT_GLSL = /* glsl */ `
     float castFace = dot( geometryNormal, normalize( vec3( castTo, castGlow.z * 0.45 ) ) );
     float castGlowRim = pow( 1.0 - castNdv, 2.0 ) * smoothstep( 0.0, 0.7, castFace );
     outgoingLight += uCastGlowColor[ i ] * castReach * castGlowOn
-      * ( castGlowRim * 1.25 + diffuseColor.rgb * max( castFace, 0.0 ) * 0.75 );
+      * ( castGlowRim * 2.45 + (diffuseColor.rgb + .025) * max( castFace, 0.0 ) * .68 );
   }
   // The Stickman's auras (cast-aura.ts). Immortal, he is a light: a white-hot core that keeps a
   // little of its shading, so the head stays round, going to the glow's colour at the edges, past
@@ -484,7 +509,7 @@ const CAST_RIM_FRAGMENT_GLSL = /* glsl */ `
 
 /**
  * Tunes GLB material response for the game's stage lighting and attaches the screen-space
- * (world-oriented) sun/sky Fresnel rim shader so the sun stays up-and-right for both facings.
+ * (world-oriented) sun/sky Fresnel rim shader so turning a model never flips the light.
  */
 function prepareCastMaterial(
   mat: THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial,
@@ -1019,18 +1044,15 @@ export class CastRenderer {
   private propBounds = new WeakMap<PreparedModel, THREE.Box3>();
   /** The light of the frame being drawn; null draws the Cast lit as the Stage is painted. */
   private light: CastLight | null = null;
+  private key = new THREE.DirectionalLight(SUN.color, 3.42);
+  private fill = new THREE.HemisphereLight(0xd8e8f4, 0x7c7b72, 0.5);
 
   constructor() {
     this.camera.position.set(0, 0, 300);
 
-    // Lighting rig matching DESIGN.md "Light" and the two gameplay frames:
-    // one warm sun key up and to the right (+X, +Y, +Z), sunlit sky / warm grass-soil ground bounce
-    // hemisphere fill (no second directional light so glossy jelly keeps a single round highlight),
-    // and per-material Fresnel rims in prepareCastMaterial.
-    const hemi = new THREE.HemisphereLight(0xd8e8f4, 0x7c7b72, 0.5);
-    const key = new THREE.DirectionalLight(0xffe9c2, 2.32);
-    key.position.set(220, 380, 300);
-    this.scene.add(hemi, key);
+    // One directional light for both sun and moon keeps the jelly's round highlight single.
+    this.key.position.set(220, 380, 300);
+    this.scene.add(this.fill, this.key);
     this.scene.environmentIntensity = 0.62;
 
     this.compositeMaterial = new THREE.ShaderMaterial({
@@ -1131,6 +1153,36 @@ export class CastRenderer {
   beginFrame(light: CastLight | null = null) {
     this.usedThisFrame.clear();
     this.light = light;
+    const u = castLight;
+    const { night = 0, dusk = 0, noon = 0, strength = 1 } = light?.daylight ?? {};
+    this.key.color.copy(SUN.color).lerp(NOON.color, noon).lerp(DUSK.color, dusk).lerp(MOON.color, night);
+    this.key.intensity = (3.42 - 0.36 * noon - 0.58 * night) * strength;
+    // Hand the light to the hemisphere as the disc sets, keeping faces bright at the handoff.
+    this.fill.intensity = 0.5 + 0.12 * night + 1.25 * (1 - strength);
+    u.uCastKey.value
+      .copy(SUN.rim)
+      .lerp(NOON.rim, noon)
+      .lerp(DUSK.rim, dusk)
+      .lerp(MOON.rim, night)
+      .setW(strength);
+    u.uCastSky.value.set(1, 1, 1, 0).lerp(DUSK_SKY, dusk).lerp(NIGHT_SKY, night);
+
+    // Follow the key across the sky with the existing environment reflection and let sky fill
+    // catch the opposite edge. Fade to the same neutral direction at both ends of each arc.
+    const left = light ? 1 - THREE.MathUtils.smoothstep(light.daylight.x / light.width, 0.33, 0.67) : 0;
+    const side = (1 - 2 * left) * strength;
+    this.scene.environmentRotation.y = (side - 1) * Math.atan2(220, 300);
+    u.uCastSkyDir.value.set(-0.62 * side, 0.75, 0.22).normalize();
+    u.uCastShadeMap.value = light?.trees ?? null;
+    if (light?.trees) {
+      const at = treeShadeUv(light.viewX, light.width, 0, light.daylight);
+      u.uCastShadeAt.value.set(at.ax, at.bx, at.ay, at.by);
+      u.uCastShade.value.set(
+        (1 - TREE_SHADE.keep) * strength,
+        TREE_SHADE.soft * Math.SQRT2 * at.ax,
+        TREE_SHADE.soft * Math.SQRT2 * -at.ay,
+      );
+    } else u.uCastShade.value.set(0, 0, 0);
   }
 
   /** Set the shared light uniforms for one actor at this place on screen, before it is drawn. */
@@ -1148,23 +1200,17 @@ export class CastRenderer {
       u.uCastGlowColor.value[i]!.set(...(l?.color ?? [0, 0, 0]));
     }
     if (!light) {
+      this.key.position.set(220, 380, 300);
       u.uCastSunDir.value.set(0.42, 0.86, 0.28).normalize();
-      u.uCastShade.value.set(0, 0, 0);
       u.uCastGlint.value = 0;
       return;
     }
     // the light of the actor's middle: a thing of the Cast is small beside its distance to the sun
-    u.uCastSunDir.value.set(...sunDirection(draw.x, draw.y - 45, light.width));
-    u.uCastGlint.value = glintSlide(draw.x, draw.y, light.width);
-    u.uCastShadeMap.value = light.trees;
-    const at = treeShadeUv(light.viewX, light.width);
-    u.uCastShadeAt.value.set(at.ax, at.bx, at.ay, at.by);
-    // one blur tap: the sigma of the shade's soft edge, in the trees' texture coordinates
-    u.uCastShade.value.set(
-      light.trees ? 1 - TREE_SHADE.keep : 0,
-      TREE_SHADE.soft * Math.SQRT2 * at.ax,
-      TREE_SHADE.soft * Math.SQRT2 * -at.ay,
-    );
+    u.uCastSunDir.value.set(...sunDirection(draw.x, draw.y - 45, light.width, light.daylight));
+    // Keep a frontal component on the key so the face reads under a high sun.
+    const direction = u.uCastSunDir.value;
+    this.key.position.set(direction.x, direction.y, direction.z + 0.38);
+    u.uCastGlint.value = glintSlide(draw.x, draw.y, light.width, light.daylight);
   }
 
   endFrame() {

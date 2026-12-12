@@ -449,6 +449,17 @@ function fitPlankToOriginal(cutout: PNG, orig: PNG): { img: PNG; normal: PNG } {
     if (out.data[i * 4 + 3]! > 96) mask[i] = 1;
   }
   const sdf = gaussianBlur(signedDistance(mask, W, H), W, H, 1.0);
+  // The cutout supplies shallow wood-grain relief inside the broad silhouette bevel.
+  // Read before recolouring so every timber variant has the same grooves.
+  const height = gaussianBlur(
+    Float32Array.from(
+      mask,
+      (_, i) => (out.data[4 * i]! + 2 * out.data[4 * i + 1]! + out.data[4 * i + 2]!) / 1020,
+    ),
+    W,
+    H,
+    1.5,
+  );
   const normal = new PNG({ width: W, height: H });
 
   for (let y = 0; y < H; y++) {
@@ -467,11 +478,14 @@ function fitPlankToOriginal(cutout: PNG, orig: PNG): { img: PNG; normal: PNG } {
       const gy = -(sdf[yp * W + x]! - sdf[ym * W + x]!);
       const gLen = Math.hypot(gx, gy) || 1;
       const lean = 0.95 * (1 - smoothstep(1.5, 12.0, d));
-      const nx = (gx / gLen) * lean;
-      const ny = (gy / gLen) * lean;
+      const grain = 2.8 * smoothstep(4, 10, d);
+      const nx = (gx / gLen) * lean + grain * (height[y * W + xm]! - height[y * W + xp]!);
+      const ny = (gy / gLen) * lean + grain * (height[ym * W + x]! - height[yp * W + x]!);
       normal.data[oi] = Math.round(clamp(nx * 127.5 + 127.5, 0, 255));
       normal.data[oi + 1] = Math.round(clamp(ny * 127.5 + 127.5, 0, 255));
-      normal.data[oi + 2] = Math.round(clamp(Math.sqrt(1 - lean * lean) * 127.5 + 127.5, 0, 255));
+      normal.data[oi + 2] = Math.round(
+        clamp(Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny)) * 127.5 + 127.5, 0, 255),
+      );
 
       let r = out.data[oi]!;
       let g = out.data[oi + 1]!;

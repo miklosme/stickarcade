@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { HZ } from './assets';
+import { DAY_CYCLE, SkyClock } from './daylight';
 import { Game } from './engine';
 import { RunTracker } from './run-events';
 import { Scoreboard } from './scores';
@@ -16,7 +17,14 @@ test('a run is reported once when it starts, and once when the player dies', () 
   game.start();
   expect(runs.update(game)).toEqual({
     name: 'game_started',
-    props: { tutorial: true, best_score: game.board.entries[0]!.score },
+    props: {
+      tutorial: true,
+      best_score: game.board.entries[0]!.score,
+      seconds: 0,
+      game_hour: DAY_CYCLE.startHour,
+      day_cycles: 0,
+      day_cycle_seconds: DAY_CYCLE.minutes * 60,
+    },
   });
   expect(runs.update(game)).toBeNull();
   for (let i = 0; i < HZ * 3; i++) game.advance(1 / HZ);
@@ -33,34 +41,74 @@ test('a run is reported once when it starts, and once when the player dies', () 
   expect(runs.update(game)).toBeNull();
 });
 
-test('leaving a run reports its last score, not the reset one', () => {
+test('leaving reports the last score and unpaused sky time, including complete days', () => {
   const { game, runs } = setup();
-  game.start();
+  const sky = new SkyClock();
+  game.tickCount = 3000;
   runs.update(game);
+  sky.update(game);
+  game.start();
+  // The first playing frame can arrive several ticks after the last menu frame.
+  game.tickCount += 3;
+  runs.update(game);
+  sky.update(game);
+  const seconds = DAY_CYCLE.minutes * 60 * 1.25;
+  game.tickCount += seconds * HZ - 3;
   game.score = 120;
   game.killed = 3;
+  const hour = sky.update(game).hour;
+  game.paused = true;
+  game.tick();
   runs.update(game);
   game.reset();
   expect(runs.update(game)).toEqual({
     name: 'game_left',
-    props: { score: 120, kills: 3, seconds: 0, tutorial: true },
+    props: {
+      score: 120,
+      kills: 3,
+      seconds,
+      tutorial: true,
+      game_hour: hour,
+      day_cycles: 1.25,
+      day_cycle_seconds: DAY_CYCLE.minutes * 60,
+    },
   });
+  game.start();
+  runs.update(game);
+  game.reset();
+  expect(runs.update(game)?.props).toMatchObject({ score: 0, seconds: 0, day_cycles: 0 });
 });
 
-test('a name given to a score is reported once, with the numbers of its game_over', () => {
+test('death and score submission use the death tick even when one frame advances several ticks', () => {
   const { game, runs } = setup();
   game.start();
   runs.update(game);
-  for (let i = 0; i < HZ * 2; i++) game.advance(1 / HZ);
+  for (let i = 0; i < HZ * 2 - 1; i++) game.advance(1 / HZ);
   game.score = 700;
   game.killed = 5;
-  game.die();
+  game.lives = 0;
+  game.advance(6 / HZ);
+  expect(game.deathTicks).toBe(6);
   // a kill during the death animation does not change the submitted score
   game.score = 900;
+  const over = runs.update(game);
+  expect(over?.props).toMatchObject({
+    game_hour: expect.closeTo(DAY_CYCLE.startHour + 48 / (DAY_CYCLE.minutes * 60)),
+    day_cycles: 2 / (DAY_CYCLE.minutes * 60),
+  });
+  game.tickCount += 10 * HZ;
   runs.update(game);
-  expect(runs.submitted('Ada')).toEqual({
+  expect(runs.submitted('Ada')).toMatchObject({
     name: 'score_submitted',
-    props: { name: 'Ada', score: 700, kills: 5, seconds: 2, tutorial: true },
+    props: {
+      name: 'Ada',
+      score: 700,
+      kills: 5,
+      seconds: 2,
+      tutorial: true,
+      game_hour: over?.props.game_hour,
+      day_cycles: over?.props.day_cycles,
+    },
   });
   expect(runs.submitted('Ada')).toBeNull();
 });

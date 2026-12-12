@@ -3,14 +3,14 @@
 //
 //   bun run stage:widget [out.html]          # default .cache/stage/stage.html
 //
-// The page (src/viewer/stage-widget.html) draws the layers of public/assets/stage/ on a 2D canvas.
+// The page (src/viewer/stage-widget.html) draws the lit Stage using WebGL and the painting on canvas.
 // Their placement is not copied: the game's own src/game/stage.ts is bundled into the page. The page
 // can lay the Concept frame over the Stage at the frame's camera position.
 import { mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { HEIGHT, VIEW_WIDTH, WORLD_WIDTH } from '../src/game/assets';
 import { Game } from '../src/game/engine';
-import { stage, stageNames } from '../src/game/stage';
+import { stage, stageNames, STAGE_NORMAL, WHEEL_FLAT } from '../src/game/stage';
 
 const root = resolve(import.meta.dir, '..');
 const out = resolve(process.argv[2] ?? `${root}/.cache/stage/stage.html`);
@@ -20,7 +20,7 @@ const entry = `${root}/.cache/stage/widget-entry.ts`;
 await mkdir(dirname(entry), { recursive: true });
 await Bun.write(
   entry,
-  `import { SHADOW, stage, stageBack, stageGround } from '${root}/src/game/stage';\n(window as any).STAGE = { SHADOW, stage, stageBack, stageGround };\n`,
+  `import {stageLight} from '${root}/src/viewer/stage-light'; import {afternoonLight,daylightAt,returnArc,returnLight} from '${root}/src/game/daylight'; import { SHADOW, stage, stageBack, stageGround } from '${root}/src/game/stage';\n(window as any).STAGE = {stageLight, afternoonLight, daylightAt, returnArc, returnLight, SHADOW, stage, stageBack, stageGround };\n`,
 );
 const built = await Bun.build({ entrypoints: [entry], format: 'iife', minify: true });
 if (!built.success) throw new Error(built.logs.join('\n'));
@@ -39,6 +39,8 @@ const data = {
       stageNames.map(async (n) => [n, await url(`${root}/public/${stage.layers[n]!.file}`, 'image/webp')]),
     ),
   ),
+  normals: await url(root + '/public/' + STAGE_NORMAL, 'image/webp'),
+  flat: await url(root + '/public/' + WHEEL_FLAT, 'image/webp'),
   concept: await url(`${root}/concept-art/renders/04-scenes/scene-environment.webp`, 'image/webp'),
 };
 const html = (await Bun.file(`${root}/src/viewer/stage-widget.html`).text())

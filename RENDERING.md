@@ -41,6 +41,9 @@ screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` 
      descending then `id` ascending. The Stickman's draw carries his aura (`playerAura`,
      "Auras" below) while he is Immortal or the bonus lasts. The Original's bonus ghost (a red,
      jittering copy of the player) is drawn only when the player's sprite has no model.
+   - The first `stage` step draws through the Trees. `LightRenderer.render` screens the flare
+     and light shafts over these layers at the existing material change before the hero highlight.
+     The near bushes and all actors stay in front, keeping their silhouettes clear across a shaft.
    - Actors whose `sprite` is in `library.bySprite` (the five rigged characters, the crate, and the
      four rigid 3D power-ups) flush the preceding 2D batch segment (after drawing `s_powerup_glow`
      behind floating pick-ups) and emit a `cast` step for `CastRenderer.renderActor`. Smoke
@@ -55,13 +58,20 @@ screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` 
    - `MudSplashRenderer.render` draws the Bean's grass-masked ink splash (`s_bean_mud`) over the
      painted grass blades and hanging grass tufts (receiving the world death-fade grayscale shader
      and staying behind all HUD elements).
-   - `LightRenderer.render` lays the glow pools on the grass, then the sun's flare and light shafts
-     over the whole world picture ("The light system"). It is the last thing drawn into
-     `worldTarget`, so the death fade greys it with the rest and the HUD stays in front of it.
    - When `GameRenderer.sprites` is `true` (or before `cast` finishes loading), `drawWorld` and
      `drawGround` draw everything through the 2D batch (`Batch.original = this.sprites`), skipping
      `CastRenderer`, `SmokeRenderer`, `ShadowRenderer`, `MudSplashRenderer` and the whole light
      system.
+
+### World resolution
+
+The world normally uses the full drawing buffer. `WorldResolution.fit` in `render.ts` watches
+the interval between actual draws. After sustained slow draws (ten intervals above 55 ms, with
+two removed for each normal interval), it reduces the offscreen world's width and height by
+up to 20%. A long pause or inactive tab does not count. The smaller target stays until a resize
+to avoid repeated allocations. It never shrinks below one pixel per game pixel. The screen pass
+still draws the HUD, buttons and lettering at full resolution. Reference sprites and staged
+photographs always use the full buffer.
 
 ## Loading models (`src/game/cast-load.ts`)
 
@@ -96,7 +106,7 @@ the bean's hidden ink spheres) so no unused programs are linked:
   contour models pre-clone on their own step so `contourNormals` does not share a frame with shader
   compilation).
 - **World and screen passes:** `worldBatch` (base, art and lit materials), `ShadowRenderer`,
-  `SmokeRenderer`, `LightRenderer` (glow pools, shafts and flare), `MudSplashRenderer` (`bandTarget`
+  `SmokeRenderer`, `LightRenderer` (shafts, flare and composite), `MudSplashRenderer` (`bandTarget`
   field, stain and wet-highlight passes), `displayMaterial` (death-fade grayscale blit) and
   `uiBatch` (base and art materials, without the unused lit material).
 
@@ -169,8 +179,8 @@ link mid-play on first use.
     concentric warm sun discs aligned with the key light.
   - `prepareCastMaterial()` tunes per-material properties (colour, roughness, metalness,
     `envMapIntensity`) by material name and model id, and attaches a world-oriented sun/sky Fresnel
-    rim shader via `onBeforeCompile`. Because the rim uses world normals, the sun side stays up and
-    to the right for both facings. The rim's sun direction, its strength in the trees' shade and
+    rim shader via `onBeforeCompile`. World normals keep the rim facing the sun even when a
+    character turns around. The rim's sun direction, its strength in the trees' shade and
     the coloured rim of a glow light are set per actor by the light system ("The light system",
     `castLight`). For `steel`, `steelPanel`, and `steelDark` on `models/skeleton`
     and `models/powerup-wheel`, it also attaches a stylized cartoon metal shader
@@ -418,108 +428,100 @@ texture. Its painted wood surface is added by a shader at load time:
 - Skipped when `GameRenderer.sprites = true`, so 2D reference mode draws the Original's `s_bean_mud`
   sprite through `uiBatch`.
 
-## The light system (`src/game/light.ts`, `src/game/light-render.ts`)
+## The light system
 
-The Stage's light is painted, and one sun lights the Cast. The light system makes that sun do
-things: it flares, it is hidden by the trees, its light falls from where it stands on screen, and
-the things that glow light what is near them. It is on only in 3D mode (`GameRenderer.sprites =
-false`, Cast loaded). It reads the `Game` state and nothing else (the camera, the wheel's angle,
-the actors, the shield timer), so it stands still when the game does, and it changes no rule of
-the game.
+The Stage, the planks and the Cast share a warm sun, cool sky fill and Glow lights. The only
+inputs are the painted layers, their surface data and the current game state. Pausing freezes the
+lighting. The Original sprite mode and the fallback before Cast load keep the painted lighting.
 
-`light.ts` is the model, pure functions that the tests cover (`src/game/light.test.ts`).
-`light-render.ts` holds the GPU passes over the world picture. The Cast's part is in `cast.ts`,
-the lit sprites' part in `render.ts`.
+### Day and night (`src/game/daylight.ts`)
 
-- **The sun (`SUN`, `sunAt`).** The sun is painted into the `sky` layer (`scripts/stage-build.ts`,
-  `LAYOUT.sun`). The sky is stretched to the view's width and does not scroll, so the sun stands
-  still on screen; everything else moves past it.
-- **Where light comes from (`sunDirection`).** For a thing at a place on screen, the light's
-  direction is the painted direction (up and to the right, the Cast's old fixed rim direction)
-  turned by `TURN` toward the sun's place on screen. It never comes from below. `CastRenderer`
-  sets it per actor (`uCastSunDir`), and the lit material repeats the same rule per pixel.
-- **Sun visibility, flare and light shafts (`LightRenderer`).** Three passes after the world is
-  drawn:
-  1. _The occluder mask._ The Stage's layers in front of the sky and the ground are drawn as
-     black shapes on white (`Batch.setSilhouette`), at half size, with mipmaps. The Cast is not
-     in it: only the Stage hides the sun.
-  2. _The shafts._ For each pixel, 32 steps along the line to the sun add up the sun's brightness
-     (its disc and glow) wherever the mask is open. Light pours through the gaps of a crown and
-     past the wheel's sails, and moves as they move. The shafts are light in the air in front of
-     the Stage, so they lie over the layers and the Cast as well as the sky; behind a crown only
-     the sun's wide glow is left of them, around the crown's edge.
-  3. _The flare._ One screen-blended quad over the world: the shafts, a bloom around the sun, a
-     star of four long and four short rays, and a row of lens ghosts (`FLARE`). The vertex shader
-     measures how much of the sun's disc the mask leaves open (`seen`, 13 taps). The shafts need
-     no more than a gap; the bloom comes with the first of the disc; the ghosts need most of the
-     sun. Behind a crown the flare is gone, and as the sun shows at the crown's edge the shafts
-     and bloom come first. The lens middle and the star's turn move a little with `g.viewX`, so
-     the ghosts slide as the player runs.
-     - _The star's rays_ are wedges (`FLARE.rays`): each leaves the sun as wide as the disc and
-       narrows to its tip, so the rays come from the sun's circle. Rays that are thin where they
-       start look as if they came from a point, and that point shows as soon as the barn's roof
-       covers part of the disc. The rays are part of the sun, not of the lens: the mask hides
-       them where a layer stands in front, they shorten as the disc is covered, and they are
-       gone before the last of it is.
-- **The trees' shade (`TREE_SHADE`, `treeShade`, `treeShadeUv`).** The parallax gives each layer a
-  depth: a layer that scrolls at rate `r` lies `1 / (1 - r)` times as far as the play plane. The
-  sun is infinitely far and fixed on screen at `S`, so the light that reaches a point `P` of the
-  play plane crossed the layer at `S + (P - S) * (1 - r)`. For the trees (`TREES_RATE` = 0.5) that
-  is halfway between `P` and the sun: their shade on the play plane is their picture, twice as
-  large about the sun. Only the trees cast it; by the same rule the barn's and the windmill's
-  shade would cover most of the ground.
-  - _On the grass:_ `drawGround` lays `treeShade` on the `ground` layer through the Stage's
-    shadow shader (`Batch.stage(d, look)`, `ShadowLook`): a soft, cool, darker green that fades
-    out down the soil's face (`rows`, `soil`).
-  - _On the Cast:_ each fragment reads the trees' texture at its own place (`CAST_SHADE_GLSL`, 5
-    blurred taps) and gets `castSun`, 1 in the sun down to `TREE_SHADE.keep` in full shade. It
-    scales what the sun gives a thing and nothing else: the specular highlights, the sun rim and
-    the metal's glints. The diffuse light stays, so a thing in the shade is duller, not darker.
-- **Moving highlights on metal (`glintSlide`).** The stylized metal's diagonal glint streaks are a
-  mirror picture of a world that stands still. `uCastGlint` slides them along their diagonal by
-  the actor's distance from the sun on screen, and the bright band's height leans with the sun's
-  direction, so the shine travels over the Skeleton's sword and shield and the saw wheel as they
-  move.
-- **Edge light on 2D pictures (the lit material).** A picture that turns cannot have its light
-  painted in: the light would turn with it. The windmill wheel and the planks carry a normal map
-  (red: lean to the picture's right, green: down the picture, blue: out of it), and `Batch` draws
-  them with its lit material (`litPairs`, one colour texture and its normal map per pair). The
-  shader finds the picture's axes on screen from the screen derivatives of the texture coordinate,
-  so a turned, mirrored or scaled picture needs nothing more. How far a normal leans is how much
-  of an edge the pixel is; where it leans, against the light's direction there, says whether the
-  edge is lit (brightened in its own colour) or shaded (`gain`). The base and art materials are at
-  the 16-sampler limit, which is why this is a material of its own. `Batch.lit` turns it on; a
-  batch that was not given the normal maps (`litColourPages` and `normalPages`, loaded after
-  every other texture) has no lit material and draws as before.
-  - _The highlight._ Where the surface mirrors the sun to the camera, the shader adds a soft
-    highlight (the third number of `gain`; the wheel has one, the planks none). It is worked out
-    on screen, so it stays on the sun's side of a round thing however the picture is turned.
-  - _Gloss (`gloss: true`, the wheel)._ A smooth normal map under a broad highlight reads as
-    plastic. The wheel's normal map carries the paint's own grain as relief, and its blue is the
-    surface's gloss instead of how far the normal points out (the shader rebuilds that from red and
-    green). The gloss scales the highlight and how small and bright it is, and a part of the lit
-    edges: the wood is dull and its grooves duller, the cloth takes no highlight and less edge
-    light, the hub is polished. A gloss pair's lit edges ease toward white instead of clipping
-    there, so a light pink sail's edge stays pink.
-  - _A lit picture must not have the same light painted in._ The painted wheel has a highlight on
-    its hub, and a painted highlight circles the pivot as the wheel turns. The lit material
-    draws `wheel.flat.webp`, the wheel with the hub's painted light taken out, and the highlight
-    above takes its place. The painted `wheel.webp` stays for everything that shows the Stage as
-    painted: the 2D reference, the Wheel shadow, the occluder mask, the stage preview.
-  - The wheel's normal map and flat picture: `bun run stage:normals` (`STAGE.md`).
-  - The planks' normal maps: `<frame>.n.png` beside each frame (`ART.md`).
-- **Glow lights (`glowLights`, `glowLightsFor`).** The floating pick-ups (`hp`, `shield`, `bonus`)
-  and the player while the shield lasts are lights: warm cream for a pick-up, cool white for the
-  shield, which goes out over its last 30 ticks. At most `MAX_GLOW_LIGHTS`, the strongest first.
-  - _On the grass:_ `LightRenderer` draws one quad over the grass, masked by the `ground` layer's
-    alpha, that brightens the grass in its own colour under each light (the glow pools).
-  - _On the Cast:_ each actor takes the two lights that reach it most (never its own): a coloured
-    rim on the side that faces the light and a little of the light on the surface
-    (`uCastGlowPos`, `uCastGlowColor`).
+Change **`DAY_CYCLE.minutes`** to set the length of one full day in minutes of unpaused play.
+The default is 16, so one game hour takes 40 seconds. Runs begin in late afternoon with the sun
+over the painted disc. The menu holds its pale painted sky and soft flare however long it waits.
+On Play the painted sky moves with the sun. Below 20,000 points, afternoon light eases into
+the menu palette from 13:30 to 16:00 and stays there through 18:15. It blends into sunset
+by 20:15. At `DAY_CYCLE.goldenScore` the softer palette fades out over six seconds, giving
+the rest of the run golden afternoons. Local lights work throughout. There is no clock on the HUD.
 
-What the light system does not do: it casts no shadow from the Cast (`shadow.ts` does), it does
-not light the Stage's still layers (their light is painted), and it is not in the stage preview
-or `bun run stage:render`, which show the Stage as painted.
+`SkyClock` uses the elapsed `Game.tickCount` since Play. It tracks the player identity across
+a reset and uses the previous Scoreboard frame for the return. When the player leaves the board,
+the sky moves forward to the menu hour. A short arc gets one extra turn. The sweep accelerates
+early, reduces lens glare as the sun crosses the trees and coasts into the menu light. The grey
+of the death fade lifts during the first third. Input stays live. Reduced motion skips the sweep.
+
+- The sun rises at 05:00 and sets at 22:00. The moon takes the other seven hours. Both pass
+  below the hills while the key fades to zero. At each handoff sky fill keeps faces readable
+  and metal reflections, the Wheel shadow and the rim ease through a neutral direction.
+- The night sky (`src/game/night-sky.ts`) uses the same Stage material. It draws the moon,
+  twinkling stars and a short meteor on a different path about every 18 seconds. The aurora
+  fades in over three seconds once the current run passes 100,000 points and shows only in
+  the night sky. Fireflies use world cells with parallax in the air pass. Window light follows
+  the painted mill and hayloft openings.
+- Staged `game:shot` pictures use their absolute tick and score so preceding shots cannot
+  change the time or the aurora. The live game uses the clock above.
+
+### Sun and shade (`src/game/light.ts`)
+
+- The sky stretches to the view width. `sunAt` anchors the menu to the painted disc (`SUN` must
+  match `LAYOUT.sun` in `scripts/stage-build.ts`). `sunDirection` turns the painted direction
+  toward the moving sun or moon. The surface shader uses the same constants.
+- The Cast gets this direction per actor for its Fresnel rim and its directional key. The key
+  keeps an extra frontal component for readable faces. `glintSlide` moves the reflection bands
+  on the Skeleton's gear and the saw wheel as they travel past the sun.
+- For a screen point P, sun S and receiver parallax rate r, the ray passes through the Trees at
+  `S + (P - S) * (1 - TREES_RATE) / (1 - r)`. The grass and Cast use r = 0, the bushes use
+  `BUSHES_RATE`. Only the Trees cast this shade. The more distant buildings would cover most of
+  the play plane.
+- `treeShade` positions the enlarged Trees for the ground's shadow shader. Four filtered
+  samples from a coarse mip soften the wide penumbra. The shadow fades down the soil. `treeShadeUv` supplies the same transform for the bushes and the Cast. In the shade,
+  the Cast loses the warm part of its diffuse light, most of its sun rim, specular and glints.
+  Sky fill, reflections and nearby lights remain. The Wheel shadow still turns over the tower.
+
+### Surface lighting (`src/game/light-surface.ts`, `src/game/render.ts`)
+
+`Batch.lit` draws every Stage layer and the lit art frames with one material. It binds nine colour
+layers (using `wheel.flat.webp` for the turning wheel), the Stage normal atlas, and a colour and
+normal pair per lit art page. The shader checks the WebGL 2 limit of 16 samplers. The vertex
+shader maps the layer's UVs into its atlas region. The sky grades from deep blue to a warm
+horizon. Play replaces the painted sky with the moving sky so only one disc is visible.
+
+- Red and green encode the surface's tilt right and down. The shader reconstructs Z and rotates
+  the normal into screen space with UV derivatives, including on mirrored, tumbling planks.
+  `STAGE.md` and `ART.md` describe the builds.
+- On still layers the shader estimates the existing directional light from the normal and the
+  painted direction. It subtracts part of that contribution before blending between cool sky
+  fill and golden direct light. The steepest change falls across the round forms. The shader
+  reduces contrast below the grass lip so the soil keeps its painted crevices. Blue marks
+  thin edges where the sun can shine through, especially around the golden crowns.
+- On the Wheel, blue controls gloss. Cloth stays matte, spars have a broad wood sheen, the
+  polished cap reflects a small spot of sun. The planks use their own bevel and grain normals.
+- `glowLights` chooses up to four sources, sorted by strength then actor ID. Health gives coral
+  light, bonus gives amber, shield gives blue. A floating pick-up casts a faint light with
+  a 57-pixel radius. Activation brings up a much stronger 116-pixel pool centred on the
+  Stickman. The player's two auras contribute to one light,
+  fading separately over their final 30 ticks. `glowLightsFor` gives each actor the strongest
+  two nearby lights, excluding itself, for a coloured rim and reflected light on the body.
+- The Stage uses all selected lights. The shader computes the direction and falloff per surface
+  pixel, using a short depth offset for each layer (`response`). Light grazes the sides of
+  leaves, wood and rocks, even in shade. The Glow pool is part of the ground draw so contact
+  shadows and the Bean's splash still sit over the lit grass.
+
+### Air and lens (`src/game/light-render.ts`)
+
+1. `LightRenderer` draws the Stage silhouettes in front of the sky at 7/16 game resolution.
+   White means open sky. The Cast never occludes the sun.
+2. On the same grid, 16 samples along each ray measure the opening near the disc and how much
+   sky is visible along the path. Quadratic spacing concentrates taps near the sun. Broader
+   mip levels soften the distant penumbra. Five soft angular bands give the shafts different
+   widths as they fan out from the sun. The opening and path control how much light reaches
+   each band. A blurred copy of the mask catches warm spill along silhouettes.
+3. The same pass samples the centre and two staggered rings around the disc in the vertex shader.
+   That visibility brings up bloom first, then the eight rays and lens ghosts. The mask clips
+   the rays while the camera pan turns the star and slides the ghosts.
+4. One filtered sample per world pixel screens the result onto the background before the Cast,
+   ground, death fade and UI. `bun run stage:widget` previews these passes. `bun run game:shot light` checks the
+   Cast and pick-ups in the game.
 
 ## Photographing the game: `bun run game:shot`
 
@@ -530,7 +532,7 @@ against its reference. Needs `google-chrome` and ImageMagick (`magick`).
 bun run game:shot [--out DIR] [--all-frames] [view ...]
 ```
 
-Default output directory is `.cache/shot`. Omitting `view` runs all 58 views. A group name (`scenes`,
+Default output directory is `.cache/shot`. Omitting `view` runs all 64 views. A group name (`scenes`,
 `anim`, `light`, `live`, `ui`) expands to every view in that group. `--all-frames` makes an `anim-<sprite>` view
 show every frame of its animation, not eight of them.
 
@@ -544,6 +546,7 @@ show every frame of its animation, not eight of them.
 | `faces`                                                                                                                                                           | `scenes` | The stickman's ten expressions, then his gaze (ahead, behind, up), a glare, a blink and a glare facing left                                                                                                                                                                                     | Each row of the game above the same row in 2D        |
 | `mud`                                                                                                                                                             | `scenes` | Bean ground splash progression (`frame` 0, 2, 5, 10 and mirrored `sx = -1`) and uniform alpha fade (`1.0, 0.6, 0.3, 0.12`)                                                                                                                                                                      | Each row of the game above the same row in 2D        |
 | `anim-<sprite>` (27 views)                                                                                                                                        | `anim`   | Every rigged animation except `s_bean_mud`: up to 8 evenly spaced frames on the ground, then one facing left                                                                                                                                                                                    | Each row of the game above the same row in 2D        |
+| `light-dawn`, `light-noon`, `light-sunset`, `light-horizon`, `light-night`, `light-aurora` (6 views) | `light` | Same Cast across the sky cycle including the handoff at 22:00 and the high-score aurora | Game above the 2D reference |
 | `light-clear`, `light-peek`, `light-hidden`, `light-glow`, `light-aura`, `light-barn`, `light-wheel` (7 views)                                                    | `light`  | The light system: the sun clear of the trees, peeking past a crown and hidden behind it, with Skeletons across the screen and in the shade; the glow lights; the Stickman's auras (Immortal, bonus, both); the barn's roof crossing the sun at three camera positions; the wheel at four angles | Game above its 2D picture, which has no light system |
 | `live-<tick>` (8 default views; any `live-<tick>` accepted on the CLI)                                                                                            | `live`   | Deterministic seeded run (`src/shot.ts`) at ticks 600, 1000, 1200, 1400, 1800, 2000, 2400, 2800 (or any requested tick), with HUD                                                                                                                                                               | Game above its 2D picture                            |
 | `ui-menu`, `ui-pause`, `ui-scores`, `ui-hud`, `ui-tutorial-swipe`, `ui-stick`, `ui-tutorial-attack`, `ui-tutorial-keys-move`, `ui-tutorial-keys-attack` (9 views) | `ui`     | Fixed UI screens (title menu, pause screen, scoreboard, main HUD + power-up timers, the touch Thumbstick held down, its reminder and the tutorial run's Nag, touch and keyboard tutorial prompts)                                                                                                                       | Each screen of the game above its 2D picture         |

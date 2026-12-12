@@ -4,7 +4,7 @@ import { assets } from './assets';
 import type { CastLibrary } from './cast';
 import { Game } from './engine';
 import { applyMenuEffects } from './menu';
-import { GameRenderer, renderFrameKey, type RenderFrameInput } from './render';
+import { GameRenderer, WorldResolution, renderFrameKey, type RenderFrameInput } from './render';
 import { Scoreboard } from './scores';
 import { stageNames } from './stage';
 
@@ -129,5 +129,25 @@ describe('GameRenderer.revision', () => {
     await renderer.ready;
     expect(renderer.revision).toBe(1);
     renderer.dispose();
+  });
+});
+
+describe('world resolution', () => {
+  test('keeps the normal cadence and isolated stalls sharp, backs off under sustained load', () => {
+    const resolution = new WorldResolution();
+    const size = new THREE.Vector2();
+    let now = 0;
+    const frame = (ms: number, width = 1440, height = 810) => {
+      resolution.fit(size.set(width, height), (now += ms));
+      return size.toArray();
+    };
+    for (let i = 0; i < 60; i++) expect(frame(i % 9 ? 33 : 120)).toEqual([1440, 810]);
+    expect(frame(3000)).toEqual([1440, 810]);
+    for (let i = 0; i < 10; i++) frame(70);
+    expect(frame(33)).toEqual([1152, 648]);
+    expect(frame(33, 960, 540)).toEqual([960, 540]);
+    for (let i = 0; i < 10; i++) frame(80, 960, 540);
+    expect(frame(33, 960, 540)).toEqual([853, 480]);
+    for (let i = 0; i < 14; i++) expect(frame(100, 640, 360)).toEqual([640, 360]);
   });
 });

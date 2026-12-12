@@ -1,5 +1,5 @@
-// Build what the game needs to light the wheel itself, both the size of the wheel's layer:
-//   public/assets/stage/wheel.n.webp      its normal map
+// Build the Stage normal atlas from stage/surfaces and the Wheel height map.
+//   public/assets/stage/surfaces.webp    the normal atlas for every solid layer
 //   public/assets/stage/wheel.flat.webp   its picture with the hub's painted light taken out
 //
 //   bun run stage:normals [height.webp]      # default stage/art/wheel-height.webp
@@ -9,7 +9,7 @@
 // sun stands (RENDERING.md, "The light system"). The painted wheel (wheel.webp) stays as it is for
 // everything that shows the Stage as painted.
 //
-// The normal map is made from two heights, added:
+// The wheel's fine relief comes from three heights added together:
 //   - the height map of the wheel (stage/art/wheel-height.webp, drawn by the image model:
 //     `bun run stage:height`): the hub above the spars, the spars above the cloth, the patches
 //     above the cloth around them;
@@ -37,7 +37,7 @@
 import { PNG } from 'pngjs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { stage, WHEEL_FLAT, WHEEL_NORMAL } from '../src/game/stage';
+import { stage, WHEEL_FLAT, STAGE_NORMAL, surfaceAtlas, surfaceRegion } from '../src/game/stage';
 
 const root = resolve(import.meta.dir, '..');
 const cache = `${root}/.cache/stage`;
@@ -236,12 +236,64 @@ for (let y = 0; y < H; y++)
       i * 4,
     );
   }
-const tmp = `${cache}/wheel.n.png`;
-await Bun.write(tmp, PNG.sync.write(out));
-// lossless: a normal is a direction, and a lossy codec would bend it
-await Bun.$`magick ${tmp} -alpha off -define webp:lossless=true ${root}/public/${WHEEL_NORMAL}`.quiet();
-console.log(`public/${WHEEL_NORMAL}`, `${W} x ${H}`);
-
+// Merge the model's broad forms with silhouette bevels measured from the exact game
+// alpha. RGB in the source is X right, Y up, Z forward. The packed channels are
+// X right, Y down, and light transmission at the silhouette (gloss on the wheel).
+const atlas = new PNG({ width: surfaceAtlas.w, height: surfaceAtlas.h });
+for (let i = 0; i < atlas.data.length; i += 4) atlas.data.set([128, 128, 0, 255], i);
+for (const name of Object.keys(surfaceAtlas.origins) as (keyof typeof surfaceAtlas.origins)[]) {
+  const rect = surfaceRegion(name);
+  const { w, h } = rect;
+  const source = await read(root + '/stage/surfaces/' + name + '.webp', '-resize', w + 'x' + h + '!');
+  const paint = await read(root + '/public/' + stage.layers[name]!.file, '-resize', w + 'x' + h + '!');
+  // Blurred coverage gives a smooth outward vector even on jagged leaves and fine grass.
+  const mask = await read(
+    root + '/public/' + stage.layers[name]!.file,
+    '-alpha',
+    'extract',
+    '-resize',
+    w + 'x' + h + '!',
+    '-blur',
+    '0x1.6',
+  );
+  const cover = (x: number, y: number) =>
+    mask.data[4 * (Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x)))]! / 255;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = 4 * (y * w + x);
+      if (paint.data[i + 3]! < 6) continue;
+      const dx = cover(x - 1, y) - cover(x + 1, y),
+        dy = cover(x, y - 1) - cover(x, y + 1);
+      const edge = smooth(Math.hypot(dx, dy) * 2.6);
+      let nx = (source.data[i]! - 128) / 127,
+        ny = (128 - source.data[i + 1]!) / 127;
+      const nz = Math.max(0.15, (source.data[i + 2]! - 128) / 127);
+      const k = 1 / Math.hypot(nx, ny, nz);
+      nx *= k;
+      ny *= k;
+      let response = edge;
+      if (name === 'wheel') {
+        // Height and grain preserve the fine ropes and the round polished hub. The
+        // extracted normals describe the pitch of each sail and the seams of patches.
+        const share = 0.46 * (1 - smooth(sheen[i / 4]! / 0.75));
+        nx = nx * share + (out.data[i]! / 127.5 - 1) * (1 - share);
+        ny = ny * share + (out.data[i + 1]! / 127.5 - 1) * (1 - share);
+        response = sheen[i / 4]!;
+      } else {
+        nx = nx * (1 - edge * 0.75) + dx * 1.72;
+        ny = ny * (1 - edge * 0.75) + dy * 1.72;
+      }
+      const scale = 127 / Math.max(1, Math.hypot(nx, ny));
+      atlas.data.set(
+        [Math.round(128 + nx * scale), Math.round(128 + ny * scale), Math.round(255 * response), 255],
+        4 * ((rect.y + y) * atlas.width + rect.x + x),
+      );
+    }
+}
+const tmp = cache + '/surfaces.png';
+await Bun.write(tmp, PNG.sync.write(atlas));
+await Bun.$`magick ${tmp} -alpha off -quality 85 -define webp:method=6 ${root}/public/${STAGE_NORMAL}`.quiet();
+console.log(STAGE_NORMAL, Bun.file(root + '/public/' + STAGE_NORMAL).size);
 // The flat picture: the painted one, with the hub made the same all the way round.
 const flatPng = new PNG({ width: W, height: H });
 flatPng.data.set(colour.data);
