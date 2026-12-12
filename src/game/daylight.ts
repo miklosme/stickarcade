@@ -7,10 +7,11 @@ import { sunAt } from './light';
 const MENU_HOUR = 17.625;
 export const DAY_CYCLE = {
   /** Minutes of unpaused play per 24 hours. */
-  minutes: 12,
+  minutes: 16,
   startHour: MENU_HOUR,
   sunrise: 5,
   sunset: 22,
+  goldenScore: 20_000,
   auroraScore: 100_000,
 };
 
@@ -32,8 +33,8 @@ export interface Daylight {
   night: number;
   dusk: number;
   noon: number;
+  /** Weight of the menu's softer daylight on the sky, scenery and flare. */
   menu: number;
-  paintedSky: number;
   aurora: number;
   /** Restore colour from the death fade while leaving the Scoreboard. */
   gray: number;
@@ -66,8 +67,6 @@ export function daylightAt(width: number, hour: number, seconds = 0, aurora = 0,
     menu,
     aurora,
     flare: 1,
-    // A crossfade with the painted sky is safe only while both discs are aligned.
-    paintedSky: menu ? menu * (1 - smooth(4, 62, Math.hypot(x - anchor.x, y - anchor.y))) : 0,
     strength: smooth(0.06, 0.48, elevation) * (moon ? 1 : 1 - night),
     noon: smooth(0.76, 0.99, elevation) * (1 - night),
     gray: 0,
@@ -80,25 +79,34 @@ export function runHour(ticks: number, minutes = DAY_CYCLE.minutes) {
   return wrap(DAY_CYCLE.startHour + (ticks * 24) / (minutes * 60 * HZ));
 }
 
+/** Keep the opening light through 18:15, then let sunset take over by 20:15.
+ * The score unlocks richer afternoons without changing the sun's path. */
+export function afternoonLight(hour: number, golden = 0) {
+  return smooth(13.5, 16, hour) * (1 - smooth(18.25, 20.25, hour)) * (1 - golden);
+}
+
 /** One forward sweep with a quick pickup and a longer glide into the painted menu.
  * A short remaining arc gets an extra turn. The menu takes input throughout. */
-function returnArc(from: Daylight) {
+export function returnArc(from: Daylight) {
   let travel = wrap(MENU_HOUR - from.hour);
   if (travel < 7) travel += 24;
   return { travel, duration: 1.45 + 0.05 * travel };
 }
 
-export function returnLight(width: number, from: Daylight, elapsed: number, playing = 0) {
+export function returnLight(width: number, from: Daylight, elapsed: number, target?: Daylight) {
   const { travel, duration } = returnArc(from);
   const t = clamp(elapsed / duration, 0, 1);
   const ease = t * t * (6 + t * (3 * t - 8));
-  const menu = from.menu * (1 - smooth(0, 0.26, t)) + (1 - playing) * smooth(0.64, 1, t);
+  const menu = from.menu * (1 - smooth(0, 0.26, t)) + (target?.menu ?? 1) * smooth(0.64, 1, t);
+  // If Play was pressed during the sweep, land on the moving sun.
+  const advance = target ? wrap(target.hour - MENU_HOUR) : 0;
+  const hour = wrap(from.hour + (travel + advance) * ease);
   const light = daylightAt(
     width,
-    from.hour + travel * ease,
+    hour,
     from.seconds + elapsed,
     from.aurora * (1 - smooth(0, 0.5, t)),
-    menu,
+    Math.min(menu, afternoonLight(hour)),
   );
   // Briefly lower lens glare at speed as the disc passes gaps in the trees.
   light.flare = 1 - 0.76 * 6.75 * t * (1 - t) ** 2;
@@ -110,7 +118,8 @@ type Frame = Pick<Game, 'mode' | 'started' | 'tickCount' | 'width' | 'score' | '
 
 export class SkyClock {
   private startTick = 0;
-  private unlockTick = Infinity;
+  private goldenTick = Infinity;
+  private auroraTick = Infinity;
   private previous?: { frame: Daylight; mode: Game['mode']; tick: number; player: Game['player'] };
   private sweep?: { from: Daylight; tick: number };
   constructor(
@@ -124,26 +133,27 @@ export class SkyClock {
     const reset = !prev || prev.player !== g.player || tick < prev.tick;
     if (reset) {
       this.startTick = 0;
-      this.unlockTick = Infinity;
+      this.goldenTick = this.auroraTick = Infinity;
       this.sweep = undefined;
     }
     if (prev?.mode === 'scores' && mode === 'menu' && !this.reducedMotion)
       this.sweep = { from: prev.frame, tick };
     if (!reset && mode === 'playing' && prev.mode === 'menu') this.startTick = prev.tick;
-    if (g.started && g.score > DAY_CYCLE.auroraScore && this.unlockTick === Infinity) this.unlockTick = tick;
+    if (g.started && g.score >= DAY_CYCLE.goldenScore) this.goldenTick = Math.min(tick, this.goldenTick);
+    if (g.started && g.score > DAY_CYCLE.auroraScore) this.auroraTick = Math.min(tick, this.auroraTick);
     const elapsed = g.started ? tick - this.startTick : 0;
-    const playing = g.started ? smooth(0, HZ * 0.95, elapsed) : 0;
+    const hour = g.started ? runHour(elapsed, this.minutes) : MENU_HOUR;
     let light = daylightAt(
       width,
-      g.started ? runHour(elapsed, this.minutes) : MENU_HOUR,
+      hour,
       elapsed / HZ,
-      smooth(0, 3 * HZ, tick - this.unlockTick),
-      1 - playing,
+      smooth(0, 3 * HZ, tick - this.auroraTick),
+      g.started ? afternoonLight(hour, smooth(0, 6 * HZ, tick - this.goldenTick)) : 1,
     );
     if (this.sweep) {
       const age = (tick - this.sweep.tick) / HZ;
       if (age >= returnArc(this.sweep.from).duration) this.sweep = undefined;
-      else light = returnLight(width, this.sweep.from, age, playing);
+      else light = returnLight(width, this.sweep.from, age, light);
     }
     light.gray = Math.max(light.gray, g.grayscale);
     this.previous = { frame: light, mode, tick, player: g.player };

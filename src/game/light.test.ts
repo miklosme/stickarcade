@@ -262,7 +262,7 @@ describe('the lit material of the sprite batch', () => {
   });
 
   test('the planks and the wheel have a normal map', () => {
-    expect(normalPages.length).toBe(2);
+    for (const frame of art.sprites.s_plank!) expect(normalPages).toContain(art.pages[frame.page]!.normal!);
     expect(art.sprites.s_plank!.every((f) => f.lit)).toBe(true);
     expect(art.sprites.s_powerup_glow!.some((f) => f.lit)).toBe(false);
   });

@@ -14,7 +14,7 @@ import {
   STAGE_NORMAL,
   type StageDraw,
 } from './stage';
-import { DAY_CYCLE, daylightAt, runHour, SkyClock, type Daylight } from './daylight';
+import { afternoonLight, DAY_CYCLE, daylightAt, runHour, SkyClock, type Daylight } from './daylight';
 import { surfaceShader } from './light-surface';
 import {
   treeShadeUv,
@@ -22,6 +22,7 @@ import {
   type GlowLight,
   glowLights,
   playerAura,
+  sunAt,
   TREE_SHADE,
   treeShade,
 } from './light';
@@ -292,7 +293,7 @@ export class Batch {
             },
             normalMap: { value: normals },
             sun: { value: new THREE.Vector2() },
-            paintedSky: { value: 0 },
+            skyOffset: { value: new THREE.Vector2() },
             daylight: { value: new THREE.Vector4() },
             skyTime: { value: new THREE.Vector4() },
             bushShade: { value: new THREE.Vector4() },
@@ -338,7 +339,8 @@ export class Batch {
     if (this.litMaterial < 0) return;
     const u = this.materials[this.litMaterial]!.uniforms;
     u.sun!.value.set(sky.x, sky.y);
-    u.paintedSky!.value = sky.paintedSky;
+    const anchor = sunAt(width);
+    u.skyOffset!.value.set((anchor.x - sky.x) / width, (sky.y - anchor.y) / HEIGHT);
     u.daylight!.value.set(sky.night, sky.dusk, sky.noon, sky.menu);
     u.skyTime!.value.set(sky.strength, sky.seconds, sky.aurora, Number(sky.moon));
     const at = treeShadeUv(viewX, width, BUSHES_RATE, sky);
@@ -1383,15 +1385,17 @@ export class GameRenderer {
     this.worldBatch.lit = use3D;
     this.groundBatch.lit = use3D;
     // Staged shots have an absolute run tick and no preceding menu or score screen.
-    const sky = still
-      ? daylightAt(
-          g.width,
-          runHour(g.tickCount),
-          g.tickCount / HZ,
-          Number(g.score > DAY_CYCLE.auroraScore),
-          Number(!g.started),
-        )
-      : this.skyClock.update(g);
+    let sky: Daylight;
+    if (still) {
+      const hour = runHour(g.started ? g.tickCount : 0);
+      sky = daylightAt(
+        g.width,
+        hour,
+        g.tickCount / HZ,
+        Number(g.score > DAY_CYCLE.auroraScore),
+        g.started ? afternoonLight(hour, Number(g.score >= DAY_CYCLE.goldenScore)) : 1,
+      );
+    } else sky = this.skyClock.update(g);
     const glow = use3D ? glowLights(g) : [];
     if (use3D) {
       this.worldBatch.setLights(g.width, g.viewX, glow, sky);

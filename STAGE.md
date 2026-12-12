@@ -283,8 +283,10 @@ bun run stage:widget     # writes .cache/stage/stage.html
 
 Pass the file to T3's `html_preview`, then to `html_render` with the `contentHeight` the preview
 returned. Show it without being asked after every change the user should judge.
-The preview opens under the aurora using the game's WebGL shaders. Choose a sky, run a
-24-second preview with Play day, or try the Scoreboard return with Back to menu. These controls
+The preview opens in the first afternoon's soft light using the game's WebGL shaders.
+Opening and Gold show the same sun position below and above the 20,000-point threshold.
+Choose Opening then Play day for a 24-second preview of a low-scoring run. Choose Gold then
+Play day to see the richer afternoons and the aurora. Back to menu plays the Scoreboard return. These controls
 exist only in the preview. Select Shield or Bonus and drag across the scenery to move a light,
 or switch to Normals to inspect the directions.
 Painted and Concept also work without WebGL 2. The preview draws

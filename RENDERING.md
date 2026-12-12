@@ -437,10 +437,12 @@ lighting. The Original sprite mode and the fallback before Cast load keep the pa
 ### Day and night (`src/game/daylight.ts`)
 
 Change **`DAY_CYCLE.minutes`** to set the length of one full day in minutes of unpaused play.
-The default is 12, so one game hour takes 30 seconds. Runs begin in late afternoon with the sun
+The default is 16, so one game hour takes 40 seconds. Runs begin in late afternoon with the sun
 over the painted disc. The menu holds its pale painted sky and soft flare however long it waits.
-Pressing Play brings up the richer light over the first second of the run. There is no clock on
-the HUD.
+On Play the painted sky moves with the sun. Below 20,000 points, afternoon light eases into
+the menu palette from 13:30 to 16:00 and stays there through 18:15. It blends into sunset
+by 20:15. At `DAY_CYCLE.goldenScore` the softer palette fades out over six seconds, giving
+the rest of the run golden afternoons. Local lights work throughout. There is no clock on the HUD.
 
 `SkyClock` uses the elapsed `Game.tickCount` since Play. It tracks the player identity across
 a reset and uses the previous Scoreboard frame for the return. When the player leaves the board,

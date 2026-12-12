@@ -170,8 +170,10 @@ come out like this in the stage render; the build matches the far layers to the 
   painted light would turn with them. The renderer lights their edges from where the sun stands
   (`RENDERING.md`, "The light system"): a matte light on the wood's edge in the wood's own
   colour, never a white shine.
-- **Play opens in golden late-afternoon light.** A deep blue sky and cool
-  shade set off the amber light on the crowns, grass and Cast. Broad shafts and finer streaks
+- **Play opens in the menu's soft afternoon light.** Let the sun move quietly while the
+  Stickman runs in. Sunset brings the first big change of colour. From 20,000 points,
+  afternoons turn golden. A deep blue sky and cool shade set off the amber light on the
+  crowns, grass and Cast. Broad shafts and finer streaks
   fan through gaps in the trees and fade as a crown covers the sun. Keep them behind the Cast
   so even a jump across the disc leaves the Stickman's eyes clear. The trees shade the grass
   and take the shine off what stands under them. Pick-ups and both auras light nearby surfaces

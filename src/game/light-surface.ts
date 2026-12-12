@@ -52,7 +52,7 @@ void main(){
 uniform sampler2D colourMap[${pages.length}];
 uniform sampler2D normalMap[${1 + artPages.length}];
 uniform vec2 sun;
-uniform float paintedSky;
+uniform vec2 skyOffset;
 uniform vec4 daylight; // night, dusk, noon, menu
 uniform vec4 skyTime; // key strength, seconds, aurora, moon
 uniform vec4 bushShade;
@@ -75,10 +75,9 @@ void main(){
   bool wheel=abs(texpage-${wheel}.)<.5;
   bool plank=texpage>${firstStage + stageNames.length - 0.5};
   vec4 paint=vec4(1.);
-  float night=daylight.x, dusk=daylight.y, noon=daylight.z, menu=daylight.w;
+  float night=daylight.x, dusk=daylight.y, noon=daylight.z, menu=plank?0.:daylight.w;
   float strength=skyTime.x;
   if(abs(texpage-${sky}.)<.5){
-    // Use the painting only for the title. Its fixed sun would leave a second disc.
     vec3 sky=vec3(0.);
     if(night<1.){
       float r=length(screen-sun);
@@ -96,8 +95,13 @@ void main(){
       vec2 moon=skyTime.w>.5?sun:vec2(0.,600.);
       sky=mix(sky,nightSky(screen,moon,skyTime.y,skyTime.z),night);
     }
+    // Slide the painted disc with the live one. Pin the gradient at the top
+    // of the screen and leave the disc and its immediate halo undistorted.
+    if(menu>0.){
+      vec2 uv=texcoord+skyOffset*vec2(1.,smoothstep(0.,max(1.,sun.y-55.),screen.y));
+      sky=mix(sky,texture2D(colourMap[${stageNames.indexOf('sky')}],uv).rgb,menu);
+    }
     paint.rgb=sky;
-    if(paintedSky>0.) paint.rgb=mix(sky,texture2D(colourMap[${stageNames.indexOf('sky')}],texcoord).rgb,paintedSky);
     gl_FragColor=paint; return; }
   paint=page(texpage,texcoord,plank?-.85:0.);
   // Take derivatives before skipping transparent fragments. +Y is up in lighting space.
@@ -140,7 +144,7 @@ void main(){
     }else if(abs(texpage-${page('ground')}.)<.5){
       title*=mix(vec3(1.),vec3(.6,.74,.64),shadow);
     }else if(abs(texpage-${page('tower')}.)<.5) title*=mix(vec3(1.),tint,shadow);
-    if(menu==1.){gl_FragColor=vec4(title,paint.a);return;}
+    if(menu==1. && lightCount==0){gl_FragColor=vec4(title,paint.a)*color;return;}
   }
   shadow*=strength*(1.-.52*night);
   float sunlit=(1.-shadow)*strength;
@@ -202,7 +206,8 @@ void main(){
   }
   // A local light still reaches a surface in the shade. Its direction is evaluated
   // separately for each leaf or board, including the near-vertical face of the soil.
-  if(lightCount==0){gl_FragColor=vec4(mix(c,title,menu),paint.a)*color;return;}
+  c=mix(c,title,menu);
+  if(lightCount==0){gl_FragColor=vec4(c,paint.a)*color;return;}
   vec3 bounce=vec3(0.);
   for(int i=0;i<${MAX_GLOW_LIGHTS};i++){
     if(i>=lightCount) break;
@@ -216,7 +221,7 @@ void main(){
     bounce+=radiance[i]*reach*(.24+2.75*wrap+1.25*wrap*(1.-n.z));
   }
   c+=(1.-c)*surface.x*bounce/(.94+bounce);
-  gl_FragColor=vec4(mix(c,title,menu),paint.a)*color;
+  gl_FragColor=vec4(c,paint.a)*color;
 }`;
   return { vertexShader, fragmentShader };
 }
