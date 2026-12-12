@@ -22,6 +22,7 @@
 // Profiles (default: all; see PROFILES):
 //   desktop       GPU, 1280x720 at 1x
 //   phone         GPU, 844x390 landscape at 3x (the game caps the canvas at 2x), touch device
+//   phone-night   standalone fixed-step phone pass with Night + Aurora, then a Thumbstick drag
 //   phone-cpu4x   phone, with the CPU slowed 4x (a mid-range phone's JavaScript speed)
 //   phone-cpu6x   phone, with the CPU slowed 6x (a low-end phone's JavaScript speed)
 //   software      phone size on SwiftShader (no GPU): a fill-rate-bound worst case, CPU-rendered
@@ -56,7 +57,8 @@ const opt = (name: string) => {
   return at < 0 ? undefined : args[at + 1];
 };
 const out = resolve(opt('--out') ?? `${root}/.cache/perf`);
-const seconds = Number(opt('--seconds') ?? 60);
+const night = args.includes('phone-night');
+const seconds = Number(opt('--seconds') ?? (night ? 4 : 60));
 const seed = Number(opt('--seed') ?? 12345) | 0;
 const fixed = !args.includes('--realtime');
 const profileCpu = args.includes('--profile');
@@ -81,6 +83,7 @@ const DESKTOP = { width: 1280, height: 720, dpr: 1, mobile: false };
 export const PROFILES: Record<string, Profile> = {
   desktop: { ...DESKTOP, cpu: 1, flags: GPU },
   phone: { ...PHONE, cpu: 1, flags: GPU },
+  'phone-night': { ...PHONE, cpu: 1, flags: GPU },
   'phone-cpu4x': { ...PHONE, cpu: 4, flags: GPU },
   'phone-cpu6x': { ...PHONE, cpu: 6, flags: GPU },
   software: { ...PHONE, cpu: 1, flags: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
@@ -91,7 +94,9 @@ const chosen = cdpUrl
   ? ['device']
   : asked.length
     ? asked
-    : Object.keys(PROFILES).filter((p) => p !== 'device');
+    : Object.keys(PROFILES).filter((p) => p !== 'device' && p !== 'phone-night');
+if (night && (!fixed || chosen.length !== 1 || cdpUrl || seconds !== 4))
+  throw new Error('Run phone-night separately, with the fixed four-second step sequence');
 for (const name of chosen)
   if (!PROFILES[name]) throw new Error(`Unknown profile ${name}: ${Object.keys(PROFILES)}`);
 
@@ -133,7 +138,7 @@ const PAGE_PROBE = (passes: boolean) =>
   // it has a multisampled renderbuffer; a segment that resolves MSAA with a blit is 'resolve'.
   const PASSES = __PASSES__;
   const fbIds = new Map(), fbInfo = { 0: { size: '', msaa: false } }, msaaRbs = new Set();
-  let boundRb = null, drawFb = 0, seg = null;
+  let drawFb = 0, seg = null;
   const segPending = [];
   P.passes = {};
   const segEnd = () => { if (seg) { gl.endQuery(timer.TIME_ELAPSED_EXT); segPending.push(seg); seg = null; } };
@@ -143,31 +148,53 @@ const PAGE_PROBE = (passes: boolean) =>
     gl.beginQuery(timer.TIME_ELAPSED_EXT, seg.q);
   };
   const fbId = (fb) => { if (!fb) return 0; if (!fbIds.has(fb)) { fbIds.set(fb, fbIds.size + 1); fbInfo[fbIds.size] = { size: '', msaa: false }; } return fbIds.get(fb); };
-  if (PASSES) {
-    const before = (name, fn) => { const orig = proto[name]; proto[name] = function (...a) { fn(a); return orig.apply(this, a); }; };
-    before('bindFramebuffer', (a) => { if (a[0] === 0x8d40 || a[0] === 0x8ca9) { const id = fbId(a[1]); if (id !== drawFb || !seg) { segEnd(); drawFb = id; segBegin(id); } } });
-    before('bindRenderbuffer', (a) => { boundRb = a[1]; });
-    before('renderbufferStorageMultisample', (a) => { if (a[1] > 0 && boundRb) msaaRbs.add(boundRb); });
-    before('framebufferRenderbuffer', (a) => { if (msaaRbs.has(a[3])) fbInfo[drawFb].msaa = true; });
-    before('viewport', (a) => { fbInfo[drawFb].size = a[2] + 'x' + a[3]; });
-    before('blitFramebuffer', () => { if (seg) seg.resolve = true; });
-    for (const d of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'])
-      before(d, () => { if (seg) seg.draws++; });
-  }
-  const TRI = (mode, count) => mode === 4 ? count / 3 : (mode === 5 || mode === 6) ? Math.max(0, count - 2) : 0;
+  // Keep the per-draw wrappers monomorphic and allocation-free. Only the infrequent
+  // storage calls below need variable argument lists for WebGL's overloads.
+  const { drawElements, drawArrays, drawElementsInstanced, drawArraysInstanced, clear,
+    bindFramebuffer, blitFramebuffer, activeTexture, bindTexture } = proto;
+  const draw = (mode, count, instances) => {
+    if (!P.firstDraw) P.firstDraw = realNow();
+    cur.draws++;
+    cur.tris += instances * (mode === 4 ? count / 3 : (mode === 5 || mode === 6) ? Math.max(0, count - 2) : 0);
+    if (seg) seg.draws++;
+  };
+  proto.drawElements = function (mode, count, type, offset) {
+    draw(mode, count, 1);
+    drawElements.call(this, mode, count, type, offset);
+  };
+  proto.drawArrays = function (mode, first, count) {
+    draw(mode, count, 1);
+    drawArrays.call(this, mode, first, count);
+  };
+  proto.drawElementsInstanced = function (mode, count, type, offset, instances) {
+    draw(mode, count, instances);
+    drawElementsInstanced.call(this, mode, count, type, offset, instances);
+  };
+  proto.drawArraysInstanced = function (mode, first, count, instances) {
+    draw(mode, count, instances);
+    drawArraysInstanced.call(this, mode, first, count, instances);
+  };
+  proto.clear = function (mask) { cur.clears++; clear.call(this, mask); };
+  proto.bindFramebuffer = function (target, fb) {
+    cur.fbBinds++;
+    if (PASSES && (target === 0x8d40 || target === 0x8ca9)) {
+      const id = fbId(fb);
+      if (id !== drawFb || !seg) { segEnd(); drawFb = id; segBegin(id); }
+    }
+    bindFramebuffer.call(this, target, fb);
+  };
+  proto.blitFramebuffer = function (x0, y0, x1, y1, dx0, dy0, dx1, dy1, mask, filter) {
+    cur.blits++;
+    if (seg) seg.resolve = true;
+    blitFramebuffer.call(this, x0, y0, x1, y1, dx0, dy0, dx1, dy1, mask, filter);
+  };
   const wrap = (name, fn) => { const orig = proto[name]; proto[name] = function (...a) { fn(a); return orig.apply(this, a); }; };
-  const firstDraw = () => { if (!P.firstDraw) P.firstDraw = realNow(); };
-  wrap('drawElements', (a) => { cur.draws++; cur.tris += TRI(a[0], a[1]); firstDraw(); });
-  wrap('drawArrays', (a) => { cur.draws++; cur.tris += TRI(a[0], a[2]); firstDraw(); });
-  wrap('drawElementsInstanced', (a) => { cur.draws++; cur.tris += TRI(a[0], a[1]) * a[4]; firstDraw(); });
-  wrap('drawArraysInstanced', (a) => { cur.draws++; cur.tris += TRI(a[0], a[2]) * a[3]; firstDraw(); });
-  wrap('clear', () => cur.clears++);
-  wrap('blitFramebuffer', () => cur.blits++);
-  wrap('bindFramebuffer', () => cur.fbBinds++);
+  if (PASSES) {
+    wrap('framebufferRenderbuffer', (a) => { if (msaaRbs.has(a[3])) fbInfo[drawFb].msaa = true; });
+    wrap('viewport', (a) => { fbInfo[drawFb].size = a[2] + 'x' + a[3]; });
+  }
   wrap('linkProgram', () => { cur.programs++; P.lastLink = realNow(); });
-  wrap('texImage2D', () => cur.uploads++);
   wrap('texSubImage2D', () => cur.uploads++);
-  wrap('texStorage2D', () => cur.uploads++);
   // GPU memory: the bytes of every live texture and renderbuffer, from their sizes and formats
   // (an estimate: a driver may pad or compress). A format that is not listed counts 4 bytes.
   const BYTES = { 0x1908: 4, 0x8058: 4, 0x8c43: 4, 0x1907: 4, 0x8051: 4, 0x8c41: 4, 0x8059: 4, 0x881a: 8,
@@ -175,13 +202,15 @@ const PAGE_PROBE = (passes: boolean) =>
     0x8c3a: 4, 0x81a5: 2, 0x81a6: 4, 0x8cac: 4, 0x88f0: 4, 0x8cad: 8, 0x1902: 4, 0x84f9: 4, 0x1909: 1,
     0x1906: 1, 0x190a: 2, 0x8d48: 1, 0x8056: 2, 0x8057: 2, 0x8d62: 2 };
   const bytesOf = (format) => BYTES[format] || 4;
-  const textures = new Map(), renderbuffers = new Map(), boundTex = {};
-  let unit = 0, gpuRb = null;
+  const textures = new Map(), renderbuffers = new Map(), boundTex = [];
+  // TEXTURE0 is active by default. Keep each binding in a numeric slot per unit.
+  const slot = target => target === 0x0de1 ? 0 : target === 0x8513 ? 1 : target === 0x806f ? 2 : 3;
+  let unitBase = 0, gpuRb = null;
   const account = () => { P.gpu.peak = Math.max(P.gpu.peak, P.gpu.textures + P.gpu.renderbuffers); };
   const texSize = (t) => { let b = 0; for (const k in t.faces) b += t.faces[k]; return t.mips ? b * 4 / 3 : b; };
   const texEdit = (target, fn) => {
     const cube = target >= 0x8515 && target <= 0x851a;
-    const tex = boundTex[unit + ':' + (cube ? 0x8513 : target)];
+    const tex = boundTex[unitBase + slot(cube ? 0x8513 : target)];
     if (!tex) return;
     const t = textures.get(tex) || { faces: {}, mips: false };
     P.gpu.textures -= texSize(t);
@@ -191,14 +220,25 @@ const PAGE_PROBE = (passes: boolean) =>
     account();
   };
   const sourceSize = (s) => [s.naturalWidth || s.videoWidth || s.displayWidth || s.width || 0, s.naturalHeight || s.videoHeight || s.displayHeight || s.height || 0];
-  wrap('activeTexture', (a) => { unit = a[0]; });
-  wrap('bindTexture', (a) => { boundTex[unit + ':' + a[0]] = a[1]; });
+  proto.activeTexture = function (unit) {
+    unitBase = (unit - 0x84c0) * 4;
+    activeTexture.call(this, unit);
+  };
+  proto.bindTexture = function (target, texture) {
+    boundTex[unitBase + slot(target)] = texture;
+    bindTexture.call(this, target, texture);
+  };
   wrap('texImage2D', (a) => {
+    cur.uploads++;
     const [w, h] = a.length >= 8 ? [a[3], a[4]] : sourceSize(a[5] || {});
     texEdit(a[0], (t, face) => { if (a[1] === 0) t.faces[face] = w * h * bytesOf(a[2]); else t.mips = true; });
   });
-  wrap('texStorage2D', (a) => texEdit(a[0], (t) => {
-    t.faces = { 0: a[3] * a[4] * bytesOf(a[2]) * (a[0] === 0x8513 ? 6 : 1) }; t.mips = a[1] > 1; }));
+  wrap('texStorage2D', (a) => {
+    cur.uploads++;
+    texEdit(a[0], (t) => {
+      t.faces = { 0: a[3] * a[4] * bytesOf(a[2]) * (a[0] === 0x8513 ? 6 : 1) }; t.mips = a[1] > 1;
+    });
+  });
   wrap('texImage3D', (a) => texEdit(a[0], (t) => { if (a[1] === 0) t.faces[0] = a[3] * a[4] * a[5] * bytesOf(a[2]); else t.mips = true; }));
   wrap('texStorage3D', (a) => texEdit(a[0], (t) => { t.faces = { 0: a[3] * a[4] * a[5] * bytesOf(a[2]) }; t.mips = a[1] > 1; }));
   wrap('generateMipmap', (a) => texEdit(a[0], (t) => { t.mips = true; }));
@@ -206,7 +246,10 @@ const PAGE_PROBE = (passes: boolean) =>
   const rbSet = (bytes) => { if (!gpuRb) return; P.gpu.renderbuffers += bytes - (renderbuffers.get(gpuRb) || 0); renderbuffers.set(gpuRb, bytes); account(); };
   wrap('bindRenderbuffer', (a) => { gpuRb = a[1]; });
   wrap('renderbufferStorage', (a) => rbSet(a[2] * a[3] * bytesOf(a[1])));
-  wrap('renderbufferStorageMultisample', (a) => rbSet(a[3] * a[4] * bytesOf(a[2]) * Math.max(1, a[1])));
+  wrap('renderbufferStorageMultisample', (a) => {
+    if (PASSES && a[1] > 0 && gpuRb) msaaRbs.add(gpuRb);
+    rbSet(a[3] * a[4] * bytesOf(a[2]) * Math.max(1, a[1]));
+  });
   wrap('deleteRenderbuffer', (a) => { P.gpu.renderbuffers -= renderbuffers.get(a[0]) || 0; renderbuffers.delete(a[0]); });
   // the game's context, for the GPU timer and the renderer's name
   const getContext = HTMLCanvasElement.prototype.getContext;
@@ -296,6 +339,7 @@ const PAGE_PROBE = (passes: boolean) =>
         gl.deleteQuery(p.q); segPending.splice(i, 1);
       }
     }
+    if (P.phase === 'touch') { cur.thumbTick = P.thumbTick; P.thumbTick = undefined; }
     if (P.recording && last) { cur.phase = P.phase; cur.t = now; cur.dt = now - last; P.frames.push(cur); }
     // the picture stands still: the frames since a drawn frame did other work than the one before
     // (frames, not drawn frames: a game that draws a tick twice must not end the run sooner)
@@ -316,13 +360,44 @@ const PAGE_PROBE = (passes: boolean) =>
 
 // --- the build, served --------------------------------------------------------------------------
 // the build: minified as deployed, or unminified for --profile; not under --out, so runs share it
-const dist = `${root}/.cache/perf/${profileCpu ? 'dist-unminified' : 'dist'}`;
+const dist = `${root}/.cache/perf/dist${profileCpu ? '-unminified' : ''}${night ? '-night' : ''}`;
 await mkdir(out, { recursive: true });
 if (!args.includes('--no-build')) {
   await build({
     root,
     configFile: `${root}/vite.config.ts`,
     logLevel: 'warn',
+    // Only the night build changes the renderer's opening hour and score threshold.
+    // Keep the game, its score, the daytime benchmark and the shipped build untouched.
+    plugins: [
+      night && {
+        name: 'perf-night',
+        transform(code, id) {
+          if (id !== `${root}/src/main.tsx`) return;
+          return `
+          import { DAY_CYCLE, SkyClock } from './game/daylight';
+          import { GameRenderer } from './game/render';
+          DAY_CYCLE.startHour = 1.5;
+          DAY_CYCLE.auroraScore = -1;
+          const probe = window.__perf;
+          probe.nightFrames = 0;
+          const update = SkyClock.prototype.update;
+          SkyClock.prototype.update = function (game) {
+            const sky = update.call(this, game);
+            if (probe.recording && probe.phase === 'play' && sky.night === 1 && sky.aurora === 1)
+              probe.nightFrames++;
+            return sky;
+          };
+          const render = GameRenderer.prototype.render;
+          GameRenderer.prototype.render = function (gl, game, still, uiOnly) {
+            if (this.stick?.active && this.stick.alpha > 0) probe.thumbTick = game.tickCount;
+            return render.call(this, gl, game, still, uiOnly);
+          };
+          ${code}
+        `;
+        },
+      },
+    ],
     build: { outDir: dist, emptyOutDir: true, minify: !profileCpu },
   });
 }
@@ -437,6 +512,7 @@ const KEYS: Record<string, { code: string; vk: number; text?: string }> = {
 // --- statistics -----------------------------------------------------------------------------------
 interface Frame {
   phase: string;
+  thumbTick?: number;
   t: number;
   dt: number;
   js: number;
@@ -665,12 +741,56 @@ async function measure(name: string, p: Profile) {
       const { profile } = await page.send('Profiler.stop');
       await Bun.write(`${out}/${name}.cpuprofile`, JSON.stringify(profile));
     }
+    if (night) {
+      // Feed real touch events through Chrome's pointer capture and React's gesture handlers.
+      // Drag vertically after the initial slide so a change of facing can't invalidate the world.
+      const touch = (type: string, x: number, y: number) =>
+        page.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }],
+        });
+      await page.run(`window.addEventListener('pointerdown', e => __perf.thumb = e, { once: true })`);
+      await touch('touchStart', 150, 270);
+      await touch('touchMove', 200, 270);
+      // CDP coalesces touchMove. Deliver one move on every display frame of the captured drag.
+      await page.run(`new Promise((done) => {
+        const { target, pointerId } = __perf.thumb;
+        let i = 0;
+        const move = () => {
+          if (i === 60) { __perf.recording = false; done(); return; }
+          __perf.phase = 'touch';
+          __perf.recording = true;
+          target.dispatchEvent(new PointerEvent('pointermove', {
+            bubbles: true, pointerType: 'touch', pointerId, clientX: 200, clientY: 270 - ++i, buttons: 1,
+          }));
+          requestAnimationFrame(move);
+        };
+        requestAnimationFrame(move);
+      })`);
+      await touch('touchEnd', 0, 0);
+    }
     await Bun.sleep(300); // the last queries' results
-    const data = await page.run(`({ frames: __perf.frames, longtasks: __perf.longtasks, passes: __perf.passes,
+    const data =
+      await page.run(`({ frames: __perf.frames, nightFrames: __perf.nightFrames, longtasks: __perf.longtasks, passes: __perf.passes,
       heapMB: performance.memory ? performance.memory.usedJSHeapSize / 1048576 : null, gpu: __perf.gpu,
       resources: [performance.getEntriesByType('navigation')[0], ...performance.getEntriesByType('resource')]
         .map((e) => ({ url: e.name, bytes: e.encodedBodySize, end: e.responseEnd })) })`);
     const frames = data.frames as Frame[];
+    if (night) {
+      const touch = frames.filter((f) => f.phase === 'touch' && f.thumbTick !== undefined && f.draws > 0);
+      const repeats = touch.filter((f, i) => f.thumbTick === touch[i - 1]?.thumbTick);
+      const redraws = repeats.filter((f) => f.blits > 0 || f.fbBinds > 0).length;
+      console.log(
+        `Night + Aurora: ${data.nightFrames} full frames. Thumbstick: ${redraws} world redraws in ${repeats.length} same-tick frames.`,
+      );
+      if (data.nightFrames !== 120)
+        throw new Error(`Expected 120 ticks with full Night + Aurora, saw ${data.nightFrames}`);
+      if (repeats.length < 20 || redraws || !touch.some((f) => f.blits > 0))
+        throw new Error(
+          `Thumbstick: ${redraws} world redraws in ${repeats.length} same-tick frames (${touch.length} drawn)`,
+        );
+      durations.touch = frames.filter((f) => f.phase === 'touch').reduce((s, f) => s + f.dt, 0) / 1000;
+    }
     const phases = Object.fromEntries(
       Object.entries(durations).map(([phase, s]) => [
         phase,
@@ -685,7 +805,8 @@ async function measure(name: string, p: Profile) {
       ]),
     );
     const play = frames.filter((f) => f.phase === 'play');
-    const fight = fightFrames(play);
+    // The short night sample has a fixed length and includes ticks of identical work.
+    const fight = night ? play : fightFrames(play);
     const fightS = fight.length ? (fight.at(-1)!.t - (play[0]!.t - play[0]!.dt)) / 1000 : 0;
     const fightEnd = fight.at(-1)?.t ?? 0;
     phases.fight = {
@@ -707,6 +828,7 @@ async function measure(name: string, p: Profile) {
       .sort((a, b) => b['GPU ms/frame'] - a['GPU ms/frame']);
     const result = {
       profile: name,
+      nightFrames: data.nightFrames,
       settings: p,
       /** Fixed step: the same fight every run, so the totals of 'fight' repeat exactly. */
       fixed,

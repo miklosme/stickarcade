@@ -4,7 +4,15 @@ import { assets } from './assets';
 import type { CastLibrary } from './cast';
 import { Game } from './engine';
 import { applyMenuEffects } from './menu';
-import { GameRenderer, WorldResolution, renderFrameKey, worldFrameKey, type RenderFrameInput } from './render';
+import {
+  art,
+  ui,
+  GameRenderer,
+  WorldResolution,
+  renderFrameKey,
+  worldFrameKey,
+  type RenderFrameInput,
+} from './render';
 import { Scoreboard } from './scores';
 import { stageNames } from './stage';
 
@@ -138,6 +146,33 @@ describe('renderFrameKey', () => {
     game.tick();
     expect(worldFrameKey(input)).not.toBe(w0);
   });
+});
+
+test('the Stage stays lit when leaving the title before the Cast loads', () => {
+  const game = new Game(853, new Scoreboard());
+  const count = assets.pages.length + stageNames.length + 1 + art.pages.length + ui.pages.length;
+  const textures = Array.from({ length: count }, () => new THREE.Texture());
+  const renderer = new GameRenderer(textures, new Promise<CastLibrary>(() => {}));
+  const gl = {
+    domElement: new EventTarget(),
+    getDrawingBufferSize: (size: THREE.Vector2) => size.set(853, 480),
+    setRenderTarget() {},
+    setClearColor() {},
+    clear() {},
+    render() {},
+  } as unknown as THREE.WebGLRenderer;
+  try {
+    renderer.render(gl, game);
+    expect(renderer.worldBatch.lit).toBe(true);
+    applyMenuEffects(game, [{ type: 'showScores' }]);
+    renderer.render(gl, game);
+    expect(renderer.worldBatch.lit).toBe(true);
+    applyMenuEffects(game, [{ type: 'backFromScores' }, { type: 'start', tutorial: false }]);
+    renderer.render(gl, game);
+    expect(renderer.worldBatch.lit).toBe(true);
+  } finally {
+    renderer.dispose();
+  }
 });
 
 describe('GameRenderer.revision', () => {

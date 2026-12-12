@@ -28,7 +28,7 @@ screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` 
 
 1. **`drawGround`** fills `groundBatch` with the painted `ground` layer (`STAGE.md`) and, in 3D
    mode, the trees' shade on it ("The light system").
-2. **`drawUI`** fills `uiBatch`: when `GameRenderer.sprites` is `true` (or before `cast` loads),
+2. **`drawUI`** fills `uiBatch`: when `GameRenderer.sprites` is `true`,
    `s_bean_mud` is drawn first from the Original's atlas; in normal 3D mode (`skipMud = true`),
    `MudSplashRenderer` draws it onto the grass inside `worldTarget` instead. Then `drawHud`, menus,
    buttons, prompts, scoreboard panels, high-score bitmap fonts and score digits draw the remade 2D
@@ -36,7 +36,7 @@ screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` 
    single-colour fade/glow gradients on the Original's atlas. When `GameRenderer.sprites` is `true`,
    `uiBatch.original = true` draws the Original's UI sprites and bitmap fonts everywhere.
 3. **World pass:**
-   - When `GameRenderer.sprites` is `false` and the `CastLibrary` has loaded, `planWorld` walks the
+   - In the live game with `GameRenderer.sprites` set to `false`, `planWorld` walks the
      painted Stage back layers (`drawStageBack`) and all visible actors sorted by `depth`
      descending then `id` ascending. The Stickman's draw carries his aura (`playerAura`,
      "Auras" below) while he is Immortal or the bonus lasts. The Original's bonus ghost (a red,
@@ -58,7 +58,7 @@ screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` 
    - `MudSplashRenderer.render` draws the Bean's grass-masked ink splash (`s_bean_mud`) over the
      painted grass blades and hanging grass tufts (receiving the world death-fade grayscale shader
      and staying behind all HUD elements).
-   - When `GameRenderer.sprites` is `true` (or before `cast` finishes loading), `drawWorld` and
+   - When `GameRenderer.sprites` is `true`, `drawWorld` and
      `drawGround` draw everything through the 2D batch (`Batch.original = this.sprites`), skipping
      `CastRenderer`, `SmokeRenderer`, `ShadowRenderer`, `MudSplashRenderer` and the whole light
      system.
@@ -76,7 +76,10 @@ photographs always use the full buffer.
 ## Loading models (`src/game/cast-load.ts`)
 
 `src/game/cast.ts` is plain-Bun safe (no Vite `import.meta.glob` or `?url`). Browser loading lives
-in `src/game/cast-load.ts`:
+in `src/game/cast-load.ts`. After the first draw, Scene starts the Cast and audio downloads
+and warms the prompt font and texture. Until the models arrive, the live
+game uses an empty Cast library. The Stage stays lit through menu changes and early
+play, and actors use their sprite fallback.
 
 - `loadCastLibrary()` discovers every GLB under `blender/models/*/*.glb` via Vite's
   `import.meta.glob` (`?meshopt`, eager) so production builds bundle them. The unrigged
@@ -438,7 +441,7 @@ texture. Its painted wood surface is added by a shader at load time:
 
 The Stage, the planks and the Cast share a warm sun, cool sky fill and Glow lights. The only
 inputs are the painted layers, their surface data and the current game state. Pausing freezes the
-lighting. The Original sprite mode and the fallback before Cast load keep the painted lighting.
+lighting. The Original sprite mode keeps the painted lighting.
 
 ### Day and night (`src/game/daylight.ts`)
 

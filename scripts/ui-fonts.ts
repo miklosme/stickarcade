@@ -1,9 +1,11 @@
 // Procedural 2x smooth anti-aliased bitmap font builder for `font_highscore` and `font_bigscore`.
-// Renders all printable ASCII glyphs (0x20..0x7e) at 4x oversampling via ImageMagick + FreeType
-// (NotoSans-Bold) with rounded stroke softening, dark charcoal-brown back-rim, subtle lower-left
-// 3D wooden extrusion, and warm cream sunlit bevelled faces matching the remade UI text
-// (`ui-buttons-main`, `ui-banners`, `s_font_score`), then Lanczos-downsamples to 2x atlas resolution.
+// Renders printable ASCII glyphs (0x20..0x7e for `font_highscore`, digits 0..9 for `font_bigscore`)
+// at 4x oversampling via ImageMagick + FreeType (NotoSans-Bold) with rounded stroke softening, dark
+// charcoal-brown back-rim, subtle lower-left 3D wooden extrusion, and warm cream sunlit bevelled
+// faces matching the remade UI text (`ui-buttons-main`, `ui-banners`, `s_font_score`), then
+// Lanczos-downsamples to 2x atlas resolution.
 import { PNG } from 'pngjs';
+import { bleed } from './webp';
 import type { Assets } from '../src/game/types';
 
 export interface FontStyleSpec {
@@ -20,6 +22,8 @@ export interface FontStyleSpec {
   /** Subtle lower-left 3D extrusion shadow offset (in game px). */
   shadowDx: number;
   shadowDy: number;
+  /** Optional restricted character subset (default: all printable ASCII 0x20..0x7e). */
+  chars?: string;
 }
 
 export const UI_FONT_SPECS: FontStyleSpec[] = [
@@ -40,6 +44,7 @@ export const UI_FONT_SPECS: FontStyleSpec[] = [
     outline: 4.2,
     shadowDx: -0.75,
     shadowDy: 1.7,
+    chars: '0123456789',
   },
 ];
 
@@ -77,48 +82,6 @@ function annotateEscape(ch: string): string {
   return ch;
 }
 
-function bleed(img: PNG, passes: number) {
-  const { width, height, data } = img;
-  const n = width * height;
-  const filled = new Uint8Array(n);
-  for (let i = 0; i < n; i++) filled[i] = data[i * 4 + 3]! > 0 ? 1 : 0;
-  for (let pass = 0; pass < passes; pass++) {
-    const next = new Uint8Array(n);
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const i = y * width + x;
-        if (filled[i]) continue;
-        let r = 0,
-          g = 0,
-          b = 0,
-          count = 0;
-        for (const [ox, oy] of [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
-        ] as const) {
-          const xx = x + ox,
-            yy = y + oy;
-          if (xx < 0 || yy < 0 || xx >= width || yy >= height || !filled[yy * width + xx]) continue;
-          const j = (yy * width + xx) * 4;
-          r += data[j]!;
-          g += data[j + 1]!;
-          b += data[j + 2]!;
-          count++;
-        }
-        if (!count) continue;
-        next[i] = 1;
-        const j = i * 4;
-        data[j] = Math.round(r / count);
-        data[j + 1] = Math.round(g / count);
-        data[j + 2] = Math.round(b / count);
-      }
-    }
-    for (let i = 0; i < n; i++) if (next[i]) filled[i] = 1;
-  }
-}
-
 async function runMagick(args: string[], outPath: string): Promise<PNG> {
   const proc = Bun.spawn(['magick', ...args, '-depth', '8', `png32:${outPath}`], {
     stdout: 'ignore',
@@ -136,11 +99,11 @@ export async function renderUiFonts(
   margin: number,
 ): Promise<{
   items: FontGlyphItem[];
-  spaces: Record<string, { height: number; spaceShift: number }>;
+  spaces: Record<string, { height: number; spaceShift: number; includeSpace: boolean }>;
 }> {
   const fontFile = await resolveFontFile();
   const items: FontGlyphItem[] = [];
-  const spaces: Record<string, { height: number; spaceShift: number }> = {};
+  const spaces: Record<string, { height: number; spaceShift: number; includeSpace: boolean }> = {};
   const renderScale = scale * OVERSAMPLE; // 4x game px
 
   for (const spec of UI_FONT_SPECS) {
@@ -148,13 +111,20 @@ export async function renderUiFonts(
     if (!origFont) throw new Error(`Missing original font ${spec.name}`);
 
     const visibleChars: string[] = [];
-    for (let code = 33; code <= 126; code++) {
-      const ch = String.fromCharCode(code);
-      if (origFont.glyphs[ch]) visibleChars.push(ch);
+    if (spec.chars !== undefined) {
+      for (const ch of spec.chars) {
+        if (ch !== ' ' && origFont.glyphs[ch]) visibleChars.push(ch);
+      }
+    } else {
+      for (let code = 33; code <= 126; code++) {
+        const ch = String.fromCharCode(code);
+        if (origFont.glyphs[ch]) visibleChars.push(ch);
+      }
     }
     spaces[spec.name] = {
       height: origFont.height,
       spaceShift: origFont.glyphs[' ']?.shift ?? Math.round(origFont.height * 0.25),
+      includeSpace: spec.chars === undefined || spec.chars.includes(' '),
     };
 
     const yPad = 6; // game px padding above y=0 so ascender outlines never clip
@@ -353,7 +323,7 @@ export async function renderUiFonts(
       await Bun.write(inPng, PNG.sync.write(crop4));
       await Bun.$`magick ${inPng} -filter Lanczos -resize ${pxW}x${pxH}! -background none -gravity center -extent ${outW}x${outH} ${outPng}`.quiet();
       const resized = PNG.sync.read(Buffer.from(await Bun.file(outPng).arrayBuffer()));
-      bleed(resized, 4);
+      bleed(resized);
 
       const scaleX = pxW / drawW;
       const scaleY = pxH / drawH;

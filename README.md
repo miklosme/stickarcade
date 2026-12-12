@@ -153,7 +153,7 @@ of gameplay randomness and plays the effects through the same mute control as th
 
 The original GameMaker project is archived in `vendor/StickArcade.gmz`. It supplies the
 reference sprites, animation frames, bitmap fonts, menus and HUD graphics. Its WAVs remain
-in `public/assets/audio/`. The effects build layers new sounds over the five original crate
+in `audio-src/`. The effects build layers new sounds over the five original crate
 landings and four crate breaks. The game is built with
 Vite, React, and React Three Fiber.
 

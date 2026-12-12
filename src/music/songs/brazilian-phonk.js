@@ -1,6 +1,7 @@
 // Brazilian phonk: the first StickArcade Song. Made in REAPER through the reaper MCP
-// server; the project is reaper/music/brazilian-phonk/brazilian-phonk.RPP and its stems are in
-// public/music/brazilian-phonk/. MUSIC.md has the steps and the contract this `song` object fills.
+// server; the project is reaper/music/brazilian-phonk/brazilian-phonk.RPP and its preview stems
+// are in reaper/music/brazilian-phonk/stems/. MUSIC.md has the steps and the contract this `song`
+// object fills.
 //
 // Score: 16 steps per bar, 8 bars, G minor at 130 BPM: Gm Gm Gm Gm | Eb Eb F D. The baile funk
 // kick on steps 1-4-7-11-13, an 808 locked to it, a pitched 808-cowbell riff with a dotted echo,

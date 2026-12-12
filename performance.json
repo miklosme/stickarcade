@@ -25,6 +25,9 @@
     "phone-cpu4x": {
       "fight frames": 3585
     },
+    "phone-night": {
+      "fight frames": 240
+    },
     "software": {
       "fight frames": 1181
     }
@@ -56,7 +59,7 @@
         "draw calls": 4
       },
       "powerup-wheel": {
-        "triangles": 7328,
+        "triangles": 2960,
         "draw calls": 4
       },
       "sheep": {
@@ -73,7 +76,7 @@
       }
     },
     "download": {
-      "first frame KB": 3990,
+      "first frame KB": 3072,
       "models KB": 927.6,
       "music KB": 3512.2
     },
@@ -97,7 +100,12 @@
     "phone-cpu4x": {
       "JS ms per tick": 3.43,
       "JS ms p95": 5.64,
-      "first frame ms": 1090
+      "first frame ms": 1090,
+      "stalls over 50 ms": 0
+    },
+    "phone-night": {
+      "shader programs linked": 0,
+      "GPU ms per tick": 4.32
     },
     "software": {
       "GPU ms per tick": 215

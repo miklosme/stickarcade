@@ -21,10 +21,11 @@ def add_cylinder_y(bm, radius, half_y, segs, mat_idx, bevel=0.0, bev_segs=2):
     # Default cone is along Z -> rotate 90 deg around X to align along Y
     bmesh.ops.rotate(tmp, verts=tmp.verts, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(90), 3, 'X'))
     if bevel > 0:
-        # Bevel the two circular rim edge loops (edges where vertices are at |y| ~ half_y)
+        # Bevel only the two circular cap rim edge loops (both endpoints on the same +-half_y cap,
+        # excluding the axial side edges that connect -half_y to +half_y).
         rim_edges = [
             e for e in tmp.edges
-            if abs(e.verts[0].co.y) > half_y * 0.9 and abs(e.verts[1].co.y) > half_y * 0.9
+            if e.verts[0].co.y * e.verts[1].co.y > 0 and abs(e.verts[0].co.y) > half_y * 0.9
         ]
         bmesh.ops.bevel(tmp, geom=rim_edges, offset=bevel, segments=bev_segs,
                         profile=0.5, affect='EDGES', clamp_overlap=True)
@@ -34,7 +35,7 @@ def add_cylinder_y(bm, radius, half_y, segs, mat_idx, bevel=0.0, bev_segs=2):
     return merge(bm, tmp)
 
 
-def add_torus_y(bm, r_major, r_minor_r, r_minor_y, segs_ring, segs_prof, mat_idx):
+def add_torus_y(bm, r_major, r_minor_r, r_minor_y, segs_ring, segs_prof, mat_idx, y_offset=0.0):
     """Bevelled ring in the XZ plane (around Y axis) with elliptical cross-section."""
     tmp = bmesh.new()
     rings = []
@@ -45,7 +46,7 @@ def add_torus_y(bm, r_major, r_minor_r, r_minor_y, segs_ring, segs_prof, mat_idx
         for j in range(segs_prof):
             b = 2.0 * math.pi * j / segs_prof
             r = r_major + math.cos(b) * r_minor_r
-            y = math.sin(b) * r_minor_y
+            y = y_offset + math.sin(b) * r_minor_y
             ring.append(tmp.verts.new((ca * r, y, sa * r)))
         rings.append(ring)
     for i in range(segs_ring):
@@ -136,9 +137,12 @@ def add_wood_bar(bm, mat_idx):
 def build():
     reset()
     coll = collection('powerup-wheel')
-    # Shiny stylized brushed cool steel & warm painted wood
-    metal_tex = 'shared/stylized-metal.jpg'
-    metal_norm = 'shared/stylized-metal-normal.jpg'
+    # Shiny stylized brushed cool steel & warm painted wood, packed at 256x256 from the 512x512
+    # shared masters so the ~98 px prop stays compact on disk and in VRAM.
+    tex_size = 256
+    metal_tex = image_resized('shared/stylized-metal.jpg', tex_size, is_normal=False)
+    metal_norm = image_resized('shared/stylized-metal-normal.jpg', tex_size, is_normal=True)
+    wood_tex = image_resized('shared/wood-grain.jpg', tex_size, is_normal=False)
     mat_steel = material('steel', color='#e2e6eb', rough=0.18, metal=0.84,
                          tex=metal_tex, normal_tex=metal_norm, normal_strength=0.07)
     mat_panel = material('steelPanel', color='#adb4bd', rough=0.22, metal=0.85,
@@ -146,47 +150,28 @@ def build():
     mat_dark = material('steelDark', color='#585f68', rough=0.26, metal=0.80,
                         tex=metal_tex, normal_tex=metal_norm, normal_strength=0.07)
     mat_wood = material('powerupWood', color='#ffffff', rough=0.62, metal=0.0, vcol=True,
-                        tex='shared/wood-grain.jpg')
+                        tex=wood_tex)
 
     bm = bmesh.new()
 
-    # 1. Main steel disc (radius 38.2, thickness 10.2)
-    add_cylinder_y(bm, radius=38.2, half_y=5.1, segs=48, mat_idx=1, bevel=1.3, bev_segs=2)
+    # 1. Main steel disc (radius 38.2, thickness 10.2; rim sits inside the outer rim ring)
+    add_cylinder_y(bm, radius=38.2, half_y=5.1, segs=20, mat_idx=1, bevel=0.6, bev_segs=2)
 
     # 2. Raised bevelled outer rim ring separating disc from teeth (r=37.8, thickness 12.4)
-    add_torus_y(bm, r_major=37.8, r_minor_r=1.9, r_minor_y=6.2, segs_ring=48, segs_prof=12, mat_idx=0)
+    add_torus_y(bm, r_major=37.8, r_minor_r=1.9, r_minor_y=6.2, segs_ring=40, segs_prof=8, mat_idx=0)
 
     # 3. 24 chunky 3D faceted bevelled saw teeth (root 37.6 -> tip 49.2)
     add_saw_teeth(bm, n_teeth=24, r_root=37.6, r_tip=49.2, half_thick=3.9, mat_idx=0)
 
     # 4. Dark gunmetal recessed hub collar ring (r=15.8, thickness 15.6)
-    add_cylinder_y(bm, radius=15.8, half_y=7.8, segs=36, mat_idx=2, bevel=1.3, bev_segs=2)
+    add_cylinder_y(bm, radius=15.8, half_y=7.8, segs=28, mat_idx=2, bevel=1.3, bev_segs=2)
 
-    # 5. Raised central steel hub cap (bright bevelled rim + satin steel face, thickness 19.2)
-    add_cylinder_y(bm, radius=14.0, half_y=9.4, segs=36, mat_idx=1, bevel=1.9, bev_segs=3)
-    # Front and back raised bright bevel rings around the hub cap edge
+    # 5. Raised central steel hub cap (bright bevelled rim + satin steel face, thickness 19.1)
+    add_cylinder_y(bm, radius=13.8, half_y=9.4, segs=16, mat_idx=1, bevel=0.5, bev_segs=2)
+    # Front and back raised bright bevel rings around the hub cap edge (total Y span 19.08)
     for sign in (-1.0, 1.0):
-        tmp = bmesh.new()
-        rings = []
-        for i in range(36):
-            a = 2.0 * math.pi * i / 36
-            ca, sa = math.cos(a), math.sin(a)
-            ring = []
-            for j in range(10):
-                b = 2.0 * math.pi * j / 10
-                r = 13.1 + math.cos(b) * 1.2
-                y = sign * 8.4 + math.sin(b) * 1.2
-                ring.append(tmp.verts.new((ca * r, y, sa * r)))
-            rings.append(ring)
-        for i in range(36):
-            r0, r1 = rings[i], rings[(i + 1) % 36]
-            for j in range(10):
-                jn = (j + 1) % 10
-                tmp.faces.new([r0[j], r1[j], r1[jn], r0[jn]])
-        bmesh.ops.recalc_face_normals(tmp, faces=tmp.faces)
-        for f in tmp.faces:
-            f.material_index = 0
-        merge(bm, tmp)
+        add_torus_y(bm, r_major=13.1, r_minor_r=1.2, r_minor_y=1.1413, segs_ring=28, segs_prof=8,
+                    mat_idx=0, y_offset=sign * 8.4)
 
     # 6. Warm wooden bar running through the hub at 61 deg
     wood_verts = set(add_wood_bar(bm, mat_idx=3))

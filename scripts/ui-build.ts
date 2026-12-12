@@ -8,6 +8,7 @@
 // 2048x2048-max WebP atlas pages under `public/assets/ui-*.webp`, and writes `src/game/ui.json`.
 // Needs ImageMagick (`magick`).
 import { PNG } from 'pngjs';
+import { bleed, WEBP_FLAGS } from './webp';
 import { mkdir, readdir, unlink } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import original from '../src/game/original.json';
@@ -19,6 +20,11 @@ const SCALE = 2; // picture pixels per game pixel, matching logo.webp and the pa
 const MAX_PAGE = 2048;
 const MARGIN = 2; // transparent margin kept around trimmed paint (in 2x atlas px)
 const PAD = 4; // gutter between packed frames in an atlas page (px)
+
+// Unreachable in remade UI (replaced by the touch Thumbstick's `s_text_slide_hold` and `s_hand_hold`;
+// drawn only in Original 2D reference mode from `original.json`). Kept in `jobs-ui.ts` so `segmentSheet`
+// still isolates their painted cells on `ui-texts.webp` and `ui-hands.webp`.
+const UNPACKED_UI_SPRITES = new Set(['s_text_swipe', 's_hand_swipe_left', 's_hand_swipe_right']);
 
 // Green chroma-key thresholds (measured on 2K renders on #00ff00; none of the 25 UI sprites use green paint).
 const EG_OPAQUE = 6; // excess green <= 6 -> fully opaque interior
@@ -86,52 +92,6 @@ async function loadSheet(name: string): Promise<PNG> {
 }
 
 /**
- * Fill RGB under pixels with alpha <= `threshold` from the nearest pixels with alpha > `threshold`,
- * `passes` pixels outward. Prevents green/dark fringes during downscaling, bilinear filtering, and mipmapping.
- */
-function bleed(img: PNG, passes: number, threshold = 0) {
-  const { width, height, data } = img;
-  const n = width * height;
-  const filled = new Uint8Array(n);
-  for (let i = 0; i < n; i++) filled[i] = data[i * 4 + 3]! > threshold ? 1 : 0;
-  for (let pass = 0; pass < passes; pass++) {
-    const next = new Uint8Array(n);
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        const i = y * width + x;
-        if (filled[i]) continue;
-        let r = 0,
-          g = 0,
-          b = 0,
-          count = 0;
-        for (const [ox, oy] of [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
-        ] as const) {
-          const xx = x + ox,
-            yy = y + oy;
-          if (xx < 0 || yy < 0 || xx >= width || yy >= height || !filled[yy * width + xx]) continue;
-          const j = (yy * width + xx) * 4;
-          r += data[j]!;
-          g += data[j + 1]!;
-          b += data[j + 2]!;
-          count++;
-        }
-        if (!count) continue;
-        next[i] = 1;
-        const j = i * 4;
-        data[j] = Math.round(r / count);
-        data[j + 1] = Math.round(g / count);
-        data[j + 2] = Math.round(b / count);
-      }
-    }
-    for (let i = 0; i < n; i++) if (next[i]) filled[i] = 1;
-  }
-}
-
-/**
  * Key out the flat #00ff00 backdrop from a 2K sheet with green-spill suppression and clean edge RGB recovery.
  * Because none of the remade UI sprites use green paint, excess green `g - max(r, b)` gives a crisp
  * anti-aliased matte even on bright cream/ivory edges, while bleeding solid interior RGB across semi-transparent
@@ -193,7 +153,7 @@ function keyGreenSheet(src: PNG): PNG {
   // transparent margin, then softly blend edge pixels toward the clean interior RGB.
   const solid = new PNG({ width: w, height: h });
   solid.data.set(out.data);
-  bleed(solid, 10, 235);
+  bleed(solid, 10, 235, false);
   for (let i = 0; i < w * h; i++) {
     const a = alphaF[i]!;
     if (a >= 0.92) continue;
@@ -402,6 +362,7 @@ const expectedFrames = new Map<string, Map<number, string>>();
 const customSizes = new Map<string, [number, number]>();
 for (const job of jobs) {
   for (const slot of job.slots) {
+    if (UNPACKED_UI_SPRITES.has(slot.sprite)) continue;
     const frameIdx = slot.frame ?? 0;
     const origSpec = orig.sprites[slot.sprite];
     if (!origSpec && !slot.customSize) {
@@ -461,6 +422,7 @@ for (const job of jobs) {
 
   for (let sIdx = 0; sIdx < job.slots.length; sIdx++) {
     const slot: CardSlot = job.slots[sIdx]!;
+    if (UNPACKED_UI_SPRITES.has(slot.sprite)) continue;
     const frameIdx = slot.frame ?? 0;
     const origSpec = orig.sprites[slot.sprite];
     const spec = origSpec
@@ -567,7 +529,7 @@ for (const job of jobs) {
         }
       }
     }
-    bleed(tightOnly, 8, 0);
+    bleed(tightOnly, 8, 0, false);
 
     const safeName = `${slot.sprite}-${frameIdx}`;
     const inPng = `${cacheDir}/${safeName}.in.png`;
@@ -578,7 +540,7 @@ for (const job of jobs) {
     const outH = pxH + MARGIN * 2;
     await Bun.$`magick ${inPng} -filter Lanczos -resize ${pxW}x${pxH}! -background none -gravity center -extent ${outW}x${outH} ${outPng}`.quiet();
     const resized = await readPng(outPng);
-    bleed(resized, 6, 0);
+    bleed(resized);
 
     // Drawn dimensions in game px include the MARGIN border proportionally so the paint lands at exact (placeX, placeY, drawW, drawH).
     const scaleX = pxW / drawW;
@@ -610,9 +572,11 @@ const uiFonts: Record<string, UiFont> = {};
 for (const [name, info] of Object.entries(fontSpaces)) {
   uiFonts[name] = {
     height: info.height,
-    glyphs: {
-      ' ': { page: 0, x: 0, y: 0, w: 0, h: 0, dw: 0, dh: 0, ox: 0, oy: 0, shift: info.spaceShift },
-    },
+    glyphs: info.includeSpace
+      ? {
+          ' ': { page: 0, x: 0, y: 0, w: 0, h: 0, dw: 0, dh: 0, ox: 0, oy: 0, shift: info.spaceShift },
+        }
+      : {},
   };
 }
 
@@ -643,7 +607,10 @@ const placeInPage = (page: PageBuild, item: PackedItem): boolean => {
       return true;
     }
   }
-  const nextY = page.shelves.length ? page.shelves.at(-1)!.y + page.shelves.at(-1)!.h : PAD;
+  let nextY = page.shelves.length ? page.shelves.at(-1)!.y + page.shelves.at(-1)!.h : PAD;
+  // Keep flat top edges inside WebP blocks. The encoder can discard the bleed in a fully
+  // transparent 8x8 block just above a button and leave a dashed dark line along its rim.
+  if ((nextY + MARGIN) % 8 === 0) nextY += 2;
   if (nextY + rh <= MAX_PAGE) {
     const shelf = { y: nextY, h: rh, x: PAD + rw };
     page.shelves.push(shelf);
@@ -732,7 +699,7 @@ for (let p = 0; p < pageBuilds.length; p++) {
   const outRel = `assets/ui-${p}.webp`;
   const outPath = `${root}/public/${outRel}`;
   await Bun.write(tmpPng, PNG.sync.write(sheet));
-  await Bun.$`magick ${tmpPng} -quality 92 -define webp:exact=true -define webp:alpha-quality=100 ${outPath}`.quiet();
+  await Bun.$`magick ${tmpPng} ${WEBP_FLAGS} ${outPath}`.quiet();
   pages.push({ file: outRel, w: pw, h: ph });
   console.log(`public/${outRel} ${pw}x${ph} (${build.placed.length} frames)`);
 }

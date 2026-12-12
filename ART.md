@@ -37,9 +37,10 @@ bun run art:build
 
 `scripts/art-build.ts` scans every folder under `art/`, validates dimensions and frame counts
 against `src/game/original.json`, trims transparent margins (keeping a small gutter and bleeding RGB
-into transparent pixels so mipmaps never pull dark fringes), packs the frames into 2048×2048-max
-WebP atlas pages at `public/assets/art-<n>.webp`, removes stale `art-*.webp` pages, and writes the
-manifest `src/game/art.json`. Needs ImageMagick (`magick`).
+3 px around `alpha > 0` so mipmaps never pull dark fringes), packs the frames into 2048×2048-max
+lossy WebP atlas pages (`q=85`, `webp:alpha-quality=90`, `webp:method=6`) at
+`public/assets/art-<n>.webp`, removes stale `art-*.webp` pages, and writes the manifest
+`src/game/art.json`. Needs ImageMagick (`magick`).
 
 The planks combine broad bevels with shallow relief from the honey-pine grain. All variants
 share that shape. Each page with normals gets a second, lossless page in the same UV layout
@@ -73,8 +74,8 @@ Adding a sprite is adding `art/<sprite>/0.png` (and any further frames) and runn
 
 ## Remade 2D UI sprites (`src/game/ui.json`)
 
-The 47 drawn UI sprites (62 frames: 24 remade Original UI sprites across buttons, HUD panels, HUD
-icons, score digits `s_font_score`, text banners and tutorial gesture hands, the 5 touch Thumbstick
+The 44 drawn UI sprites (59 frames: 21 remade Original UI sprites across buttons, HUD panels, HUD
+icons, score digits `s_font_score`, text banners and the tap gesture hand, the 5 touch Thumbstick
 sprites `s_stick_base`, `s_stick_knob`, `s_hand_hold` (the tap hand without its ring, origin on
 the fingertip), `s_text_slide_hold` and the reminder `s_text_hold_thumb`, plus the 2-frame
 sound-toggle button `s_button_sound`, the 2-frame fullscreen toggle `s_button_fullscreen`, 4 two-frame keyboard tutorial keycaps `s_key_{left,right,s,d}`,
@@ -109,17 +110,22 @@ exact Original glyph `shift` / baseline metrics for bitmap fonts), and packed in
   as the X share tile (its `.prompt.txt` still holds the earlier prompt while `jobs-ui.ts` now asks
   for the four remaining icons). `ui-banners.webp` is put together from the best cell of several
   runs of its job.
-- **Remade bitmap fonts (`scripts/ui-fonts.ts`):** `font_highscore` and `font_bigscore` are rendered
-  for all 95 printable ASCII glyphs (`0x20..0x7e`) at 4× oversampling via ImageMagick FreeType
-  (`NotoSans-Bold`) with rounded stroke softening, warm cream sunlit bevelled faces, and dark
-  charcoal-brown back-rims matching the remade UI text, then Lanczos-downsampled to 2× with exact
-  Original `height`, baseline, and `shift` advances and packed into `ui.fonts`.
+- **Remade bitmap fonts (`scripts/ui-fonts.ts`):** `font_highscore` (all 95 printable ASCII glyphs,
+  `0x20..0x7e`) and `font_bigscore` (subset to the 10 digits `0..9`, since it only renders numeric
+  scores) are rendered at 4× oversampling via ImageMagick FreeType (`NotoSans-Bold`) with rounded
+  stroke softening, warm cream sunlit bevelled faces, and dark charcoal-brown back-rims matching
+  the remade UI text, then Lanczos-downsampled to 2× with exact Original `height`, baseline, and
+  `shift` advances and packed into `ui.fonts`.
 - **Building the UI atlas:** `bun run ui:build` (`scripts/ui-build.ts`, needs ImageMagick) keys out
   the green backdrop with green-spill removal and RGB bleeding, segments each sprite by connected
-  components mapped to its layout cell, fits each frame onto the exact Original size and origin
-  (or `customSize` for non-Original UI sprites like `s_button_sound`, `s_scoreboard_panel`, and
-  `s_scoreboard_badge`, and `digitMetrics` for `s_font_score`), renders `ui.fonts`, shelf-packs
-  `public/assets/ui-*.webp`, and writes `src/game/ui.json`.
+  components mapped to its layout cell, skips the unreachable swipe tutorial sprites
+  (`s_text_swipe`, `s_hand_swipe_left`, `s_hand_swipe_right`) from packing, fits each frame onto
+  the exact Original size and origin (or `customSize` for non-Original UI sprites like
+  `s_button_sound`, `s_scoreboard_panel`, and `s_scoreboard_badge`, and `digitMetrics` for
+  `s_font_score`), bleeds 3 px of RGB around `alpha > 0`, renders `ui.fonts`, shelf-packs
+  `public/assets/ui-*.webp` (`q=85`, `webp:alpha-quality=90`, `webp:method=6`, keeping shelf top
+  edges off 8 px WebP block boundaries so flat button rims never pull dark fringes), and writes
+  `src/game/ui.json`.
 - **Rendering:** `src/App.tsx` loads `ui.pages` right after `art.pages`. `Batch` resolves
   `ui.sprites` when `Batch.useUI` is `true` (set on `uiBatch`) and `Batch.original` is `false`,
   `Batch.text(..., 'digits', ...)` resolves `ui.sprites.s_font_score` on both `uiBatch` and
@@ -131,10 +137,12 @@ exact Original glyph `shift` / baseline metrics for bitmap fonts), and packed in
   frames 0 = enter, 1 = exit; shown on phones only, `src/game/fullscreen.ts`) slice their frame from `ui.pages` via `uiSpriteStyle()`
   in `src/game/render.ts`.
 - **Left as the Original's:** single-colour alpha-gradient overlays (`s_pause_fade`,
-  `s_tutorial_fade`, `s_glow_immortal`, `s_hero_highlight`), and sprites the game never draws
-  (`s_btn_facebook`, `s_controll_buttons`, `s_tut_arrow`, `s_glow_sun`). World pick-ups remain 3D
-  Blender models (`src/game/cast-props.ts`); `ui.json` replaces `s_powerup_shield` as the HUD icon
-  only.
+  `s_tutorial_fade`, `s_glow_immortal`, `s_hero_highlight`), the Original swipe tutorial sprites
+  (`s_text_swipe`, `s_hand_swipe_left`, `s_hand_swipe_right` — replaced in remade UI by the touch
+  Thumbstick's `s_text_slide_hold` and `s_hand_hold`, so only drawn in `GameRenderer.sprites = true`
+  reference mode), and sprites the game never draws (`s_btn_facebook`, `s_controll_buttons`,
+  `s_tut_arrow`, `s_glow_sun`). World pick-ups remain 3D Blender models (`src/game/cast-props.ts`);
+  `ui.json` replaces `s_powerup_shield` as the HUD icon only.
 
 ## Regenerating the sources
 

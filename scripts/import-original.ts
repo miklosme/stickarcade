@@ -135,8 +135,8 @@ for (let i = 0; i < 10; i++) {
 }
 for (const file of list('sound/audio/*.wav')) {
   const name = file.split('/').at(-1)!;
-  await Bun.write(`${root}public/assets/audio/${name}`, Bun.file(`${source}/${file}`));
-  assets.sounds[name.replace('.wav', '')] = `assets/audio/${name}`;
+  await Bun.write(`${root}audio-src/${name}`, Bun.file(`${source}/${file}`));
+  assets.sounds[name.replace('.wav', '')] = `audio-src/${name}`;
 }
 const room = (await read('rooms/room_game.room.gmx')).room;
 assets.room = { width: room.width, height: room.height, speed: room.speed };

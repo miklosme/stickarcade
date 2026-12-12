@@ -62,8 +62,10 @@ enough. There is no audio device, so REAPER can't play, only render.
    with its children; a REAPER track that doesn't send to the master is a helper and is skipped). A
    muted top-level REAPER track is a state stem: it is left out of `mix.wav` and rendered as a stem.
 4. Check the render (next section).
-5. Encode the stems for the game: `bun run music:stems <song>` (writes
-   `public/music/<song>/<stem>.ogg` and checks each is exactly one loop long).
+5. Encode the stems for the game: `bun run music:stems <song>` (writes Safari-compatible
+   `<stem>.m4a` AAC-LC — ~96 kbps stereo, ~64 kbps mono — plus `<stem>.ogg` Vorbis fallback, and
+   checks the codec, channels and loop length (within 1 ms). The active game song goes in
+   `public/music/<song>/` and preview-only songs write to `reaper/music/<song>/stems/`).
 6. **Show it to the user, without being asked:** build the widget and show it inline in the
    thread (below). Do this after every change the user should hear.
 
@@ -107,8 +109,9 @@ levels the way the game would, and volume. Clicking a stem's name solos it; clic
 brings the others back.
 
 - The page is `src/music/widget.html`; `scripts/music-widget.ts` puts the song's code (in place of
-  `__SONG__`), its stems (base64 Ogg from `public/music/<song>/`) and the game's mixing code
-  (`src/music/levels.ts`, in place of `__LEVELS__`) into it, so the widget mixes as the game does.
+  `__SONG__`), its stems (base64 `.m4a` and/or `.ogg` from `public/music/<song>/` or
+  `reaper/music/<song>/stems/`) and the game's mixing code (`src/music/levels.ts`, in place of
+  `__LEVELS__`) into it, so the widget mixes as the game does.
 - It is a snapshot: render, encode, build and show it again after the song changes.
 - Show this widget, not a page written from scratch.
 
@@ -122,7 +125,7 @@ the widget and the game. It runs in its own scope and ends by defining `const so
 | `title`, `subtitle` | Shown at the top of the widget. |
 | `stepsPerBar`, `bars`, `bpm` | The loop's grid and tempo; the loop is `bars * 4` beats long. |
 | `chords` | `chords[bar]`, shown next to the bar number. |
-| `stems` | `[{ id, label, hint }]`, in display order. `id` names the top-level REAPER track and the file `public/music/<song>/<id>.ogg`. A state stem also has `state` (see below). |
+| `stems` | `[{ id, label, hint, mono? }]`, in display order. `id` names the top-level REAPER track and its encoded files (`<id>.m4a` and `<id>.ogg` in `public/music/<song>/` for the active song or `reaper/music/<song>/stems/` for preview-only songs). `mono: true` downmixes centered/bass stems with unity-gain `0.5*(L+R)` into 1 channel. A state stem also has `state` (see below). |
 | `intensity` | `{ value, levels(i), label(i) }`: game intensity 0..1 to a level per stem id. It covers the stems without a `state`. |
 | `immortal` | `{ highpass, mute }`, optional: while the player is immortal, the `mute` stems fall silent and the other stems without a `state` lose everything below `highpass` (Hz). |
 | `bonus` | `{ intensity, rate }`, optional: while the bonus power-up runs, the song plays at `intensity` at least and `rate` times as fast, which also raises its pitch (`2 ** (1 / 12)` is a semitone). |
@@ -156,8 +159,10 @@ the `Game` state: the engine is not changed for music.
   running loop. It shares the sound effects' audio context and output (`GameAudio`), so the sound
   button mutes both, and a hidden tab is silent. Muting or hiding fades the output over 12 ms
   and ends active effects before suspension. The pause button keeps its own cue.
-  The stems load in the background and the music fades
-  in when they are decoded. If one stem fails to load or decode, there is no music.
+  The stems load in the background (preferring `.m4a` AAC for Safari/iOS compatibility and smaller
+  downloads, with `.ogg` Vorbis fallback for non-AAC browsers) and the music fades
+  in when they are decoded. If one stem fails to load or decode in every available format, there is
+  no music.
 - **The music director**, `MusicDirector` (`src/game/music-director.ts`): each frame it turns the
   `Game` state into a `MusicMix`: an intensity, the two states and a muffle amount.
 

@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
 <!-- The music widget: plays one song's rendered stems in sync, with a fader per stem. Built by
-     scripts/music-widget.ts, which puts the song's code and its stem audio (public/music/<song>/)
-     into the scripts below. MUSIC.md has the steps and the song contract. -->
+     scripts/music-widget.ts, which puts the song's code and its stem audio (public/music/<song>/
+     or reaper/music/<song>/stems/) into the scripts below. MUSIC.md has the steps and the song contract. -->
 <style>
   :root { color-scheme: light dark; }
   body { margin: 0; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, CanvasText); font-size: 14px; }
@@ -106,7 +106,7 @@ const song = (() => {
 __SONG__
 return song;
 })();
-// Each stem's Ogg file from public/music/<song>/, base64.
+// Each stem's encoded audio (.m4a primary and/or .ogg fallback), base64, keyed by format then stem id.
 const STEM_AUDIO = __STEM_AUDIO__;
 // src/music/levels.ts, the same code the game mixes with: stemLevels, songRate, SongClock, glideRate.
 __LEVELS__
@@ -200,10 +200,32 @@ function bytes(b64) {
   return a.buffer;
 }
 
+function pickFormats() {
+  const probe = document.createElement('audio');
+  const mime = { m4a: 'audio/mp4; codecs="mp4a.40.2"', ogg: 'audio/ogg; codecs="vorbis"' };
+  const available = ['m4a', 'ogg'].filter((ext) => STEM_AUDIO[ext]);
+  const supported = available.filter((ext) => probe.canPlayType(mime[ext]));
+  return supported.length ? supported : available;
+}
+
+async function decodeStems(context) {
+  let lastError = null;
+  for (const ext of pickFormats()) {
+    try {
+      const decoded = {};
+      for (const id of STEM_IDS) decoded[id] = await context.decodeAudioData(bytes(STEM_AUDIO[ext][id]));
+      return decoded;
+    } catch (err) {
+      lastError = err;
+    }
+  }
+  throw lastError ?? new Error('No decodable stem format');
+}
+
 async function start() {
   ctx = new AudioContext();
   $('play').textContent = 'Loading…';
-  for (const id of STEM_IDS) buffers[id] ??= await ctx.decodeAudioData(bytes(STEM_AUDIO[id]));
+  if (!Object.keys(buffers).length) Object.assign(buffers, await decodeStems(ctx));
   out = ctx.createGain();
   out.gain.value = Number($('volume').value);
   out.connect(ctx.destination);

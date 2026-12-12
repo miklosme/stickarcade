@@ -33,6 +33,38 @@ def image(path):
     return img
 
 
+def image_resized(path, size, is_normal=False):
+    """Downscale a texture under blender/textures/ to size x size and pack it into the .blend,
+    keeping the higher-resolution source file on disk untouched."""
+    import os, tempfile
+    full = path if path.startswith('/') else f'{REPO}/blender/textures/{path}'
+    if not os.path.exists(full):
+        raise FileNotFoundError(full)
+    stem, ext = os.path.splitext(os.path.basename(full))
+    img_name = f'{stem}-{size}{ext}'
+    old = bpy.data.images.get(img_name)
+    if old is not None:
+        bpy.data.images.remove(old)
+    tmp_img = bpy.data.images.load(full, check_existing=False)
+    if is_normal:
+        tmp_img.colorspace_settings.name = 'Non-Color'
+    tmp_img.scale(size, size)
+    is_jpg = ext.lower() in ('.jpg', '.jpeg')
+    with tempfile.TemporaryDirectory() as td:
+        out_path = os.path.join(td, img_name)
+        tmp_img.file_format = 'JPEG' if is_jpg else 'PNG'
+        tmp_img.filepath_raw = out_path
+        tmp_img.save()
+        bpy.data.images.remove(tmp_img)
+        img = bpy.data.images.load(out_path, check_existing=False)
+        img.name = img_name
+        if is_normal:
+            img.colorspace_settings.name = 'Non-Color'
+        img.pack()
+        img.filepath = f'//{img_name}'
+        return img
+
+
 def material(name, color='#ffffff', rough=0.6, metal=0.0, vcol=False, coat=0.0, tex=None, alpha=None,
              double_sided=False, normal_tex=None, normal_strength=0.35):
     """Principled material. vcol=True takes the base colour from the 'Color' attribute.

@@ -5,7 +5,8 @@
 //
 // For each model folder in blender/models/ (the folders the game bundles, see src/game/cast-load.ts)
 // it reads every part's GLB (header, JSON chunk and binary chunk) and reports:
-//   bytes, gzip    the file as the game downloads it, and gzip-compressed (as GitHub Pages serves it)
+//   bytes, gzip    the source GLB and its gzip size
+//   shippedGzip    gzip after the same meshopt transform Vite applies for the game
 //   tris, verts    summed over the mesh nodes of the scene, as drawn (a mesh used by two nodes counts twice)
 //   draws          primitives of the scene's mesh nodes: one draw call each, per instance on screen
 //   nodes          scene nodes the animation moves (the rigs move rigid parts; only the octopus's tentacle is skinned)
@@ -14,6 +15,7 @@
 //                  2x-DPR screen, and the triangles per screen pixel of its bounding box there
 // Budgets are in BUDGET below and PERFORMANCE.md explains them.
 import { gzipSync } from 'bun';
+import { compressGlb } from '../vite-meshopt-glb';
 import { Box3, Matrix4, Quaternion, Vector3 } from 'three';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -157,7 +159,8 @@ export function auditPart(file: string, bytes: Uint8Array): PartReport {
 export interface ModelReport {
   model: string;
   kind: 'character' | 'prop';
-  parts: PartReport[];
+  parts: (PartReport & { shippedGzip: number })[];
+  shippedGzip: number;
   bytes: number;
   gzip: number;
   tris: number;
@@ -175,16 +178,18 @@ export interface ModelReport {
 
 export async function auditModels(): Promise<ModelReport[]> {
   const glob = new Bun.Glob('blender/models/*/*.glb');
-  const byModel = new Map<string, PartReport[]>();
+  const byModel = new Map<string, ModelReport['parts']>();
   for await (const path of glob.scan({ cwd: root })) {
     const model = path.split('/')[2]!;
-    const part = auditPart(path, new Uint8Array(await Bun.file(`${root}/${path}`).arrayBuffer()));
+    const bytes = await Bun.file(`${root}/${path}`).bytes();
+    const shippedGzip = gzipSync((await compressGlb(bytes)) as Uint8Array<ArrayBuffer>).byteLength;
+    const part = { ...auditPart(path, bytes), shippedGzip };
     byModel.set(model, [...(byModel.get(model) ?? []), part]);
   }
   const reports: ModelReport[] = [];
   for (const [model, parts] of [...byModel].sort(([a], [b]) => a.localeCompare(b))) {
     const kind = PROPS.has(model) ? 'prop' : 'character';
-    const sum = (k: 'bytes' | 'gzip' | 'tris' | 'verts' | 'draws' | 'nodes') =>
+    const sum = (k: 'bytes' | 'gzip' | 'shippedGzip' | 'tris' | 'verts' | 'draws' | 'nodes') =>
       parts.reduce((s, p) => s + p[k], 0);
     const body = parts.find((p) => p.file.endsWith('-body.glb')) ?? parts[0]!;
     const size = body.bounds.getSize(new Vector3());
@@ -199,6 +204,7 @@ export async function auditModels(): Promise<ModelReport[]> {
       parts,
       bytes: sum('bytes'),
       gzip: sum('gzip'),
+      shippedGzip: sum('shippedGzip'),
       tris: sum('tris'),
       verts: sum('verts'),
       draws: sum('draws'),
@@ -230,7 +236,9 @@ if (import.meta.main) {
     draws: r.draws,
     nodes: r.nodes,
     file: kb(r.bytes),
-    gzip: kb(r.gzip),
+    'source gzip': kb(r.gzip),
+    'shipped gzip': kb(r.shippedGzip),
+    'texture MB': (r.textureBytes / 1048576).toFixed(2),
     'height px': Math.round(r.heightPx),
     'tris/px@2x': r.trisPerPx.toFixed(2),
     textures: r.parts
@@ -240,9 +248,9 @@ if (import.meta.main) {
     'over budget': r.over.join('; ') || '-',
   }));
   console.table(rows);
-  const total = (k: 'bytes' | 'gzip' | 'tris') => reports.reduce((s, r) => s + r[k], 0);
+  const total = (k: 'bytes' | 'gzip' | 'shippedGzip' | 'tris') => reports.reduce((s, r) => s + r[k], 0);
   console.log(
-    `all models: ${total('tris')} tris, ${kb(total('bytes'))} (${kb(total('gzip'))} gzip); ` +
+    `all models: ${total('tris')} tris, ${kb(total('bytes'))} (${kb(total('gzip'))} source gzip, ${kb(total('shippedGzip'))} shipped gzip); ` +
       `extensions used: ${[...new Set(reports.flatMap((r) => r.parts.flatMap((p) => p.extensions)))].join(', ') || 'none'}`,
   );
   console.log(`budgets: ${JSON.stringify(BUDGET)}`);

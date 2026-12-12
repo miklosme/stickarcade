@@ -18,6 +18,27 @@ const FLAT_HZ = 20;
 
 const SILENT: MusicMix = { intensity: 0, bonus: false, immortal: false, muffle: 0 };
 
+type MusicFormat = 'm4a' | 'ogg';
+
+const FORMAT_MIME: Record<MusicFormat, string> = {
+  m4a: 'audio/mp4; codecs="mp4a.40.2"',
+  ogg: 'audio/ogg; codecs="vorbis"',
+};
+
+/** Prefer AAC on Safari and other supporting browsers. Web Audio can still reject a format at decode. */
+export function pickMusicFormats(canPlay?: (mime: string) => string): MusicFormat[] {
+  let probe = canPlay;
+  if (!probe && typeof document !== 'undefined') {
+    const audio = document.createElement('audio');
+    if (typeof audio.canPlayType === 'function') probe = (mime) => audio.canPlayType(mime);
+  }
+  if (!probe) return ['m4a', 'ogg'];
+  const supported: MusicFormat[] = [];
+  if (probe(FORMAT_MIME.m4a)) supported.push('m4a');
+  if (probe(FORMAT_MIME.ogg)) supported.push('ogg');
+  return supported.length ? supported : ['m4a', 'ogg'];
+}
+
 export class GameMusic {
   bytes = new Map<string, ArrayBuffer>();
   private context: AudioContext | null = null;
@@ -32,10 +53,12 @@ export class GameMusic {
   private clock = new SongClock();
   private starting = false;
   private loaded = false;
+  private formatIndex = 0;
 
   constructor(
     readonly song: Song,
     readonly name: string,
+    private readonly formats: readonly MusicFormat[] = pickMusicFormats(),
   ) {}
 
   get loopSeconds() {
@@ -49,23 +72,35 @@ export class GameMusic {
     return t < 0 ? -1 : Math.floor(t / (this.loopSeconds / this.song.bars));
   }
 
-  /** Fetch the stems. The game doesn't wait for this: the music comes in when it is ready. */
-  async preload() {
-    const results = await Promise.all(
+  private async fetchFormat(format: MusicFormat): Promise<boolean> {
+    const bytes = new Map<string, ArrayBuffer>();
+    await Promise.all(
       this.song.stems.map(async ({ id }) => {
         try {
-          const response = await fetch(assetUrl(`music/${this.name}/${id}.ogg`));
-          if (!response.ok) return false;
-          this.bytes.set(id, await response.arrayBuffer());
-          return true;
+          const response = await fetch(assetUrl(`music/${this.name}/${id}.${format}`));
+          if (response.ok) bytes.set(id, await response.arrayBuffer());
         } catch {
-          return false;
+          // A failed request makes the whole set unusable.
         }
       }),
     );
-    this.loaded = results.every(Boolean);
-    if (!this.loaded) console.warn(`Unable to load the music stems of ${this.name}`);
-    void this.start();
+    if (bytes.size !== this.song.stems.length) return false;
+    this.bytes = bytes;
+    return true;
+  }
+
+  /** Fetch the stems. The game doesn't wait for this: the music comes in when it is ready. */
+  async preload() {
+    for (; this.formatIndex < this.formats.length; this.formatIndex++) {
+      if (await this.fetchFormat(this.formats[this.formatIndex]!)) {
+        this.loaded = true;
+        void this.start();
+        return;
+      }
+    }
+    this.loaded = false;
+    this.bytes.clear();
+    console.warn(`Unable to load the music stems of ${this.name}`);
   }
 
   /** Give the music its audio context, once a user gesture has made one. */
@@ -79,10 +114,10 @@ export class GameMusic {
     const context = this.context;
     if (!context || !this.destination || !this.loaded || this.starting || this.bus) return;
     this.starting = true;
+    const buffers: AudioBuffer[] = [];
     try {
       // Decode stems sequentially to avoid an 8-way CPU/memory spike on first user tap.
       // Every stem or none: a song with a stem missing is not the song.
-      const buffers: AudioBuffer[] = [];
       for (const { id } of this.song.stems) {
         if (this.context !== context || !this.destination) return;
         buffers.push(await context.decodeAudioData(this.bytes.get(id)!.slice(0)));
@@ -122,7 +157,15 @@ export class GameMusic {
       this.lowpass = lowpass;
       this.highpass = highpass;
     } catch (error) {
-      console.warn(`Unable to decode the music stems of ${this.name}`, error);
+      if (this.context !== context || !this.destination) return;
+      if (buffers.length < this.song.stems.length && this.formatIndex + 1 < this.formats.length) {
+        this.formatIndex++;
+        this.loaded = false;
+        this.bytes.clear();
+        void this.preload();
+      } else {
+        console.warn(`Unable to start the music stems of ${this.name}`, error);
+      }
     } finally {
       this.starting = false;
     }

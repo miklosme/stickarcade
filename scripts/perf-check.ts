@@ -12,7 +12,7 @@
 // What it measures:
 //   models      every model's triangles and draw calls (perf-models.ts; static)
 //   download    the bytes of what the page fetches, from the build
-//   phone, phone-cpu4x, software
+//   phone, phone-cpu4x, phone-night, software
 //               the fixed-step fight of `bun run perf:run`: the same fight on every run, so the
 //               counts of its work (draw calls, triangles, 3D actor passes, ...) repeat exactly,
 //               and the times (JS and GPU per tick) repeat within a few percent
@@ -44,6 +44,7 @@ const dist = `${root}.cache/perf/dist`;
 const RUNS = [
   { profile: 'phone', seconds: 60 },
   { profile: 'phone-cpu4x', seconds: 60 },
+  { profile: 'phone-night', seconds: 4 },
   // SwiftShader draws a tick in about a quarter of a second: 20 s of the fight take 2 to 3 min
   { profile: 'software', seconds: 20 },
 ];
@@ -154,7 +155,7 @@ export interface Run {
   fixed: boolean;
   load: { firstDraw: number; info: { renderer: string; gpuTimer: boolean } };
   gpuMemory: { peak: number };
-  resources: { url: string }[];
+  resources: { url: string; end: number }[];
   phases: { menu: Phase; fight: Phase };
   errors: string[];
 }
@@ -235,6 +236,13 @@ export function profileMetrics(profile: string, run: Run): Metric[] {
       time('JS ms per tick', fight.jsTotal / ticks, 0.1),
       time('JS ms p95', fight.jsP95, 0.15),
       time('first frame ms', run.load.firstDraw, 0.1),
+      time('stalls over 50 ms', fight.hitches, 0),
+    );
+  }
+  if (profile === 'phone-night') {
+    metrics.push(
+      count('shader programs linked', fight.programsLinked),
+      time('GPU ms per tick', fight.gpuTotal / ticks, 0.15),
     );
   }
   if (profile === 'software') metrics.push(time('GPU ms per tick', fight.gpuTotal / ticks, 0.1));
@@ -242,16 +250,27 @@ export function profileMetrics(profile: string, run: Run): Metric[] {
 }
 
 /** The bytes of what the page fetched, from the build: text as gzip (as GitHub Pages serves it). */
-async function downloadMetrics(resources: { url: string }[]): Promise<Metric[]> {
+export async function downloadMetrics(
+  resources: Run['resources'],
+  firstDraw: number,
+  directory = dist,
+): Promise<Metric[]> {
+  // A second use of a cached asset must not move its first completion past the draw.
+  const ends = new Map<string, number>();
+  for (const { url, end } of resources) {
+    const path = url.split(/[?#]/)[0] || 'index.html';
+    ends.set(path, Math.min(ends.get(path) ?? Infinity, end));
+  }
   const sum = { 'first frame KB': 0, 'models KB': 0, 'music KB': 0 };
-  for (const path of new Set(resources.map((r) => r.url.split(/[?#]/)[0] || 'index.html'))) {
-    const file = Bun.file(`${dist}/${path}`);
+  for (const [path, end] of ends) {
+    const file = Bun.file(`${directory}/${path}`);
     if (!(await file.exists())) continue; // favicon.ico: asked for by the browser, not in the build
     const bytes = new Uint8Array(await file.arrayBuffer());
     const size = /\.(js|css|html|json|svg)$/.test(path) ? Bun.gzipSync(bytes).byteLength : bytes.byteLength;
-    // the game shows its first frame before the models and the music have loaded
-    sum[path.endsWith('.glb') ? 'models KB' : path.startsWith('music/') ? 'music KB' : 'first frame KB'] +=
-      size;
+    // Model and music totals are independent of when those responses arrived.
+    if (end <= firstDraw) sum['first frame KB'] += size;
+    if (path.endsWith('.glb')) sum['models KB'] += size;
+    if (path.startsWith('music/')) sum['music KB'] += size;
   }
   return Object.entries(sum).map(([name, bytes]) => ({
     id: `download / ${name}`,
@@ -280,10 +299,14 @@ async function measure(times: number, build: boolean) {
   for (const [index, { profile, seconds }] of RUNS.entries()) {
     const runs: Metric[][] = [];
     for (let i = 0; i < times; i++) {
-      const run = await runProfile(profile, seconds, build && index === 0 && i === 0);
+      const run = await runProfile(
+        profile,
+        seconds,
+        build && (index === 0 || profile === 'phone-night') && i === 0,
+      );
       runs.push(profileMetrics(profile, run));
       if (profile === 'phone' && i === 0) {
-        metrics.push(...(await downloadMetrics(run.resources)));
+        metrics.push(...(await downloadMetrics(run.resources, run.load.firstDraw)));
         machine = { ...machine, gpu: gpuName(run.load.info.renderer) };
       }
     }

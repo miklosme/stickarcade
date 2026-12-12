@@ -26,7 +26,7 @@ const song = {
   ],
   stems: [
     { id: 'drums',   label: 'Drums',   hint: 'Heavy industrial-stomp kick & tight gated-reverb snare, gritty 8th hats, sparse crash & dry floor-tom stomps' },
-    { id: 'bass',    label: 'Bass',    hint: 'Rolling 16th-note Hotline Miami synthwave octave bass + distorted metal bass grit, pumping' },
+    { id: 'bass',    label: 'Bass',    mono: true, hint: 'Rolling 16th-note Hotline Miami synthwave octave bass + distorted metal bass grit, pumping' },
     { id: 'guitars', label: 'Guitars', hint: 'Double-tracked hard-L/R metal rhythm chugs & power chords through 4×12 high-gain amp JSFX' },
     { id: 'synths',  label: 'Synths',  hint: 'Neon 16th-note VHS arpeggio with ping-pong delay + pumping dark Jupiter-8 pad' },
     { id: 'lead',    label: 'Lead',    hint: 'Screaming synth-metal shred melody with harmonic-minor (D♯) & Phrygian (F) hooks' },

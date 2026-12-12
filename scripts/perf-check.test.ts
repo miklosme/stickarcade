@@ -1,5 +1,8 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { expect, test } from 'bun:test';
 import {
+  downloadMetrics,
   flatten,
   judge,
   limitFor,
@@ -138,4 +141,36 @@ test('a run without GPU timer results fails its GPU limit: null in the JSON is n
   expect(judge([gpu], { limits: { software: { 'GPU ms per tick': 215 } }, scenario: {} })[0]!.verdict).toBe(
     'over',
   );
+});
+
+test('first draw includes completed responses once, independently of model and music totals', async () => {
+  const dir = await mkdtemp(`${tmpdir()}/perf-download-`);
+  try {
+    for (const name of ['ui.webp', 'cast.glb', 'music/song.m4a', 'effects.mp3'])
+      await Bun.write(`${dir}/${name}`, new Uint8Array(1024));
+    const metrics = await downloadMetrics(
+      [
+        { url: 'ui.webp?v=2', end: 101 },
+        { url: 'ui.webp', end: 100 },
+        { url: 'cast.glb', end: 99 },
+        { url: 'music/song.m4a', end: 102 },
+        { url: 'effects.mp3', end: 101 },
+      ],
+      100,
+      dir,
+    );
+    expect(Object.fromEntries(metrics.map((m) => [m.id, m.value]))).toEqual({
+      'download / first frame KB': 2,
+      'download / models KB': 1,
+      'download / music KB': 1,
+    });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('one stall over 50 ms fails the throttled phone gate', async () => {
+  const run = { phases: { fight: { frames: 100, hitches: 1 } }, load: { firstDraw: 100 } } as Run;
+  const rows = judge(profileMetrics('phone-cpu4x', run), await loadConfig());
+  expect(rows.find((r) => r.id === 'phone-cpu4x / stalls over 50 ms')?.verdict).toBe('over');
 });
