@@ -26,9 +26,11 @@ asynchronously) must increment `GameRenderer.revision`.
 
 Every world pass reads the same fractional `viewX` from a render-only view of the game.
 The Bean ink field and its grass mask both use that position. Between ticks, `actorScreenX`
-interpolates between completed horizontal positions using the same fraction as the camera.
-A stop or attack can never invalidate a predicted movement. Poses keep their
-whole frames. Pausing and staged shots use the exact tick positions. The simulation, collision checks and spawns still read the original 30 Hz coordinates.
+uses the same fraction as the camera. `actorY` and `actorAngle` interpolate the Cast and flying
+planks between completed steps. The renderer caps the Crate and Sheep at the grass on the tick
+when gravity would carry them through it. Pause and staged shots skip interpolation. Enemies
+running beyond both the view and their shadow's reach need no intermediate draw. The simulation,
+collision checks and spawns still use the original 30 Hz coordinates.
 
 `GameRenderer.render` draws one frame into an off-screen `worldTarget`, then blits it to the
 screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` on top.
@@ -148,7 +150,7 @@ link mid-play on first use.
     This keeps empty corners of rotated boxes from triggering a pass for an off-screen enemy.
   - **What the rectangle must contain:** the posed model's cached per-keyframe 3D bounds (including
     socketed gear such as the Skeleton's sword/shield and the Octopus's skinned tentacle, computed
-    lazily on first use and cached per stepped clip time), or the rigid prop's cached 3D bounds
+    lazily on first use and cached per sampled clip time), or the rigid prop's cached 3D bounds
     transformed by its `pitch`/`yaw`/`angle`, or the Bean death ink's prepared `uRect`; runtime
     deformations applied after posing (the Stickman's face gaze/marks via `FACE_SLACK`, the falling
     Crate's 3D tumble rotated around its pivot); mirroring and scaling (`sx`, `sy`, `zScale`); the
@@ -176,10 +178,18 @@ link mid-play on first use.
   becomes its `fade` actor and would snap the model) so their 3D volume reads inside each Original
   sprite's outline, while the saw wheel stays parallel to the camera (`yaw = 0`, `pitch = 0`) and
   spins purely around its Z axle from `actor.angle`. Freezing the game freezes the motion.
-- **Stepped poses (`steppedClipTime`) and falling-Crate tumble.** In the game, `CastRenderer` samples
-  each clip at `steppedClipTime(anim, pos, loop)` (`src/anim/clip.ts`), holding the reviewed pose of
-  `floor(frame)` rather than blending between frames. Blending between frames lets limbs run ahead
-  of or deviate from the 2D sprite's stride and silhouette between whole frames. While a Crate drops
+- **Pose timing.** `actorFrame` rewinds the increment from the end of the last tick by the
+  same fraction as the camera. The Bean's stride and bite, Sheep's gallop, Octopus's emergence,
+  run, attack and death, Skeleton's death and Crate animations sample quarter-frames. At the
+  usual speed of half a frame per tick this gives 60 samples per second and bounds the pose
+  cache. A moving Bean or Octopus finishes its stride through the one tick where the engine
+  selects stand on a loop wrap. The Stickman and living Skeleton keep `steppedClipTime`.
+- **Skeleton death.** `SkeletonDebris` in `src/anim/skeleton-debris.ts` binds 16 parts in the
+  opening death pose. The actor ID seeds a local stream for each piece's launch, rotation,
+  bounce and time on the ground. The hands keep their gear. The renderer measures the scattered
+  parts for each draw and restores the shared model afterwards, including when off screen.
+  Shadows sample the same trajectories. No random numbers come from the game.
+- **Crate tumble.** While a Crate drops
   from the sky (`vy > 0`, `y < GROUND`, holding frame 0), `CastRenderer` adds a deterministic 3D
   yaw/pitch tumble derived from altitude and actor id (kept small: at most about 11° of yaw and
   6° of pitch) that eases smoothly to 0 before impact. The
@@ -377,11 +387,9 @@ texture. Its painted wood surface is added by a shader at load time:
 - `ShadowRenderer` draws one multiplicative quad over the grass blade band (`BAND_TOP` to
   `BAND_BOTTOM`), masked by the painted `ground` layer's alpha so only painted grass pixels darken
   (never bushes, sky, Cast legs in gaps, or the bright grass lip below).
-- `collectShadows` reads the solved pose of the whole frame that `CastRenderer` draws
-  (`anim.poses[Math.floor(Math.max(0, e.frame)) % anim.count]`), so a shadow moves on the same
-  frame as its model. It always reads the first loop. On the second loop of an `alternate`
-  animation (the half-cycle runs) `CastRenderer` draws the near and far limbs swapped, which puts
-  the feet in the same places on the ground.
+- `collectShadows` samples the same position, angle and pose time as the Cast. It reads
+  sub-frame joint keys for curved motion and interpolates contact points between the other
+  keys. Alternating loops swap near and far limbs at the same footprint.
 - Covers the five rigged characters, crates, sheepballs and the saw wheel (`s_powerup_wheel`). Skips
   floating pick-ups, particles, HUD skulls, mud and hidden/sunk parts
   (`VISIBLE_SCALE`).

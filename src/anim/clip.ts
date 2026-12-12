@@ -3,7 +3,7 @@
 // A clip holds one keyframe per original frame, at time = frame number. It is meant to be
 // sampled, not played: set `action.time` to the engine's (fractional) frame and call
 // `mixer.update(0)`. Between two frames the mixer blends rotations and lengths (`clipTime`, the
-// viewer). The game holds each frame's pose instead (`steppedClipTime`).
+// viewer). The game uses `steppedClipTime` for clips that keep the Original’s holds.
 import * as THREE from 'three';
 import type { Character } from '../rig/character';
 import { poseOnLoop, type Pose } from '../rig/rigs';
@@ -95,6 +95,8 @@ export interface BakedAnimation {
   loops: number;
   /** One solved pose per keyframe: `count * loops` of them. */
   poses: SolvedPose[];
+  /** Joint samples for contact shadows on clips with sub-frame keys. */
+  curveJoints?: SolvedPose['joints'][];
   clip: THREE.AnimationClip;
 }
 
@@ -221,6 +223,7 @@ export function bakeAnimation(
           origin,
           mode,
           character.rig.frameMeta?.[name]?.[frame],
+          { name, frame, count },
         ),
       );
   // A looping clip ends on its first pose again, so the last frame blends into the first.
@@ -231,7 +234,11 @@ export function bakeAnimation(
     const smoothSpec = options?.stepped ? { ...smooth, steps: 1 } : smooth;
     const curve = smoothPoses(character, name, loops, looping, smoothSpec);
     keys = curve.map(({ time, pose }) =>
-      solvePose(rest, pose, origin, mode, character.rig.frameMeta?.[name]?.[Math.floor(time) % count]),
+      solvePose(rest, pose, origin, mode, character.rig.frameMeta?.[name]?.[Math.floor(time) % count], {
+        name,
+        frame: time % count,
+        count,
+      }),
     );
     times = curve.map(({ time }) => time);
     // A whole frame keeps its drawn pose; a held one is the in-between.
@@ -315,27 +322,33 @@ export function bakeAnimation(
   }
   // The spec's `extra` parts: whatever tracks its solver names.
   if (rest.extra) {
-    const all = poses.map((pose) => pose.joints);
-    const solved = poses.map((pose, i) =>
-      rest.extra!({
+    const solved = keys.map((pose, i) => {
+      const frame = times[i]! % count;
+      return rest.extra!({
         name,
-        frame: i % count,
+        frame,
         joints: pose.joints,
-        all: all.slice(i - (i % count), i - (i % count) + count),
-        meta: character.rig.frameMeta?.[name]?.[i % count],
-      }),
-    );
-    const extraKeys = looping ? [...solved, solved[0]!] : solved;
+        meta: character.rig.frameMeta?.[name]?.[Math.floor(frame)],
+      });
+    });
     for (const track of Object.keys(solved[0]!)) {
       const Track = track.endsWith('.quaternion') ? THREE.QuaternionKeyframeTrack : THREE.NumberKeyframeTrack;
       tracks.push(
         new Track(
           track,
-          extraKeys.map((_, i) => i),
-          extraKeys.flatMap((values) => values[track]!),
+          times,
+          solved.flatMap((values) => values[track]!),
         ),
       );
     }
   }
-  return { name, count, loops, poses, clip: new THREE.AnimationClip(name, times.at(-1)!, tracks) };
+  const curveJoints = smooth && !options?.stepped ? keys.map((pose) => pose.joints) : undefined;
+  return {
+    name,
+    count,
+    loops,
+    poses,
+    curveJoints,
+    clip: new THREE.AnimationClip(name, times.at(-1)!, tracks),
+  };
 }

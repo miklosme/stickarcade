@@ -1,6 +1,6 @@
 # Animation: rig poses → posed 3D models
 
-The reviewed 2D poses (`RIGGING.md`) are the animation. Nothing is animated by hand: a **pose solver**
+The reviewed 2D poses (`RIGGING.md`) are the animation. A **pose solver**
 turns each 2D pose into the rotations that put the 3D model (`MODELS.md`) in that pose, and the result
 is baked into three.js animation clips. Fixing a pose in `src/rig/data/<id>.json` changes the 3D
 animation with it.
@@ -46,14 +46,20 @@ plane. From the game camera both give the same outline.
 - `bakeAnimation(character, rest, sprite, mode)` solves every frame and returns a clip with a
   keyframe at time = frame number. A looping clip ends on its first pose again. An animation with
   `alternate` (the half-cycle run) covers two loops.
-- To show a frame:
-  - In the game, `CastRenderer` (`src/game/cast.ts`) sets `action.time = steppedClipTime(baked, frame, loop); mixer.update(0)`. `steppedClipTime` floors `frame` to the sprite's whole frame (`Math.floor(Math.max(0, frame)) % count`) so the 3D pose stays locked to the 2D sprite's silhouette and stride with no blending between frames.
-  - In the viewer and animation widget, `clipTime(baked, frame, loop)` accepts fractional frames so the mixer can blend between poses for inspection. On whole frames the pose is the reviewed one, so hit frames keep their numbers.
+- The game samples clips with `mixer.update(0)`. `steppedClipTime` keeps the Stickman and
+  living Skeleton on their sprite frames. `clipTime` blends the moving Bean, Sheep, Octopus and
+  Crate at quarter-frame intervals (`smoothPose` in `src/game/motion.ts`). The Sheep's jump still
+  uses the pose the engine selects from altitude. The viewer and animation widget offer both modes.
+- The Skeleton's death in the game starts at the first rig pose. `SkeletonDebris` moves the
+  existing parts independently from there (see `RENDERING.md`). The viewer and widget still
+  play the reviewed death drawings for comparison.
 - A spec's `smooth` (optional) plays an animation that moves in fits on a smooth curve through its
   drawn poses, with extra keyframes between the frames. A `held` frame, one the drawing repeats from
   the frame before, is played as the in-between instead (the Skeleton's run, frame 1). `settle` first
   eases each drawn point toward the middle of its neighbours, taking the jolts out of a hand-drawn
-  cycle; whole frames then no longer keep their drawn pose.
+  cycle. The Bean's stride, Sheep's gallop and Octopus's attack and collapse use four samples
+  per frame. `solve` receives the sample time for procedural limbs. The dome, eyes and tentacle
+  are fitted at the same times by `extra`, with visibility metadata from the whole frame.
 
 ## Giving a model a solver
 
@@ -78,7 +84,7 @@ at game speed with the sprite frame beside it at the same scale.
 
 - **Sprite:** beside the model, or under it in pink (it shows wherever the model does not cover it;
   use the game view with orthographic projection), or off.
-- **Between frames:** blend, or step (as the game and the sprite do).
+- **Between frames:** blend, or step like the sprite.
 - **Short limbs:** the two depth modes.
 - **Rig joints:** the rig's joints at the depths the solver chose; orbit to see them.
 - The table lists each part's length on the frame against the model's, and the depth of its far end.
@@ -125,7 +131,7 @@ preview returned. `<model>` is a folder under `blender/models/` that has a solve
 
 All six rigged models (the five characters and the crate) are registered in `src/anim/index.ts` and
 drawn as posed 3D models in the game (`src/game/cast.ts`, `src/game/cast-load.ts`, `RENDERING.md`),
-facing left as a mirror image (`sx = -1`) and stepping poses on whole frames (`steppedClipTime`).
+facing left as a mirror image (`sx = -1`).
 The four power-up props (`models/powerup-{hp,shield,bonus,wheel}`) have no rigs or pose solvers;
 they are registered in `src/game/cast-props.ts` and driven by deterministic render-only orientation
 in `CastRenderer` (`RENDERING.md`).
@@ -141,11 +147,10 @@ Known gaps on the stickman:
 
 Known gaps on the octopus:
 
-- **The dome cannot bend.** One matrix scales and shears it: `base` and `crown` are exact, the sides
-  at half height are within 4 px. In `s_oct_die` the model leans and flattens with its bottom on the
-  ground, where the sprite's bulk is at the falling crown (frames 3 and 4).
-- **The face does not change.** The shut eyes of `s_oct_create` 48-49 and the X marks of `s_oct_die`
-  show as open eyes. An eye the rig marks as inferred is hidden.
+- **The dome cannot bend.** A single matrix turns and shears it. On death the dome rolls
+  with the drawn cross-section and spreads into the smear as the crown touches the grass.
+- **The eyes** widen at impact and squeeze shut on the way down. They do not form X marks.
+  Inferred eyes are hidden, and the blink on `s_oct_create` 48–49 still shows open eyes.
 - **The ground clips the tentacle** where it emerges at a low angle. The clipped section has no cap.
 - **The tentacle is scaled along its length**, not slid out of the ground, so each bone joint is on
   its rig point.

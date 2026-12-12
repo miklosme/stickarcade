@@ -174,6 +174,20 @@ describe('menu state machine (src/game/menu.ts)', () => {
     });
   });
 
+  test('Enter returns from the Scoreboard, starts from the menu and leaves prompts alone', () => {
+    expect(transition('scores', { type: 'ENTER' })).toEqual({
+      state: 'menu',
+      effects: [{ type: 'backFromScores' }],
+    });
+    expect(transition('menu', { type: 'ENTER' })).toEqual({
+      state: 'playing',
+      effects: [{ type: 'start', tutorial: false }],
+    });
+    for (const state of ['name-entry', 'leave-confirm', 'paused', 'playing', 'dying'] as const) {
+      expect(transition(state, { type: 'ENTER' })).toEqual({ state, effects: [] });
+    }
+  });
+
   test('scores returns to menu on BACK_TO_MENU or ESCAPE', () => {
     expect(transition('scores', { type: 'BACK_TO_MENU' })).toEqual({
       state: 'menu',

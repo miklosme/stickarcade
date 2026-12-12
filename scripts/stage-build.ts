@@ -448,6 +448,38 @@ async function panorama(name: string, left: string[], right: string[]) {
 type Entry = { file: string; x: number; y: number; w: number; h: number };
 const manifest: Record<string, Entry> = {};
 
+// Paint both assembled layers on one card. The bushes fold at an empty gap so each
+// row has enough room for the image model to pick out individual leaf clusters.
+const leafCard = process.argv.includes('--leaf-card');
+const foliage = {
+  trees: { x: 52, rows: [64], width: 2776, height: 716 },
+  bushes: { x: 114, rows: [904, 1240], width: 3400, height: 122 },
+};
+const cardWidth = 2880,
+  cardHeight = 1620;
+let leaves: Img | undefined;
+
+/** Transfer the new matte colour only. Keep the original silhouettes, wood and tree shade. */
+async function paintLeaves(name: keyof typeof foliage, png: PNG) {
+  const { x, rows, width, height } = foliage[name];
+  leaves ??= keyed(await source('leaves'), 'leaves');
+  const sx = leaves.w / cardWidth,
+    sy = leaves.h / cardHeight;
+  const strip = width / rows.length,
+    scale = (cardWidth - 2 * x) / strip;
+  const paint = canvas(width, height);
+  for (const [i, y] of rows.entries()) {
+    draw(paint, leaves, x * sx, y * sy, strip * scale * sx, height * scale * sy, i * strip, 0, strip, height);
+  }
+  for (let i = 0; i < width * height; i++) {
+    const p = i * 4;
+    if (!png.data[p + 3] || paint.a[i]! < 0.98) continue;
+    // The terracotta trunk and branches are much redder than the ochre crowns.
+    if (name === 'trees' && png.data[p + 1]! < 0.62 * png.data[p]!) continue;
+    for (let c = 0; c < 3; c++) png.data[p + c] = Math.round(paint.rgb[i * 3 + c]!);
+  }
+}
+
 /**
  * Save a layer cut to its painted box. `originX`, `originY`: the game pixel of the canvas's top-left,
  * so the entry's x, y say where the picture goes relative to the layer's own origin.
@@ -481,10 +513,15 @@ async function save(name: string, img: Img, originX = 0, originY = 0) {
       for (let c = 0; c < 3; c++) png.data[di + c] = Math.round(img.rgb[si * 3 + c]!);
       png.data[di + 3] = Math.round(img.a[si]! * 255);
     }
+  if (name === 'trees' || name === 'bushes') {
+    if (w !== foliage[name].width || h !== foliage[name].height)
+      throw Error(`Update foliage.${name} to ${w} x ${h} and regenerate the leaves`);
+    if (!leafCard) await paintLeaves(name, png);
+  }
   bleed(png);
   const tmp = `${cache}/${name}.layer.png`;
   await Bun.write(tmp, PNG.sync.write(png));
-  await Bun.$`magick ${tmp} ${WEBP_FLAGS} ${outDir}/${name}.webp`.quiet();
+  await Bun.$`magick ${tmp} ${WEBP_FLAGS} ${leafCard ? cache : outDir}/${name}.webp`.quiet();
   manifest[name] = {
     file: `assets/stage/${name}.webp`,
     x: x0 / K + originX,
@@ -853,6 +890,32 @@ async function sky() {
   await Bun.$`magick ${tmp} -resize ${K * 100}% ${WEBP_FLAGS} ${outDir}/sky.webp`.quiet();
   manifest.sky = { file: 'assets/stage/sky.webp', x: 0, y: 0, w: VIEW.w, h: VIEW.h };
   console.log('sky'.padEnd(10), `${VIEW.w * K} x ${VIEW.h * K}`);
+}
+
+if (leafCard) {
+  await trees();
+  await bushes();
+  const ops: string[] = [];
+  for (const [name, { x, rows, width, height }] of Object.entries(foliage)) {
+    const strip = width / rows.length;
+    for (const [i, y] of rows.entries()) {
+      ops.push(
+        '(',
+        `${cache}/${name}.webp`,
+        '-crop',
+        `${strip}x${height}+${i * strip}+0`,
+        '+repage',
+        '-resize',
+        `${cardWidth - 2 * x}x`,
+        ')',
+        '-geometry',
+        `+${x}+${y}`,
+        '-composite',
+      );
+    }
+  }
+  await Bun.$`magick -size ${cardWidth}x${cardHeight} xc:#ff00ff ${ops} -alpha off ${cache}/card-leaves.png`;
+  process.exit(0);
 }
 
 await sky();

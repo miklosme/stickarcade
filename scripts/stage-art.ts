@@ -262,6 +262,10 @@ async function extendCard(of: string, side: string) {
 }
 
 async function ref(rel: string) {
+  if (rel === 'card:leaves') {
+    await Bun.$`bun ${root}/scripts/stage-build.ts --leaf-card`;
+    return `${cache}/card-leaves.png`;
+  }
   if (rel === 'card:barn') return barnCard();
   if (rel === 'card:trees') return treesCard();
   if (rel === 'card:bushes') return bushesCard();

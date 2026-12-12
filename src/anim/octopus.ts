@@ -5,8 +5,8 @@
 // through the solver's `extra` hook:
 //
 //   - The dome is one soft shape. The rig's outline points become one matrix that scales and
-//     shears it; the bottom stays flat on the ground.
-//   - Each eye is put on the dome's surface where the rig draws it, and stays round.
+//     shears it. In death it rolls into the ground, then spreads flat.
+//   - Each eye is put on the dome's surface where the rig draws it.
 //   - The tentacle's six bones are laid on the rig's 7-point chain.
 import * as THREE from 'three';
 import octopus from '../rig/characters/octopus';
@@ -94,11 +94,12 @@ function boneLengthOf(root: THREE.Object3D) {
 
 /**
  * The dome's shape on one frame, as a map from its rest shape (x across, y up, from `base`):
- * x = tx + a * x0 + b * y0, y = ty + d * y0, z = a * z0.
+ * x = tx + a * x0 + b * y0, y = ty + c * x0 + d * y0. The width sets the depth.
  */
 interface DomeFit {
   a: number;
   b: number;
+  c: number;
   d: number;
   tx: number;
   ty: number;
@@ -136,43 +137,50 @@ const extra: ExtraSpec = {
         // visible part's, halfway up it.
         const under = REST.height - axis.y;
         const a = across.x / ((REST.width * slice(under + axis.y / 2).width) / middleWidth);
-        return { a, b: 0, d: 1, tx: axis.x - a * REST.crownX, ty: -under };
+        return { a, b: 0, c: 0, d: 1, tx: axis.x - a * REST.crownX, ty: -under };
       }
-      // Collapsed flat on the ground (s_oct_die's last frame): `crown` has fallen to the puddle's
-      // far edge and `front` is above the middle. The smear peaks toward `crown` and tapers off
-      // into the grass on the right, so shift the dome's base slightly toward the trailing edge,
-      // lean its peak between `front` and `crown`, and size its radius to match the smear's ends
-      // above the grass.
-      if (front!.y > crown!.y) {
+      if (f.name === 's_oct_die') {
+        // Follow the turning cross-section as the crown falls. Sink the raised edge of the
+        // foot to ground level so rolling the body never exposes the flat underside.
+        const tilt = 1 - THREE.MathUtils.smoothstep(f.frame, 4, 5);
+        const c = (across.y / REST.width) * tilt;
+        const ty = (-Math.abs(c) * REST.width) / 2;
+        // The last drawing changes landmarks: the crown now marks the puddle's far edge.
+        // Transfer its weight to the ground over the last interval, broadening the footprint
+        // and moving the peak halfway back toward the top of the smear.
         const top = front!.clone().sub(base!);
-        const peakX = (axis.x + top.x) / 2;
-        const tx = -top.x * 0.75;
-        const a = (Math.abs(axis.x) + Math.abs(top.x)) / baseWidth;
+        const tx = -top.x * 0.75 * (1 - tilt);
+        const mix = (flat: number, rolling: number) => THREE.MathUtils.lerp(flat, rolling, tilt);
+        const a = mix((Math.abs(axis.x) + Math.abs(top.x)) / baseWidth, across.x / REST.width);
+        const peakX = mix((axis.x + top.x) / 2, axis.x);
+        const peakY = mix(top.y + 1.1, axis.y);
         return {
           a,
-          b: (peakX - tx - a * REST.crownX) / REST.height,
-          d: (top.y + 1.1) / REST.height,
+          c,
           tx,
-          ty: 0,
+          ty,
+          b: (peakX - tx - a * REST.crownX) / REST.height,
+          d: (peakY - ty - c * REST.crownX) / REST.height,
         };
       }
-      // The width between the two sides, measured along the ground: the rig's cross-section
-      // turns with the body when it tips over (s_oct_die), the model's bottom stays on the ground.
       const a = Math.abs(across.x - (across.y * axis.x) / axis.y) / REST.width;
-      return { a, b: (axis.x - a * REST.crownX) / REST.height, d: axis.y / REST.height, tx: 0, ty: 0 };
+      return { a, b: (axis.x - a * REST.crownX) / REST.height, c: 0, d: axis.y / REST.height, tx: 0, ty: 0 };
     }
 
     return (f) => {
       const out: Record<string, number[]> = {};
       const base = f.joints.base!;
       const fit = fitDome(f);
+      const width = Math.hypot(fit.a, fit.c);
       // prettier-ignore
-      out['dome.matrix'] = new THREE.Matrix4().set(
+      const dome = new THREE.Matrix4().set(
         fit.a, fit.b, 0, fit.tx,
-        0, fit.d, 0, fit.ty,
-        0, 0, fit.a, 0,
+        fit.c, fit.d, 0, fit.ty,
+        0, 0, width, 0,
         0, 0, 0, 1,
-      ).toArray();
+      );
+      out['dome.matrix'] = dome.toArray();
+      const inverse = dome.clone().invert();
 
       // The eyes: on the dome's surface where the rig draws them. If the rig point lies outside
       // the sheared dome (the dome cannot bend), clamp it onto the dome's surface so the eye
@@ -182,20 +190,15 @@ const extra: ExtraSpec = {
       const placed = EYES.map((eye) => {
         const at = f.joints[eye]!;
         const side = hidden.includes(eye) ? -1 : 1;
-        const rawY0 = (at.y - base.y - fit.ty) / fit.d;
-        const rawX0 = (at.x - base.x - fit.tx - fit.b * rawY0) / fit.a;
+        const { x: rawX0, y: rawY0 } = at.clone().sub(base).applyMatrix4(inverse);
         const y0 = side > 0 ? Math.max(0, Math.min(rawY0, REST.height)) : rawY0;
         const { left, right, depth } = slice(THREE.MathUtils.clamp(y0, 1, REST.height - 0.001), rawX0);
         const x0 = side > 0 && !depth ? THREE.MathUtils.clamp(rawX0, left, right) : rawX0;
         const z0 = side * depth;
         const pos =
           side > 0
-            ? new THREE.Vector3(
-                base.x + fit.tx + fit.a * x0 + fit.b * y0,
-                base.y + fit.ty + fit.d * y0,
-                fit.a * z0,
-              )
-            : new THREE.Vector3(at.x, at.y, fit.a * z0);
+            ? new THREE.Vector3(x0, y0, z0).applyMatrix4(dome).add(base)
+            : new THREE.Vector3(at.x, at.y, width * z0);
         at.z = pos.z;
         // Its place round the dome: 0 faces the game camera, positive is toward the facing.
         return { eye, pos, shown: side > 0, around: Math.atan2(x0, z0) };
@@ -204,27 +207,30 @@ const extra: ExtraSpec = {
       // turn the visible pupil out of sight when the Octopus rolls over.
       const visible = placed.filter(({ shown }) => shown);
       const face = visible.reduce((angle, eye) => angle + eye.around, 0) / Math.max(1, visible.length);
-      const look = eyesTurn.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Y, face - Math.PI / 2));
+      // Eyes spring wide at the hit, then squeeze shut along the rolling dome.
+      const look = eyesTurn
+        .clone()
+        .multiply(new THREE.Quaternion().setFromAxisAngle(Z, Math.atan2(fit.c, fit.a)))
+        .multiply(new THREE.Quaternion().setFromAxisAngle(Y, face - Math.PI / 2));
+      const opening =
+        f.name === 's_oct_die'
+          ? 1 +
+            0.55 * Math.sin(Math.PI * Math.min(f.frame / 2, 1)) -
+            0.8 * THREE.MathUtils.smoothstep(f.frame, 1.5, 3.5)
+          : 1;
       for (const { eye, pos, shown } of placed) {
         out[`${eye}.position`] = pos.clone().sub(base).applyMatrix4(fromBase).toArray();
         out[`${eye}.quaternion`] = look.toArray();
-        out[`${eye}.scale`] = shown ? [1, 1, 1] : [0, 0, 0];
+        out[`${eye}.scale`] = shown ? [1, opening, 1] : [0, 0, 0];
       }
 
-      // Each joint carries a section across the tentacle. Where the rig does not
-      // draw it, the whole tentacle is scaled away.
-      const chain = CHAIN.map((id) => f.joints[id]);
-      const drawn = (joints: typeof chain) =>
-        joints[0] !== undefined && joints.some((p) => p!.distanceTo(joints[0]!) > 1e-3);
-      // A frame without a tentacle holds the shape of the next one that has it (or the one
-      // before), so blending into that frame grows the tentacle out of the ground.
-      const others = [...f.all.slice(f.frame + 1), ...f.all.slice(0, f.frame).reverse()];
-      const shape = drawn(chain)
-        ? chain
-        : others.map((joints) => CHAIN.map((id) => joints[id])).find((joints) => drawn(joints));
-      out['tentacleRig.scale'] = drawn(chain) ? [1, 1, 1] : [0, 0, 0];
-      if (chain[0]) out['socket_tentacle.position'] = chain[0].clone().sub(base).toArray();
-      if (shape)
+      // The first four intervals hold coincident joints. Keep the tentacle fully hidden
+      // through the wind-up, even where the spline starts to move before the tip emerges.
+      const shape = f.joints.tentacleRoot && CHAIN.map((id) => f.joints[id]!);
+      const size = shape && !hidden.includes('tentacleRoot') ? 1 : 0;
+      out['tentacleRig.scale'] = [size, size, size];
+      if (shape) {
+        out['socket_tentacle.position'] = shape[0]!.clone().sub(base).toArray();
         BONES.forEach((bone, i) => {
           // Turn each section perpendicular to the average of the two adjoining
           // segments. This keeps the full diameter through a tight curl. Linear
@@ -240,6 +246,7 @@ const extra: ExtraSpec = {
             .toArray();
           out[`${bone}.scale`] = [1, Math.max(length / boneLength, 1e-4), 1];
         });
+      }
       return out;
     };
   },
@@ -260,6 +267,7 @@ export const spec: RigSpec = {
   bones: [],
   attach: [],
   depth: {},
+  smooth: { s_oct_attack: { steps: 4 }, s_oct_die: { steps: 4 } },
   extra,
 };
 

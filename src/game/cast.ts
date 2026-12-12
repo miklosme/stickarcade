@@ -7,7 +7,9 @@
 // GLBs in src/game/cast-load.ts and hands the resulting CastLibrary to GameRenderer.
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
-import { steppedClipTime, type BakedAnimation } from '../anim/clip';
+import { SkeletonDebris } from '../anim/skeleton-debris';
+import { smoothPose } from './motion';
+import { clipTime, steppedClipTime, type BakedAnimation } from '../anim/clip';
 import type { RigSpec } from '../anim/solve';
 import { clamp, GROUND, HEIGHT, VIEW_WIDTH } from './assets';
 import { type Aura, AURA, CastAura } from './cast-aura';
@@ -184,6 +186,7 @@ interface MaterialSlot {
 }
 
 interface ModelInstance {
+  debris?: SkeletonDebris;
   model: PreparedModel;
   wrapper: THREE.Group;
   root: THREE.Object3D;
@@ -1147,7 +1150,7 @@ export class CastRenderer {
   /** One shared instance per model (each actor is rendered alone, so no per-actor cloning needed). */
   private instances = new Map<string, ModelInstance>();
   private loops = new WeakMap<Actor, { sprite: string; frame: number; loop: number }>();
-  /** Cached model-space 3D bounds & merged part matrices per stepped animation keyframe. */
+  /** Cached model-space 3D bounds & merged part matrices per sampled animation time. */
   private frameData = new WeakMap<BakedAnimation, Map<number, CachedFrameData>>();
   /** Cached model-space 3D bounds & merged part matrices for rigid props (no animation clips). */
   private propData = new WeakMap<PreparedModel, CachedFrameData>();
@@ -1392,7 +1395,6 @@ export class CastRenderer {
     if (alpha <= 0 || draw.sx === 0 || draw.sy === 0) return;
 
     const { model, anim } = entry;
-    // Sample the baked rig clip at the sprite's whole frame and loop count so 3D stays on the 2D pose.
     // The loop is counted for an actor that is not drawn too, so it comes back on the right one.
     const pos = anim ? Math.max(0, draw.frame) % anim.count : 0;
     const loop = anim ? this.loopOf(draw.loopSource, draw.sprite, pos) : 0;
@@ -1451,9 +1453,15 @@ export class CastRenderer {
     }
 
     const inst = this.getInstance(model);
+    const scatter = draw.sprite === 's_skeleton_die';
     let clipT = 0;
     if (anim) {
-      clipT = steppedClipTime(anim, pos, loop);
+      // Skeleton pieces leave the first death pose and move independently from there.
+      clipT = scatter
+        ? 0
+        : smoothPose(draw.sprite)
+          ? clipTime(anim, pos, loop)
+          : steppedClipTime(anim, pos, loop);
       if (inst.activeSprite !== draw.sprite || inst.activeClipT !== clipT) {
         if (inst.activeSprite !== draw.sprite) {
           inst.activeAction?.stop();
@@ -1474,7 +1482,10 @@ export class CastRenderer {
     }
 
     // Measure/fetch untumbled model-space bounds & merged part matrices before applying face gaze or crate tumble.
-    const data = this.frameDataFor(inst, anim, clipT);
+    const debris = scatter ? (inst.debris ??= new SkeletonDebris(inst.root)) : null;
+    debris?.apply(draw.actor?.id ?? 0, pos);
+    // Per-death motion cannot share the pose cache with a different Skeleton.
+    const data = debris ? this.measureAndSnapshot(inst) : this.frameDataFor(inst, anim, clipT);
     const localBox = data.box;
 
     // The stickman's eyes take the expression, and the face ball turns with his gaze. The mixer
@@ -1543,6 +1554,7 @@ export class CastRenderer {
       TEMP_BODY_RECT,
     );
     if (isEmptyRect(bodyRect)) {
+      debris?.restore();
       if (tumbledCrate) tumbledCrate.quaternion.copy(TEMP_SAVED_QUAT);
       if (inst.face) releaseFace(inst.face);
       return;
@@ -1591,6 +1603,7 @@ export class CastRenderer {
     gl.render(this.scene, this.camera);
     inst.wrapper.visible = false;
     resetTargetScissor(target);
+    debris?.restore();
     if (tumbledCrate) tumbledCrate.quaternion.copy(TEMP_SAVED_QUAT);
     if (inst.face) releaseFace(inst.face);
 

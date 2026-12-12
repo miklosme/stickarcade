@@ -5,7 +5,7 @@
 import { GROUND } from './assets';
 import type { Daylight } from './daylight';
 import type { Actor, Game } from './engine';
-import { actorScreenX } from './motion';
+import { actorScreenX, actorY } from './motion';
 import { parallax, stage, TREES_RATE, type StageDraw } from './stage';
 
 /**
@@ -155,7 +155,7 @@ export function glowLights(g: Game): GlowLight[] {
     if (k === 0) continue;
     lights.push({
       x,
-      y: e.y,
+      y: actorY(g, e),
       color: PICKUP_GLOW[e.kind].map((c) => c * k) as [number, number, number],
       radius: 57,
       source: e,

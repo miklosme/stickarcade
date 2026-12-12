@@ -11,6 +11,7 @@ import { animated } from '../anim/index';
 import type { CastLibrary, PreparedModel } from './cast';
 import { applyCrateSurface } from './cast-crate';
 import { CAST_PROPS, type PropDef } from './cast-props';
+import { smoothPose } from './motion';
 
 const SOCKET_PREFIX = 'socket_';
 
@@ -98,7 +99,7 @@ async function loadOne(loader: GLTFLoader, id: string, parts: PartUrl[]): Promis
     });
   const clips = new Map<string, BakedAnimation>();
   for (const sprite of Object.keys(model.character.rig.animations))
-    clips.set(sprite, bakeAnimation(model.character, rest, sprite, 'flat', { stepped: true }));
+    clips.set(sprite, bakeAnimation(model.character, rest, sprite, 'flat', { stepped: !smoothPose(sprite) }));
 
   return {
     id,

@@ -224,6 +224,8 @@ export const spec: RigSpec = {
   // middle of the fleece.
   depth: { hips: 0, shoulders: 0 },
   solve,
+  // Frame 12 repeats 11. Carry the hooves through the end of the stride into frame 0.
+  smooth: { s_sheep_run: { steps: 4, held: [12] } },
   // Hide the red inner mouth and tongue meshes (`head_2`, `jaw_2`, `jaw_3`) whenever the mouth is
   // closed so they can never bleed through the black rubber rim seam.
   extra: {
