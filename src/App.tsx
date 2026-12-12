@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { assets, assetUrl, HEIGHT, layout, TOUCH_THRESHOLD } from './game/assets';
-import { Game } from './game/engine';
+import { menuSound, SoundGame } from './game/sound-game';
 import {
   applyMenuEffects,
   deriveMenuState,
@@ -80,7 +80,7 @@ function Scene({
   shot,
   observe,
 }: {
-  game: Game;
+  game: SoundGame;
   textures: THREE.Texture[];
   cast: Promise<CastLibrary>;
   loadOriginalPage: OriginalPageLoader;
@@ -106,6 +106,7 @@ function Scene({
   const lastFrameKey = useRef<string | null>(null);
   const drawEpoch = useRef(0);
   const drawSize = useMemo(() => new THREE.Vector2(), []);
+  const hintVisible = useRef(false);
   const director = useMemo(() => new MusicDirector(game), [game]);
   useEffect(() => {
     lastFrameKey.current = null;
@@ -146,8 +147,12 @@ function Scene({
         );
     // While the tutorial run's Nag shows, the stickman's attacks hit nothing (Game.harmless).
     if (!still) game.harmless = !!stickNow?.nag;
-    if (!still && !document.hidden && shouldAdvanceSimulation(menuStateRef.current)) game.advance(delta);
-    audio.play(game.sounds.splice(0));
+    if (!still && !document.hidden && shouldAdvanceSimulation(menuStateRef.current)) {
+      const hint = !!stickNow?.hint;
+      if (hint && !hintVisible.current) audio.play('lesson');
+      hintVisible.current = hint;
+      game.advanceWithSound(delta, audio.play);
+    }
     if (analyticsEnabled && !still) {
       const run = runs.update(game);
       if (run) track(run.name, run.props);
@@ -215,7 +220,7 @@ export default function App() {
     } catch {
       board = new Scoreboard();
     }
-    const game = new Game(size.logicalWidth, board);
+    const game = new SoundGame(size.logicalWidth, board);
     latchBeanMeleeDeaths(game);
     return game;
   }, []);
@@ -249,13 +254,19 @@ export default function App() {
     (event: MenuEvent) => {
       const result = transition(menuStateRef.current, event);
       const changed = result.state !== menuStateRef.current;
+      if (changed && event.type !== 'BLUR') {
+        const { latest, entries } = game.board;
+        const record = latest === entries[0] && latest.score > entries[1]!.score;
+        const sound = menuSound(menuStateRef.current, result.state, record);
+        if (sound) audio.play(sound);
+      }
       menuStateRef.current = result.state;
       if (result.effects.length > 0) applyMenuEffects(game, result.effects);
       if (changed) setMenuState(result.state);
       if (changed || result.effects.length > 0) update();
       return result;
     },
-    [game, update],
+    [game, update, audio],
   );
   const syncMenu = useCallback(() => {
     dispatch({ type: 'SYNC', snapshot: snapshotEngine(game) });
@@ -497,6 +508,7 @@ export default function App() {
     audio.unlock();
     if (id === 'sound') {
       audio.setEnabled(!audio.enabled);
+      audio.play('click');
       track('sound_toggled', { enabled: audio.enabled });
       update();
       return;
@@ -504,6 +516,7 @@ export default function App() {
     if (id === 'fullscreen') {
       const orientation = (screen as { orientation?: { lock?: (o: 'landscape') => Promise<void> } })
         .orientation;
+      audio.play('click');
       fullscreenAsked.current = true;
       toggleFullscreen(document, orientation).catch((error) => {
         fullscreenAsked.current = false;
@@ -522,6 +535,7 @@ export default function App() {
       game.attack(id);
       update();
     } else if (id === 'x') {
+      audio.play('click');
       const score = game.score || game.board.entries[0]!.score;
       track('share_clicked', { score });
       window.open(shareIntentUrl(score), '_blank', 'noopener,noreferrer');
