@@ -207,7 +207,7 @@ export function profileMetrics(profile: string, run: Run): Metric[] {
   const metrics: Metric[] = [{ ...count('fight frames', fight.frames), scenario: true }];
   if (profile === 'phone') {
     metrics.push(
-      // a tick drawn twice shows here: the game draws a tick once (RENDERING.md)
+      // moving frames can draw twice per simulation tick (RENDERING.md)
       count('frames drawn', fight.drawnFrames),
       count('draw calls', fight.drawsTotal),
       count('triangles', fight.trisTotal),

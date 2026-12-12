@@ -92,7 +92,7 @@ export function emitMudActor(actor: MudActorInput, viewX: number, out: MudPartic
   const dir = actor.sx < 0 ? -1 : 1;
   const absSx = Math.abs(actor.sx);
   const absSy = Math.abs(actor.sy);
-  const ox = (actor.x | 0) - viewX;
+  const ox = actor.x - viewX;
   const oy = actor.y;
 
   // Per-actor impact center on the upper tuft lip so splashes vary organically without repeating.
@@ -675,7 +675,7 @@ export class MudSplashRenderer {
     for (const e of g.actors) {
       if (!e.visible || !e.alive || !isMudSprite(e.sprite) || e.alpha <= 0 || e.sx === 0 || e.sy === 0)
         continue;
-      const sx = (e.x | 0) - g.viewX;
+      const sx = e.x - g.viewX;
       if (sx < -OFFSCREEN_MARGIN || sx > g.width + OFFSCREEN_MARGIN) continue;
 
       this.staging.length = 0;

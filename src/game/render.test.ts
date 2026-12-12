@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'bun:test';
 import * as THREE from 'three';
-import { assets } from './assets';
+import { assets, GROUND, STEP } from './assets';
 import type { CastLibrary } from './cast';
+import { SoundGame } from './sound-game';
 import { Game } from './engine';
 import { applyMenuEffects } from './menu';
 import {
   art,
   ui,
   GameRenderer,
+  RenderClock,
   WorldResolution,
   renderFrameKey,
   worldFrameKey,
@@ -36,15 +38,38 @@ function makeInput(game = new Game(853, new Scoreboard())): RenderFrameInput {
 }
 
 describe('renderFrameKey', () => {
-  test('stays identical on a display refresh between two ticks, and changes with the tick', () => {
+  test('a stationary world stays cached between ticks', () => {
     const game = new Game(853, new Scoreboard());
-    applyMenuEffects(game, [{ type: 'start', tutorial: false }]);
     const input = makeInput(game);
     const key = renderFrameKey(input);
     game.advance(1 / 60); // half a tick: the simulation's clock moves, the picture does not
     expect(renderFrameKey(input)).toBe(key);
     game.advance(1 / 60);
     expect(renderFrameKey(input)).not.toBe(key);
+  });
+
+  test('the running intro redraws between ticks even while the camera is stationary', () => {
+    const game = new SoundGame();
+    game.start();
+    game.advance(STEP);
+    const input = makeInput(game);
+    const key = worldFrameKey(input);
+    game.advance(STEP / 2);
+    expect(worldFrameKey(input)).not.toBe(key);
+  });
+
+  test('a moving Stage invalidates the world between ticks, while pause keeps it cached', () => {
+    const game = new SoundGame();
+    const input = makeInput(game);
+    game.player.x += 60;
+    game.advance(STEP);
+    const initial = worldFrameKey(input);
+    game.advance(1 / 120);
+    expect(worldFrameKey(input)).not.toBe(initial);
+    game.paused = true;
+    const paused = worldFrameKey(input);
+    game.advance(1 / 120);
+    expect(worldFrameKey(input)).toBe(paused);
   });
 
   test('changes on tick, pause fade-in, resume, menu transitions, resize, and between-tick player input', () => {
@@ -212,4 +237,64 @@ describe('world resolution', () => {
     expect(frame(33, 960, 540)).toEqual([853, 480]);
     for (let i = 0; i < 14; i++) expect(frame(100, 640, 360)).toEqual([640, 360]);
   });
+});
+
+test('live presentation tops out at 60 fps without changing simulation time', () => {
+  for (const hz of [30, 60, 90, 120, 144, 165, 240]) {
+    const clock = new RenderClock();
+    const game = new Game();
+    let draws = 0;
+    for (let i = 0; i < hz * 2; i++) {
+      game.advance(1 / hz);
+      if (clock.due(1 / hz)) draws++;
+    }
+    expect(draws).toBe(2 * Math.min(60, hz));
+    expect(game.tickCount).toBe(60);
+    expect(clock.due(0.5)).toBe(true);
+    expect(clock.due(1 / 120)).toBe(false);
+  }
+});
+
+test('the Bean ink field and grass mask move together between ticks without moving the game', () => {
+  const game = new SoundGame();
+  game.player.x += 30;
+  game.advance(STEP);
+  const mud = game.create('mud', 930.25, GROUND, 's_bean_mud');
+  mud.frame = 10;
+  const count = assets.pages.length + stageNames.length + 1 + art.pages.length + ui.pages.length;
+  const textures = Array.from({ length: count }, () => new THREE.Texture());
+  const renderer = new GameRenderer(textures, new Promise<CastLibrary>(() => {}));
+  const ink: number[] = [];
+  const mask: number[] = [];
+  const gl = {
+    domElement: new EventTarget(),
+    extensions: { has: () => false },
+    getDrawingBufferSize: (size: THREE.Vector2) => size.set(853, 480),
+    setRenderTarget() {},
+    setClearColor() {},
+    clear() {},
+    render(scene: THREE.Scene) {
+      for (const mesh of scene.children) {
+        if (!(mesh instanceof THREE.Mesh)) continue;
+        if (mesh.geometry.attributes.aWeight) ink.push(mesh.geometry.attributes.position.getX(0));
+        const uniforms = mesh.material.uniforms;
+        if (uniforms?.uField && uniforms.uGroundRect) mask.push(uniforms.uGroundRect.value.x);
+      }
+    },
+  } as unknown as THREE.WebGLRenderer;
+  try {
+    const start = game.viewX;
+    renderer.render(gl, game);
+    game.advance(STEP / 2);
+    renderer.render(gl, game);
+    expect(ink).toHaveLength(2);
+    expect(ink[1]! - ink[0]!).toBeCloseTo(-2.5);
+    expect(mask.at(-1)! - mask[0]!).toBeCloseTo(2.5);
+    expect(game.viewX).toBe(start);
+    expect(game.camera).toBe(start);
+    expect(mud.x).toBe(930.25);
+    expect(game.tickCount).toBe(1);
+  } finally {
+    renderer.dispose();
+  }
 });

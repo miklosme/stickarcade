@@ -40,6 +40,7 @@ import {
   litColourPages,
   normalPages,
   overlays,
+  RenderClock,
   renderFrameKey,
   ui,
   uiSpriteStyle,
@@ -121,6 +122,7 @@ function Scene({
     [textures, cast, loadOriginalPage],
   );
   const fingerprint = useRef('');
+  const renderClock = useMemo(() => new RenderClock(), [renderer]);
   const lastFrameKey = useRef<string | null>(null);
   const lastWorldKey = useRef<string | null>(null);
   const drawEpoch = useRef(0);
@@ -206,7 +208,7 @@ function Scene({
       renderer.render(gl, game, true);
       still.ready = renderer.ready;
       still.drawn++;
-    } else {
+    } else if (renderClock.due(delta)) {
       gl.getDrawingBufferSize(drawSize);
       const frameInput = {
         game,

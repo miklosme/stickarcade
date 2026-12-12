@@ -20,16 +20,16 @@
   },
   "scenario": {
     "phone": {
-      "fight frames": 3585
+      "fight frames": 3587
     },
     "phone-cpu4x": {
-      "fight frames": 3585
+      "fight frames": 3587
     },
     "phone-night": {
       "fight frames": 240
     },
     "software": {
-      "fight frames": 1181
+      "fight frames": 1182
     }
   },
   "limits": {
@@ -81,12 +81,12 @@
       "music KB": 3512.2
     },
     "phone": {
-      "frames drawn": 1793,
-      "draw calls": 217384,
-      "triangles": 104833906,
-      "3D actor passes": 7763,
-      "clears": 13142,
-      "framebuffer binds": 63306,
+      "frames drawn": 3565,
+      "draw calls": 125228,
+      "triangles": 177155260,
+      "3D actor passes": 15392,
+      "clears": 22522,
+      "framebuffer binds": 125569,
       "texture uploads": 1288,
       "shader programs linked": 0,
       "draw calls in the busiest frame": 266,
@@ -108,7 +108,7 @@
       "GPU ms per tick": 4.32
     },
     "software": {
-      "GPU ms per tick": 215
+      "GPU ms per tick": 328
     }
   }
 }

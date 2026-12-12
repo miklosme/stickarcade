@@ -11,17 +11,24 @@ Read this before touching `src/game/render.ts`, `src/game/cast.ts`, `src/game/ca
 ## Frame pipeline (`src/game/render.ts`)
 
 `Scene`'s `useFrame` loop (`src/App.tsx`) advances the simulation, audio, music director and menu
-sync on every display refresh, but skips `GameRenderer.render` when `renderFrameKey` matches the
+sync on every display refresh. `RenderClock` caps live drawing at 60 fps and drops missed frames
+after stalls. The renderer skips `GameRenderer.render` when `renderFrameKey` matches the
 last drawn frame (a canvas that is not drawn to keeps showing its previous picture). A frame is
 redrawn whenever any of the following changes: `game.tickCount`, non-tick game state that affects
 the picture (`mode`, `started`, `paused`, `pauseOpaque` while the pause overlay fades in, `width`,
-`viewX`, `guiVisible`, `needsName`, `scoreName`, `board.latest`, `nextId`, and
+`viewX`, the interpolated camera position (`renderViewX`), `guiVisible`, `needsName`, `scoreName`, `board.latest`, `nextId`, and
 `player.{visible,alive,sx,sprite,frame,action}`), the renderer's own inputs (`hideUI`, `promptOpen`,
 `sprites`, `tutorialVariant`, and `revision`), the drawing buffer or R3F canvas size/DPR, the first
 frame, a restored WebGL context (`webglcontextrestored`), the page becoming visible again, or while
 `shot.current` is active (`bun run game:shot` always draws). Anything new that changes what the
 renderer draws without a game tick (such as a 3D model, texture page or shader arriving
 asynchronously) must increment `GameRenderer.revision`.
+
+Every world pass reads the same fractional `viewX` from a render-only view of the game.
+The Bean ink field and its grass mask both use that position. Between ticks, `actorScreenX`
+interpolates between completed horizontal positions using the same fraction as the camera.
+A stop or attack can never invalidate a predicted movement. Poses keep their
+whole frames. Pausing and staged shots use the exact tick positions. The simulation, collision checks and spawns still read the original 30 Hz coordinates.
 
 `GameRenderer.render` draws one frame into an off-screen `worldTarget`, then blits it to the
 screen with the death-fade grayscale shader (`g.grayscale`) and draws `uiBatch` on top.

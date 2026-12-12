@@ -4,7 +4,7 @@
 //
 // It starts the dev server and a headless Chrome (as `bun run game:shot` does) and measures:
 //
-// 1. Redundant redraws. The game steps its simulation at 30 Hz (assets.ts HZ) and skips rendering
+// 1. Same-tick draws. The game steps its simulation at 30 Hz (assets.ts HZ) and skips rendering
 //    when nothing the picture reads has changed. It wraps WebGL draw calls, plays for 5 s, and
 //    counts animation frames that issued draw calls while the tick (stickarcadeSnapshot().tick)
 //    was the same as at the previous drawn frame.
@@ -113,13 +113,13 @@ try {
     if (i > 300) throw new Error('The game did not start');
     await Bun.sleep(100);
   }
-  // --- 1. redundant redraws, in real play
+  // --- 1. same-tick draws, in real play
   await Bun.sleep(2000);
   for (const type of ['keyDown', 'keyUp'])
     await send('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
   await Bun.sleep(4000);
   const redraws = await run(`new Promise((done) => {
-    let start = 0, frames = 0, drawn = 0, redundant = 0, firstTick = 0, lastTick = 0;
+    let start = 0, frames = 0, drawn = 0, sameTick = 0, firstTick = 0, lastTick = 0;
     let lastDrawnTick = null;
     const step = () => {
       const draws = window.__drawCalls;
@@ -136,16 +136,16 @@ try {
       lastTick = tick;
       if (draws > 0) {
         drawn++;
-        if (lastDrawnTick !== null && tick === lastDrawnTick) redundant++;
+        if (lastDrawnTick !== null && tick === lastDrawnTick) sameTick++;
         lastDrawnTick = tick;
       }
       if (performance.now() - start < 5000) requestAnimationFrame(step);
-      else done({ frames, drawn, redundant, ticks: lastTick - firstTick });
+      else done({ frames, drawn, sameTick, ticks: lastTick - firstTick });
     };
     requestAnimationFrame(step);
   })`);
   console.log(
-    `Redundant redraws: ${redraws.redundant} of ${redraws.drawn} drawn frames (${redraws.frames} animation frames in 5 s, ` +
+    `Same-tick draws: ${redraws.sameTick} of ${redraws.drawn} drawn frames (${redraws.frames} animation frames in 5 s, ` +
       `${((redraws.drawn / redraws.frames) * 100).toFixed(0)}% drew; ${redraws.ticks} ticks advanced, ${(redraws.ticks / 5).toFixed(1)} per second)`,
   );
 
