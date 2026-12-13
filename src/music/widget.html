@@ -132,6 +132,7 @@ let ctx = null, out = null, highpass = null, gains = {}, meters = {}, sources = 
 const clock = new SongClock();     // where the song is, while the bonus state changes its rate
 const intensity = new MusicRamp();
 let transitioning = false;
+const manual = new Set(); // Faders moved during a ramp stay put until the next mix change.
 const buffers = {};                // decoded once, reused by every AudioContext
 
 // What each stem actually plays at: its fader, or 0 when another stem is soloed. A soloed stem
@@ -165,6 +166,11 @@ function toggleSolo(id) {
 
 // The game's mix: intensity and the power-up states to a level per stem, and the immortal high-pass.
 function applyMix() {
+  manual.clear();
+  updateMix();
+}
+
+function updateMix() {
   const requested = Number($('intensity').value);
   const now = ready ? ctx.currentTime : 0;
   if (ready) intensity.set(requested, now);
@@ -180,7 +186,7 @@ function applyMix() {
     for (const alt of alts) target[alt] = 0;
     if (picked[base] !== base) { target[picked[base]] = target[base]; target[base] = 0; }
   }
-  for (const id of STEM_IDS) setStem(id, target[id]);
+  for (const id of STEM_IDS) if (!manual.has(id)) setStem(id, target[id]);
   applyLevels();
 }
 
@@ -258,7 +264,7 @@ function stop() {
   ready = false;
   ctx.close();
   ctx = null;
-  if (transitioning) applyMix();
+  if (transitioning) updateMix();
   $('play').textContent = 'Play';
   for (const dot of $('steps').children) dot.classList.remove('on');
   for (const id of STEM_IDS) $('m-' + id).style.width = '0';
@@ -267,7 +273,7 @@ function stop() {
 const scratch = new Float32Array(256);
 function draw() {
   if (!ctx) return;
-  if (transitioning) applyMix();
+  if (transitioning) updateMix();
   const t = clock.position(ctx.currentTime);
   if (t >= 0) showPosition(Math.floor((t % LOOP) / STEP) % TOTAL);
   for (const id of STEM_IDS) {
@@ -310,7 +316,11 @@ song.stems.forEach(({ id, label, hint }, i) => {
     <div class="meter"><b id="m-${id}" style="background:${color}"></b></div>
     <div class="hint">${hint}</div>`;
   $('stems').append(el);
-  $('s-' + id).addEventListener('input', (e) => { setStem(id, Number(e.target.value)); applyLevels(); });
+  $('s-' + id).addEventListener('input', (e) => {
+    manual.add(id);
+    setStem(id, Number(e.target.value));
+    applyLevels();
+  });
   $('b-' + id).addEventListener('click', () => toggleSolo(id));
 });
 $('stemsNote').textContent = 'click a name to solo it';
