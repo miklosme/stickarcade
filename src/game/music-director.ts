@@ -1,5 +1,6 @@
 // The music director: reads the `Game` state each frame, the way the renderer does, and says how
 // the background music should sound. It changes nothing in the game. MUSIC.md has the design.
+import { MusicRamp } from '../music/levels';
 import { isEnemy, type EnemyKind, type Game } from './engine';
 
 /** What the music player (src/game/music.ts) is told each frame. */
@@ -30,8 +31,6 @@ export const HEAT_RANGE = 0.15;
 /** Seconds for the heat to follow a combo up, and to cool down after it. */
 const HEAT_ATTACK = 0.9;
 const HEAT_RELEASE = 3.5;
-/** Intensity per second: a milestone step takes about half a second, the fall to the menu about two bars. */
-const SLEW = 0.25;
 /** Ticks of the death animation over which the music closes. */
 const DEATH_TICKS = 45;
 const PAUSE_MUFFLE = 0.7;
@@ -43,7 +42,8 @@ export class MusicDirector {
   heat = 0;
   /** The intensity the music plays at now. */
   intensity = 0;
-  private applied = 0;
+  private milestoneRamp = new MusicRamp();
+  private time = 0;
   private lastBar = -1;
   /** The kinds of enemy the player has killed with a punch or a kick since the menu. */
   readonly meleeKills = new Set<EnemyKind>();
@@ -110,7 +110,10 @@ export class MusicDirector {
     } else if (running) this.base = Math.max(this.base, this.milestone(game));
 
     // A rise starts on a bar line, so a new stem enters in time. A fall starts right away.
-    if (this.base < this.applied || bar < 0 || bar !== this.lastBar) this.applied = this.base;
+    if (this.base < this.milestoneRamp.target || bar < 0 || bar !== this.lastBar) {
+      this.milestoneRamp.set(this.base, this.time);
+    }
+    this.time += seconds;
     this.lastBar = bar;
 
     if (!game.paused) {
@@ -119,9 +122,10 @@ export class MusicDirector {
       this.heat += (hot - this.heat) * (1 - Math.exp(-seconds / tau));
     }
 
-    const target = Math.min(1, this.applied + (running ? HEAT_RANGE * this.heat : 0));
-    const step = SLEW * seconds;
-    this.intensity += Math.max(-step, Math.min(step, target - this.intensity));
+    // Combo changes must never restart the five-second milestone ramp.
+    const target = this.milestoneRamp.value(this.time) + (running ? HEAT_RANGE * this.heat : 0);
+    // Ease out any remaining heat when leaving a run.
+    this.intensity = Math.min(1, Math.max(target, this.intensity - 0.25 * seconds));
 
     this.mix.intensity = this.intensity;
     this.mix.bonus = playing && game.bonus > 0;

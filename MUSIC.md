@@ -184,21 +184,29 @@ wrapping `Game.hit`, the step where a punch or kick lands, the same way `latchBe
 does: it calls the engine's own `hit` and only looks at which enemies died in it. Projectiles kill
 in the collision step, outside `hit`.
 
-- A milestone only rises during a run. A rise waits for the next bar line, so a stem enters in time.
+- A milestone only rises during a run. A rise starts on the next bar line
+  and takes five seconds. A new milestone starts from the current intensity. The widget starts
+  the same ramp when you move the slider during playback, without waiting for the bar.
 - **Heat** follows the combo multiplier: a full streak (combo 5) adds up to 0.15, rising in about a
   second and cooling over several. It is there only while playing.
 - The high scores play the milestone the run reached, without the heat. Back at the menu the
-  intensity falls to 0 over about two bars. The high scores opened from the menu play at 0.
+  intensity falls to 0 over five seconds. The high scores opened from the menu play at 0.
 
 **States:**
 
 - **Immortal** (`shield > 0`, "weightless"): a breakdown. The song's `immortal.mute` stems fall
-  silent (in `neon-chainsaw`, the drums and guitars), a high-pass sweeps the low end away from the
-  rest, and the overlay stems come in. When the shield ends the high-pass snaps open and the muted
-  stems are back at once: that drop is the cue that the player can be hurt again.
+  silent (in `neon-chainsaw`, the drums and guitars), a high-pass cuts the low end from the
+  rest, and the overlay stems come in. In Neon Chainsaw the choir sustains each chord while
+  the high synth echoes the lead, even before the lead itself enters. Both edges follow the flash
+  immediately, with a 5 ms time constant to avoid clicks. The returning drums and low end tell
+  the player they can be hurt again.
 - **Bonus** (`bonus > 0`, "overdrive"): the song plays at `bonus.intensity` at least (in
-  `neon-chainsaw` the full mix, whatever the milestone), the variant stems play in place of their
-  stems, and every stem glides to `bonus.rate` together (a semitone up and that much faster).
+  `neon-chainsaw` 0.35, enough for bass and drums). The bonus drums keep the backbeat and add gallops under
+  the current guitar and lead parts. All stems jump up a whole tone together, taking
+  Neon Chainsaw from 136 to about 153 BPM without restarting the phrase. The lift remains
+  audible under the shield, even though it mutes both drum tracks.
+  On pickup and expiry the speed, drums and intensity floor switch immediately, with the
+  same 5 ms anti-click smoothing on gains as Immortal.
   `SongClock` keeps the bar count right through the change of rate.
 - **Muffle**: a low-pass closes over the first 1.5 s of the death animation and stays closed until
   the high scores; a pause closes it partly.

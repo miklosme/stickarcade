@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readdirSync } from 'node:fs';
-import { RATE_GLIDE, SongClock, songRate, stemLevels, type Song } from './levels';
+import { SongClock, songRate, stemLevels, type Song } from './levels';
 
 const dir = `${import.meta.dir}/songs`;
 const load = async (file: string) => new Function(`${await Bun.file(`${dir}/${file}`).text()}\nreturn song;`)() as Song;
@@ -23,7 +23,7 @@ test('every song gives each stem a level between 0 and 1 at every intensity and 
   }
 });
 
-test('immortal mutes the drums and guitars, and bonus plays the full mix faster', async () => {
+test('immortal mutes the drums and guitars, and bonus speeds up the current arrangement', async () => {
   const song = await load('neon-chainsaw.js');
   const plain = stemLevels(song, 0.9);
   expect([plain['drums-bonus'], plain.halo]).toEqual([0, 0]);
@@ -31,14 +31,19 @@ test('immortal mutes the drums and guitars, and bonus plays the full mix faster'
   expect([immortal.drums, immortal.guitars]).toEqual([0, 0]);
   expect(immortal.halo).toBeGreaterThan(0);
   expect(immortal.lead).toBe(plain.lead!);
-  // at a low intensity the bonus still brings every stem in
-  const full = stemLevels(song, 1);
-  const bonus = stemLevels(song, 0.3, { bonus: true });
-  expect(bonus.guitars).toBe(full.guitars!);
-  expect(bonus.lead).toBe(full.lead!);
-  expect(bonus['drums-bonus']).toBe(full.drums!);
-  expect(songRate(song)).toBe(1);
-  expect(songRate(song, { bonus: true })).toBeCloseTo(2 ** (1 / 12));
+  for (const i of [0, 0.3, 0.45, 0.62, 0.8, 1]) {
+    const current = stemLevels(song, i);
+    const bonus = stemLevels(song, i, { bonus: true });
+    expect(bonus.drums).toBe(0);
+    expect(bonus['drums-bonus']).toBe(1);
+    expect(bonus.bass).toBe(1);
+    expect(bonus.guitars).toBe(current.guitars!);
+    expect(bonus.lead).toBe(current.lead!);
+  }
+  for (const immortal of [false, true]) {
+    expect(songRate(song, { immortal })).toBe(1);
+    expect(songRate(song, { bonus: true, immortal })).toBeCloseTo(2 ** (2 / 12), 6);
+  }
   // both at once: the muted drums stay silent, whichever drums they are
   const both = stemLevels(song, 0.3, { bonus: true, immortal: true });
   expect([both.drums, both['drums-bonus'], both.guitars]).toEqual([0, 0, 0]);
@@ -49,11 +54,18 @@ test('the song clock keeps the position through a change of rate', () => {
   clock.start(10);
   expect(clock.position(9)).toBeLessThan(0);
   expect(clock.position(14)).toBe(4);
-  clock.setRate(2, 14);
-  // inside the glide the position is where the audio is, not where the glide will end
+  clock.setRate(2, 14, []);
   expect(clock.position(14)).toBe(4);
-  expect(clock.position(14 + RATE_GLIDE / 2)).toBeCloseTo(4 + (RATE_GLIDE / 2) * 1.25);
-  const afterGlide = 4 + RATE_GLIDE * 1.5;
-  expect(clock.position(14 + RATE_GLIDE)).toBeCloseTo(afterGlide);
-  expect(clock.position(14 + RATE_GLIDE + 1)).toBeCloseTo(afterGlide + 2);
+  expect(clock.position(15)).toBe(6);
+  clock.setRate(1, 15, []);
+  expect(clock.position(15)).toBe(6);
+  expect(clock.position(16)).toBe(7);
+});
+
+test('Bonus before playback keeps the first downbeat at the scheduled start', () => {
+  const clock = new SongClock();
+  clock.start(10);
+  clock.setRate(1.5, 9.95, []);
+  expect(clock.position(10)).toBe(0);
+  expect(clock.position(11)).toBe(1.5);
 });

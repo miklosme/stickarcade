@@ -74,7 +74,8 @@ test('a kill by a sheepball, crate or saw wheel is no milestone', () => {
   // those kill in the collision step, through Game.kill, not in the player's hit
   for (const kind of ['sheep', 'oct', 'warrior'] as const) game.kill(game.spawnEnemy(kind, 1500));
   game.combo = 1;
-  expect(run(director, game, 5).intensity).toBeCloseTo(MILESTONES.bean);
+  // Up to one bar of waiting, then five seconds of progression.
+  expect(run(director, game, 6).intensity).toBeCloseTo(MILESTONES.bean);
   // a kick that only sends a crate rolling kills nothing either
   const box = game.create('box', game.player.x + 42, 380, 's_box1');
   game.hit('kick');
@@ -106,7 +107,8 @@ test('the first combo kill takes the first step before the third Bean', () => {
   game.hit('kick'); // the combo is still running: this kill is at x2
   expect(second.alive).toBe(false);
   game.combo = 1;
-  expect(run(director, game, 5).intensity).toBeCloseTo(MILESTONES.bean);
+  // Up to one bar of waiting, then five seconds of progression.
+  expect(run(director, game, 6).intensity).toBeCloseTo(MILESTONES.bean);
 });
 
 test('the Bean count starts over at the menu', () => {
@@ -188,4 +190,18 @@ test('the power-ups and the pause reach the mix', () => {
   game.paused = false;
   game.mode = 'dying';
   expect(run(director, game, 1)).toMatchObject({ bonus: false, immortal: false });
+});
+
+test('milestones rise over five seconds and a new milestone starts at the current intensity', () => {
+  const game = playing();
+  const director = new MusicDirector(game);
+  beans(game);
+  for (let i = 0; i < 10; i++) director.update(game, 0.25, 1);
+  expect(director.intensity).toBeCloseTo(0.15);
+  punch(game, 'sheep');
+  expect(director.update(game, 0, 2).intensity).toBeCloseTo(0.15);
+  for (let i = 0; i < 10; i++) director.update(game, 0.25, 2);
+  expect(director.intensity).toBeCloseTo(0.3);
+  for (let i = 0; i < 10; i++) director.update(game, 0.25, 3);
+  expect(director.intensity).toBeCloseTo(0.45);
 });

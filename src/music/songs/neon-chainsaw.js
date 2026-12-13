@@ -32,15 +32,15 @@ const song = {
     { id: 'lead',    label: 'Lead',    hint: 'Screaming synth-metal shred melody with harmonic-minor (D♯) & Phrygian (F) hooks' },
     // State stems: silent until the game is in their state. They are muted in the REAPER project.
     { id: 'drums-bonus', label: 'Bonus drums', state: 'bonus', replaces: 'drums',
-      hint: 'While the bonus power-up runs, in place of Drums: the snare in double time over a constant 16th double-kick' },
+      hint: 'While the bonus power-up runs, in place of Drums: the same backbeat with answering snares and longer double-kick runs as the riff builds' },
     { id: 'halo', label: 'Halo', state: 'immortal',
-      hint: 'While the player is immortal: an arpeggio an octave above the Synths one, falling where that one climbs, and a high choir' },
+      hint: 'While the player is immortal: a high choir and a delayed answer to the current lead phrase' },
   ],
   // Immortal, a weightless breakdown: no drums, no guitars, and no low end under the rest (Hz).
   // The moment the shield ends, everything slams back.
-  immortal: { highpass: 420, mute: ['drums', 'guitars'] },
-  // Bonus, overdrive: the full mix whatever the intensity, a semitone up and that much faster.
-  bonus: { intensity: 1, rate: 2 ** (1 / 12) },
+  immortal: { highpass: 300, mute: ['drums', 'guitars'] },
+  // Bonus, overdrive: lift the current phrase a whole tone, even when the shield mutes the drums.
+  bonus: { intensity: 0.35, rate: 2 ** (2 / 12) },
   // Game intensity 0..1: dark neon synths alone -> bass & drums -> metal guitars -> shred lead.
   intensity: {
     value: 0.9,

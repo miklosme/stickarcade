@@ -73,49 +73,57 @@ export function songRate(song: Song, states: Partial<Record<MusicState, boolean>
   return states.bonus ? (song.bonus?.rate ?? 1) : 1;
 }
 
-/** Seconds a change of rate takes: a quick tape-style glide, the same on every stem. */
-export const RATE_GLIDE = 0.12;
+const PROGRESSION_SECONDS = 5;
+/** Short anti-click smoothing for the shield flash and already interpolated gains. */
+export const CLICK_FADE = 0.005;
 
-/**
- * Where the song is, in seconds of the song as rendered, while its rate changes. Times are the
- * audio context's. The position keeps counting past the loop; divide it into bars or wrap it.
- */
-export class SongClock {
-  /** The rate the song plays at, or is gliding to. */
-  rate = 1;
-  private from = 1; // the rate before the glide
-  private time = 0; // when the glide starts (or the song, with no glide)
-  private at = 0; // the position at `time`
-  private glide = 0;
-  /** The song starts (position 0) at this time. */
-  start(time: number) {
-    this.time = time;
-    this.at = 0;
-    this.rate = this.from = 1;
-    this.glide = 0;
+/** A change of target always starts from the value currently playing. */
+export class MusicRamp {
+  private from = 0;
+  private start = 0;
+  target = 0;
+
+  value(time: number) {
+    const t = (time - this.start) / PROGRESSION_SECONDS;
+    if (t >= 1) return this.target;
+    return this.from + (this.target - this.from) * Math.max(0, t);
   }
-  /** The rate glides to `rate` over RATE_GLIDE seconds from `time`. */
-  setRate(rate: number, time: number) {
-    this.at = this.position(time);
-    this.time = time;
-    this.from = this.rate;
-    this.rate = rate;
-    this.glide = RATE_GLIDE;
+
+  reset(value: number) {
+    this.from = this.target = value;
   }
-  /** Negative before the start. */
-  position(time: number) {
-    const t = time - this.time;
-    if (t <= 0 || this.glide === 0) return this.at + t * this.from;
-    if (t < this.glide) return this.at + this.from * t + ((this.rate - this.from) * t * t) / (2 * this.glide);
-    return this.at + ((this.from + this.rate) / 2) * this.glide + (t - this.glide) * this.rate;
+
+  set(target: number, time: number) {
+    if (this.target === target) return;
+    this.from = this.value(time);
+    this.start = time;
+    this.target = target;
   }
 }
 
-/** Glide every stem's playback rate together, so the stems stay sample-locked. */
-export function glideRate(sources: AudioBufferSourceNode[], from: number, to: number, time: number) {
-  for (const source of sources) {
-    source.playbackRate.cancelScheduledValues(time);
-    source.playbackRate.setValueAtTime(from, time);
-    source.playbackRate.linearRampToValueAtTime(to, time + RATE_GLIDE);
+/** Song position in rendered seconds, continuous across instant Bonus speed changes. */
+export class SongClock {
+  private rate = 1;
+  private time = 0;
+  private at = 0;
+
+  start(time: number) {
+    this.time = time;
+    this.at = 0;
+    this.rate = 1;
+  }
+
+  setRate(rate: number, now: number, sources: AudioBufferSourceNode[]) {
+    if (rate === this.rate) return;
+    // A pickup during the startup delay must leave position zero at the scheduled start.
+    const time = Math.max(now, this.time);
+    this.at = this.position(time);
+    this.time = time;
+    this.rate = rate;
+    for (const source of sources) source.playbackRate.setValueAtTime(rate, time);
+  }
+
+  position(time: number) {
+    return this.at + (time - this.time) * this.rate;
   }
 }
