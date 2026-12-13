@@ -48,7 +48,8 @@ plane. From the game camera both give the same outline.
   `alternate` (the half-cycle run) covers two loops.
 - The game samples clips with `mixer.update(0)`. `steppedClipTime` keeps the Stickman and
   living Skeleton on their sprite frames. `clipTime` blends the moving Bean, Sheep, Octopus and
-  Crate at quarter-frame intervals (`smoothPose` in `src/game/motion.ts`). The Sheep's jump still
+  Crate at quarter-frame intervals (`smoothPose` in `src/game/motion.ts`). The game holds selected samples
+  in the Sheep and Bean runs and the Crate clips for rhythm (`actorFrame`). The Sheep's jump still
   uses the pose the engine selects from altitude. The viewer and animation widget offer both modes.
 - The Skeleton's death in the game starts at the first rig pose. `SkeletonDebris` moves the
   existing parts independently from there (see `RENDERING.md`). The viewer and widget still

@@ -181,8 +181,11 @@ link mid-play on first use.
 - **Pose timing.** `actorFrame` rewinds the increment from the end of the last tick by the
   same fraction as the camera. The Bean's stride and bite, Sheep's gallop, Octopus's emergence,
   run, attack and death, Skeleton's death and Crate animations sample quarter-frames. At the
-  usual speed of half a frame per tick this gives 60 samples per second and bounds the pose
-  cache. A moving Bean or Octopus finishes its stride through the one tick where the engine
+  usual speed of half a frame per tick this bounds the pose cache at 60 samples per second.
+  The Sheep and Bean runs hold selected poses within that grid. Crates change pose every
+  half-frame, with a quick lead-in and a full frame on the second impact of `s_box2`.
+  These holds affect the model and its shadow together. World movement stays smooth.
+  A moving Bean or Octopus finishes its stride through the one tick where the engine
   selects stand on a loop wrap. The Stickman and living Skeleton keep `steppedClipTime`.
 - **Skeleton death.** `SkeletonDebris` in `src/anim/skeleton-debris.ts` binds 16 parts in the
   opening death pose. The actor ID seeds a local stream for each piece's launch, rotation,
