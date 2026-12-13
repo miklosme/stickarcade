@@ -1,3 +1,4 @@
+import { InstallGame, installed, saveOffline } from './InstallGame';
 import { latchBeanMeleeDeaths } from './anim/bean';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -243,6 +244,8 @@ function Scene({
   return null;
 }
 export default function App() {
+  const [offlineStatus, setOfflineStatus] = useState('Saving offline…');
+  const viewport = useRef<HTMLElement>(null);
   const [size, setSize] = useState(() => layout(window.innerWidth, window.innerHeight));
   // The fullscreen toggle is offered on phones only, where the browser chrome takes a large share
   // of the screen, and only where the browser can put a page in fullscreen.
@@ -475,6 +478,7 @@ export default function App() {
         // setTextures schedules the Canvas mount. Wait for its actual draw before requesting
         // the Cast and audio, and warming up the CSS prompt sheet and font.
         afterFirstFrame.current = () => {
+          if (import.meta.env.PROD) void saveOffline(setOfflineStatus);
           void import('./game/cast-load')
             .then(({ loadCastLibrary }) => loadCastLibrary())
             .then((library) => {
@@ -511,8 +515,16 @@ export default function App() {
     const applyResize = () => {
       resizeRaf = 0;
       stageRect.current = null;
-      setFullscreenOffered(fullscreenSupported(document) && isSmallTouchScreen(window));
-      const next = layout(window.innerWidth, window.innerHeight);
+      setFullscreenOffered(
+        fullscreenSupported(document) &&
+          isSmallTouchScreen(window) &&
+          (isFullscreen(document) || !installed()),
+      );
+      const padding = getComputedStyle(viewport.current!);
+      const next = layout(
+        window.innerWidth - parseFloat(padding.paddingLeft) - parseFloat(padding.paddingRight),
+        window.innerHeight - parseFloat(padding.paddingTop) - parseFloat(padding.paddingBottom),
+      );
       game.resize(next.logicalWidth);
       game.mobile = media.matches || navigator.maxTouchPoints > 0;
       inputDevice.refresh();
@@ -685,6 +697,7 @@ export default function App() {
     // Gestures are read on the whole viewport, not just the game: a touch in the black margins
     // around the 16:9 view counts as a touch at that point beyond the view's edge.
     <main
+      ref={viewport}
       onPointerDownCapture={(event) => {
         if (event.pointerType === 'touch') inputDevice.onTouch();
       }}
@@ -702,6 +715,12 @@ export default function App() {
         aria-label="StickArcade. Left and right arrows to move, S to punch, D to kick. On touch screens, swipe the left side to move; tap the right side above the ground line to punch or below it to kick."
         style={{ width: size.width, height: size.height }}
       >
+        {textures && menuState === 'menu' && isSmallTouchScreen(window) && (
+          <>
+            <div className="rotate-hint">Rotate your phone to play in landscape</div>
+            <InstallGame status={offlineStatus} />
+          </>
+        )}
         {textures && castRef.current && loadOriginalPageRef.current && (
           <Canvas
             orthographic
