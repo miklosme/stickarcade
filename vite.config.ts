@@ -1,3 +1,4 @@
+import { buildWorker } from './scripts/pwa.ts';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { meshoptGlbPlugin } from './vite-meshopt-glb.ts';
@@ -29,7 +30,18 @@ export default defineConfig({
   base: './',
   // Keep the terminal's history: no clearing on start or on a reload.
   clearScreen: false,
-  plugins: [react(), meshoptGlbPlugin(), portlessOpen()],
+  plugins: [
+    react(),
+    meshoptGlbPlugin(),
+    portlessOpen(),
+    {
+      name: 'offline-game',
+      apply: 'build',
+      writeBundle(options) {
+        return buildWorker(options.dir!);
+      },
+    },
+  ],
   server: { host: '0.0.0.0' },
   build: { chunkSizeWarningLimit: 1300 },
 });

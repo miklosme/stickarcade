@@ -103,6 +103,18 @@ post's picture and sends the visitor on to the game. `bun run share:build` write
 their pictures from `concept-art/renders/09-share/`; the address and the post's text are in
 `src/share.ts`.
 
+## Install on a phone
+
+In Safari on iPhone, open the game, tap Share, choose Add to Home Screen and leave Open as Web App
+on if offered. Launch from the icon while online and wait for **Ready offline** before going
+offline. The Global board needs a connection to refresh. Local scores stay in the current browser
+or installed app.
+
+The production build generates `sw.js` from the game files in `dist/`. A new version waits for
+open games to close. To check offline play locally, use `bun run build` and `bun run preview`
+on localhost, wait for the service worker to activate, then reload offline. The dev server skips
+registration.
+
 ## Controls
 
 - **Left/right arrows:** move.

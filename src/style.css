@@ -38,6 +38,8 @@ body {
   -webkit-touch-callout: none;
 }
 main {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
   width: 100%;
   height: 100%;
   height: 100dvh;
@@ -272,4 +274,107 @@ main {
   outline: calc(3 * var(--s)) solid #ffd200;
   outline-offset: calc(4 * var(--s));
   border-radius: calc(12 * var(--s));
+}
+
+.install-game,
+.install-help button {
+  background: linear-gradient(#584231, #30231e);
+  border: 2px solid #d5ab73;
+  box-shadow:
+    0 3px #241715,
+    inset 0 2px #ffffff25;
+  border-radius: 9px;
+  color: #ffebc8;
+  font:
+    700 14px Fredoka,
+    sans-serif;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.offline-status {
+  background: #30231edf;
+  color: #ffebc8;
+  border-radius: 9px;
+  padding: 6px 9px;
+  font: 700 13px Fredoka, sans-serif;
+}
+.offline-status,
+.install-game {
+  position: absolute;
+  z-index: 1;
+  left: 2%;
+  top: 4%;
+  max-width: 29%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.install-game svg {
+  flex: none;
+}
+.install-help {
+  width: min(390px, 90vw);
+  max-height: 90dvh;
+  border: 3px solid #d5ab73;
+  border-radius: 18px;
+  padding: 18px 22px;
+  color: #ffebc8;
+  background: #36261e;
+  font:
+    16px/1.35 system-ui,
+    sans-serif;
+  touch-action: pan-y;
+}
+.install-help::backdrop {
+  background: #170c08ad;
+}
+.install-help h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font:
+    700 23px Fredoka,
+    sans-serif;
+  margin: 0;
+}
+.install-help img {
+  border-radius: 10px;
+}
+.install-help ol {
+  padding-left: 22px;
+}
+.install-help p:last-of-type {
+  font-size: 14px;
+  color: #e4c49b;
+}
+.install-help button {
+  width: 100%;
+  background: #951f1c;
+  font-size: 18px;
+}
+.rotate-hint {
+  display: none;
+}
+@media (orientation: portrait) and (max-aspect-ratio: 4/5) {
+  .game:has(.rotate-hint) {
+    overflow: visible;
+  }
+  .rotate-hint {
+    position: absolute;
+    bottom: calc(100% + 24px);
+    width: 100%;
+    display: block;
+    text-align: center;
+    font:
+      700 17px Fredoka,
+      sans-serif;
+    color: #ffebc8;
+  }
+  .offline-status,
+  .install-game {
+    top: calc(100% + 22px);
+    max-width: none;
+    left: 50%;
+    transform: translateX(-50%);
+  }
 }
