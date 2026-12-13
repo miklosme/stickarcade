@@ -202,25 +202,17 @@ Concept art and character sheets are rendered through the Vercel `ai` CLI and AI
 
 When asked to commit, commit on `master`. Make a branch only when the user asks for a pull request.
 
-## Performance gate
+## Performance checks
 
-The commit status `performance` says that a commit passed `bun run perf:check`. A pull request
-shows it among its checks. Nothing enforces it: the `Deploy to GitHub Pages` action does not check
-it (the user's decision, 2026-12-11), and there is no branch protection and no required check, by
-the user's decision (2026-12-09). Don't propose them. So every pull request you open gets the status.
-For one that changes no file in `paths` of `performance.json` (documentation, concept art),
-GitHub sets it. For every other one, you set it:
+Run performance checks, including `bun run perf:check`, only when the user explicitly asks for
+them. Opening or merging a PR, pushing a commit, rebasing and deploying do not trigger a run or
+rerun. Unless the user asks for a check, proceed without waiting for a `performance` status.
 
-1. Commit, and push the branch. The work tree must be clean.
-2. Run `bun run perf:check` (about 6 minutes; Chrome, a GPU and `gh`). Run nothing heavy beside it:
-   it measures times. It compares the game with the limits in `performance.json` and, when the
-   work tree is clean, posts the status on `HEAD`.
-3. Run it again after every new commit or rebase: the status belongs to one commit.
+When asked to measure, run nothing heavy alongside the benchmark. For a GitHub sign-off, push
+the commit first and keep the worktree clean. Never raise a limit (`bun run perf:check --update`)
+without the user's approval. See `PERFORMANCE.md`, "The gate".
 
-A commit made straight on `master` needs no run of its own, and neither does a deploy.
-
-When it fails, fix the regression. Never raise a limit (`bun run perf:check --update`) without the
-user's approval: say what the change costs and ask. `PERFORMANCE.md`, "The gate", has the rest.
+There is no branch protection or required check by the user's decision. Don't propose them.
 
 ## Tooling
 
@@ -246,7 +238,10 @@ Default to using Bun instead of Node.js.
 
 ## Testing
 
-Use `bun test` to run tests.
+Run `bun test` only immediately before opening a PR, unless the user explicitly asks for tests
+at another time. Do not run tests after each edit or message, on updates to an open PR, or
+before merging. Report results once in the PR. Mention tests in chat only if they block progress
+or the user asks. Skip routine "tests not run" updates.
 
 ```ts#index.test.ts
 import { test, expect } from "bun:test";
