@@ -3,7 +3,7 @@
 // so the stems stay in time through every screen. The music director (music-director.ts) says
 // what to play. MUSIC.md has the design.
 import { assetUrl } from './assets';
-import { glideRate, SongClock, songRate, stemLevels, type Song } from '../music/levels';
+import { CLICK_FADE, SongClock, songRate, stemLevels, type Song } from '../music/levels';
 import type { MusicMix } from './music-director';
 
 /** The music's level under the sound effects. */
@@ -153,6 +153,7 @@ export class GameMusic {
         this.gains.set(stem.id, gain);
         this.sources.push(source);
       });
+      this.clock.setRate(songRate(this.song, this.mix), startTime, this.sources);
       this.bus = bus;
       this.lowpass = lowpass;
       this.highpass = highpass;
@@ -192,17 +193,10 @@ export class GameMusic {
   update(mix: MusicMix) {
     this.mix = mix;
     if (!this.context || !this.bus || !this.lowpass || !this.highpass) return;
+    this.clock.setRate(songRate(this.song, mix), this.context.currentTime, this.sources);
     const levels = stemLevels(this.song, mix.intensity, mix);
-    // The director already glides the intensity; a state swaps its stems inside a beat.
-    for (const stem of this.song.stems) this.aim(this.gains.get(stem.id)!.gain, levels[stem.id] ?? 0, 0.06);
-    const rate = songRate(this.song, mix);
-    if (rate !== this.clock.rate) {
-      const time = this.context.currentTime + 0.03;
-      glideRate(this.sources, this.clock.rate, rate, time);
-      this.clock.setRate(rate, time);
-    }
-    // The low end sweeps away as the shield comes up, and slams back the moment it ends.
-    this.aim(this.highpass.frequency, this.highpassHz(mix), mix.immortal ? 0.35 : 0.03);
+    for (const stem of this.song.stems) this.aim(this.gains.get(stem.id)!.gain, levels[stem.id] ?? 0, CLICK_FADE);
+    this.aim(this.highpass.frequency, this.highpassHz(mix), CLICK_FADE);
     this.aim(this.lowpass.frequency, this.lowpassHz(mix), 0.15);
     this.aim(this.bus.gain, this.busLevel(mix), 0.15);
   }

@@ -108,7 +108,7 @@ return song;
 })();
 // Each stem's encoded audio (.m4a primary and/or .ogg fallback), base64, keyed by format then stem id.
 const STEM_AUDIO = __STEM_AUDIO__;
-// src/music/levels.ts, the same code the game mixes with: stemLevels, songRate, SongClock, glideRate.
+// src/music/levels.ts, the same code the game mixes with: stem levels, transitions and playback clock.
 __LEVELS__
 </script>
 <script>
@@ -130,6 +130,8 @@ const overlay = (id) => { const s = song.stems.find((x) => x.id === id); return 
 let ready = false;                 // the audio graph is built: `ctx` exists from the start of loading
 let ctx = null, out = null, highpass = null, gains = {}, meters = {}, sources = [];
 const clock = new SongClock();     // where the song is, while the bonus state changes its rate
+const intensity = new MusicRamp();
+let transitioning = false;
 const buffers = {};                // decoded once, reused by every AudioContext
 
 // What each stem actually plays at: its fader, or 0 when another stem is soloed. A soloed stem
@@ -140,14 +142,13 @@ const audible = () =>
 function applyLevels() {
   if (!ready) return;
   const a = audible();
-  for (const id of STEM_IDS) gains[id].gain.setTargetAtTime(a[id], ctx.currentTime, 0.05);
+  for (const id of STEM_IDS) gains[id].gain.setTargetAtTime(a[id], ctx.currentTime, CLICK_FADE);
 }
 
 function setStem(id, value) {
   levels[id] = value;
   $('s-' + id).value = value;
   $('n-' + id).textContent = Math.round(value * 100);
-  applyLevels();
 }
 
 // Click a stem's name to hear it alone; click it again to bring the others back.
@@ -164,7 +165,13 @@ function toggleSolo(id) {
 
 // The game's mix: intensity and the power-up states to a level per stem, and the immortal high-pass.
 function applyMix() {
-  const i = Number($('intensity').value);
+  const requested = Number($('intensity').value);
+  const now = ready ? ctx.currentTime : 0;
+  if (ready) intensity.set(requested, now);
+  else intensity.reset(requested);
+  const i = intensity.value(now);
+  if (ready) clock.setRate(songRate(song, states), now, sources);
+  transitioning = ready && i !== requested;
   $('intensityNum').textContent = Math.round(i * 100);
   $('ilabel').textContent = song.intensity.label(i);
   const target = stemLevels(song, i, states);
@@ -173,25 +180,14 @@ function applyMix() {
     for (const alt of alts) target[alt] = 0;
     if (picked[base] !== base) { target[picked[base]] = target[base]; target[base] = 0; }
   }
-  for (const id of STEM_IDS) setStem(id, Math.round(target[id] * 100) / 100);
-  applyHighpass();
-  applyRate();
-}
-
-// The bonus state plays the song faster (and so higher); every stem glides together.
-function applyRate() {
-  if (!ready) return;
-  const rate = songRate(song, states);
-  if (rate === clock.rate) return;
-  const time = ctx.currentTime + 0.03;
-  glideRate(sources, clock.rate, rate, time);
-  clock.setRate(rate, time);
+  for (const id of STEM_IDS) setStem(id, target[id]);
+  applyLevels();
 }
 
 const highpassHz = () => (states.immortal && song.immortal ? song.immortal.highpass : 20);
 function applyHighpass() {
-  // The low end sweeps away as the shield comes up, and slams back the moment it ends.
-  if (ready) highpass.frequency.setTargetAtTime(highpassHz(), ctx.currentTime, states.immortal ? 0.35 : 0.03);
+  // The shield switches with the flash.
+  if (ready) highpass.frequency.setTargetAtTime(highpassHz(), ctx.currentTime, CLICK_FADE);
 }
 
 function bytes(b64) {
@@ -253,7 +249,7 @@ async function start() {
     sources.push(src);
   }
   ready = true;
-  applyRate();
+  clock.setRate(songRate(song, states), t0, sources);
   $('play').textContent = 'Stop';
   requestAnimationFrame(draw);
 }
@@ -262,6 +258,7 @@ function stop() {
   ready = false;
   ctx.close();
   ctx = null;
+  if (transitioning) applyMix();
   $('play').textContent = 'Play';
   for (const dot of $('steps').children) dot.classList.remove('on');
   for (const id of STEM_IDS) $('m-' + id).style.width = '0';
@@ -270,6 +267,7 @@ function stop() {
 const scratch = new Float32Array(256);
 function draw() {
   if (!ctx) return;
+  if (transitioning) applyMix();
   const t = clock.position(ctx.currentTime);
   if (t >= 0) showPosition(Math.floor((t % LOOP) / STEP) % TOTAL);
   for (const id of STEM_IDS) {
@@ -312,7 +310,7 @@ song.stems.forEach(({ id, label, hint }, i) => {
     <div class="meter"><b id="m-${id}" style="background:${color}"></b></div>
     <div class="hint">${hint}</div>`;
   $('stems').append(el);
-  $('s-' + id).addEventListener('input', (e) => setStem(id, Number(e.target.value)));
+  $('s-' + id).addEventListener('input', (e) => { setStem(id, Number(e.target.value)); applyLevels(); });
   $('b-' + id).addEventListener('click', () => toggleSolo(id));
 });
 $('stemsNote').textContent = 'click a name to solo it';
@@ -323,7 +321,7 @@ for (const [state, label] of [['bonus', 'Bonus power-up'], ['immortal', 'Immorta
   const el = document.createElement('label');
   el.innerHTML = `<input type="checkbox" id="st-${state}">${label}`;
   $('states').append(el);
-  $('st-' + state).addEventListener('change', (e) => { states[state] = e.target.checked; applyMix(); });
+  $('st-' + state).addEventListener('change', (e) => { states[state] = e.target.checked; applyMix(); applyHighpass(); });
 }
 
 // A row of buttons per stem with alternatives: the stem itself, then each alternative.

@@ -29,9 +29,7 @@ const param = (value = 0) => ({
   setTargetAtTime: mock(function (this: { target: number }, v: number) {
     this.target = v;
   }),
-  cancelScheduledValues: mock(() => {}),
-  setValueAtTime: mock(() => {}),
-  linearRampToValueAtTime: mock(function (this: { target: number }, v: number) {
+  setValueAtTime: mock(function (this: { target: number }, v: number, _time: number) {
     this.target = v;
   }),
 });
@@ -120,7 +118,8 @@ test('the mix moves stem levels and filters, and never restarts a stem', async (
   // Immortal on top: the muted stem and its variant are silent, the overlay plays.
   music.update({ intensity: 0.5, bonus: true, immortal: true, muffle: 0 });
   expect([drums!.gain.target, drumsBonus!.gain.target, halo!.gain.target]).toEqual([0, 0, 0.8]);
-  expect(highpass!.frequency.target).toBe(400);
+  expect(highpass!.frequency.setTargetAtTime).toHaveBeenLastCalledWith(400, context.currentTime, 0.005);
+  expect(halo!.gain.setTargetAtTime).toHaveBeenLastCalledWith(0.8, context.currentTime, 0.005);
   music.update({ intensity: 0.5, bonus: false, immortal: false, muffle: 1 });
   expect(highpass!.frequency.target).toBe(20);
   for (const source of context.sources) expect(source.playbackRate.target).toBe(1);
@@ -210,4 +209,26 @@ test('the game ships both formats for the active stems and no source WAVs', () =
     for (const ext of ['m4a', 'ogg'])
       expect(existsSync(`${root}/public/music/${activeSongName}/${id}.${ext}`)).toBe(true);
   }
+});
+
+test('Bonus switches speed immediately under the shield and restores the current drums on exit', async () => {
+  const { music, context } = await started();
+  const mix = { intensity: 0.5, bonus: true, immortal: true, muffle: 0 };
+  context.currentTime = 11;
+  music.update(mix);
+  for (const source of context.sources) {
+    expect(source.playbackRate.setValueAtTime).toHaveBeenLastCalledWith(1.5, 11);
+  }
+  expect(context.gains[2]!.gain.target).toBe(0);
+  expect(context.gains[3]!.gain.target).toBe(0);
+  context.currentTime = 11.1;
+  music.update({ ...mix, immortal: false });
+  expect(context.gains[3]!.gain.target).toBe(0.75);
+  context.currentTime = 11.2;
+  music.update({ ...mix, bonus: false, immortal: false });
+  for (const source of context.sources) {
+    expect(source.playbackRate.setValueAtTime.mock.calls).toEqual([[1.5, 11], [1, 11.2]]);
+  }
+  expect(context.gains[2]!.gain.target).toBe(0.5);
+  expect(context.gains[3]!.gain.target).toBe(0);
 });
