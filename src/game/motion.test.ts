@@ -19,7 +19,7 @@ test('a vertical drop draws a halfway pose and stops at the grass before the lan
   expect(actorY(g, box)).toBe(GROUND);
   expect(actorFrame(g, box)).toBe(0);
   g.advance(STEP / 2);
-  expect(actorFrame(g, box)).toBe(0.25);
+  expect(actorFrame(g, box)).toBe(0);
   expect(box.frame).toBe(0.5);
 });
 
@@ -55,7 +55,7 @@ test('moving enemies finish their stride across a wrap without an idle flash', (
     enemy.speed = enemy.sp;
     g.advance(STEP * 1.5);
     expect(castSprite(enemy)).toBe(run);
-    expect(actorFrame(g, enemy)).toBe(count - 0.25);
+    expect(actorFrame(g, enemy)).toBe(count - (kind === 'oct' ? 0.25 : 0.5));
     expect(enemy.frame).toBe(0);
     if (kind !== 'sheep') expect(enemy.sprite).toBe('s_' + kind + '_stand');
     g.advance(STEP / 2);
@@ -92,4 +92,23 @@ test('a floating pick-up and its light lift together between ticks', () => {
   expect(hp.y).toBe(298);
   expect(actorY(g, hp)).toBe(299);
   expect(glowLights(g)[0]!.y).toBe(299);
+});
+
+test('pose holds follow the stride and crate impact without retiming the actor', () => {
+  const g = new SoundGame();
+  const actor = g.dropBox();
+  function samples(sprite: string, start: number) {
+    return Array.from({ length: 5 }, (_, i) => {
+      actor.frame = start + i / 4;
+      const pose = actorFrame(g, actor, sprite);
+      expect(actor.frame).toBe(start + i / 4);
+      return pose;
+    });
+  }
+  expect(samples('s_sheep_run', 4.25)).toEqual([4.25, 4.25, 4.25, 4.25, 5.25]);
+  expect(samples('s_bean_run', 7)).toEqual([7, 7, 7, 7, 8]);
+  expect(samples('s_bean_bite', 7)).toEqual([7, 7.25, 7.5, 7.75, 8]);
+  expect(samples('s_box2', 8.875)[0]).toBe(8.75);
+  expect(samples('s_box2', 9)).toEqual([9, 9, 9, 9, 10]);
+  expect(samples('s_box_roll1', 9)).toEqual([9, 9, 9.5, 9.5, 10]);
 });

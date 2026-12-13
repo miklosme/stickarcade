@@ -99,6 +99,18 @@ export function actorAngle(g: MotionFrame, actor: Actor) {
   return actor.angle + (from - actor.angle) * motionWeight(g);
 }
 
+// Quarter-frame offsets where a new pose starts. Hold through the gaps to give
+// the gallop its spring and the Bean a longer pause on its second footfall.
+const gallop = [0, 2, 4, 6, 8, 11, 13, 15, 17, 21, 24, 26, 28, 30, 32, 34, 36, 38, 40, 44, 47, 50];
+const stride = [0, 3, 5, 7, 9, 12, 15, 17, 19, 20, 22, 24, 28, 32, 35, 37, 39, 41, 43, 45, 47, 48, 52, 54];
+
+function heldPose(starts: number[], quarter: number) {
+  for (let i = starts.length - 1; i > 0; i--) {
+    if (starts[i]! <= quarter) return starts[i]! / 4;
+  }
+  return 0;
+}
+
 /** animate() advances the current sprite at the very end of each tick, including after
  * a sprite switch. Rewind only that increment. Quarter-frames give 60 poses/s at the
  * usual 0.5 frames/tick and keep the Cast's per-clip bounds cache finite. */
@@ -106,5 +118,16 @@ export function actorFrame(g: MotionFrame, actor: Actor, sprite = castSprite(act
   if (!smoothPose(sprite)) return actor.frame;
   const count = assets.sprites[sprite]!.frames.length;
   const frame = actor.frame - actor.imageSpeed * motionWeight(g);
+  const quarter = (Math.floor(frame * 4) + count * 4) % (count * 4);
+  if (sprite === 's_sheep_run') return heldPose(gallop, quarter);
+  if (sprite === 's_bean_run') return heldPose(stride, quarter);
+  if (sprite.startsWith('s_box')) {
+    // Crates step on twos. The tumbling landing snaps into frame 9 and holds it.
+    if (sprite === 's_box2') {
+      if (quarter === 35) return 8.75;
+      if (quarter >= 36 && quarter < 40) return 9;
+    }
+    return Math.floor(quarter / 2) / 2;
+  }
   return (Math.round(frame * 4) / 4 + count) % count;
 }
