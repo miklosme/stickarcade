@@ -7,6 +7,9 @@ to read what they print, and the results of each review.
 
 ## The gate
 
+Run performance checks only when the user explicitly asks. PRs can open and merge without a
+`performance` status.
+
 `bun run perf:check` measures the game and compares the result with the limits in
 `performance.json`. It takes about 6 minutes and needs Chrome, a GPU and the `gh` CLI. It uses no
 language model: the same commit gives the same verdict.
@@ -23,13 +26,11 @@ It prints every metric with its limit and exits with 1 when one fails.
 **The sign-off** is the commit status `performance` on a commit. A pull request shows it among its
 checks. `perf:check` posts it, as `success` or `failure`, only
 when the work tree is clean before and after the run and GitHub has the commit: then the status
-says what that commit measures. So commit, push, then run it. A new commit needs a new run, because
-the status belongs to one commit.
+says what that commit measures. Each status applies only to the measured commit. Rerun only on request.
 
 Nothing on GitHub stops a merge or a push without it: `master` has no branch protection and no
 required check, and a commit may go straight to `master` (the user's decision, 2026-12-09). The
-deploy does not check it either (the user's decision, 2026-12-11): the check on the pull request is
-the gate.
+deploy does not check it either (the user's decision, 2026-12-11).
 
 The check does not run on GitHub: it needs a GPU and times that repeat, and GitHub's runners have
 neither. What runs there is the `Performance gate` workflow (`.github/workflows/performance.yml`,
@@ -45,7 +46,7 @@ default). It checks out the base commit and runs the script and reads `paths` th
 request cannot change the script or the paths it is judged by. It never runs the pull request's
 code, except the workflow file itself, which GitHub reads from the pull request: only people who
 can push to the repository open a pull request that runs it, and they could push to `master` too. It speaks only for pull requests into `master`; one into another branch, or one from a fork
-(whose token cannot post a status), needs the sign-off of `perf:check`.
+(whose token cannot post a status), gets no automatic sign-off.
 
 ### What it measures
 
