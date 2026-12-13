@@ -1440,14 +1440,7 @@ export class CastRenderer {
       this.lightActor(draw, logicalWidth, target);
       const clearRect = expandRect(bodyRect, 1, 1, 1, 1, target.width, target.height, TEMP_CLEAR_RECT);
       this.syncCamera(logicalWidth);
-      this.beanInk.wrapper.visible = true;
-      setTargetScissor(target, clearRect);
-      gl.setRenderTarget(target);
-      gl.setClearColor(0x000000, 0);
-      gl.clear(true, true, false);
-      gl.render(this.scene, this.camera);
-      this.beanInk.wrapper.visible = false;
-      resetTargetScissor(target);
+      this.drawInk(gl, target, clearRect);
       this.compositeScissored(gl, worldTarget, bodyRect, alpha);
       return;
     }
@@ -1614,6 +1607,20 @@ export class CastRenderer {
     this.compositeScissored(gl, worldTarget, bodyRect, alpha);
   }
 
+  private drawInk(gl: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget, rect: ScissorRect) {
+    this.beanInk.wrapper.visible = true;
+    setTargetScissor(target, rect);
+    try {
+      gl.setRenderTarget(target);
+      gl.setClearColor(0x000000, 0);
+      gl.clear(true, true, false);
+      gl.render(this.scene, this.camera);
+    } finally {
+      this.beanInk.wrapper.visible = false;
+      resetTargetScissor(target);
+    }
+  }
+
   /**
    * Incremental warm-up steps for every Cast shader program: stage PMREM + castTarget + composite,
    * bean death ink, Stickman auras, and one step per loaded model (keeping each shared instance
@@ -1663,6 +1670,15 @@ export class CastRenderer {
         }
       });
     }
+    // Some drivers defer work until the first draw. Give compileAsync the model steps
+    // to finish, then draw a few pixels of the first ink pose without compositing it.
+    steps.push(() => {
+      const target = this.castTarget!;
+      gl.localClippingEnabled = true;
+      this.beanInk.prepare(0, this.camera.right / 2, HEIGHT / 2 + 18, 1, 1, 0, 0xffffff);
+      this.drawInk(gl, target, { x: target.width >> 1, y: target.height >> 1, w: 2, h: 2 });
+      return [];
+    });
     return steps;
   }
 
