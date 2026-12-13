@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { HZ, assets, GROUND, HEIGHT, VIEW_WIDTH, clamp } from './assets';
 import type { Region } from './types';
 import { Game, type Actor } from './engine';
+import type { Score } from './scores';
 import {
   actorAngle,
   actorFrame,
@@ -1131,6 +1132,11 @@ function drawHud(
   }
 }
 /** hideUI: leave out the in-game HUD and pause button (used by `bun run game:shot` for staged stills). */
+/** A board row's name as drawn: an empty slot (`<nobody>`, 0) shows only its rank and 0. */
+function shownName(entry: Score) {
+  return entry.name === '<nobody>' && entry.score === 0 ? '' : entry.name;
+}
+
 export function drawUI(
   b: Batch,
   g: Game,
@@ -1172,7 +1178,7 @@ export function drawUI(
           color,
         );
         b.text(
-          `${i < 9 ? ' ' : ''}${i + 1}. ${entry.name}`,
+          `${i < 9 ? ' ' : ''}${i + 1}. ${shownName(entry)}`,
           x,
           y,
           'font_highscore',
@@ -1216,7 +1222,7 @@ export function drawUI(
         const padX = 18;
         const scoreWidth = b.text(entry.score, colRight - padX, textY, 'font_highscore', 'right', color);
         b.text(
-          `${i < 9 ? ' ' : ''}${i + 1}. ${entry.name}`,
+          `${i < 9 ? ' ' : ''}${i + 1}. ${shownName(entry)}`,
           colLeft + padX,
           textY,
           'font_highscore',
