@@ -117,7 +117,8 @@ the bean's hidden ink spheres) so no unused programs are linked:
   shader), `CastAura` (gather, blur and aura passes), and one pre-cloned instance of every loaded
   model (kept in the `free` pool so its compiled programs stay referenced and ready for reuse;
   contour models pre-clone on their own step so `contourNormals` does not share a frame with shader
-  compilation).
+  compilation). A final 2×2 draw of the Bean ink into the Cast target warms up drivers that defer
+  work until the first draw. It never composites into the world.
 - **World and screen passes:** `worldBatch` (base, art and lit materials), `ShadowRenderer`,
   `SmokeRenderer`, `LightRenderer` (shafts, flare and composite), `MudSplashRenderer` (`bandTarget`
   field, stain and wet-highlight passes), `displayMaterial` (death-fade grayscale blit) and
