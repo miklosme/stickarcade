@@ -151,7 +151,8 @@ Known gaps on the octopus:
 - **The dome cannot bend.** A single matrix turns and shears it. On death the dome rolls
   with the drawn cross-section and spreads into the smear as the crown touches the grass.
 - **The eyes** widen at impact and squeeze shut on the way down. They do not form X marks.
-  Inferred eyes are hidden, and the blink on `s_oct_create` 48–49 still shows open eyes.
+  On `s_oct_create` frames 48–58, dark, flattened eyes follow the dome through the blink,
+  including the inferred positions on frames 50–57.
 - **The ground clips the tentacle** where it emerges at a low angle. The clipped section has no cap.
 - **The tentacle is scaled along its length**, not slid out of the ground, so each bone joint is on
   its rig point.

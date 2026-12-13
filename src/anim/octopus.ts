@@ -184,12 +184,13 @@ const extra: ExtraSpec = {
 
       // The eyes: on the dome's surface where the rig draws them. If the rig point lies outside
       // the sheared dome (the dome cannot bend), clamp it onto the dome's surface so the eye
-      // never floats off it. An eye the rig marks as inferred is not drawn (behind the rim, shut,
-      // rolled under): it goes to the far side of the dome and is hidden.
+      // never floats off it. The closed-eye dashes on 48–49 and 58 bracket eight inferred
+      // positions. Keep the lids on the face throughout that stretch.
+      const blink = f.name === 's_oct_create' && f.frame >= 48 && f.frame <= 58;
       const hidden = f.meta?.inferred ?? [];
       const placed = EYES.map((eye) => {
         const at = f.joints[eye]!;
-        const side = hidden.includes(eye) ? -1 : 1;
+        const side = !blink && hidden.includes(eye) ? -1 : 1;
         const { x: rawX0, y: rawY0 } = at.clone().sub(base).applyMatrix4(inverse);
         const y0 = side > 0 ? Math.max(0, Math.min(rawY0, REST.height)) : rawY0;
         const { left, right, depth } = slice(THREE.MathUtils.clamp(y0, 1, REST.height - 0.001), rawX0);
@@ -218,10 +219,18 @@ const extra: ExtraSpec = {
             0.55 * Math.sin(Math.PI * Math.min(f.frame / 2, 1)) -
             0.8 * THREE.MathUtils.smoothstep(f.frame, 1.5, 3.5)
           : 1;
-      for (const { eye, pos, shown } of placed) {
+      // Both eyes share one material. Darken the flattened whites into closed lids.
+      if (f.name === 's_oct_create') {
+        out['nearEye.material.color'] = blink ? [0.003, 0.008, 0.02] : [1, 1, 1];
+      }
+      for (const { eye, pos, shown, around } of placed) {
         out[`${eye}.position`] = pos.clone().sub(base).applyMatrix4(fromBase).toArray();
-        out[`${eye}.quaternion`] = look.toArray();
-        out[`${eye}.scale`] = shown ? [1, opening, 1] : [0, 0, 0];
+        // Flatten each lid against its own side of the dome as the body narrows.
+        const turn = blink
+          ? look.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Y, around - face))
+          : look;
+        out[`${eye}.quaternion`] = turn.toArray();
+        out[`${eye}.scale`] = blink ? [0.5, 0.2, 1] : shown ? [1, opening, 1] : [0, 0, 0];
       }
 
       // The first four intervals hold coincident joints. Keep the tentacle fully hidden

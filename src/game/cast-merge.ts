@@ -346,7 +346,8 @@ export function mergeRigidParts(
       const part = group.parts[pi]!;
       const range = ranges[pi]!;
       const parent = part.parent;
-      const holder = new THREE.Group();
+      // Keep material tracks (the Octopus blink) bound to the shared batch material.
+      const holder = Object.assign(new THREE.Group(), { material: group.material });
       holder.name = part.name;
       holder.position.copy(part.position);
       holder.quaternion.copy(part.quaternion);

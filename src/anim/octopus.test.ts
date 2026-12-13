@@ -3,6 +3,7 @@
 import { expect, test } from 'bun:test';
 import * as THREE from 'three';
 import { glbLoader } from '../../scripts/glb-loader';
+import { mergeRigidParts } from '../game/cast-merge';
 import { bakeAnimation, clipTime, prepareModel } from './clip';
 import model, { section } from './octopus';
 
@@ -87,12 +88,46 @@ test('octopus: an eye that is drawn is on the near side of the dome, a hidden on
   const { frameMeta } = model.character.rig;
   await everyFrame((root, name, frame, joints) => {
     for (const eye of ['nearEye', 'farEye']) {
-      const hidden = frameMeta?.[name]?.[frame]?.inferred?.includes(eye) ?? false;
-      expect(root.getObjectByName(eye)!.scale.x).toBe(hidden ? 0 : 1);
+      const blink = name === 's_oct_create' && frame >= 48 && frame <= 58;
+      const hidden = !blink && frameMeta?.[name]?.[frame]?.inferred?.includes(eye);
+      const mesh = root.getObjectByName(eye) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      if (name === 's_oct_create' && !hidden) {
+        const height = mesh.scale.y;
+        expect(mesh.material.color.b < 0.05).toBe(blink);
+        if (blink) {
+          expect(height).toBeGreaterThan(0);
+          expect(height).toBeLessThan(0.25);
+        } else expect(height).toBe(1);
+      }
+      expect(mesh.scale.z).toBe(hidden ? 0 : 1);
       if (hidden) expect(joints[eye]!.z).toBeLessThanOrEqual(0);
       else expect(joints[eye]!.z).toBeGreaterThanOrEqual(0);
     }
   });
+});
+
+test('octopus: the merged eyes blend into and out of the spawn blink', async () => {
+  const root = await load();
+  const baked = bakeAnimation(model.character, prepareModel(root, model.spec), 's_oct_create', 'flat');
+  const wrapper = new THREE.Group().add(root);
+  const batches = mergeRigidParts(wrapper, root, [], new Set());
+  const eyes = batches.find((batch) => batch.parts.some(({ node }) => node.name === 'nearEye'))!;
+  const material = eyes.mesh.material as THREE.MeshStandardMaterial;
+  const mixer = new THREE.AnimationMixer(root);
+  const action = mixer.clipAction(baked.clip).play();
+  for (const [frame, blue] of [
+    [52, 0.02],
+    [47, 1],
+    [47.5, 0.51],
+    [48, 0.02],
+    [58, 0.02],
+    [58.5, 0.51],
+    [59, 1],
+  ] as const) {
+    action.time = frame;
+    mixer.update(0);
+    expect(material.color.b).toBeCloseTo(blue);
+  }
 });
 
 test('octopus: the tentacle shows only where the rig draws it', async () => {

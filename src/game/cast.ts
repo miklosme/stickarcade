@@ -1446,6 +1446,8 @@ export class CastRenderer {
     }
 
     const inst = this.getInstance(model);
+    // Set the base tint before the mixer animates the Octopus lids, even on the first draw.
+    applyAppearance(inst, draw.color);
     const scatter = draw.sprite === 's_skeleton_die';
     let clipT = 0;
     if (anim) {
@@ -1583,7 +1585,6 @@ export class CastRenderer {
       inst.clipPlane.setFromNormalAndCoplanarPoint(TEMP_NORMAL, TEMP_POINT);
     }
 
-    applyAppearance(inst, draw.color);
     this.syncCamera(logicalWidth);
 
     // Render this actor alone into the MSAA HDR target (exact self-occlusion, zero interpenetration).
